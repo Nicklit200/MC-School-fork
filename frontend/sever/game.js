@@ -104,6 +104,9 @@ import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
 import { both as twoHanded, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
+import { createGleam, createJolt, slam } from "./gleam.js";
+import { blowOf, fight, landed, landsAt, leave, lookOf, stopOf } from "./melee.js";
+import { falls, passes, reel, thrown } from "./reel.js";
 import { living } from "./folk3d.js";
 import { kitOut, reveal, wields } from "./gearup.js";
 import { createGunplay, shows } from "./gunplay.js";
@@ -369,7 +372,8 @@ function dressHero() {
   const old = hero;
   hero = survivor(s);
   scene.add(hero.g);
-  if (old) { scene.remove(old.g); dispose(old.g); }
+  // In the middle of a fight he goes on where he was, whatever has just been torn off him.
+  if (old) { hero.bout = old.bout; scene.remove(old.g); dispose(old.g); }
   held = null;
   guns.fresh();
   kitOut(hero, s);
@@ -380,10 +384,11 @@ function dressHero() {
 // for one. Then it hangs on his belt or on his back until the hand is free again.
 const TWO = ["pick", "titanpick", "sledge", "spear", "fork"];
 // What he strikes with right now, and whether his left arm does it. Nothing: his fist.
-let strikes = { o: null, left: false };
+// threat: so many seconds longer he stands ready, somebody is near.
+let strikes = { o: null, left: false }, threat = 0;
 function otherHand(toil) {
   kitOut(hero, s);
-  const needs = taken2() || !!job || toil || !!hero.hold.children.length !== !!held?.m || powered(held?.k) || longGun(held?.k) || gunAt > 0 || (out && isGun(held?.k)) || (swing > 0 && !roll && !strikes.left && TWO.includes(held?.k));
+  const needs = taken2() || !!job || toil || !!hero.hold.children.length !== !!held?.m || powered(held?.k) || longGun(held?.k) || gunAt > 0 || (out && isGun(held?.k)) || ((swing > 0 || threat > 0) && !roll && !strikes.left && TWO.includes(held?.k));
   return reveal(hero, held?.p || held?.k, needs ? "" : grips(s.gear).left, hero.calm || 0);
 }
 // Is there something in it at this moment?
@@ -409,13 +414,41 @@ function atEase(dt, busy) {
   relax(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { tool: isGun(held?.k) ? "" : held?.k, taken: !!powered(held?.k) });
 }
 // His hands lie on whatever he holds, rides or pushes, see people3d.js.
-function handle(toil) {
-  const other = otherHand(toil), blow = swing > 0 ? 1 - swing / swingLen : 0;
-  if (!hero.fine || roll) return;
+function handle(toil, dt) {
+  const other = otherHand(toil);
+  if (!hero.fine) return;
+  if (roll) return leave(hero);
   // At a bench something else than his weapon is in his hand, see toil.js.
   const k = held?.m ? held.k : hero.hold.children.length ? "work" : "", on = saddle.way;
-  if (guns.pose({ free: isGun(k) && swing <= 0 && !job && !toil && !taken2(), standing: 1 - Math.min(1, hero.move * 5), crouch, calm: hero.calm * hero.calm * (3 - 2 * hero.calm), busy: !!other })) return;
-  grasp(hero, { tool: k, pries: toil && job.sound === "pry" ? clock : 0, other, act: strikes.left ? 0 : blow, left: strikes.left ? blow : 0, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
+  // A gun he holds as he holds a gun, see gunplay.js. After a blow with it he comes back to that softly.
+  const posed = guns.pose({ free: isGun(k) && swing <= 0 && !job && !toil && !taken2(), standing: 1 - Math.min(1, hero.move * 5), crouch, calm: hero.calm * hero.calm * (3 - 2 * hero.calm), busy: !!other });
+  if (!posed) grasp(hero, { tool: k, pries: toil && job.sound === "pry" ? clock : 0, other, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
+  strikeOut(k, posed && swing <= 0 ? "" : other, toil, dt);
+}
+// How he strikes, stands ready and carries what he strikes with, see melee.js: as long as his hands are free for it. With it comes what one sees and hears of a blow.
+const gleam = createGleam(scene), nod = createJolt();
+function strikeOut(k, other, toil, dt) {
+  const o = swingAt, node = o?.node, strikes1 = swing > 0, near = strikes1 || (combat > 0 && foes.some((f) => f.alert && !f.spec.timid && !hidden(f) && dist(f) < 9));
+  threat = near ? 1.1 : threat - dt;
+  const mine = fight(hero, dt, {
+    tool: k, other, swing, long: swingLen, left: strikes.left, lands: landsAt(strikes.o?.k), gap: strikes1 && o ? dist(o) - (node ? 0.16 : o.spec.size * 0.25 - 0.25) : 0, work: node && !o.who ? (isTree(o.t) ? "tree" : "ore") : "", dark: !!sly && !node, ready: threat > 0 && !job,
+    calm: hero.calm || 0, move: hero.move, phase, crouch, x: s.x, z: s.z, dir: facing, off: taken2() || toil || powered(k) || k === "work" || (!!job && !job.o.node?.tool) || (gunAt > 0 && !strikes1),
+  }), b = hero.bout;
+  if (!mine) return;
+  hero.g.rotation.y = lookOf(hero, facing);
+  const heavy = !!blowOf(hero)?.heavy;
+  if (b.whoosh) play("swing", sly && !node ? 0.35 : node ? 0.7 : 1, heavy ? 1.7 : 1);
+  if (b.flies && !sly) gleam.follow(hero, b, floorY);
+  // It comes down on the ground and everything jumps.
+  if (b.thud) { slam(b.down, floorY, puffs.add, burst); if (!s.steady) nod.hit(0.16); }
+}
+// The blow carries him a hand's breadth nearer to whom he strikes at, but into nobody and through no wall.
+function stepIn(dt) {
+  const f = swingAt, u = 1 - swing / swingLen;
+  if (struck || roll || sly || !f || f.node || u < 0.2 || hero.move > 0.1) return;
+  const go = Math.min((0.13 * dt) / (0.28 * swingLen), dist(f) - 0.95 - f.spec.size * 0.25), x = s.x + Math.sin(facing) * go, z = s.z + Math.cos(facing) * go;
+  if (go <= 0 || world.blocked(x, z, girth(), "hero", s.l || 0) || foes.some((o) => o.hp > 0 && !hidden(o) && dist(o) < 0.8)) return;
+  s.x = x; s.z = z;
 }
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy || sitting.on;
@@ -1316,7 +1349,8 @@ function attack(own = blade()) {
   loader.breaks();
   hold((sly && s.gear.knife) || (strikes.left || !own ? atRest() : own));
   if (f) facing = Math.atan2(f.x - s.x, f.z - s.z);
-  play("swing", sly ? 0.35 : 1);
+  // One hears it when it flies, see strikeOut().
+  if (!hero.fine) play("swing", sly ? 0.35 : 1);
 }
 function strike() {
   const own = strikes.o, k1 = own?.k, w = weapon(own), f = swingAt && foes.includes(swingAt) ? swingAt : closestFoe(w.reach, k1);
@@ -1339,7 +1373,10 @@ function strike() {
   // A blow hurts him, it does not hold him up: he comes on and strikes back all the same, and sooner than he would have. Whoever does
   // not want to be hit has to roll away. Only one out of the dark or with the whole weight throws him back.
   const full = (mighty || dark) && !isBoss(f) && !isBig(f), d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1 : full ? 3.6 : 1;
-  f.push = { x: ((f.x - s.x) / d) * k, z: ((f.z - s.z) / d) * k };
+  // He is thrown where the weapon goes: to the side as well, and as far as ever.
+  const way = blowOf(hero), b = way ? turnedBy(f, way, d) : { x: (f.x - s.x) / d, z: (f.z - s.z) / d };
+  f.push = { x: b.x * k, z: b.z * k };
+  if (way && !f.spec.animal) { thrown(f, b.x, b.z, way.up, (isBoss(f) ? 0.25 : isBig(f) ? 0.5 : 1) * (dark ? 0.4 : way.heavy || mighty ? 1.25 : 0.8), stopOf(k1)); landed(hero, k1); }
   if (full && f.act) { f.act = 0; f.wait = 0.55; } else if (!f.spec.timid && !isBoss(f) && !isBig(f)) f.wait = Math.min(f.wait, ANGRY + leadOf(f));
   if (!isBoss(f) && ((skill.stuns(s) && Math.random() < 0.15) || (w.stun && !faint && combo > 0 && combo % w.stun === 0))) { f.stun = 1.4; f.act = 0; }
   // Whoever outlives it reels for a moment: time enough for one more, or to get away.
@@ -1347,7 +1384,8 @@ function strike() {
   f.quiet = dark && f.hp <= 0;
   play(dark ? "stab" : "hit");
   if (!dark) noise(0, s, 5);
-  shake = mighty ? 0.26 : 0.13;
+  // In the picture that keeps still nothing of it shakes.
+  if (!s.steady) { shake = mighty ? 0.26 : way?.heavy ? 0.08 : 0.13; if (way?.heavy) nod.hit(0.1); }
   if (!dark || f.hp > 0) combat = 6;
   burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
   float(f, dark ? (f.hp > 0 ? n + " скрытно" : "Тихо") : mighty ? n + " мощно" : String(n), dark || mighty ? "crit" : "hit");
@@ -1365,6 +1403,11 @@ function strike() {
   for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (dark ? quiet.NEAR : other.busy ? 2.2 : 5)) { if (dark && other !== f && !other.alert) float(other, "!", "spot"); other.alert = true; }
   if (n1 && next1.hp <= 0) kill(next1);
   if (f.hp <= 0) kill(f);
+}
+// Where a blow throws him: away from the hero and along with the weapon, one metre long.
+function turnedBy(f, { side, ahead }, d) {
+  const c = Math.cos(facing), n = Math.sin(facing), x = (f.x - s.x) / d + (side * c + ahead * n) * 1.1, z = (f.z - s.z) / d + (ahead * c - side * n) * 1.1, l = Math.hypot(x, z) || 1;
+  return { x: x / l, z: z / l };
 }
 // Nothing left in him for it: he is told so, but not at every blow.
 let tiredAt = -99;
@@ -1589,7 +1632,7 @@ function kill(f) {
   float(f, "+" + quiet.xpOf(f) + " опыта", "xp");
   scene.add(f.g);
   f.g.visible = true;
-  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: f.spec.animal ? skill.butcher(s, lootFor(f.spec.loot)) : f.spec.boss ? lootFor(f.spec.loot) : carries(s, f.spec, world.odd) }, size: f.spec.size };
+  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, ...(f.reel && falls(f, f.push.x, f.push.z)), name: f.spec.name, age: 0, store: { list: f.spec.animal ? skill.butcher(s, lootFor(f.spec.loot)) : f.spec.boss ? lootFor(f.spec.loot) : carries(s, f.spec, world.odd) }, size: f.spec.size };
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
   c.stain.rotation.x = -Math.PI / 2;
   c.stain.position.set(f.x, c.y + 0.035, f.z);
@@ -2166,7 +2209,7 @@ function work(dt) {
   swing = swingLen = 0.58 * (1 - skill.deft(s));
   struck = false;
   swingAt = o;
-  play("swing");
+  if (!hero.fine) play("swing");
 }
 // One stroke of the crowbar, the saw or the hand on the dial.
 function labour() {
@@ -2205,7 +2248,8 @@ function chop(o) {
   o.left = (o.left ?? skill.hitsOf(s, n)) - ((!motor && ITEMS[tool.k].bite) || 1);
   if (!motor) {
     o.shake = 0.3;
-    shake = 0.06;
+    if (!s.steady) shake = 0.06;
+    landed(hero, tool.k);
     play(isTree(o.t) ? "chop" : "mine");
     noise(0, s, isTree(o.t) ? 6 : 8);
     burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
@@ -3330,6 +3374,8 @@ function moveFoe(f, dt) {
   // At home they come over the edge and tear down what is in their way, see the fence in estate.js.
   const place = s.zone ? world.place : null;
   if (place && !watch(f, dt)) return;
+  // For a moment he stands as still as whoever has hit him, see reel.js.
+  if ((f.halt > 0 || f.owes > 0) && !(dt = passes(f, dt))) return;
   if (f.low) return den.creep(f, dt);
   // At his own house a door is a wall for those who have come there, see siegers.js.
   const kin = f.siege ? "dead" : "foe";
@@ -3489,6 +3535,7 @@ function moveFoe(f, dt) {
   f.move = (f.move || 0) + ((go ? Math.min(1, 0.35 + speed / 4) : 0) - (f.move || 0)) * Math.min(1, dt * 9);
   pose(f.rig, { phase: f.phase, move: f.move, idle: f.idle, act: f.act, undead: true });
   threaten(f.rig, (!f.alert && f.beat) || stage(f));
+  reel(f, dt);
   f.g.position.set(f.x, foot(f), f.z);
   f.g.rotation.set(f.flash > 0 ? -f.flash * 1.1 : 0, f.dir, 0, "YXZ");
   kinds.stand(f, dt);
@@ -4064,7 +4111,8 @@ function update(dt) {
   if (using || keys.has("KeyE")) { if (!job && swing <= 0 && !placing) { const o = nearest(); if (o?.node && !o.loot && !o.who && (!o.node.tool || findTool(s, o.node.tool))) use(o); } }
   if (swing > 0) {
     swing -= dt;
-    if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
+    stepIn(dt);
+    if (!struck && swing < swingLen * (1 - landsAt(strikes.o?.k))) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
     if (swing <= 0 && !(job && job.o.node?.tool)) hold(inHand());
     // Whatever he works on with his hands, his gun hangs on him meanwhile.
   } else if (!job) hold(inHand()); else if (job.craft || isGun(held?.k)) hold(null);
@@ -4099,8 +4147,9 @@ function update(dt) {
   const wary = gunAt > 0 || hunted(9);
   if ((calmed = wary ? 0 : calmed + dt) > 0.5 || job || swing > 0) out = false;
   guns.step(dt, { aim: gunAt > 1.5 || (due && lifting > 0), near: wary || combat > 0, move: hero.move, phase, crouch, spin: gun()?.spin ? spun / gun().spin : 0, dead: isGun(held?.k) && jammed(s.gear[held.p]), empty: isGun(held?.k) && shotsIn(s.gear[held.p]) < 1 && magOf(s.gear[held.p]) > 0 });
-  const left = swing > 0 && strikes.left && !roll;
-  pose(hero, { phase, move: hero.move, left: left ? 1 - swing / swingLen : 0, crouch: job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: left ? 0 : swing > 0 ? 1 - swing / swingLen : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job && !hero.fine ? 1 + recoil : 0, chop: hero.fine ? twoHanded(held?.k) && !full() : !!held?.m || !!swingAt?.node });
+  // How he strikes says melee.js, only the old figure without his pictures still has one stroke for everything.
+  const blow = !hero.fine && swing > 0 ? 1 - swing / swingLen : 0, left = strikes.left && !roll;
+  pose(hero, { phase, move: hero.move, left: left ? blow : 0, crouch: job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: blow ? (left ? 0 : blow) : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job && !hero.fine ? 1 + recoil : 0, chop: hero.fine ? twoHanded(held?.k) && !full() : !!held?.m || !!swingAt?.node });
   if (hero.move < 0.02) { hero.veer = 0; hero.back = false; }
   sidle(hero, hero.veer);
   if (hero.fine) atEase(dt, toil);
@@ -4112,7 +4161,7 @@ function update(dt) {
   cars.posture(hero);
   saddle.posture(hero);
   saddle.upright(hero);
-  handle(toil);
+  handle(toil, dt);
   // Only now the gun is where one sees it.
   glare(dt);
   sitting.posture(hero);
@@ -4183,6 +4232,7 @@ function animate(dt) {
   const far = (fixed || (cam.aspect < 1.6 ? 19.5 : 17) * lens * den.wide * patrol.wide) * eye.near * (world.store?.near || 1) * cars.zoom * saddle.zoom * sitting.zoom * knocks.near * circuit.wide, k = shake * 0.55, H = far * 0.8, D = far * 0.6;
   cam.position.set(camAt.x + SIN * D + (Math.random() - 0.5) * k, camAt.y + H + (Math.random() - 0.5) * k, camAt.z + COS * D);
   cam.lookAt(camAt.x, camAt.y + 0.7, camAt.z);
+  nod.step(dt); cam.position.y += nod.y;
   // Under the ground there is no sky, only lamps and the torch of the hero.
   dark = big ? Math.max(0, Math.min(1, -camAt.y / 2)) : 0;
   sun.intensity = m.power * (1 - dark);
@@ -4307,9 +4357,10 @@ function animate(dt) {
     c.fall = Math.min(1, c.fall + dt * 1.7);
     c.age += dt;
     const e = c.fall * c.fall;
+    if (c.turn !== undefined && c.fall < 1) { const t = c.turn - c.g.rotation.y; c.g.rotation.y += Math.atan2(Math.sin(t), Math.cos(t)) * Math.min(1, dt * 11); }
     if (c.beast) { c.g.rotation.z = e * 1.5; c.g.position.y = c.y - e * 0.12; }
     else {
-      c.g.rotation.x = -e * 1.5; c.g.position.y = c.y + e * 0.17;
+      c.g.rotation.x = -e * 1.5 * (c.on ?? 1); c.g.position.y = c.y + e * 0.17;
       // His arms fall to his sides, one a little farther out than the other. Nobody reaches for the sky when he is dead.
       if (c.rig?.arms && !c.limp) {
         c.held ??= c.rig.arms.map((a) => [a.up.rotation.clone(), a.low.rotation.clone(), 0.35 + Math.random() * 0.55, Math.random() * 0.5]);
@@ -4327,6 +4378,8 @@ function animate(dt) {
   saddle.animate(dt);
   glints(world.objects, clock, dist);
   puffs.move(dt);
+  for (const m of mate ? [mate, ...siege.guards] : siege.guards) if (m.rig?.bout?.flies) gleam.follow(m, m.rig.bout, foot(m));
+  gleam.step(dt, Math.min(1, sun.intensity / 4));
   life.show(dt, placing && !base.on && !growth.on, clock);
   toils.show(dt, !placing && !moment.on, job?.craft ? job : null);
   dwindle(dt);
@@ -4451,6 +4504,6 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: where he arrives he gets off at once, for tests. leave: as in the game.
-if (import.meta.env.DEV) window.sever = { guns, loader, kill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, grill, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { lands = true; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, fire, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { guns, loader, blowAt: () => (swing > 0 ? 1 - swing / swingLen : null), kill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, grill, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { lands = true; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, fire, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
 if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { siege, strips, knocks, table, founding, orders, cars, saddle, gunshop, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
 if (import.meta.env.DEV) window.sever.sitting = sitting;

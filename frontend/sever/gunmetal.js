@@ -183,3 +183,7 @@ export function aged(kind, hex) {
   if (hsl.s < 0.34 && hsl.h < 0.14) return ["steel", as(hsl.h, hsl.s * 0.8, hsl.l * 0.42)];
   return hsl.h > 0.04 && hsl.h < 0.14 ? ["brass", hsl.l < 0.45 && hsl.h < 0.07 ? TONE.copper : TONE.brass] : ["paint", as(hsl.h, hsl.s * 0.62, hsl.l * 0.58)];
 }
+
+// For whoever draws after real measures: everything in millimetres from a corner of the weapon that is easy to find. m: so long one of them is in our world, y and z: where that
+// corner lies. mm(): corners [forward, down, how round, how wide the edge is broken that begins here].
+export const ruler = (m, y, z) => { const Y = (a) => y + a * m, Z = (b) => z + b * m; return { M: m, Y, Z, mm: (l) => l.map(([a, b, r = 0, w]) => [Y(a), Z(b), r * m, ...(w === undefined ? [] : [w * m])]) }; };

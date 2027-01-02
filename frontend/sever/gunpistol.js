@@ -2,8 +2,8 @@
 // square guard, a grip that stands at a slant with three places for his fingers. Nothing on it is round, and nothing sticks out behind. Drawn with the brush of gunforge.js.
 // Everything here is told in millimetres from the upper rear corner of the slide, [forward, down]: so one can lay a ruler on it.
 // What is stamped on it is ours. The slide is a shell and not a block: two walls, a roof in which the port is open, a plate behind and one in front.
-import { TONE } from "./gunmetal.js";
-import { disc, ruler, within } from "./gunforge.js";
+import { TONE, ruler } from "./gunmetal.js";
+import { disc, within } from "./gunforge.js";
 
 const { cos, sin } = Math;
 export const { M, Y, Z, mm } = ruler(0.002473, -0.074, -0.0524);
