@@ -4,7 +4,7 @@
 // see pose() in models.js and stand() in people3d.js, and is laid over it softly.
 import * as T from "three";
 import { clasp } from "./people3d.js";
-import { ACROSS, AT, LEAD, LINE, N, STRIKE, WAYS, kindOf, oneHanded, readyFor, seriesOf, shapeOf } from "./strokes.js";
+import { ACROSS, AT, LEAD, LINE, N, STRIKE, WAYS, WOOD, kindOf, oneHanded, readyFor, seriesOf, shapeOf } from "./strokes.js";
 
 const { abs, acos, atan2, cos, exp, hypot, max, min, PI: P, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, turned = (a) => atan2(sin(a), cos(a));
@@ -111,7 +111,7 @@ function bout(r) {
   return (r.bout ??= {
     at: row(), from: row(), goal: row(), flip: row(), t: 0, w: 0, w2: 0, planted: 0, walk: 0, dir: 0, was: false, fresh: true,
     // Which blow it is, how far he is with it, how long something has held him up, and how much further than usual he goes with it.
-    blow: null, list: null, n: 0, struck: "", left: false, swing: 0, u: 0, since: 9, late: 0, stop: 0, more: 0, via: 0, side: 0,
+    blow: null, list: null, n: 0, struck: "", left: false, swing: 0, u: 0, since: 9, late: 0, stop: 0, more: 0, pace: 0, via: 0, side: 0,
     // Where each of his feet stands in the world, or is on its way to. spots: the same as he sees it. feetAt: where they ought to be, hurry: in so many seconds.
     feet: [0, 1].map(() => ({ x: 0, z: 0, turn: 0, high: 0, on: false, t: 1, long: 1, x0: 0, z0: 0, turn0: 0, high0: 0, to: [0, 0, 0] })), spots: [[0, 0, 0, 0], [0, 0, 0, 0]], wish: [[0, 0, 0], [0, 0, 0]], feetAt: REST, hurry: 0,
     // What the game wants to know of this picture: whether his blade flies (then one sees it), whether that has just begun (then one hears it), where it has been
@@ -239,11 +239,11 @@ function fit(r, i, k, hand, line, edge, far, slide, high, up) {
 // At this part of a blow it hits, in the game as well as here.
 const LANDS = 0.48;
 export const landsAt = (k) => kindOf(k).lands ?? LANDS;
-// So far before him stands whom he reaches without a longer step.
+// So far before him stands whom he reaches without a longer step, see WOOD in strokes.js for a tree.
 const arms2 = (k) => 0.75 + (shapeOf(k)?.[1] ?? 0.1) * 0.8;
 const bump = (u) => ease((u - 0.28) / 0.2) * (1 - ease((u - 0.68) / 0.24));
 // r: his rig, after his usual pose. dt: seconds since the last time. tool, other: what is in the one hand and in the other one, as names. swing, long: so many
-// seconds of so many are left of the blow, left: he strikes with the other hand, lands: at this part of it it hits. gap: how far away is whom he strikes at. work:
+// seconds of so many are left of the blow, left: he strikes with the other hand, lands: at this part of it it hits. gap: how far away is whom or what he strikes at. work:
 // "tree" or "ore", dark: nobody has noticed him. ready: somebody is near. calm: how much he stands at ease, then somebody else says how. move, phase, crouch: as in
 // pose(). x, z, dir: where he is and where he looks. off: his hands are needed for something else. sharp: he is drawn looking where dir says at once. now: a single
 // moment, nothing of it comes softly. Returns whether anything of him belongs to it.
@@ -277,8 +277,8 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   st.walk += (clamp((move - 0.04) * 6) - st.walk) * min(1, dt * 14);
 
   // ---------- how he stands ----------
-  st.feetAt = fights ? stance.feet : REST; st.hurry = st.more = 0;
-  if (strikes) swung(st, dt, stance, swing, long, lands, gap && !work ? clamp(gap - arms2(struck), -0.1, 0.4) : 0);
+  st.feetAt = fights ? stance.feet : REST; st.hurry = st.more = st.pace = 0;
+  if (strikes) swung(st, dt, stance, swing, long, lands, !gap || work === "ore" ? 0 : work ? clamp(gap - WOOD, -0.34, 0.3) : clamp(gap - arms2(struck), -0.1, 0.4), !!work);
   else standing(st, dt, stance, one, stands);
 
   // ---------- how much of it ----------
@@ -301,17 +301,17 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   return true;
 }
 // In the middle of a blow.
-function swung(st, dt, stance, swing, long, lands, far) {
+function swung(st, dt, stance, swing, long, lands, far, work) {
   const b = st.blow, s = st.at;
   // Something has stopped him: he stands as he stood when it hit, and makes up for it with double speed.
   if (st.stop > 0) { st.stop -= dt; st.late = max(0, (1 - lands) * long - swing); } else st.late = max(0, st.late - dt);
   const v = clamp(1 - (swing + st.late) / long), before = v < lands, u = before ? (v / lands) * STRIKE : STRIKE + ((v - lands) / (1 - lands)) * (1 - STRIKE), flies = u > b.fast[0] && u < b.fast[1] && !!LINE[st.struck];
   if (st.left) mirror(s, moment(st.goal, b, mirror(st.flip, st.from), u)); else moment(s, b, st.from, u);
-  // Whoever stands further away is reached with a longer step.
-  st.more = far * bump(u); s[AT.ahead] += st.more * 0.8;
+  // Whoever stands further away is reached with a longer step. To work he stands where he needs to all the time.
+  st.more = far * (work ? 1 : bump(u)); st.pace = st.more * (work ? 1 : 0.8); s[AT.ahead] += st.pace;
   let feet = b.feet0 || stance.feet;
   for (const o of b.steps) if (u >= o.t) { feet = o.feet; if (u < o.till) st.hurry = max(0.05, ((o.till - o.t) * (before ? lands / STRIKE : (1 - lands) / (1 - STRIKE))) * long); }
-  for (let i = 0; i < 2; i++) { const f = feet[i], w = st.wish[st.left ? 1 - i : i], m = st.left ? -1 : 1; w[0] = m * f[0]; w[1] = f[1] + st.more * (f[1] >= feet[1 - i][1] ? 1 : 0.3); w[2] = m * f[2]; }
+  for (let i = 0; i < 2; i++) { const f = feet[i], w = st.wish[st.left ? 1 - i : i], m = st.left ? -1 : 1; w[0] = m * f[0]; w[1] = f[1] + st.more * (work || f[1] >= feet[1 - i][1] ? 1 : 0.3); w[2] = m * f[2]; }
   st.feetAt = st.wish;
   st.whoosh = u > b.fast[0] && st.u <= b.fast[0]; st.flies = flies;
   st.thud = !!b.ground && u >= b.ground && st.u < b.ground;
@@ -381,7 +381,7 @@ function trail(r, st, struck, crouch, x, z) {
     for (let e = 0; e < 2; e++) {
       const v = (e ? st.tips : st.roots)[i].set(0, e ? top : low, e ? abs(wide) : min(0, wide)).applyQuaternion(q2);
       v.x += p[h]; v.y += p[h + 1]; v.z += p[h + 2]; v.applyQuaternion(trunkQ);
-      v.x += p[AT.aside]; v.y += r.hips.position.y; v.z += p[AT.ahead] + st.more * 0.8;
+      v.x += p[AT.aside]; v.y += r.hips.position.y; v.z += p[AT.ahead] + st.pace;
       toWorld(st, v, x, z);
     }
   }

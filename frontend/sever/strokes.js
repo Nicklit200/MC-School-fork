@@ -118,20 +118,29 @@ function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0
     if (more?.off && !Array.isArray(more.off)) o.k[3] = { ...more, off: seen(list, base, o, more.off.at) };
     if (line && !Array.isArray(line)) o.k[1] = seen(list, base, o, line.at).map((v, i) => v - o.k[0][i]);
   }
-  const from = list[hit - 1]?.k[1], to = list[hit]?.k[1], turns = around || (from && to ? way.fromArray(from).cross(edge.fromArray(to)).normalize().toArray() : [1, 0, 0]);
+  const turns = around ? () => around : edgeways(list, base, hit);
   s = base;
-  for (const o of list) o.s = s = posture(s, o.k[0], o.k[1], o.k[2], o.k[3], turns);
+  for (const o of list) o.s = s = posture(s, o.k[0], o.k[1], o.k[2], o.k[3], turns(o));
   const all = { dir, straight, fast, ground, feet0: feet, steps: steps.map(([t, till, ...f]) => ({ t, till, feet: f })), keys: list.map(({ t, way: how, s }) => ({ t, way: how, s })) };
   return over ? { ...all, over: { ...all, keys: all.keys.slice(over) } } : all;
 }
-// A place in the world as his trunk sees it at that moment.
-const spot = new T.Vector3(), lean = new T.Quaternion(), e = new T.Euler();
-function seen(list, base, o, place) {
+// How his trunk is turned at a moment, and where his hips are then.
+const spot = new T.Vector3(), lean = new T.Quaternion(), e = new T.Euler(), hips = new T.Vector3();
+function stood(list, base, t) {
   const at = (t) => { let i = 0; while (i < list.length - 1 && list[i].t <= t) i++; const a = i ? list[i - 1].s : base, t0 = i ? list[i - 1].t : 0, b = list[i], u = WAYS[b.way](Math.max(0, Math.min(1, (t - t0) / (b.t - t0)))); return (c) => a[AT[c]] + (b.s[AT[c]] - a[AT[c]]) * u; };
-  const h = at(Math.min(1, o.t + LEAD.hips)), g = at(Math.min(1, o.t + LEAD.trunk));
-  spot.fromArray(place).sub(way.set(h("aside"), 0.92 - h("sink"), h("ahead")));
-  lean.setFromEuler(e.set(g("bend"), 0, g("lean"), "XZY")).multiply(q.setFromAxisAngle(way.set(0, 1, 0), h("hips") + g("trunk"))).invert();
-  return spot.applyQuaternion(lean).toArray();
+  const h = at(Math.min(1, t + LEAD.hips)), g = at(Math.min(1, t + LEAD.trunk));
+  hips.set(h("aside"), 0.92 - h("sink"), h("ahead"));
+  return lean.setFromEuler(e.set(g("bend"), 0, g("lean"), "XZY")).multiply(q.setFromAxisAngle(way.set(0, 1, 0), h("hips") + g("trunk")));
+}
+// A place in the world as his trunk sees it at that moment.
+function seen(list, base, o, place) { const turn = stood(list, base, o.t).invert(); return spot.fromArray(place).sub(hips).applyQuaternion(turn).toArray(); }
+// The edge looks where it flies when it hits, seen from outside: most of that is the turning of his trunk.
+function edgeways(list, base, hit) {
+  const a = list[hit - 1]?.k[1], b = list[hit]?.k[1];
+  if (!a || !b) return () => [1, 0, 0];
+  const line = (t) => { const u = WAYS.hit((t - list[hit - 1].t) / (list[hit].t - list[hit - 1].t)), from = new T.Vector3().fromArray(a).normalize(), turn = new T.Quaternion().setFromUnitVectors(from, new T.Vector3().fromArray(b).normalize()); return from.applyQuaternion(new T.Quaternion().slerp(turn, u)).applyQuaternion(stood(list, base, t)); };
+  const turns = line(list[hit].t - 0.03).cross(line(list[hit].t)).normalize();
+  return (o) => turns.clone().applyQuaternion(stood(list, base, o.t).invert()).toArray();
 }
 const CHEST = [0, 1.2, 1.35], HEAD = [0, 1.55, 1.25], FLANK = [0, 1.02, 1.3];
 const TWO = {
@@ -505,15 +514,18 @@ HARD.fist = [{ dir: [0.4, 0, 0.5], straight: true, feet: [[-0.16, 0.24, 0], [0.1
   [0.74, "out", [-0.06, 0.44, 0.38], [-0.5, 1, 0.2], [-0.15, -0.35, 0.16, 0.08, 0.08, 0.06]],
   [1, "soft", [0.24, 0.06, 0.16], [0, -0.1, 1], [0, 0, 0.18, 0.1, 0.02, 0], { off: [-0.24, 0.06, 0.16], offLine: [0.2, 0.2, 1], high: 0, high2: 0 }]] }];
 // Work is no fight: the same notch again and again, with a rhythm one can do all day.
+export const WOOD = 0.84;
 const WORKS = {
+  // His hands are beside him when it goes in: so the edge comes from the side into the trunk, and not the shaft. The notch is at WOOD before him.
   tree: {
-    axe: [{ dir: [0.7, 0, 0.7], feet: [[-0.24, -0.14, -0.6], [0.2, 0.18, 0]], keys: [
+    axe: [{ dir: [0.7, 0, 0.7], feet: [[-0.22, -0.14, -0.6], [0.24, 0.16, 0]], keys: [
       [0.26, "soft", [-0.2, 0.46, 0.06], [-0.62, 0.52, -0.58], [-0.5, -0.55, 0, 0.03, -0.06, 0.06], { far: 0.4, high2: 0.5 }],
       [0.33, "even", [-0.21, 0.46, 0.03], [-0.62, 0.42, -0.66], [-0.45, -0.62, 0, 0.04, -0.06, 0.06], { far: 0.34 }],
-      [0.5, "hit", [0.02, 0.22, 0.44], { at: [0.02, 0.92, 1.2] }, [0.02, -0.04, 0.2, 0.1, 0.06, 0], { far: 0.19, high2: 0 }],
-      [0.56, "out", [0.03, 0.2, 0.44], { at: [0.06, 0.9, 1.2] }, [0.06, 0, 0.22, 0.11, 0.06]],
-      [0.72, "even", [0.03, 0.21, 0.42], { at: [0.06, 0.92, 1.2] }, [0.04, 0, 0.2, 0.1, 0.05]],
-      [1, "soft", [0.02, 0.2, 0.24], [-0.5, 0.35, 0.8], [-0.2, -0.2, 0.1, 0.06, 0], { far: 0.36 }]] }],
+      [0.5, "hit", { at: [0.32, 1.0, 0.34] }, { at: [-0.04, 0.92, 0.9] }, [0.1, 0.02, 0.2, 0.1, 0.02, -0.04], { far: 0.19, high2: 0 }],
+      [0.55, "out", { at: [0.34, 0.99, 0.35] }, { at: [-0.02, 0.9, 0.92] }, [0.12, 0.06, 0.22, 0.11, 0.02, -0.04]],
+      [0.72, "even", { at: [0.33, 1.0, 0.33] }, { at: [-0.03, 0.92, 0.9] }, [0.1, 0.04, 0.2, 0.1, 0.01, -0.04]],
+      [0.82, "quick", { at: [0.3, 1.02, 0.2] }, { at: [-0.2, 0.96, 0.75] }, [0.05, 0, 0.12, 0.07, 0, -0.02], { far: 0.3 }],
+      [1, "soft", [0.06, 0.2, 0.26], [-0.7, 0.35, 0.6], [-0.2, -0.2, 0.08, 0.05, 0, 0], { far: 0.38 }]] }],
   },
   ore: {
     pick: [{ dir: [0, -1, 0.3], around: [1, 0, 0], feet: [[-0.24, 0.0, -0.3], [0.22, 0.12, 0.15]], keys: [
