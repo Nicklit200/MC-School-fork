@@ -3,49 +3,56 @@
 import { came } from "./cycle.js";
 import { keeps, lighter, putAll } from "./stock.js";
 
-const { abs, atan2, hypot, max, min, sign } = Math;
+const { abs, atan2, hypot, max, min, sign } = Math, gap = (a, b) => hypot(a.x - b.x, a.z - b.z);
 // In words: to what he goes, beside what somebody stands, into what he puts it, and where it lies then.
 const WORDS = {
   bike: { to: "велосипеду", at: "велосипеда", into: "багажник", lies: "багажнике" },
   moto: { to: "мотоциклу", at: "мотоцикла", into: "сумки", lies: "сумках" },
   grom: { to: "«Грому»", at: "«Грома»", into: "багажник", lies: "багажнике" },
 };
-// So long he stands at it.
+// So long he stands at it. So near to the end of a flight of stairs he may step onto it.
 export const LONG = 0.8;
+const NEAR = 1;
 
 // g: what it needs of the game, see game.js. shuns(o): does somebody stand there whom he had better leave alone?
 export function createFerry(g) {
-  const { s } = g, kind = () => (s.zone && came(s)) || "", box = () => { const k = kind(); return k === "grom" ? g.cars.trunk() : k ? g.saddle.trunk(k) : null; };
-  // to: his place at the box, back: the stairs he has come over, the last ones at the end. Over them he goes back to where he was.
-  let to = null, back = [];
-  const level = () => s.l || 0, leads = ({ x, z, l = 0 }) => [s, ...g.world.path(s, { x, z, l })].some((q) => hypot(q.x - x, q.z - z) < 1);
-  // How often he has not got there, see passBy() in game.js. Over the stairs it goes stretch by stretch, and on every storey he begins anew.
-  const failed = (o) => { if (o.from !== level()) Object.assign(o, { from: level(), vain: 0 }); return o.vain; };
-  // One stretch of the way to o, as far as p. False: he has tried it twice.
-  function walk(o, p, then) {
-    if (failed(o) > 1) return false;
-    g.walkTo(p, o);
+  const { s } = g, level = () => s.l || 0, kind = () => (s.zone && came(s)) || "", box = () => { const k = kind(); return k === "grom" ? g.cars.trunk() : k ? g.saddle.trunk(k) : null; };
+  // now: "out" on his way to the box, "home" on his way back from there. to: the end of this stretch of the way. back: the flights of stairs he has
+  // come over, each with the end on his side and the one he came down to. Over them he goes back to where he was.
+  let now = "", to = null, back = [];
+  function end() { now = ""; to = null; back = []; return false; }
+  // Is this beside him, or at the end of a way of his, and no wall between?
+  const beside = (p, q = s) => gap(p, q) < NEAR && !g.world.place?.parted(p, q, level());
+  const leads = (p) => beside(p, g.wayTo({ x: p.x, z: p.z, l: level() }).at(-1));
+  // One stretch of the way, as far as q, and what he does there. part: which one it is. How often he has not got to its end: see passBy() in game.js.
+  // False: he has tried it twice.
+  function walk(part, q, then) {
+    if (to?.part !== part) to = { t: "spot", part, r: -0.78, size: 1, vain: 0 };
+    if (to.vain > 1) return false;
+    g.walkTo(Object.assign(to, { x: q.x, z: q.z, l: q.l || 0 }), to);
     if (g.way) g.way.then = then;
     return true;
   }
-  // The stairs towards the ground that he can get to. In a town every house has its own.
-  function stairs() {
-    const l = level(), n = l - sign(l), far = ([q]) => hypot(q.x - s.x, q.z - s.z), all = g.world.place.stairs.filter((f) => min(f.a, f.b) === min(l, n) && max(f.a, f.b) === max(l, n));
-    return all.map((f) => g.world.ends(f, l)).sort((a, b) => far(a) - far(b)).find(([q]) => leads({ x: q.x, z: q.z, l }));
+  const rest = () => {};
+  // The stairs towards the ground that he can get to, with their two ends. In a town every house has its own.
+  function stairs(b) {
+    const l = level(), n = l - sign(l), far = ([q, p]) => gap(q, s) + gap(p, b);
+    return g.world.place.stairs.filter((f) => min(f.a, f.b) === min(l, n) && max(f.a, f.b) === max(l, n)).map((f) => g.world.ends(f, l)).sort((p, q) => far(p) - far(q)).find(([q]) => leads(q));
   }
-  // Behind it, or aside when something stands there or he has not got there before. It may stand at the border with its box beyond: so far he may go,
-  // see rim() in game.js.
+  // Behind it, or aside when something stands there or he has not got there before, never with a wall between. It may stand at the border with its box
+  // beyond: so far he may go, see rim() in game.js.
   function stand(b) {
-    const free = b.stand.filter((q) => max(abs(q.x), abs(q.z)) < g.world.edge + 1.1 && !g.world.blocked(q.x, q.z, 0.27, "hero", 0));
-    return free.find((q, i) => i >= min(failed(to), free.length - 1) && leads(q));
+    const cut = (q) => { const w = g.world.between({ ...q, l: 0 }, { x: b.x, z: b.z, l: 0 }); return w && w.t !== "truck"; };
+    const free = b.stand.filter((q) => max(abs(q.x), abs(q.z)) < g.world.edge + 1.1 && !g.world.blocked(q.x, q.z, 0.27, "hero", 0) && !cut(q));
+    return free.find((q, i) => i >= min(to?.part === "box" ? to.vain : 0, free.length - 1) && leads(q));
   }
   function carry() {
     const b = box(), l = level();
     if (!b) return end();
-    const ends = l ? stairs() : null, at = l ? ends?.[1] : stand(b);
-    if (ends) back = [...back.filter((q) => q.l !== l), { ...ends[0], r: 0, size: 1 }];
-    Object.assign(to, l ? b.stand[0] : at);
-    if (!at || !walk(to, l ? at : to, lay)) g.stop("Рюкзак полон, к " + WORDS[kind()].to + " не пройти");
+    // First to the near end of these very stairs, then over them: the game itself only knows which ones are the nearest.
+    const f = l ? stairs(b) : null, over = !!f && beside(f[0]), q = l ? f?.[+over] : stand(b);
+    if (over) back = [...back.filter(([p]) => p.l !== l), f];
+    if (!q || !walk(l ? l + (over ? " over" : "") : "box", q, l ? rest : lay)) g.stop("Рюкзак полон, к " + WORDS[kind()].to + " не пройти");
     return true;
   }
   // He stands at it: the lid goes up, and a moment later everything lies in it.
@@ -55,7 +62,9 @@ export function createFerry(g) {
     g.facing = atan2(b.x - s.x, b.z - s.z);
     if (b.open) b.open(); else g.play("crate");
     g.job = { o: to, t: 0, long: LONG, word: "Складываю в " + into, done() {
-      to = null;
+      now = "home";
+      // He has filled it up himself in the meantime, see panel.js.
+      if (!lighter(s, b.list)) return;
       putAll(s, b.list, keeps(s));
       g.play("drop");
       g.changed();
@@ -63,30 +72,30 @@ export function createFerry(g) {
     } };
   }
   function climb() {
-    while (back.at(-1)?.l === level()) back.pop();
-    const q = back.at(-1);
-    if (q && walk(q, q, () => {})) return true;
-    back = [];
-    return false;
+    const l = level();
+    while (back.at(-1)?.[0].l === l) back.pop();
+    const f = back.at(-1), over = !!f && beside(f[1]);
+    return (f?.[1].l === l && walk("home" + l + (over ? " over" : ""), f[+!over], rest)) || end();
   }
-  function end() { to = null; back = []; return false; }
   return {
     box, end,
     // True: he is under way with it, or back from there, and everything else waits.
-    step: () => (to ? carry() : climb()),
+    step: () => (now === "out" ? carry() : now === "home" && climb()),
     // His backpack when he comes back from there, or nothing when that would not help him, or when somebody is there.
     light() { const b = box(); return b && !g.shuns(b) ? lighter(s, b.list) : null; },
     // First he carries off what he has.
     go() {
-      to = { t: "spot", x: 0, z: 0, l: 0, r: -0.78, size: 1 };
-      back = [];
+      end();
+      now = "out";
       carry();
-      if (to) g.say("Рюкзак полон, иду к " + WORDS[kind()].to);
+      if (now) g.say("Рюкзак полон, иду к " + WORDS[kind()].to);
     },
     // Why he stops although not everything here is his yet.
     why() {
       const { at, into } = WORDS[kind()];
       return g.shuns(box()) ? "Рюкзак полон, у " + at + " опасно" : lighter(s, Array(99).fill(null)) ? "Рюкзак и " + into + " полны" : "В рюкзаке только нужное, места нет";
     },
+    // On his way there he may step over the border.
+    get out() { return now === "out"; },
   };
 }

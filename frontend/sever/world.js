@@ -545,7 +545,10 @@ export function createWorld(scene, s, arrive) {
   // In the big places every storey has its own ways, and stairs join them.
   // So far around a thing the ways have to be looked at again when it comes or goes: a piece of the fence is long.
   const reachOf = (o) => Math.max(o.r || 0, o.hw || 0, o.hd || 0) + 1.2;
-  const routes = {}, route = (l) => (routes[l] ??= ways(half, (x, z, r, who) => blocked(x, z, r, who, l), (a, b) => place.parted(a, b, l))), centre = (o) => (place ? route(o.l || 0).spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
+  // "wary": the hero when he walks by himself. dread: what he keeps away from then, see game.js.
+  let dread = null;
+  const shy = (x, z, r, l) => blocked(x, z, r, "hero", l) || !!dread?.(x, z, r, l);
+  const routes = {}, route = (l) => (routes[l] ??= ways(half, (x, z, r, who) => (who === "wary" ? shy(x, z, r, l) : blocked(x, z, r, who, l)), (a, b) => place.parted(a, b, l))), centre = (o) => (place ? route(o.l || 0).spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
   place?.onchange((x, z, l) => routes[l]?.forget({ x, z }));
   // The end of a flight of stairs that belongs to a storey, and the other one.
   const ends = (f, l) => { const low = { x: f.x0 - f.dx * 0.35, z: f.z0 - f.dz * 0.35, l: f.a }, top = { x: f.x1 + f.dx * 0.35, z: f.z1 + f.dz * 0.35, l: f.b }; return l === f.a ? [low, top] : [top, low]; };
@@ -598,7 +601,7 @@ export function createWorld(scene, s, arrive) {
     if (c.thing) sized(Object.assign(c.thing, { x, z, rot }));
   }
   return {
-    cars, roll,
+    cars, roll, set dread(f) { dread = f; },
     // The ways around a car are looked at again, where it was and where it is.
     parked(...at) { grids = {}; solid = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
     root, objects, walls, spawns, odd, mood, wind, lodge, blocked, taps, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, lead, chase, ends, centre, add, free, start: spots[0], edge, place, wear,

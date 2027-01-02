@@ -429,7 +429,7 @@ export function createSaddle(g) {
     // A place on it: for the mark over it, wherever it stands.
     where(k) { const o = find(k); return o ? { x: o.x, z: o.z, high: 1.75, l: 0 } : null; },
     // Its box for whoever puts something in without a window, see ferry.js: where it sits, what lies in it, and where one stands at it, behind it first.
-    trunk(k) { const o = find(k), v = -FEEL[k].long; return o?.built.store ? { ...spot(o, 0, -0.75), list: o.built.store, stand: [[0, v - 0.7], [0.8, v], [-0.8, v]].map(([u, w]) => spot(o, u, w)) } : null; },
+    trunk(k) { const o = find(k), v = -FEEL[k].long; return o?.built.store ? { ...spot(o, 0, -0.75), list: o.built.store, stand: [[0, v - 0.7], [0.65, v - 0.5], [-0.65, v - 0.5], [0.8, v], [-0.8, v]].map(([u, w]) => spot(o, u, w)) } : null; },
     // Something is hung on the motorcycle, see hanging.js: he sees it from near by.
     hang(k, then) { const o = find("moto"); if (o && !on) hanging.begin(o, k, then); else then?.(); },
     gaze: (at) => (hanging.on ? hanging.gaze(at) : on || abs(eye.x) + abs(eye.z) > 0.05 ? { x: at.x + eye.x, z: at.z + eye.z } : at),
