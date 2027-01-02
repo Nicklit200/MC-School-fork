@@ -113,7 +113,8 @@ describe('Sever: he works on his guns', () => {
     IDS.forEach((id: string, i: number) => { s.chest[i] = { k: id, n: 1 } })
     for (const [i, k] of ['cloth', 'spring', 'birchplank', 'copperbar', 'rope', 'nails', 'steel'].entries()) s.chest[10 + i] = { k, n: 9 }
   })
-  afterEach(() => { g.gunshop.close(); if (g.panel.mode) g.panel.close(true) })
+  // One that has failed on the road does not take the next ones with it.
+  afterEach(() => { if (g.runner) g.runner.end(false, 'quit'); g.gunshop.close(); if (g.panel.mode) g.panel.close(true) })
 
   it('opens at his own bench and nowhere else, shows what fits and the world stands still', () => {
     s.built = []
@@ -552,7 +553,10 @@ describe('Sever: he works on his guns', () => {
   const WAYS = ['', 'grom'], fireOf = () => $('#run .fire')
   const onward = (most: number, stop: () => any) => { const { run } = g.runner; for (let i = 0; i < most && !stop(); i++) { run.hp = 100; run.things = []; if (run.car) run.car.hp = 100; g.runner.frame(0.05) } return !!stop() }
   const meets = () => onward(2400, () => fireOf().classList.contains('on'))
+  // He knows the road already: no lesson about big ones and barrels takes the place of what the game says about his gun.
+  const lessons = [...readFileSync(resolve(process.cwd(), 'sever/runner.js')).toString().matchAll(/teach\("(\w+)"/g)].map(([, k]) => 'met:run:' + k)
   const setOut = async (by: string, gear: object) => {
+    for (const k of lessons) s.count[k] = 1
     Object.assign(s, { grom: { ...s.grom, hp: 100, fuel: 50, runs: 1, kit: {} }, riding: by, hp: 100 })
     Object.assign(s.gear, { weapon: null, gun: null, quick: null }, gear)
     void g.runRoad(4, g.ROADS.farm, {})
