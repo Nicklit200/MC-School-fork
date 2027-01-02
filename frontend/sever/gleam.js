@@ -31,6 +31,8 @@ export function createGleam(scene) {
       o.at[i] = root.x; o.at[i + 1] = root.y + high; o.at[i + 2] = root.z; o.at[i + 3] = tip.x; o.at[i + 4] = tip.y + high; o.at[i + 5] = tip.z;
       o.age[o.n++] = 0; o.on = o.now = true;
     },
+    // b: what melee.js knows about his blow, with all the places since the last picture.
+    follow(who, b, high) { for (let i = 0; i < b.many; i++) this.add(who, b.roots[i], b.tips[i], high); },
     // light: how bright it is where he stands, from 0 to 1.
     step(dt, light = 1) {
       let any = false;

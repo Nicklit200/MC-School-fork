@@ -30,7 +30,7 @@ import * as people from '../../sever/people3d.js'
 // @ts-ignore: plain JS game module
 import { falls, passes, reel, thrown } from '../../sever/reel.js'
 // @ts-ignore: plain JS game module
-import { AT, SHAPE, kindOf, oneHanded, seriesOf } from '../../sever/strokes.js'
+import { AT, LINE, SHAPE, kindOf, oneHanded, seriesOf } from '../../sever/strokes.js'
 
 const GAME = resolve(process.cwd(), 'sever'), DT = 1 / 60, FULL = { body: 'jacket', legs: 'jeans', feet: 'boots', back: 'bigpack' }
 beforeAll(() => { const b = readFileSync(GAME + '/people.bin'); people.take(JSON.parse(readFileSync(GAME + '/people.json', 'utf8')), b.buffer.slice(b.byteOffset, b.byteOffset + b.length), {}) })
@@ -211,11 +211,23 @@ describe('Sever blows', () => {
     expect([back.on, Math.cos(back.turn) > 0.999, face.on, Math.cos(face.turn) > 0.98]).toEqual([1, true, -1, true])
   })
 
+  it('the light behind a blade is round, also after it has stood still in somebody', () => {
+    for (const k of ALL.filter((k) => LINE[k])) {
+      const me = man(k), last = new T.Vector3(); let on = false, far = 0, n = 0
+      me.blow(() => {
+        const b = me.r.bout
+        if (!b.flies) return void (on = false)
+        for (let i = 0; i < b.many; i++) { if (on) far = Math.max(far, last.distanceTo(b.tips[i])); last.copy(b.tips[i]); on = true; n++ }
+      })
+      expect([far < 0.34, n > 3, n < 90], `${k}: ${far.toFixed(2)} ${n}`).toEqual([true, true, true])
+    }
+  })
+
   it('the light behind a blade is one small mesh that is only there while it flies', () => {
     const scene = new T.Scene(), g = createGleam(scene), me = man('sabre'), mesh: any = scene.children[0]
     expect([scene.children.length, mesh.visible, mesh.geometry.attributes.position.count < 300]).toEqual([1, false, true])
     let on = 0
-    me.blow(() => { if (me.r.bout.flies) me.r.bout.tips.forEach((tip: any, i: number) => g.add(me, me.r.bout.roots[i], tip)); g.step(DT); on += +mesh.visible })
+    me.blow(() => { if (me.r.bout.flies) g.follow(me, me.r.bout, 0); g.step(DT); on += +mesh.visible })
     expect([on > 4, [...mesh.geometry.attributes.position.array].every(Number.isFinite), Math.max(...mesh.geometry.attributes.fade.array) <= 1]).toEqual([true, true, true])
     for (let i = 0; i < 20; i++) g.step(DT)
     expect(mesh.visible).toBe(false)

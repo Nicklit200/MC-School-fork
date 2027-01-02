@@ -418,7 +418,7 @@ function strikeOut(k, other, toil, dt) {
   hero.g.rotation.y = lookOf(hero, facing);
   const heavy = !!blowOf(hero)?.heavy;
   if (b.whoosh) play("swing", sly && !node ? 0.35 : node ? 0.7 : 1, heavy ? 1.7 : 1);
-  if (b.flies && !sly) b.tips.forEach((tip, i) => gleam.add(hero, b.roots[i], tip, floorY));
+  if (b.flies && !sly) gleam.follow(hero, b, floorY);
   // It comes down on the ground and everything jumps.
   if (b.thud) { slam(b.down, floorY, puffs.add, burst); if (!s.steady) nod.hit(0.16); }
 }
@@ -4285,7 +4285,7 @@ function animate(dt) {
   saddle.animate(dt);
   glints(world.objects, clock, dist);
   puffs.move(dt);
-  for (const m of mate ? [mate, ...siege.guards] : siege.guards) if (m.rig?.bout?.flies) m.rig.bout.tips.forEach((tip, i) => gleam.add(m, m.rig.bout.roots[i], tip, foot(m)));
+  for (const m of mate ? [mate, ...siege.guards] : siege.guards) if (m.rig?.bout?.flies) gleam.follow(m, m.rig.bout, foot(m));
   gleam.step(dt, Math.min(1, sun.intensity / 4));
   life.show(dt, placing && !base.on && !growth.on, clock);
   toils.show(dt, !placing && !moment.on, job?.craft ? job : null);

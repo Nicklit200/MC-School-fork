@@ -6,8 +6,10 @@ import * as T from "three";
 import { clasp } from "./people3d.js";
 import { ACROSS, AT, LEAD, LINE, N, STRIKE, WAYS, WOOD, kindOf, mirror, oneHanded, readyFor, seriesOf, shapeOf } from "./strokes.js";
 
-const { abs, acos, atan2, cos, exp, hypot, max, min, PI: P, sin, sqrt } = Math;
+const { abs, acos, atan2, ceil, cos, exp, hypot, max, min, PI: P, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, turned = (a) => atan2(sin(a), cos(a));
+// So many places of a blade for one picture at most, see trail().
+const MANY = 18;
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
 const a1 = V(), b1 = V(), spot = V(), line = V(), q1 = Q(), q2 = Q(), q4 = Q(), q5 = Q(), hipsQ = Q(), trunkQ = Q(), headQ = Q(), e1 = new T.Euler(), basis = new T.Matrix4(), side = V(), pole = V(), down = V();
 
@@ -102,7 +104,7 @@ function bout(r) {
     feet: [0, 1].map(() => ({ x: 0, z: 0, turn: 0, high: 0, on: false, t: 1, long: 1, x0: 0, z0: 0, turn0: 0, high0: 0, to: [0, 0, 0] })), spots: [[0, 0, 0, 0], [0, 0, 0, 0]], wish: [[0, 0, 0], [0, 0, 0]], feetAt: REST, hurry: 0,
     // What the game wants to know of this picture: whether his blade flies (then one sees it), whether that has just begun (then one hears it), where it has been
     // since the last picture, and whether something heavy has just come down on the ground, and where. told: the blow he is at.
-    flies: false, whoosh: false, seen: -1, roots: [V(), V(), V(), V()], tips: [V(), V(), V(), V()], thud: false, down: V(), told: { side: 0, up: 0, ahead: 1, heavy: false, n: 0 },
+    flies: false, whoosh: false, seen: -1, roots: Array.from({ length: MANY }, V), tips: Array.from({ length: MANY }, V), many: 0, last: V(), thud: false, down: V(), told: { side: 0, up: 0, ahead: 1, heavy: false, n: 0 },
   });
 }
 // So long after a blow the next one is still the next one of a series.
@@ -372,21 +374,25 @@ function held(r, st, tool, other, left, fights, step) {
     if (other && !two) lay(r, 0, q3, k2);
   }
 }
-// Where his blade has been since the last picture, for the light that follows it: four places, or a fast blow would have corners.
+// Where his blade has been since the last picture, for the light that follows it: a place for every hand's breadth of its way, or a fast blow would have corners.
 function trail(r, st, struck, crouch, x, z) {
-  const [low, top, wide = 0] = LINE[struck], from = st.seen < 0 ? st.u - 0.01 : st.seen, h = st.left ? AT.other : AT.hand, l = st.left ? AT.otherLie : AT.lie;
-  for (let i = 0; i < 4; i++) {
-    const u = from + ((st.u - from) * (i + 1)) / 4, p = st.left ? mirror(st.flip, moment(st.goal, st.blow, mirror(st.flip, st.from), u)) : moment(st.goal, st.blow, st.from, u);
-    trunkQ.setFromEuler(e1.set(p[AT.bend] + crouch * 0.3, 0, p[AT.lean], "XZY")).multiply(q1.setFromAxisAngle(Y, p[AT.hips] + p[AT.trunk])); q2.fromArray(p, l);
-    spin3(p, l, line); onTarget(p, spot.fromArray(p, h), line, q2, trunkQ, p[AT.aside], r.hips.position.y, p[AT.ahead] + st.pace);
-    for (let e = 0; e < 2; e++) {
-      const v = (e ? st.tips : st.roots)[i].set(0, e ? top : low, e ? abs(wide) : min(0, wide)).applyQuaternion(q2);
-      v.x += p[h]; v.y += p[h + 1]; v.z += p[h + 2]; v.applyQuaternion(trunkQ);
-      v.x += p[AT.aside]; v.y += r.hips.position.y; v.z += p[AT.ahead] + st.pace;
-      toWorld(st, v, x, z);
-    }
+  const from = st.seen < 0 ? st.u - 0.01 : st.seen;
+  blade(r, st, struck, crouch, x, z, st.u, 0);
+  const n = (st.many = st.seen < 0 ? 1 : clamp(ceil(st.last.distanceTo(st.tips[0]) / 0.14), 1, MANY));
+  for (let i = 0; i < n; i++) blade(r, st, struck, crouch, x, z, from + ((st.u - from) * (i + 1)) / n, i);
+  st.last.copy(st.tips[n - 1]); st.seen = st.u;
+}
+// Where it is at the moment u of this blow.
+function blade(r, st, struck, crouch, x, z, u, i) {
+  const [low, top, wide = 0] = LINE[struck], h = st.left ? AT.other : AT.hand, l = st.left ? AT.otherLie : AT.lie, p = st.left ? mirror(st.flip, moment(st.goal, st.blow, mirror(st.flip, st.from), u)) : moment(st.goal, st.blow, st.from, u);
+  trunkQ.setFromEuler(e1.set(p[AT.bend] + crouch * 0.3, 0, p[AT.lean], "XZY")).multiply(q1.setFromAxisAngle(Y, p[AT.hips] + p[AT.trunk])); q2.fromArray(p, l);
+  spin3(p, l, line); onTarget(p, spot.fromArray(p, h), line, q2, trunkQ, p[AT.aside], r.hips.position.y, p[AT.ahead] + st.pace);
+  for (let e = 0; e < 2; e++) {
+    const v = (e ? st.tips : st.roots)[i].set(0, e ? top : low, e ? abs(wide) : min(0, wide)).applyQuaternion(q2);
+    v.x += p[h]; v.y += p[h + 1]; v.z += p[h + 2]; v.applyQuaternion(trunkQ);
+    v.x += p[AT.aside]; v.y += r.hips.position.y; v.z += p[AT.ahead] + st.pace;
+    toWorld(st, v, x, z);
   }
-  st.seen = st.u;
 }
 function toWorld(st, v, x0, z0) { const c = cos(st.dir), n = sin(st.dir), { x, z } = v; v.x = x0 + x * c + z * n; v.z = z0 + z * c - x * n; return v; }
 // Nothing of him belongs to it any more: how his hips are turned nobody else would put right.
