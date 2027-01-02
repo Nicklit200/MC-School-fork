@@ -52,6 +52,8 @@ describe('Sever: the apple pie, the rules', () => {
   })
   it('burns at the back when nobody turns it, and is pale in front when he takes it out too early', () => {
     const left = bakes(never, { late: 0 }); expect(left.q.oven.dark).toBeGreaterThan(I.DARK[1]); expect(left.skill).toBeLessThan(0); const q = I.begin(); I.bakes(q); for (let t = 0; t < 2.6; t += dt) I.bake(q, dt, 2 * dt); expect(I.faults(q).pale).toBe(1); expect(I.worth(q)).toBeLessThan(0)
+    // Before it is golden he only tugs at it; as soon as something smokes he may save what there is.
+    const early = I.begin(); I.bakes(early); for (let t = 0; t < 2.6; t += dt) I.bake(early, dt, 2 * dt); expect([early.oven.all, I.lets(early)]).toEqual([false, false]); const smokes = I.begin(); I.bakes(smokes); for (let t = 0; t < 4.6; t += dt) I.bake(smokes, dt, null); expect([smokes.oven.all, smokes.oven.dark > 0, I.lets(smokes)]).toEqual([false, true, true]); expect(bakes(spin(2)).q.oven.all).toBe(true)
     // Nobody can leave it in there for ever.
     const p = I.begin(); I.bakes(p); let t = 0; for (; t < 60 && !I.gone(p); t += dt) I.bake(p, dt, null); expect(t).toBeLessThan(25)
   })

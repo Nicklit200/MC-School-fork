@@ -118,6 +118,8 @@ export function bake(q, dt, turn = null) {
 }
 // Where it is too pale still, and where it is the brownest: a good hand turns the pale side to the back.
 export const palest = (q) => { const { b } = q.oven; let x = 0, z = 0; for (let i = 0; i < PARTS; i++) { const w = (i / PARTS) * TAU, v = 1 / (0.25 + b[i]); x += sin(w) * v; z += cos(w) * v; } return atan2(x, z); };
+// It comes out as soon as it is golden all around, or when it begins to smoke and he wants to save what there is. Before that he only tugs at it.
+export const lets = (q) => q.oven.all || q.oven.dark > 0.03;
 // Nobody can leave it there until nothing of it is left.
 export const gone = (q) => q.oven.dark > 0.82;
 

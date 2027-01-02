@@ -1,7 +1,7 @@
 // The apple pie: how it looks and what his hands do with it. The rules: pie.js, the honey: honeylook.js, his kitchen: ../kitchen.js.
 import * as T from "three";
 import { tune, voice } from "../craftsound.js";
-import { ease, hard, span } from "../deeds.js";
+import { ease, hard } from "../deeds.js";
 import { apart, rand } from "../dice.js";
 import { PLATE, plate } from "../cookware.js";
 import { back, dye, lin, ramp } from "../gloss.js";
@@ -10,9 +10,9 @@ import { MAIN, SIDE, TABLE, over } from "../kitchen.js";
 import { EU, mesh } from "../layers.js";
 import { V } from "../palms.js";
 import { more } from "../sound.js";
-import { LAMP } from "./honeylook.js";
+import { LAMP, amber, gives, jar } from "./honeylook.js";
 import { OUT, STRAY, grip, hold } from "./omelet.js";
-import { FAN, FOLD, GOLDEN, IRON, N, PARTS, PIN, RINGS, ROUND, bake, bakes, begin, fans, gone, lays, palest, roll, rounds, worth } from "./pie.js";
+import { FAN, FOLD, IRON, N, PARTS, PIN, RINGS, ROUND, bake, bakes, begin, fans, gone, lays, lets, roll, rounds, worth } from "./pie.js";
 
 const P = Math.PI, TAU = P * 2, { sin, cos, max, min, abs, hypot, exp, floor, sqrt, atan2 } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
 // How thick the iron sheet is where the dough lies.
@@ -97,6 +97,13 @@ function moon() {
   const h = new T.Shape(), { l, w, high } = MOON, n = 14; for (let i = 0; i <= n; i++) { const a = (i / n) * P, x = cos(a) * l, y = sin(a) * w; if (i) h.lineTo(x, y); else h.moveTo(x, y); } for (const [x, y] of [[-l * 0.86, -1.6], [-9, -1.2], [-5, 2.2], [0, 3.6], [5, 2.2], [9, -1.2], [l * 0.86, -1.6]]) h.lineTo(x, y); h.closePath();
   const g = new T.ExtrudeGeometry(h, { depth: high - 1.4, bevelEnabled: true, bevelThickness: 0.7, bevelSize: 0.7, bevelOffset: -0.7, bevelSegments: 1, curveSegments: 1 }).rotateX(P / 2).translate(0, high - 0.7, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - 2.2 * (p.getX(i) / l) ** 2); g.scale(M, M, M); return g;
 }
+// What else lies on his table: apples, one of them cut in half. The origin is the middle of the table, as high as its top.
+const apples = () => mesh((b) => apart(671, () => {
+  const fruit2 = (x, z, r, hex, blush, a = 0, l = 0) => { const row = (k) => [[0, 0.06], [0.3, 0.0], [0.62, 0.06], [0.9, 0.34], [1, 0.8], [0.93, 1.26], [0.68, 1.6], [0.36, 1.68], [0.13, 1.56], [0, 1.5]].map(([u, v]) => [u * r * k, v * r]); b.lathe("*plain", hex, row(1), x, 0, z, 24, l, a, 0).lathe("*plain", blush, row(1.004).slice(4, 8), x, 0, z, 24, l, a, 0).rod("plain", 0x5a3a1c, x, r * 1.5, z, x + wob(0.01), r * 1.95, z + wob(0.01), 0.0016, 5); };
+  fruit2(-0.17, -0.235, 0.036, 0xc8332a, 0xd8622e, 0.4); fruit2(-0.095, -0.262, 0.034, 0xd0402a, 0xe2a03a, 1.9); fruit2(-0.2, -0.165, 0.033, 0xb82a26, 0xc8482c, 2.8);
+  // The half of one, its cut side up.
+  b.lathe("*plain", 0xc4302a, [[0, 0], [0.018, 0.002], [0.03, 0.013], [0.0345, 0.028]], 0.17, 0, -0.245, 24).lathe("plain", 0xffe6a4, [[0.0345, 0.028], [0.033, 0.0288], [0, 0.0292]], 0.17, 0, -0.245, 24).ball("plain", 0x6a4020, 0.166, 0.0292, -0.243, 0.0028, 0.0012, 0.0046, 7, 4).ball("plain", 0x6a4020, 0.175, 0.0292, -0.248, 0.0028, 0.0012, 0.0046, 7, 4);
+}));
 // His hook: a rod of iron, its tip at the origin, its handle far up along y.
 const ROD = 0.44, poker = () => mesh((b) => { b.rod("*metal", 0x55585c, 0, 0.012, 0, 0, ROD - 0.1, 0, 0.0042, 9).rod("*metal", 0x55585c, 0, 0.012, 0, 0, 0, -0.016, 0.0042, 8, 0.003).cyl("grain", 0x8a5730, 0, ROD - 0.11, 0, 0.0125, 0.125, 14, 0.0138).ball("grain", 0x7a4a28, 0, ROD + 0.016, 0, 0.0145, 0.011, 0.0145, 12, 7); });
 
@@ -130,12 +137,12 @@ tune({
 
 // ---------- his hands at it ----------
 export function cook(K, o) {
-  const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), paints = [pastry(), flour("tableflour", { defines: { REACH: 0.34 } }), flour("ironflour", { defines: { REACH: 0.166 } }), iron(), fruit(), pastry(), fruit(), fruit(), pulp()], [dough, dust, dusted, metal, apple, dough2, apple2, apple3, inner] = paints;
+  const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), paints = [pastry(), flour("tableflour", { defines: { REACH: 0.34 } }), flour("ironflour", { defines: { REACH: 0.166 } }), iron(), fruit(), pastry(), fruit(), fruit(), pulp(), amber()], [dough, dust, dusted, metal, apple, dough2, apple2, apple3, inner, gold] = paints;
   // ---------- what stands there ----------
   K.cover(MAIN); K.cover(SIDE);
   // All of it lies on the iron sheet, and goes where that goes. pie: what is turned in the oven.
-  const serving = new T.Group(), pie = new T.Group(), bed = K.at(TABLE.a, TOP, 0.005), skin = crust(q, dough), tray = sheet(metal), under = new T.Mesh(disc(0.163, 60), dusted), cloth = new T.Mesh(disc(0.34, 50), dust), pin = roller(), hook = poker(), L = { bot: 0, lift: 0, press: false, bulge: 0, flat: true, spin: 0, face: 0, stuck: 0, hook: 0 };
-  under.position.y = IRONED + 0.0002; under.renderOrder = 1; under.receiveShadow = true; skin.m.position.y = IRONED; pie.add(tray, under, skin.m); serving.add(pie); serving.position.copy(bed); serving.quaternion.copy(K.F.q); K.put(serving); cloth.position.copy(bed).y += 0.0006; cloth.receiveShadow = true; cloth.renderOrder = 1; K.put(cloth); K.put(pin.g); pin.g.quaternion.copy(K.F.q); K.put(hook); hook.visible = false;
+  const serving = new T.Group(), pie = new T.Group(), bed = K.at(TABLE.a, TOP, 0.005), skin = crust(q, dough), tray = sheet(metal), under = new T.Mesh(disc(0.163, 60), dusted), cloth = new T.Mesh(disc(0.34, 50), dust), pin = roller(), hook = poker(), L = { bot: 0, lift: 0, press: false, bulge: 0, flat: true, spin: 0, face: 0, hook: 0, tug: 0, hand: 0 };
+  under.position.y = IRONED + 0.0002; under.renderOrder = 1; under.receiveShadow = true; skin.m.position.y = IRONED; pie.add(tray, under, skin.m); serving.add(pie); serving.position.copy(bed); serving.quaternion.copy(K.F.q); K.put(serving); cloth.position.copy(bed).y += 0.0006; cloth.receiveShadow = true; cloth.renderOrder = 1; K.put(cloth); K.put(pin.g); pin.g.quaternion.copy(K.F.q); K.put(hook); hook.visible = false; const honey = jar(gold); K.stands(honey, TABLE.a + 0.095, TOP, -0.262, 0.4); K.stands(apples(), TABLE.a, TOP, 0);
   // The slices: outer ring, inner ring, and a rose in the middle. w: where, from him around to the right, r: how far from the middle, t: since when it lies.
   const MANY = FAN.outer + FAN.inner + FAN.rose, slots = [], cut = moon(), seed = Float32Array.from({ length: MANY }, (_, i) => (i * 0.618 + 0.13) % 1), toast = new Float32Array(MANY), slices = new T.InstancedMesh(cut, apple, MANY), X = new T.Matrix4(), Q = new T.Quaternion(), pos = V(), size = V();
   cut.setAttribute("seed", new T.InstancedBufferAttribute(seed, 1)); cut.setAttribute("toast", new T.InstancedBufferAttribute(toast, 1).setUsage(T.DynamicDrawUsage)); slices.castShadow = slices.receiveShadow = true; slices.frustumCulled = false; slices.position.y = IRONED; pie.add(slices);
@@ -148,7 +155,7 @@ export function cook(K, o) {
   for (const m of [gap, side2, slice1, slice2]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.position.y = IRONED; } gap.visible = false; wedge.visible = false; wedge.add(side2, slice1, slice2); pie.add(gap, wedge);
   const little = new T.Object3D(), low2 = PLATE.deep * 0.64; little.scale.setScalar(0.64); const rest = K.crowd([{ geo: K.solid(dish), mat: K.solid(dish, true), each: [little] }, { geo: slab, mat: dough2, y: low2, each: [holder] }, { geo: faces, mat: inner, y: low2, each: [holder] }, { geo: cut, mat: apple3, y: low2, each: bits }]);
   const back2 = blaze(1); back2.at[0].copy(K.at(0, 0.312, -0.2)); K.put(back2.m); back2.m.visible = false;
-  k.drops.push(() => { for (const m of paints) back(m); back2.m.dispose(); slices.dispose(); slice2.dispose(); bits.dispose(); slab.dispose(); });
+  k.drops.push(() => { for (const m of paints) back(m); gives(honey.userData.glass); back2.m.dispose(); slices.dispose(); slice2.dispose(); bits.dispose(); slab.dispose(); });
   k.glows.push({ p: K.at(0.07, 0.6, DEEP - 0.03), far: 1.2, hex: 0xffe8c8, get u() { return L.face > 0.01 ? 1 : 0; }, get power() { return L.face; } });
   // The light of the oven comes from its back, where the fire is, and a little from the room.
   const glow = k.glows.find((v) => v.hex === 0xff7a30); glow?.p.copy(K.at(0, 0.47, -0.2));
@@ -297,7 +304,7 @@ export function cook(K, o) {
   }
   // It browns at the back first: he turns it with his hook, and pulls it out when it is golden all around.
   function* browns() {
-    const { thumb } = k, h = grip(), ov = bakes(q), tip = V(), goal = V(), hand = V(), way = V(); let was = null, t = 0, slid = 0, told = false, rest2 = 0, side = 0; hook.visible = true; tip.copy(point(40, 230, 0.05)); K.say("Сзади жарче: поворачивайте пирог");
+    const { thumb } = k, h = grip(), ov = bakes(q), tip = V(), goal = V(), hand = V(), way = V(); let was = null, t = 0, slid = 0, told = false, side = 0, tugs = false; hook.visible = true; tip.copy(point(40, 230, 0.05)); K.say("Сзади жарче: поворачивайте пирог");
     for (;;) {
       const dt = yield; t += dt; const [cx, cy] = k.pixels(point(0, 0, 0.012)), flat2 = clamp((k.pixels(point(0, 100, 0.012))[1] - k.pixels(point(0, -100, 0.012))[1]) / max(1, k.pixels(point(100, 0, 0.012))[0] - k.pixels(point(-100, 0, 0.012))[0]), 0.3, 1);
       hold(h, thumb); let turn = null;
@@ -306,9 +313,11 @@ export function cook(K, o) {
       for (const e of bake(q, dt, turn)) { if (e === "smokes") { k.play("pie-smokes", 0.9); } else if (e === "golden" && !told) { told = true; k.play("pie-golden", 1); k.buzz(12); K.say("Золотистый! Тяните к себе"); } }
       slid += abs(ov.v) * dt; if (slid > 0.5) { slid = 0; k.play("pie-scrapes", 0.7); if (thumb.down) k.buzz(3); }
       // The tip of his hook sticks to the near rim and goes along with it, as far as his arm goes.
-      if (turn !== null) { side = clamp(side - turn, -0.95, 0.95); rest2 = 0; } else rest2 += dt; L.hook += ((turn !== null ? 1 : 0) - L.hook) * (1 - exp(-dt * 16)); goal.copy(point(sin(side) * (IRON + 2), cos(side) * (IRON + 2), 0.008 + 0.035 * (1 - L.hook))); tip.lerp(goal, 1 - exp(-dt * 30)); pokes(tip, hand, way);
+      if (turn !== null) { side = clamp(side - turn, -0.95, 0.95); } L.hook += ((turn !== null ? 1 : 0) - L.hook) * (1 - exp(-dt * 16)); goal.copy(point(sin(side) * (IRON + 2), cos(side) * (IRON + 2), 0.008 + 0.035 * (1 - L.hook))); tip.lerp(goal, 1 - exp(-dt * 30)); pokes(tip, hand, way);
       const ready2 = told || ov.golden > 0.94; k.want = ready2 && t > 1 ? { how: "swipe", kind: "out", sec: 1.3, path: [[cx, clamp(cy - 20, 60, k.H - 150)], [cx, clamp(cy + 110, 90, k.H - 24)]], next: thumb.down ? [cx, thumb.y + 90] : [cx, clamp(cy - 20, 60, k.H - 150)], quiet: !o.talk && ov.dark < 0.1 } : { how: "turn", kind: "spin", at: [cx, cy], r: 74, speed: 3.4, quiet: !o.talk };
-      if ((ov.golden > 0.2 && h.pull >= OUT && h.far <= h.pull * STRAY) || gone(q)) break;
+      const pulled = h.pull >= OUT && h.far <= h.pull * STRAY; if ((pulled && lets(q)) || gone(q)) break;
+      // It is not ready: it only comes a little way, and goes back.
+      if (pulled && !tugs) { tugs = true; L.tug = 1; k.play("pie-scrapes", 1); } else if (!pulled) tugs = false; L.tug *= exp(-dt * 7); serving.position.copy(K.at(0, HOT.y, HOT.c + 0.03 * L.tug * (1 - L.tug) * 4));
     }
     k.want = null; ov.on = false; ov.v = 0; if (told) k.line(null);
     // The hook takes it along.
@@ -351,15 +360,14 @@ export function cook(K, o) {
     },
     // Sugar falls on it like snow, it is cut, and the first piece comes out with its steam.
     *last() {
-      const to3 = 0.42 + q.oven.a, dir = V(sin(to3), 0, cos(to3)); cutsIt(to3); let cut3 = false, out2 = false, puff2 = 0;
+      const to3 = 0.42 + q.oven.a, dir = V(sin(to3), 0, cos(to3)); cutsIt(to3); let snows = false, comes = false;
       yield* over(1.25, (_, t) => {
         const snow = clamp((t - 0.05) / 0.5), u = ease(clamp((t - 0.5) / 0.42)); for (const m of [dough, dough2]) m.userData.uni.sugar.value = 0.8 * snow; for (const m of [apple, apple2, apple3]) m.userData.uni.glaze.value = max(m.userData.uni.glaze.value, 0.95 * clamp(t / 0.6));
-        if (!cut3 && t > 0.1) { cut3 = true; k.play("pie-sugar", 0.8); } if (!out2 && t > 0.46) { out2 = true; gap.visible = wedge.visible = true; k.play("pie-cuts", 0.9); k.buzz(8); for (let i = 0; i < 4; i++) K.steam.add(serving.localToWorld(at.copy(dir).multiplyScalar(rnd(0.03, 0.11)).applyAxisAngle(UP, pie.rotation.y).add(to.set(0, 0.02, 0))), rnd(0.06, 0.1), rnd(0.4, 0.6), 0, rnd(0.8, 1.2)); }
-        wedge.position.copy(dir).multiplyScalar(0.034 * u); wedge.position.y = 0.0045 * sin(u * P * 0.5); void puff2;
+        if (!snows && t > 0.1) { snows = true; k.play("pie-sugar", 0.8); } if (!comes && t > 0.46) { comes = true; gap.visible = wedge.visible = true; k.play("pie-cuts", 0.9); k.buzz(8); for (let i = 0; i < 4; i++) K.steam.add(serving.localToWorld(at.copy(dir).multiplyScalar(rnd(0.03, 0.11)).applyAxisAngle(UP, pie.rotation.y).add(to.set(0, 0.02, 0))), rnd(0.06, 0.1), rnd(0.4, 0.6), 0, rnd(0.8, 1.2)); }
+        wedge.position.copy(dir).multiplyScalar(0.034 * u); wedge.position.y = 0.0045 * sin(u * P * 0.5);
       });
     },
     copies: (list) => { rest.set(list); }, comes: (list) => rest.move(list),
     g: serving, r: 0.176, edge: 0.02, high: 0.05,
   };
 }
-void [GOLDEN, palest, span, apart, wob, EU];
