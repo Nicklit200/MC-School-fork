@@ -191,20 +191,20 @@ export function* turning(k, o) {
 
 // ---------- pull ----------
 // Downwards, as often as it takes: step(u, dt, held, hand): u: how far all of it is, hand: how far this pull is, from 0 to 1.
-// pulls: how many, long: so many points one of them has.
+// pulls: how many, long: so many points one of them has. any: it counts whichever way he goes, and a thumb that still lies there from before begins where it is now.
 export function* pull(k, o) {
   if (past.on) return void o.step(1, 0, false, 0);
   const { thumb } = k, all = o.pulls || 3, long = o.long || 105, dir = o.dir || [0, 1];
-  let sum = 0, base = 0, now = 0, t = 0;
+  let sum = 0, base = 0, now = 0, t = 0, { x: x0, y: y0 } = thumb;
   for (;;) {
     const dt = yield;
     t += dt;
     // Wherever he takes hold: there has to be room for the whole pull.
     const grab = k.safe(o.at, dir[0] * long * 1.15, dir[1] * long * 1.15);
     k.want = { how: "pull", at: grab, dir, long: long * 1.15, free: t > 0.1 };
-    if (thumb.hit) { base = sum; now = 0; k.play(o.grab || "hand-lift", 0.5); }
+    if (thumb.hit) { base = sum; now = 0; x0 = thumb.x0; y0 = thumb.y0; k.play(o.grab || "hand-lift", 0.5); }
     if (thumb.down) {
-      const d = (thumb.x - thumb.x0) * dir[0] + (thumb.y - thumb.y0) * dir[1], v = clamp(d / long, 0, 1.15), want = base + max(now, min(v, 1));
+      const d = o.any ? hypot(thumb.x - x0, thumb.y - y0) : (thumb.x - thumb.x0) * dir[0] + (thumb.y - thumb.y0) * dir[1], v = clamp(d / long, 0, 1.15), want = base + max(now, min(v, 1));
       const was = Math.floor(sum * (o.notch || 4));
       now = max(now, min(v, 1));
       sum += (want - sum) * (1 - exp(-dt * 13));

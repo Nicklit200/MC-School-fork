@@ -52,6 +52,10 @@ export const worth = (q) => { const bad = fault(q, 0) + fault(q, 1); return !bad
 // How far the heat has come: v: how deep in it, from the side it comes from, 0, to the other one, 1.
 export const deep = (v) => exp(-((v / 0.5) ** 1.35));
 export const doneAt = (q, v) => q.a[0] * deep(v) + q.a[1] * deep(1 - v);
+// What he reads while it lies there: how high the brown has climbed up its flank, as a share of it: from the iron, and from the side that looks up. He looks down on it and sees little of its lower edge, so
+// on the iron it has come to the middle of what he sees when it is time to turn. The red between both of them closes when the second side is right as well: as long as there is some, it is not done.
+export const CLIMB = { low: [0.64, 0.7], top: [0.37, 0.8] };
+export const climbs = (v, low) => { const [a, b] = CLIMB[low ? "low" : "top"]; return a * max(0, v) ** b; };
 // What the cut will show.
 export const RARE = 0.5, GREY = 1.03;
 export const inside = (q) => { const v = doneAt(q, 0.5); return v < RARE ? "raw" : v > GREY ? "dry" : "juicy"; };

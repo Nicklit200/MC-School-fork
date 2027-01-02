@@ -13,6 +13,7 @@ import { shotsOf, isGun } from "./guns.js";
 import { burns, all as mines, played, reach, sane as sound, shelve, batch } from "./labor.js";
 import { TIMES, learned } from "./table.js";
 import { knows, seek } from "./prints.js";
+import { AGAIN, APART, AWAY, HOME, LATE, SMALL, STAY, USUAL, besieged, find, gone, place, self, spare, tight, walks } from "./forage.js";
 
 // ---------- the numbers ----------
 // So many have to live here, and so far the border of the yard lies then: a third more room than before.
@@ -29,7 +30,7 @@ const SEC = {
   ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 14, receiver: 18, plate: 7, disc: 10, armorplate: 18,
   machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, armypack: 45, cutter: 45, sledge: 30, armyknife: 20,
   powder: 5, pistol: 60, shotgun: 90, rifle: 90, crossbow: 90, smg: 120, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
-  wrench: 20, fuel: 10,
+  wrench: 20, fuel: 10, nails: 6, bolts: 8, gasket: 5,
   skewer: 7, omelet: 7, broth: 8, ragout: 10, porridge: 10, soup: 12, pie: 15,
 };
 // t: at this station, and without one in a big building.
@@ -53,6 +54,9 @@ export const placeOf = (k) => { const at = RECIPES[k]?.at; return isHall(at) ? a
 // Where it is made as things stand now: at its station, or in the big building that has taken its place. Nothing for what he
 // makes by hand out of the backpack.
 export const standOf = (s, k) => { const at = RECIPES[k]?.at; return at ? built(s, at)?.t || at : null; };
+// What a piece of work takes. own: one of the small things he makes at his own bench by himself, see forage.js. And where he does it.
+const ruleOf = (job) => (job.own ? SMALL : RECIPES)[job.k], lotOf = (job) => ruleOf(job).n || 1;
+export const seatAt = (s, job) => { const { at } = ruleOf(job); return at ? built(s, at)?.t || at : null; };
 // The stove belongs to the house. Everything else has to be built first.
 export const stands = (s, t) => t === "stove" || s.built.some((b) => b.t === t);
 // The stations of somebody that stand, and the names of all of them.
@@ -97,21 +101,21 @@ export const price = (k, n, t) => Object.fromEntries(Object.entries(RECIPES[k].c
 // Is the station there, and good enough for it?
 export const able = (s, k) => { const t = standOf(s, k), r = RECIPES[k]; return !!t && stands(s, t) && (isHall(r.at) || levelOf(s, r.at) >= (r.lvl || 1)) && (!r.who || lives(s, r.who)); };
 // What one piece takes: from the shelves, and what is missing for it. What is made at the same station he makes himself as well,
-// that takes its own time. more: what is left over of a batch.
-function bill(s, t, cost, own, out = { take: {}, lack: {}, more: {}, sec: 0 }) {
+// that takes its own time. more: what is left over of a batch. modest: who makes it without being asked: he leaves some of everything for the hero.
+function bill(s, t, cost, own, modest, out = { take: {}, lack: {}, more: {}, sec: 0 }) {
   for (const [k, n] of Object.entries(cost)) {
-    const there = Math.max(0, Math.min(n, lying(s, k, own) - (out.take[k] || 0))), rest = n - there, r = RECIPES[k];
+    const there = Math.max(0, Math.min(n, (modest ? spare(s, k, modest) : lying(s, k, own)) - (out.take[k] || 0))), rest = n - there, r = RECIPES[k];
     if (there) out.take[k] = (out.take[k] || 0) + there;
     if (rest <= 0) continue;
     if (!r || r.order || standOf(s, k) !== t || !able(s, k)) { out.lack[k] = (out.lack[k] || 0) + rest; continue; }
     const lots = Math.ceil(rest / (r.n || 1)), over = lots * (r.n || 1) - rest;
     if (over) out.more[k] = (out.more[k] || 0) + over;
     out.sec += secOf(k, t) * lots;
-    bill(s, t, price(k, lots, t), own, out);
+    bill(s, t, price(k, lots, t), own, modest, out);
   }
   return out;
 }
-const piece = (s, t, job, many = 1, from = job.done) => bill(s, t, Object.fromEntries(Object.entries(RECIPES[job.k].cost).map(([q, c]) => [q, share(c, from, many, lessAt(t))])), !job.keep);
+const piece = (s, t, job, many = 1, from = job.done) => bill(s, t, Object.fromEntries(Object.entries(ruleOf(job).cost).map(([q, c]) => [q, share(c, from, many, lessAt(t))])), !job.keep, job.usual && WHO[t]);
 // A whole order as it could be given now: seconds until it is ready, and what is missing for all of it.
 export function plan(s, k, n) { const t = standOf(s, k), { sec, lack } = piece(s, t, { k, done: 0 }, n); return { sec: (sec + secOf(k, t) * n) / (speedOf(s, masterOf(t)) || 1), lack }; }
 
@@ -119,6 +123,9 @@ export function plan(s, k, n) { const t = standOf(s, k), { sec, lack } = piece(s
 // s.orders: for every one of them { at, jobs, extra, ready, made }, wherever he works: whoever has two benches is still one man.
 // jobs: [{ k, n, done, now }]. n: so many pieces or batches, done: so many of them are ready, now: the one he is at:
 // { t, all: seconds, took: what he took for it, worn: how much was left of what was not new, more }. extra: what he makes by himself, so that enough of it lies there.
+// out: he is away for what his room works with, { at, till, load, here }: when he has set out, when it lies in the storehouse, [thing, how many],
+// and whether he is seen in the yard with it already. next: when he goes out again, walk: how often he has been out, found: what he has
+// brought while the hero was out, like made.
 // Whoever is asked for may be named by his station as well.
 const who = (x) => WHO[x] || x, NONE = { jobs: [] };
 export const dutyOf = (s, x) => s.orders?.[who(x)] || NONE;
@@ -149,6 +156,8 @@ export function order(s, k, n = 1) {
   // Whoever had nothing to do begins now, not when he had finished the last one.
   if (!o.jobs.length && !o.extra) o.at = s.time;
   if (more) o.jobs.at(-1).n += n; else o.jobs.push({ k, n, done: 0 });
+  // Whoever is out comes home for it at once, with what he has, and nobody leaves in the moment in which he is asked for something.
+  if (o.out) o.out.till = Math.min(o.out.till, s.time + HOME); else if (o.next) o.next = Math.max(o.next, s.time + AGAIN);
   return true;
 }
 // What he had taken for a piece lies on the shelves again.
@@ -160,10 +169,12 @@ export function cancel(s, x, i) {
 }
 // Always so many of it on the shelves: only of what piles up, and as long as its master lives here.
 export const piles = (k) => !!RECIPES[k]?.at && (ITEMS[k].max || 1) > 1 && (isLoot(k) || !!ITEMS[k].buff);
-export const kept = (s, k) => s.keep?.[k] || 0;
+// What the hero has said counts, and only without a word from him what is usual. 0: he has said that there is to be none.
+export const usual = (s, k) => { const w = WHO[standOf(s, k)]; return self(s, w) ? USUAL[w][k] || 0 : 0; };
+export const kept = (s, k) => s.keep?.[k] ?? usual(s, k);
 export function hoard(s, k, n) {
   if (!piles(k)) return false;
-  if (n > 0) { (s.keep ||= {})[k] = Math.min(MOST, Math.floor(n)); const o = duty(s, masterOf(standOf(s, k))); if (!o.jobs.length && !o.extra) o.at = s.time; } else if (s.keep) delete s.keep[k];
+  if (n > 0) { (s.keep ||= {})[k] = Math.min(MOST, Math.floor(n)); const o = duty(s, masterOf(standOf(s, k))); if (!o.jobs.length && !o.extra) o.at = s.time; } else if (usual(s, k)) (s.keep ||= {})[k] = 0; else if (s.keep) delete s.keep[k];
   return true;
 }
 // What lies at a station of his when it is taken apart. What a master had in his hands comes back by itself, see work().
@@ -172,27 +183,38 @@ export const held = (b) => ({ ...b.mine?.took });
 // ---------- the work ----------
 // Hungry ones do not work, happy ones are faster, see village.js.
 export const speedOf = (s, k) => (!lives(s, k) || idle(s) ? 0 : moodOf(s, k) >= GLAD ? SWIFT : 1);
-// What he would make by himself now: of what he keeps ready the emptiest first.
-const low1 = (s, w) => Object.keys(s.keep || {}).filter((k) => WHO[standOf(s, k)] === w && able(s, k) && sumOf(s.chest, k) < s.keep[k]).sort((a, b) => sumOf(s.chest, a) / s.keep[a] - sumOf(s.chest, b) / s.keep[b]);
+// What he would make by himself now, the emptiest first: what he has been told to keep ready, and from level two of his room on the usual
+// things of his trade as well, see forage.js.
+function low1(s, w) {
+  const list = Object.keys(s.keep || {}).filter((k) => s.keep[k] > 0 && WHO[standOf(s, k)] === w && able(s, k)).map((k) => ({ k, keep: 1, all: s.keep[k] }));
+  if (self(s, w)) for (const [k, all] of Object.entries(USUAL[w])) {
+    const job = { k, keep: 1, usual: 1, ...(SMALL[k]?.who === w ? { own: 1 } : {}) };
+    if (s.keep?.[k] === undefined && (job.own ? stands(s, seatAt(s, job)) : able(s, k))) list.push({ ...job, all });
+  }
+  return list.map((q) => [q, sumOf(s.chest, q.k) / q.all]).filter(([, u]) => u < 1).sort((a, b) => a[1] - b[1]).map(([{ all, ...job }]) => job);
+}
 const take1 = (s, job, bill1) => {
   const worn = {};
   for (const [k, n] of Object.entries(bill1.take)) cut(s, k, n, worn);
   arrange(s);
-  const t = standOf(s, job.k), { more, sec, take } = bill1;
+  const t = seatAt(s, job), { more, sec, take } = bill1;
   job.now = { t: 0, all: secOf(job.k, t) + sec, took: take, ...(Object.keys(worn).length ? { worn } : {}), ...(Object.keys(more).length ? { more } : {}) };
   return job;
 };
 // The first order that has everything it takes. He begins with the next one if there is nothing for the first, and with none of
-// them he looks after the shelves.
-function begin(s, o, w) {
+// them he looks after the shelves. What he has begun for those waits as soon as there is an order he can be at.
+function ordered(s, o) {
   for (const job of o.jobs) {
     if (!able(s, job.k)) continue;
     const all = piece(s, standOf(s, job.k), job);
     if (!Object.keys(all.lack).length) return take1(s, job, all);
   }
-  for (const k of low1(s, w)) {
-    const job = { k, n: 1, done: 0, keep: 1 }, all = piece(s, standOf(s, k), job);
-    if (!Object.keys(all.lack).length) return (o.extra = take1(s, job, all));
+  return null;
+}
+function stocks(s, o, w) {
+  for (const q of low1(s, w)) {
+    const job = { ...q, n: 1, done: 0 }, all = piece(s, seatAt(s, job), job);
+    if (!Object.keys(all.lack).length && !(job.usual && place(s, job.k) < lotOf(job))) return (o.extra = take1(s, job, all));
   }
   return null;
 }
@@ -204,43 +226,85 @@ function clear(s, o) {
   return !o.ready;
 }
 const has1 = (o) => o.jobs.length || o.extra || o.ready;
+// So many seconds at his bench. What becomes ready goes to got, see work().
+function bench(s, o, w, sec, got) {
+  // As long as the yard is attacked they hide behind their doors.
+  const speed = s.wave ? 0 : speedOf(s, w);
+  for (let i = 0; i < 999 && clear(s, o) && speed; i++) {
+    const job = o.jobs.find((q) => q.now) || (sec > 0 && ordered(s, o)) || o.extra || (sec > 0 && stocks(s, o, w));
+    if (!job) break;
+    const rest = (job.now.all - job.now.t) / speed;
+    if (rest > sec) { job.now.t += sec * speed; break; }
+    sec -= rest;
+    const t = seatAt(s, job), n = lotOf(job), shots = isGun(job.k) ? shotsOf(s, job.k) : undefined;
+    o.ready = [{ k: job.k, n, ...(shots === undefined ? {} : { w: shots }) }, ...Object.entries(job.now.more || {}).map(([k, m]) => ({ k, n: m }))];
+    delete job.now;
+    job.done++;
+    note(s, "craft:" + job.k, n);
+    // What he has not seen he finds on the card when he comes home.
+    if (s.zone) (o.made ??= {})[job.k] = (o.made[job.k] || 0) + n;
+    const all = job.done >= job.n;
+    if (job.keep) delete o.extra; else if (all) o.jobs.splice(o.jobs.indexOf(job), 1);
+    got.push({ t, who: w, k: job.k, n, all: all && !job.keep, sum: job.n * n, ...(job.keep ? { keep: 1 } : {}), ...(job.usual ? { usual: 1 } : {}) });
+  }
+}
+// What his orders wait for, one list for each of them that his station is good enough for. An empty one: he could be at it now.
+const lacking = (s, o) => o.jobs.filter((job) => able(s, job.k)).map((job) => (job.now ? [] : Object.keys(piece(s, standOf(s, job.k), job).lack)));
+// He goes out when no order holds him and nothing waits for a place, never right behind somebody else, and never more than half of them are out.
+// Nor does he look for what somebody at home is making for him already.
+function off(s, o, w, now) {
+  const others = Object.entries(s.orders).filter(([k, q]) => k !== w && q.out).map(([, q]) => q.out), lacks = lacking(s, o), comes = lacks.length ? due(s) : {};
+  if (besieged(s) || !speedOf(s, w) || o.ready || lacks.some((l) => l.every((k) => comes[k]))) return null;
+  return others.length + 1 > Math.ceil(souls(s).length / 2) || others.some((q) => Math.abs(now - q.at) < APART) ? null : find(s, w, o.walk || 0, lacks.flat());
+}
 // Called again and again, wherever the hero is: only the clock of the game counts, never that of the world outside. Returns
-// what has become ready since: [{ t, who, k, n, all }], t: at which station, all: that was the last piece of an order.
+// what has become ready since: [{ t, who, k, n, all }], t: at which station, all: that was the last piece of an order. out: he has brought it.
 export function work(s) {
-  const got = [];
-  for (const w of Object.keys(s.keep || {}).length || Object.keys(s.orders || {}).length ? Object.keys(FOLK) : []) {
-    if (!s.orders?.[w] && !low1(s, w).length) continue;
+  const got = [], end = s.time;
+  for (const w of Object.keys(FOLK)) {
+    if (!s.orders?.[w] && !walks(s, w) && !low1(s, w).length) continue;
     const o = duty(s, w);
-    let sec = Math.max(0, s.time - o.at);
-    o.at = s.time;
+    let now = Math.min(o.at, end);
+    o.at = end;
     // His station is gone: what he had in his hands lies on the shelves, and nothing more is made there.
-    for (const job of [...o.jobs, ...(o.extra ? [o.extra] : [])]) if (!stands(s, standOf(s, job.k))) { giveBack(s, job.now); if (job === o.extra) delete o.extra; else o.jobs.splice(o.jobs.indexOf(job), 1); }
-    if (!has1(o) && !low1(s, w).length) continue;
-    // As long as the yard is attacked they hide behind their doors.
-    const speed = s.wave ? 0 : speedOf(s, w);
-    for (let i = 0; i < 999 && clear(s, o) && speed; i++) {
-      const job = o.jobs.find((q) => q.now) || o.extra || (sec > 0 && begin(s, o, w));
-      if (!job) break;
-      const rest = (job.now.all - job.now.t) / speed;
-      if (rest > sec) { job.now.t += sec * speed; break; }
-      sec -= rest;
-      const t = standOf(s, job.k), n = batch(job.k), shots = isGun(job.k) ? shotsOf(s, job.k) : undefined;
-      o.ready = [{ k: job.k, n, ...(shots === undefined ? {} : { w: shots }) }, ...Object.entries(job.now.more || {}).map(([k, m]) => ({ k, n: m }))];
-      delete job.now;
-      job.done++;
-      note(s, "craft:" + job.k, n);
-      // What he has not seen he finds on the card when he comes home.
-      if (s.zone) (o.made ??= {})[job.k] = (o.made[job.k] || 0) + n;
-      const all = job.done >= job.n;
-      if (job.keep) delete o.extra; else if (all) o.jobs.splice(o.jobs.indexOf(job), 1);
-      got.push({ t, who: w, k: job.k, n, all: all && !job.keep, sum: job.n * n, ...(job.keep ? { keep: 1 } : {}) });
+    for (const job of [...o.jobs, ...(o.extra ? [o.extra] : [])]) if (!stands(s, seatAt(s, job))) { giveBack(s, job.now); if (job === o.extra) delete o.extra; else o.jobs.splice(o.jobs.indexOf(job), 1); }
+    if (!has1(o) && !o.out && !walks(s, w) && !low1(s, w).length) continue;
+    // One thing after the other: at his bench, out for what it needs, and at his bench again.
+    for (let i = 0; i < 9999; i++) {
+      if (o.out) {
+        if (besieged(s)) { o.out.till = Math.max(o.out.till, end + HOME); break; }
+        // What an order of his was waiting for lies there now: he comes home for it.
+        if (lacking(s, o).some((l) => !l.length)) o.out.till = Math.min(o.out.till, end + HOME);
+        // As long as he is seen with it in the yard it waits until he puts it down, see life.js.
+        const due = o.out.till + (o.out.here && !s.zone ? LATE : 0);
+        if (due > end) break;
+        now = Math.max(now, due);
+        o.ready = o.out.load.map(([k, n]) => ({ k, n }));
+        for (const [k, n] of o.out.load) { if (s.zone) (o.found ??= {})[k] = (o.found[k] || 0) + n; got.push({ t: "", who: w, k, n, all: false, sum: n, out: 1 }); }
+        delete o.out;
+        o.next = now + STAY;
+        clear(s, o);
+      }
+      const go = walks(s, w) ? Math.max(now, (o.next ??= now + AGAIN / 2)) : Infinity, till = Math.min(end, go);
+      bench(s, o, w, till - now, got);
+      now = till;
+      if (go > end) break;
+      const load = off(s, o, w, go);
+      if (!load) { o.next = go + AGAIN; continue; }
+      o.walk = (o.walk || 0) + 1;
+      o.out = { at: go, till: go + AWAY / speedOf(s, w), load };
     }
   }
   return got;
 }
-// What was made while he was out, for the card at home. Asked once: then it is told.
+// Whoever is out. And he puts down what he has brought before our eyes: from now on it lies there.
+export const outOf = (s, w) => s.orders?.[w]?.out || null;
+export function lay(s, w) { const q = outOf(s, w); if (q) { q.till = Math.min(q.till, s.time); delete q.here; } }
+// Before he was through the gate somebody has come to the house: he has not been out, and tries again later.
+export function stay(s, w) { const o = s.orders?.[w]; if (!o?.out) return; delete o.out; o.walk = Math.max(0, (o.walk || 0) - 1); o.next = s.time + AGAIN; }
+// What was made and brought while he was out, for the card at home. Asked once: then it is told.
 export function harvest(s) {
-  return Object.keys(s.orders || {}).map((w) => { const o = s.orders[w], made = o.made; delete o.made; const st = stateOf(s, w); return [w, Object.entries(made || {}), st.stuck ? Object.entries(st.stuck) : [], st.full]; }).filter(([, made, stuck, full]) => made.length || stuck.length || full);
+  return Object.keys(s.orders || {}).map((w) => { const o = s.orders[w], made = { ...o.found }; for (const [k, n] of Object.entries(o.made || {})) made[k] = (made[k] || 0) + n; delete o.made; delete o.found; const st = stateOf(s, w); return [w, Object.entries(made), st.stuck ? Object.entries(st.stuck) : [], st.full]; }).filter(([, made, stuck, full]) => made.length || stuck.length || full);
 }
 
 // ---------- how it stands with them ----------
@@ -250,25 +314,35 @@ export function rest(s, job) {
   return ((now ? job.now.all - job.now.t : 0) + (left ? piece(s, t, job, left, job.done + now).sec + left * secOf(job.k, t) : 0)) / speed;
 }
 // at: the order he is at, extra: what he makes by himself, stuck: what is missing for the first one that cannot go on, when he
-// can do no other either, full: no room for what is ready, free: nothing is ordered, off: hungry. sum: seconds for all of it.
+// can do no other either, full: no room for what is ready, out: he is away, free: nothing is ordered, off: hungry. sum: seconds for all of it.
 export function stateOf(s, x) {
-  const w = who(x), o = dutyOf(s, w), jobs = o.jobs, at = jobs.find((q) => q.now) || null, off = !speedOf(s, w), extra = o.extra?.now ? o.extra : null;
+  const w = who(x), o = dutyOf(s, w), jobs = o.jobs, at = jobs.find((q) => q.now) || null, off = !speedOf(s, w), extra = o.extra?.now && !o.out ? o.extra : null;
   const lacks = jobs.map((job) => { const { lack } = job === at ? { lack: {} } : piece(s, standOf(s, job.k), job); return Object.keys(lack).length ? lack : null; });
   const first = !at && jobs.length && !lacks.some((v) => !v) ? lacks[0] : null;
-  return { who: w, home: lives(s, w), jobs, at, extra, lacks, stuck: o.ready ? null : first, full: !!o.ready, free: lives(s, w) && !jobs.length && !o.ready, off, sum: jobs.reduce((a, q) => a + rest(s, q), 0) };
+  return { who: w, home: lives(s, w), jobs, at, extra, lacks, stuck: o.ready || o.out ? null : first, full: !!o.ready, out: o.out || null, free: lives(s, w) && !jobs.length && !o.ready && !o.out, off, sum: jobs.reduce((a, q) => a + rest(s, q), jobs.length && o.out ? Math.max(0, o.out.till - s.time) : 0) };
+}
+// Somebody who works by himself has neither an order nor anything in his hands: what he waits for. "dead": they stand at the house and he would
+// go out, "walk": he is about to, "lack": k is missing for what he keeps ready, something the hero has found before, "full": there is hardly any
+// room, "done": enough of everything lies there. "": he is just free.
+export function waits(s, x) {
+  const w = who(x), met = (k) => k && (s.count["get:" + k] || s.count["craft:" + k]) > 0;
+  if (!self(s, w)) return { why: "" };
+  if (walks(s, w) && find(s, w, dutyOf(s, w).walk || 0)) return { why: besieged(s) ? "dead" : "walk" };
+  const row = Object.keys(USUAL[w]), low = low1(s, w).sort((a, b) => row.indexOf(a.k) - row.indexOf(b.k)), k = low.map((job) => Object.keys(piece(s, seatAt(s, job), { ...job, done: 0 }).lack)[0]).find(met);
+  return k ? { why: "lack", k } : { why: tight(s) && (low.length || walks(s, w)) ? "full" : "done" };
 }
 // The station at which somebody has something in his hands right now, or nothing. Asked for every picture, so nothing is counted here.
 export function busyAt(s, w) {
-  const o = s.orders?.[w], job = o && (o.jobs.find((q) => q.now) || o.extra);
-  return job?.now && !o.ready && !s.wave && speedOf(s, w) > 0 ? standOf(s, job.k) : null;
+  const o = s.orders?.[w], job = o && !o.out && (o.jobs.find((q) => q.now) || o.extra);
+  return job?.now && !o.ready && !s.wave && speedOf(s, w) > 0 ? seatAt(s, job) : null;
 }
 export const active = (s, t) => busyAt(s, WHO[t]) === t;
-export const hands = (s, w) => { const o = dutyOf(s, w); return o.jobs.find((q) => q.now) || o.extra || null; };
-// What the small sign on the plate says: "short": something is missing or there is no room, "free": somebody could do more. Before
-// it is a settlement nobody is reminded of that, only of what is missing.
+export const hands = (s, w) => { const o = dutyOf(s, w); return (!o.out && (o.jobs.find((q) => q.now) || o.extra)) || null; };
+// What the small sign on the plate says: "short": something is missing or there is no room. Nobody is reminded of somebody without an order:
+// whoever has a big building of his own works there by himself.
 export function alarm(s) {
   const all = souls(s).filter((w) => (s.town ? seatsOf(s, w).some(isHall) : jobsOf(s, w).length || dutyOf(s, w).ready)).map((w) => stateOf(s, w));
-  return all.some((q) => q.stuck || q.full) ? "short" : s.town && all.some((q) => q.free) ? "free" : "";
+  return all.some((q) => q.stuck || q.full) ? "short" : "";
 }
 // What is on its way: by order, and over his own fire. { plank: { n, who, t, sec } }. For the way to something, see want() in
 // game.js: nobody has to fetch what somebody makes already.
@@ -306,8 +380,8 @@ const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + n
 export const list = (o) => Object.entries(o).map(([k, n]) => low(k) + (n > 1 ? ", " + n : "")).join("; ");
 // What a master does with his hands, in one word before the thing.
 export const DOES = { smeltery: "Плавит", furnace: "Плавит", smithy: "Куёт", bench: "Куёт", gunbench: "Собирает", sawmill: "Пилит", saw: "Пилит", stove: "Готовит", garage: "Собирает", loom: "Шьёт" };
-const WOOD = ["beam", "chainsaw"], SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
-export const doing = (t, k) => (PUT.includes(k) ? "Собирает" : SEWN.includes(k) ? "Шьёт" : MIXED.includes(k) ? "Смешивает" : WOOD.includes(k) ? "Делает" : forged(k) ? "Куёт" : DOES[t]) + ": " + low(k);
+const WOOD = ["beam", "chainsaw", "gasket"], IRON = ["nails", "bolts", "spring", "tube"], SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
+export const doing = (t, k) => (PUT.includes(k) ? "Собирает" : SEWN.includes(k) ? "Шьёт" : MIXED.includes(k) ? "Смешивает" : WOOD.includes(k) ? "Делает" : forged(k) || (t === "gunbench" && IRON.includes(k)) ? "Куёт" : DOES[t]) + ": " + low(k);
 // What he does there when nothing is ordered, or while something is missing.
 export const TIDY = { smeltery: "Чистит печь", smithy: "Точит инструмент", sawmill: "Сметает опилки" };
 // Beside the button with the hand, "" when there is nothing to tell. name: whose station it is.
@@ -316,6 +390,7 @@ export function label(s, t) {
   if (!q.home) return "";
   if (q.off && (q.jobs.length || isHall(t))) return name + ": никто не работает";
   if (q.full) return name + ": склад полон, готовое ждёт";
+  if (q.out && isHall(t)) return name + ": " + FOLK[q.who].name + " " + gone(q.who).toLowerCase();
   if (q.at) return name + ": " + low(q.at.k) + (q.at.n > 1 ? ", готово " + q.at.done + " из " + q.at.n : "");
   if (q.stuck) return name + ": не хватает: " + low(Object.keys(q.stuck)[0]);
   return isHall(t) ? name + ": заказать или сделать" : "";
@@ -348,16 +423,18 @@ export function sane(s) {
   // What another one makes now goes over to him, and what had been taken for the piece in hand lies on the shelves again. What nobody makes
   // for him any more, like clothes since there is a loom, is no order any more either.
   for (const [w, o] of Object.entries(all)) for (const q of [...arr(o?.jobs)]) { const to = WHO[standOf(s, q?.k)]; if (!ITEMS[q?.k] || to === w || !FOLK[w]) continue; o.jobs.splice(o.jobs.indexOf(q), 1); for (const [k, n] of Object.entries(bag(q.now?.took))) shelve(s, k, n, q.now.worn?.[k]); if (!to) continue; const { now: _, ...rest } = q; (all[to] ||= { at: s.time, jobs: [] }).jobs = [...arr(all[to].jobs), rest]; }
-  for (const o of Object.values(all)) if (o?.extra && ITEMS[o.extra.k] && !WHO[standOf(s, o.extra.k)]) { for (const [k, n] of Object.entries(bag(o.extra.now?.took))) shelve(s, k, n, o.extra.now.worn?.[k]); delete o.extra; }
+  for (const o of Object.values(all)) if (o?.extra && ITEMS[o.extra.k] && !(o.extra.own && SMALL[o.extra.k]) && !WHO[standOf(s, o.extra.k)]) { for (const [k, n] of Object.entries(bag(o.extra.now?.took))) shelve(s, k, n, o.extra.now.worn?.[k]); delete o.extra; }
   s.orders = {};
   for (const [w, o] of Object.entries(all)) {
     if (!FOLK[w] || !o || typeof o !== "object") continue;
-    const mine = (q) => q && WHO[standOf(s, q.k)] === w && fine(q.done) && q.done >= 0, ready = arr(o.ready).filter((q) => ITEMS[q?.k] && fine(q.n) && q.n > 0);
+    const mine = (q) => q && (q.own ? SMALL[q.k]?.who : WHO[standOf(s, q.k)]) === w && fine(q.done) && q.done >= 0, ready = arr(o.ready).filter((q) => ITEMS[q?.k] && fine(q.n) && q.n > 0);
     const jobs = arr(o.jobs).filter((q) => mine(q) && fine(q.n) && q.n >= 1 && q.done < q.n).slice(0, ROW).map((q) => ({ k: q.k, n: Math.min(MOST, Math.floor(q.n)), done: Math.floor(q.done), ...now(q.now) }));
-    const extra = mine(o.extra) && o.extra.now ? { k: o.extra.k, n: 1, done: 0, keep: 1, ...now(o.extra.now) } : null;
-    s.orders[w] = { at: fine(o.at) ? Math.min(o.at, s.time) : s.time, jobs, ...(extra?.now ? { extra } : {}), ...(ready.length ? { ready } : {}), ...(o.made ? { made: bag(o.made) } : {}) };
+    const extra = mine(o.extra) && o.extra.now ? { k: o.extra.k, n: 1, done: 0, keep: 1, ...(o.extra.usual ? { usual: 1 } : {}), ...(o.extra.own ? { own: 1 } : {}), ...now(o.extra.now) } : null;
+    // Whoever was out is out still, and nobody has to wait longer for him than for anybody who sets out now.
+    const load = arr(o.out?.load).filter((q) => ITEMS[q?.[0]] && fine(q[1]) && q[1] >= 1).map(([k, n]) => [k, Math.min(20, Math.floor(n))]), out = load.length && fine(o.out.at) && fine(o.out.till) ? { at: Math.min(o.out.at, s.time), till: Math.min(o.out.till, s.time + AWAY), load } : null;
+    s.orders[w] = { at: fine(o.at) ? Math.min(o.at, s.time) : s.time, jobs, ...(extra?.now ? { extra } : {}), ...(ready.length ? { ready } : {}), ...(o.made ? { made: bag(o.made) } : {}), ...(o.found ? { found: bag(o.found) } : {}), ...(out ? { out } : {}), ...(fine(o.next) ? { next: Math.min(o.next, s.time + AWAY + STAY) } : {}), ...(fine(o.walk) && o.walk > 0 ? { walk: Math.floor(o.walk) } : {}) };
   }
-  s.keep = Object.fromEntries(Object.entries(obj(s.keep)).filter(([k, n]) => piles(k) && fine(n) && n >= 1).map(([k, n]) => [k, Math.min(MOST, Math.floor(n))]));
+  s.keep = Object.fromEntries(Object.entries(obj(s.keep)).filter(([k, n]) => piles(k) && fine(n) && (n >= 1 || (n === 0 && Object.values(USUAL).some((q) => q[k])))).map(([k, n]) => [k, Math.min(MOST, Math.floor(n))]));
   return s;
 }
 // For the page about the work and for tests: what is missing for so many of it, at the price of an order.

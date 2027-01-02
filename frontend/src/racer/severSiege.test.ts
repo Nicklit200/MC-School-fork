@@ -289,7 +289,7 @@ describe('Sever siege in the game', () => {
     const at = (t: string) => g.world.objects.find((o: any) => o.t === t)
     s.hp = 40
     ;[s.x, s.z] = [-2.6, -8.2]
-    g.use(at('sofa'))
+    g.sitting.sit(g.world.place.W.seats.find((q: any) => q.kind === 'sofa'))
     run(4)
     expect(s.hp).toBeGreaterThan(48)
     s.hp = 150

@@ -118,6 +118,7 @@ export function createCircuit(g) {
     const [x, z] = live.splice(i, 1)[0];
     (s.places[OBJECT] ??= {}).mines = [...(s.places[OBJECT].mines || []), x + ":" + z];
     plant();
+    g.world.parked({ x, z, l: 0 });
     g.play("boom", max(0.25, 1 - hypot(x - s.x, z - s.z) / 26)); g.shake(max(0.1, 0.5 - hypot(x - s.x, z - s.z) * 0.03));
     g.burst(x, 0.3, z, [0xffb040, 0xff7020, 0x5a4a38, 0x3c3228], 26, 3.4, 0.17); g.burst(x, 0.2, z, [0x6a5a44, 0x4a3e30], 16, 2, 0.24);
     for (let k = 0; k < 8; k++) smoke(x + cos(k) * 0.5 * (k % 3), 0.4 + (k % 4) * 0.45, z + sin(k) * 0.5 * (k % 3), k < 3 ? 0xffc46a : 0x6a6258, 2.6, 0.9 + (k % 3) * 0.3);

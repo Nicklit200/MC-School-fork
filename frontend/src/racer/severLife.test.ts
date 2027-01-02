@@ -357,7 +357,7 @@ describe('Sever talks', () => {
   })
 
   it('are shown over the head of the one who speaks, one line after the other', () => {
-    const v = village({ x: -1.4, z: 3.6 }), lines: string[] = [], names: string[] = []
+    const v = village({ x: -1.4, z: 3.6 }, { dice: luck(4) }), lines: string[] = [], names: string[] = []
     v.life.hush = 0
     v.run(300, () => { const el = document.getElementById('chatter') as HTMLElement; if (v.life.talk && !el.hidden && el.textContent !== lines.at(-1)) { lines.push(el.textContent as string); names.push(el.dataset.k as string) } })
     expect(lines.length).toBeGreaterThan(1)

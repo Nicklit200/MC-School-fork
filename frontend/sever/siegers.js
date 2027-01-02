@@ -412,7 +412,7 @@ export function createSiege(g) {
   }
   function announce() {
     q.done = 1;
-    const who = loose() && g.people().find((p) => p.inside && !p.guard);
+    const who = loose() && g.people().find((p) => p.inside && !p.gone && !p.guard);
     // Whoever has hidden calls from inside, and if nobody lives here he sees it himself.
     if (who && fronts.some((o) => o.posts.some((p) => p.f))) g.bubble.say(who.o, SAID.doors, 3);
     // At the lower edge, where it does not lie on the fight.

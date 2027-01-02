@@ -30,5 +30,11 @@ if (/[\\/]racer[\\/]sever/.test(file)) {
   };
   seed(file.replace(/^.*[\\/]/, ''));
   Math.random = roll;
-  beforeEach(({ task }) => seed(`${task.suite?.name ?? ''} ${task.name}`));
+  // A file full of long sums never looks at its post between two tests, and after a minute the runner takes the worker for dead. So it does
+  // that before every test. The clock of a test may be a false one, so it is asked for at the very beginning.
+  const breathe = setImmediate;
+  beforeEach(async ({ task }) => {
+    await new Promise((done) => breathe(done));
+    seed(`${task.suite?.name ?? ''} ${task.name}`);
+  });
 }

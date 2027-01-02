@@ -272,7 +272,7 @@ export function createStoreroom({ s, W, root, level }) {
   const inHouse = level < 2 ? WINGS.house : [room.in[0] - 0.1, room.in[1] - 0.1, room.in[2] + 0.1, room.in[3] + 0.1];
   for (const [name, h] of Object.entries(walls)) { h.add(furniture(level, name)); g.add(h); }
   root.add(g);
-  let seen = -1, glance = 0, coming = [], going = [], flying = [], wait = 0, gap = 0.1, pack = 1, glow = null, now = 0, k = 0;
+  let seen = -1, glance = 0, coming = [], going = [], flying = [], wait = 0, gap = 0.1, pack = 1, glow = null, now = 0, k = 0, giver = null;
   const eye = { x: 0, z: 0 };
   const unitOf = (p) => planOf(level).units.find((q) => q.id === p.unit && (!["deck", "tools", "shelf"].includes(q.id) || abs(q.turn - p.turn) < 0.1)) || planOf(level).units.find((q) => q.id === p.unit);
   const zoneOf = (p) => { const wall = wallOf(unitOf(p)) || (p.form && p.form !== "pile" ? "north" : ""), key = (GROUP[p.unit] || "floor") + wall; if (!zones.has(key)) zones.set(key, { key, list: new Set(), stale: true, at: walls[wall], solid: null, cloth: null }); return zones.get(key); };
@@ -364,7 +364,8 @@ export function createStoreroom({ s, W, root, level }) {
         const o = coming.shift();
         o.with = [];
         while (o.with.length + 1 < pack && coming[0]?.p === o.p) o.with.push(coming.shift());
-        loose(o).from = [s.x, 1.15, s.z]; fly(o, 0); flying.push(o);
+        // Somebody else may have brought it, then it comes out of his arms.
+        loose(o).from = giver && now < giver.t ? [giver.x, 0.75, giver.z] : [s.x, 1.15, s.z]; fly(o, 0); flying.push(o);
       }
     }
     if (flying.length) {
@@ -380,6 +381,8 @@ export function createStoreroom({ s, W, root, level }) {
   sync(true);
   return {
     g, level, sync: () => sync(false), step, walls,
+    // Where a thing lies or will lie, and who puts down something in the next moment: one of the people, see life.js.
+    spot: (k) => { const p = places.of(k); return p && { x: p.x, z: p.z }; }, hands({ x, z }) { giver = { x, z, t: now + 1.2 }; },
     gaze: (at) => (k < 0.001 ? at : { x: at.x + eye.x * k, z: at.z + eye.z * k }), get near() { return 1 - 0.16 * k; },
     // For tests and pictures: what stands there now, and how many pieces are still on their way.
     get shown() { return [...here.values()].filter((o) => o.zone.list.has(o)).map((o) => o.id); }, get waiting() { return flying.reduce((n, o) => n + 1 + (o.with?.length || 0), coming.length); },

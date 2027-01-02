@@ -586,7 +586,7 @@ describe('Sever work in the game', () => {
   it('shows orders beside his own work, tells who needs what in pictures, and leads to where it is made', () => {
     home(['smelter', 'gunsmith'], { ingot: 9, tape: 9, log: 9, birchplank: 9, copperbar: 20, powder: 20, tube: 2, receiver: 2, steel: 3, coal: 3 })
     g.panel.open('craft', { tab: 'gunbench', recipe: 'pistol' })
-    expect([text('.queue p'), text('[data-op="order:put"]'), text('.plan .wait span'), text('.plan .wait button')]).toEqual(['СемёнСвободен', expect.stringMatching(/^Заказать/), 'Не хватает: 1', 'К печи'])
+    expect([text('.queue p'), text('[data-op="order:put"]'), text('.plan .wait span'), text('.plan .wait button')]).toEqual(['СемёнСобирается за железом', expect.stringMatching(/^Заказать/), 'Не хватает: 1', 'К печи'])
     op('order:put')
     expect(works.jobsOf(s, 'gunsmith')).toHaveLength(1)
     works.work(s)
@@ -600,10 +600,12 @@ describe('Sever work in the game', () => {
     expect(works.stateOf(s, 'gunsmith').at?.k).toBe('pistol')
     // The switch for a stock of it.
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
+    // In the big smeltery so many of them always lie ready, and his word counts more: none at all, and as many as he says.
+    expect([text('.keep'), text('.card.on .keeps')]).toEqual(['20держит', '20'])
+    op('order:keep')
+    expect([s.keep, $('.card.on .keeps')]).toEqual([{ ingot: 0 }, null])
     op('order:keep')
     expect([s.keep, text('.keep'), text('.card.on .keeps')]).toEqual([{ ingot: 20 }, '20держит', '20'])
-    op('order:keep')
-    expect([s.keep, $('.keeps')]).toEqual([{}, null])
     // A weapon nobody can build yet.
     s.plans = {}
     g.panel.open('craft', { tab: 'gunbench', recipe: 'rifle' })

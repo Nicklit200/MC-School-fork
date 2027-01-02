@@ -236,14 +236,25 @@ export function createScaffold(g) {
     const { world } = g, cost = g.cost(site.id, site.to), kinds = [...new Set(Object.keys(cost).map((k) => KIND[k]).filter(Boolean))].slice(0, 3), taken = [];
     const doors = [...W.doors.map((d) => ({ x: d.x, z: d.z, r: d.w / 2 + 0.9 })), ...world.openings.map((o) => ({ x: o.x, z: o.z, r: 1.3 }))], court = [0.5, 2.5];
     const e = plan(s), full = [...Object.keys(WINGS).filter((k) => k === "house" || e[k]).map((k) => WINGS[k]), ...passages(e, site.id).map((k) => PASSAGES[k]), PORT, ...(e.kitchen ? [TERRACE] : []), VERANDA, ...[nookOf(s)].filter(Boolean)];
-    const ways = (x, z, far) => !full.some((q) => inside(x, z, q, 0.3)) && !world.blocked(x, z, far, "hero") && !doors.some((d) => Math.hypot(d.x - x, d.z - z) < d.r) && !taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2) && Math.hypot(s.x - x, s.z - z) > 1 && Math.hypot(ARRIVE[0] - x, ARRIVE[1] - z) > 1.6;
-    const spots = [];
-    for (const { side, flat, line, out, a, b } of [...new Set(now.places)].length ? sidesOf(now) : []) for (const o of [1.9, 2.5, 3.2]) for (const u of steps(a, b, 0.7)) { const [x, z] = flat ? [u, line + out * o] : [line + out * o, u]; spots.push({ x, z, rot: flat ? 0 : P / 2, far: Math.hypot(x - court[0], z - court[1]) + o * 0.6, side }); }
-    spots.sort((p, q) => p.far - q.far);
+    // Two of them lie side by side, or he goes through between them.
+    const apart = (x, z) => taken.every((q) => { const d = Math.hypot(q.x - x, q.z - z); return d > 2.05 || (d > 1.1 && d < 1.2); });
+    const ways = (x, z, far) => !full.some((q) => inside(x, z, q, 0.3)) && !world.blocked(x, z, far, "hero") && !doors.some((d) => Math.hypot(d.x - x, d.z - z) < d.r) && apart(x, z) && Math.hypot(s.x - x, s.z - z) > 1 && Math.hypot(ARRIVE[0] - x, ARRIVE[1] - z) > 1.6;
+    const rows = (...far) => {
+      const spots = [];
+      for (const { side, flat, line, out, a, b } of [...new Set(now.places)].length ? sidesOf(now) : []) for (const o of far) for (const u of steps(a, b, 0.7)) { const [x, z] = flat ? [u, line + out * o] : [line + out * o, u]; spots.push({ x, z, rot: flat ? 0 : P / 2, far: Math.hypot(x - court[0], z - court[1]) + o * 0.6, side }); }
+      return spots.sort((p, q) => p.far - q.far);
+    };
+    // Whether he can walk all around it. Asked once for every place.
+    const around = (q) => (q.round ??= !world.blocked(q.x, q.z, 0.65, "hero") && Array.from({ length: 16 }, (_, i) => (i * P) / 8).every((a) => !world.blocked(q.x + Math.sin(a) * 1.03, q.z + Math.cos(a) * 1.03, 0.5, "hero")));
+    const spots = rows(1.9, 2.5, 3.2), beyond = rows(4, 4.8), far = rows(5.6, 6.4), beside = () => taken.flatMap((q) => [[1.12, 0], [-1.12, 0], [0, 1.12], [0, -1.12]].map(([u, v]) => ({ x: q.x + u, z: q.z + v, rot: q.rot })));
     for (const k of ["work", ...kinds, "sacks"]) {
-      const at = spots.find((q) => ways(q.x, q.z, k === "work" ? 0.75 : 0.7) && world.joined({ x: ARRIVE[0], z: ARRIVE[1] }, q, "hero") && world.lost({ x: q.x, z: q.z, r: 0.6 }, "hero") < 60) || (k === "work" ? spots.find((q) => ways(q.x, q.z, 0.4)) : null);
-      if (!at) continue;
-      taken.push([at.x, at.z]);
+      // Best where he can walk all around it: next to what lies there already, along the wall, or further out. Only if there is no such place it
+      // stands closer to something.
+      const fits = (list, room) => list.find((q) => ways(q.x, q.z, room || 0.65) && (room || around(q)) && world.joined({ x: ARRIVE[0], z: ARRIVE[1] }, q, "hero") && world.lost({ x: q.x, z: q.z, r: 0.6 }, "hero") < 60);
+      const at = fits(beside()) || fits(spots) || fits(beyond) || fits(far) || fits(spots, k === "work" ? 0.75 : 0.7) || (k === "work" ? spots.find((q) => ways(q.x, q.z, 0.4)) : null);
+      if (at) taken.push({ ...at, k });
+    }
+    for (const { k, ...at } of taken) {
       if (k === "work") { const body = draw(trestle); now.work = world.add("site", at.x, at.z, at.rot, { body, r: 0.5, name: "Стройка" }); }
       else { const h = { k, x: at.x, z: at.z, rot: at.rot, n: -1, g: new T.Group() }; h.o = world.add("heap", at.x, at.z, at.rot, { body: h.g, r: 0.55 }); now.heaps.push(h); }
     }
