@@ -498,6 +498,22 @@ describe('Sever two hands in the game', () => {
     expect(s.gear.gun.w).toBeLessThan(50)
     await home()
   })
+  it('in the car as well: whoever hangs on it he shoots with the one in front, and one tap brings the other one there', async () => {
+    Object.assign(s.grom, { hp: 100, kit: {} })
+    has(three(m('pistol', 1, 1), m('smg', 1, 50)))
+    const r = await setOut('grom')
+    wait(0.5)
+    expect([r.by, !!r.board, $('#run .swap').hidden, $('#run .fire').hidden]).toEqual(['grom', true, false, false])
+    g.runner.act('swap'); wait(0.1)
+    expect([keys(s), r.punch]).toEqual([['smg', 'pistol', ''], ITEMS.smg.dmg])
+    g.runner.act('swap'); wait(1)
+    // Used up: the other one is in his hand at once, here too.
+    const f = { ...prey(r), board: 'on', slot: 0, state: 'grab', do: 'hang', z: r.m }
+    r.near.length = 0; r.near.push(f); r.board.on[1].push(f)
+    g.runner.act('fire'); wait(0.4)
+    expect([keys(s), r.punch, $('#run .swap').hidden]).toEqual([['', 'smg', ''], ITEMS.smg.dmg, true])
+    await home()
+  })
   it('on the road he bandages with what is at hand: the backpack stays shut until his hands are quick, and then it does not slow him down', async () => {
     s.hp = 40
     has(three('pistol', 'smg'), [m('bandage', 3)])
