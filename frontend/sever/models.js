@@ -41,7 +41,7 @@ import * as crowd from "./crowd3d.js";
 import { KINDS } from "./crowdkinds.js";
 import { BEASTS } from "./beasts3d.js";
 import { isTool, tool } from "./heldtools.js";
-import { slim, spare, sparely } from "./spare.js";
+import { facesOf, slim, spare, sparely } from "./spare.js";
 import { isBlade } from "./blades.js";
 export { rand, reseed };
 
@@ -197,17 +197,28 @@ const caps = {};
 let rough = false;
 const capsule = (r, l) => (caps[r + "/" + l + rough] ??= rough ? new T.CapsuleGeometry(r, l, 2, 7) : new T.CapsuleGeometry(r, l, 4, 10));
 
-// A box that stands on the ground shows nobody its underside, and a stone as large as a fist needs fewer planes than a rock.
-const stood = (() => { const g = new T.BoxGeometry(), i = [...g.index.array]; i.splice(18, 6); return g.setIndex(i); })();
+// A box that stands on the ground shows nobody its underside, a bar no ends, and a sheet has two sides and no rim: see spare.js. A stone as large as a fist needs fewer planes than a rock,
+// and a blade of grass is one plane.
+const boxes = new Map();
+function walls(size, standing) {
+  const own = facesOf(size, standing), key = own.join("");
+  if (!boxes.has(key)) { const g = new T.BoxGeometry(), all = [...g.index.array]; boxes.set(key, g.setIndex(own.flatMap((f) => all.slice(f * 6, f * 6 + 6)))); }
+  return boxes.get(key);
+}
+const straw = new T.BufferGeometry();
+for (const [name, l, n] of [["position", [-0.5, 0, 0, 0.5, 0, 0, -0.21, 0.6, 0.15, 0.21, 0.6, 0.15, 0, 1, 0.42], 3], ["normal", [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3], ["uv", [0, 0, 1, 0, 0.3, 0.6, 0.7, 0.6, 0.5, 1], 2]]) straw.setAttribute(name, new T.Float32BufferAttribute(l, n));
+straw.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
 const pebbles = apart(0, () => new Map(stones.map((g, i) => [g, stoneGeo(STONES[i], 0)])));
-const thrifty = (geo, at, size, turn) => (geo === box ? (!turn[0] && !turn[2] && at[1] - size[1] / 2 < 0.03 ? stood : box) : pebbles.has(geo) ? (Math.max(...size) < 0.45 ? pebbles.get(geo) : geo) : slim(geo, size));
+const LIGHT = [1.7, 1.7, 1.7];
+// Of what shines one sees nothing but its outline: that gets a few corners more.
+const thrifty = (geo, at, size, turn, kind) => (geo === box ? walls(size, !turn[0] && !turn[2] && at[1] - size[1] / 2 < 0.03) : geo === blade ? straw : pebbles.has(geo) ? (Math.max(...size) < 0.6 ? pebbles.get(geo) : geo) : slim(geo, kind === "glow" ? size.map((v, i) => v * LIGHT[i]) : size));
 
 const color = new T.Color(), mat4 = new T.Matrix4(), quat = new T.Quaternion(), euler = new T.Euler();
 export class Kit {
   parts = {};
   add(kind, geo, hex, at = [0, 0, 0], size = [1, 1, 1], turn = [0, 0, 0], uv = 1) {
     if (rough) geo = coarse.get(geo) || geo;
-    else if (spare()) geo = thrifty(geo, at, size, turn);
+    else if (spare()) geo = thrifty(geo, at, size, turn, kind);
     const a = geo.index && !rough && !spare() ? geo.toNonIndexed() : geo.clone(), quad = QUAD[kind];
     if (!a.index && spare()) a.setIndex(Array.from({ length: a.attributes.position.count }, (_, i) => i));
     a.applyMatrix4(mat4.compose(new T.Vector3(...at), quat.setFromEuler(euler.set(...turn, "YXZ")), new T.Vector3(...size)));

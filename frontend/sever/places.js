@@ -51,7 +51,8 @@ const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, va
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
 // draw: only this is drawn, without ground and light: a picture of one part of the house, or the pale shape of what will stand
 // there. Nothing of it sinks or fades.
-export const sketch = (zone, state, draw) => createPlace(zone, { root: new T.Group(), walls: [], openings: [], mood: {}, state, draw });
+// In a window one looks at it from near by: then it is drawn with all its corners.
+export const sketch = (zone, state, draw) => laid(zone, { root: new T.Group(), walls: [], openings: [], mood: {}, state, draw });
 // All of it is seen from above and from far away: with as few corners as that needs, see spare.js.
 export const createPlace = (...a) => sparely(() => laid(...a));
 function laid(zone, { root: scene, walls, openings, mood, state, arrive, draw, knocks = () => [] }) {
@@ -301,7 +302,7 @@ function laid(zone, { root: scene, walls, openings, mood, state, arrive, draw, k
     },
     bike: plan.bike, carry: (f, body) => carry(W, f, body), fill: (f) => fill(W, f), redraw: (f) => redraw(W, f), remember: (f, mine) => remember(W, f, mine),
     // Things that grow here look like the rest of the place.
-    model(t, bare) {
+    model: (t, bare) => sparely(() => {
       const b = new Batch();
       b.name = "thing";
       if (t === "tree") tree(b, 0, 0, { kind: "pine", k: 0.86 });
@@ -319,7 +320,7 @@ function laid(zone, { root: scene, walls, openings, mood, state, arrive, draw, k
       }
       else return null;
       return b.mesh();
-    },
+    }),
     openDoor: W.openDoor,
     // The cars that stand here, see cars.js. take: one of them leaves the big drawing, shift: what stops others goes along.
     cars: W.cars, take(c) { for (const [k, a, b] of c.trace) { const { index: i, userData: { where } } = sheets.get(k)?.geometry || { userData: {} }; if (!i) continue; for (const [p, q] of where ? where(a, b) : [[a, b]]) { i.array.fill(0, p, q); i.addUpdateRange?.(p, q - p); } i.needsUpdate = true; } c.trace = []; }, shift: free.shift,

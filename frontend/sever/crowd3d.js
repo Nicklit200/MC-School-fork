@@ -4,7 +4,7 @@
 import * as T from "three";
 import list from "./crowd.json";
 import { finely, spare, sparely } from "./spare.js";
-import { FRAGMENT, Frame, HOLD, JOINTS, LOOK, MORE, SHADE, VERTEX, assemble, fits, half, tears } from "./people3d.js";
+import { FRAGMENT, Frame, HOLD, JOINTS, LOOK, MORE, SHADE, VERTEX, assemble, fits, half, shaded, tears, twofold } from "./people3d.js";
 
 const { max, min, round, sqrt } = Math, N = JOINTS.length;
 // The name of every joint in the measures: both arms have the same.
@@ -71,11 +71,13 @@ function make(who, take) {
   // A corner goes where its bones take it.
   const move = (out, i, w, p) => { const [a, b] = i < N ? [i, i] : i < LOOK ? [i - N + 1, JOINTS[i - N + 1][1]] : [-1, -1]; if (a < 0) { const e = extra[i - MORE], j = e?.i ?? 1; out.x += w * (p.x - at[j][0] + to[j][0]); out.y += w * (p.y - at[j][1] + to[j][1]); out.z += w * (p.z - at[j][2] + to[j][2]); return; } for (const j of [a, b]) { out.x += w * 0.5 * (to[j][0] + (p.x - at[j][0]) * size[j][0]); out.y += w * 0.5 * (to[j][1] + (p.y - at[j][1]) * size[j][1]); out.z += w * 0.5 * (to[j][2] + (p.z - at[j][2]) * size[j][2]); } };
   const map = new Map(), P = [], D = [], U = [], I = [], W = [], C = [], M = [], tri = [];
-  for (const p of worn) {
+  let own = 0;
+  for (const [take2, p] of [...worn.map((p) => [take, p]), ...(take === "few" ? [["", null], ...worn.map((p) => ["dim", p])] : [])]) {
+    if (!p) { own = tri.length; continue; }
     const [hex, glow] = [who.dye[p.tint] ?? 0xffffff].flat();
     c.setHex(hex);
     const dye = [sqrt(c.r) * 255, sqrt(c.g) * 255, sqrt(c.b) * 255, (glow || 0) * 255];
-    for (const i of p[take]) {
+    for (const i of p[take2]) {
       let k = map.get(i);
       if (k === undefined) {
         map.set(i, (k = map.size));
@@ -92,6 +94,7 @@ function make(who, take) {
   const g = new T.BufferGeometry(), put = (name, l, s, norm) => g.setAttribute(name, new T.BufferAttribute(l, s, norm));
   put("position", new Float32Array(P), 3); put("normal", new Int8Array(D), 4, true); put("uv", new Uint16Array(U), 2, true); put("skinIndex", new Uint8Array(I), 4); put("skinWeight", new Uint8Array(W), 4, true); put("dye", new Uint8Array(C.map(round)), 4, true); put("mark", new Uint8Array(M), 2);
   g.setIndex(new T.BufferAttribute(new (map.size > 65535 ? Uint32Array : Uint16Array)(tri), 1));
+  if (own) twofold(g, own, tri.length);
   const place = (p) => new T.Matrix4().makeTranslation(-p[0], -p[1], -p[2]), look = new Float32Array(16), under = (hex, i) => c.setHex([hex ?? 0].flat()[0]).toArray(look, i);
   under(who.dye.skin, 0); under(who.dye.hair, 4); under(who.shirt ?? who.dye.skin, 8);
   look[3] = who.torn?.body || 0; look[7] = who.torn?.legs || 0; look[11] = who.torn?.feet || 0; look[15] = who.torn?.head || 0;
@@ -115,7 +118,7 @@ export function figure(key, who) {
   const between = Array.from({ length: N }, () => { const j = new T.Bone(); j.matrixAutoUpdate = false; return j; });
   const m = new T.SkinnedMesh(b.g, fabric());
   m.bind(new Frame([...bones, ...between, ...more], b.look, b.inverse), new T.Matrix4());
-  Object.assign(m, { castShadow: true, receiveShadow: true, frustumCulled: false, customDepthMaterial: SHADE });
+  Object.assign(shaded(m), { castShadow: true, receiveShadow: true, frustumCulled: false, customDepthMaterial: SHADE });
   m.userData.shared = true;
   g.add(m);
   const of = (name) => bones[JOINTS.findIndex((j) => j[0] === name)], hold = new T.Group();

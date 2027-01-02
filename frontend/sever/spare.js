@@ -10,11 +10,19 @@ const within = (v, f) => { const was = on; on = v; try { return f(); } finally {
 export const sparely = (f) => within(true, f), finely = (f) => within(false, f);
 
 // So many corners for a round as wide as r, in metres: no side of it cuts off more than two centimetres.
-const STEPS = [[0.02, 3], [0.05, 4], [0.09, 5], [0.14, 6], [0.28, 8], [0.42, 10], [0.65, 12], [1.2, 16], [2, 20]];
+const STEPS = [[0.02, 3], [0.056, 4], [0.09, 5], [0.14, 6], [0.28, 8], [0.42, 10], [0.65, 12], [1.2, 16], [2, 20]];
 export const around = (r) => STEPS.find(([v]) => r <= v)?.[1] ?? 24;
+// The same for the thickness of a ring: a hoop, a tyre, the rim of a pot. One sees only the outer half of it, and an edge that runs around it looks right.
+export const thick = (r) => (r <= 0.02 ? 3 : r <= 0.11 ? 4 : r <= 0.2 ? 5 : 6);
 // A polygon lies inside of its circle, the fewer corners the more. So much wider it has to be to keep the outline it had with more of them: old.
 const fill = (n) => (1 + cos(PI / n)) / 2;
 export const swell = (n, old) => fill(old) / fill(n);
+// Which of the six sides of a box one sees from there, in the order of three.js: +x, -x, +y, -y, +z, -z. What is as thin as tin has no rim, and the end of a bar is a crumb.
+// standing: on the ground, so nobody sees what it stands on.
+export function facesOf([a, b, c], standing = false) {
+  const l = [a, b, c].map(abs), thin = l.map((v) => v < 0.019), sheet = thin.filter(Boolean).length === 1 ? thin.indexOf(true) : -1;
+  return [0, 1, 2, 3, 4, 5].filter((f) => { const k = f >> 1; return sheet >= 0 ? k === sheet : !(standing && f === 3) && !(l[(k + 1) % 3] < 0.046 && l[(k + 2) % 3] < 0.046); });
+}
 // Points of an outline that nobody would miss: [across, up] each. slack: so far the outline may move, in the measures of the points.
 export function plainer(pts, slack) {
   if (pts.length < 4) return pts;
@@ -59,7 +67,7 @@ const MAKE = {
     return [n + "/" + rows, () => stretch(new T.SphereGeometry(p.radius, n, rows, p.phiStart, p.phiLength, p.thetaStart, p.thetaLength), whole ? swell(n, p.widthSegments) : 1, swell(rows * 2, p.heightSegments * 2))];
   },
   TorusGeometry(p, [x, y, z]) {
-    const whole = p.arc > TURN * 0.99, n = min(p.tubularSegments, part(around((p.radius + p.tube) * max(x, y)), p.arc)), k = min(p.radialSegments, max(3, around(p.tube * max(min(x, y), z))));
+    const whole = p.arc > TURN * 0.99, n = min(p.tubularSegments, part(around((p.radius + p.tube) * max(x, y)), p.arc)), k = min(p.radialSegments, thick(p.tube * min(x, y)));
     if (n === p.tubularSegments && k === p.radialSegments) return null;
     // Its corners lie where those of a tube of the same size are: a hoop around a barrel.
     return [n + "/" + k, () => { const g = new T.TorusGeometry(p.radius * (whole ? swell(n, p.tubularSegments) : 1), p.tube * swell(k, p.radialSegments), k, n, p.arc); return whole ? g.rotateZ(PI / 2) : g; }];

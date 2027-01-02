@@ -658,7 +658,7 @@ function laid(scene, s, arrive) {
     restyle(o) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = (o.leans && resting(o.built?.grade || 0, o.x - o.leans.face)) || place?.model(o.t, o.empty) || (DRAWN.includes(o.t) && new T.Group()) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || (o.built?.kit ? o.built : o.built?.grade), o.seed);
+      const g = (o.leans && sparely(() => resting(o.built?.grade || 0, o.x - o.leans.face))) || place?.model(o.t, o.empty) || (DRAWN.includes(o.t) && new T.Group()) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || (o.built?.kit ? o.built : o.built?.grade), o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);

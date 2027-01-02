@@ -93,6 +93,9 @@ function near(w, lady) {
   return back === undefined || bag === undefined ? 0 : clamp(back - bag + 0.028, -0.03, 0.09);
 }
 
+// Two lists of corners in one: what is seen of him, and behind that what his shadow is made of.
+export function twofold(g, own, all) { g.setDrawRange(0, own); g.userData.dim = [own, all - own]; }
+export const shaded = (mesh) => Object.assign(mesh, { onBeforeShadow: (r, o, c, s, g) => { const q = g.userData.dim; if (q) g.setDrawRange(q[0], q[1]); }, onAfterShadow: (r, o, c, s, g) => { const q = g.userData.dim; if (q) g.setDrawRange(0, q[0]); } });
 // What was put on once stays ready: the list of corners of every set of pieces, the last ones he wore. All of them share the same
 // corners on the graphics chip, so nothing is sent there again but the list.
 // far: with few corners, for the world.
@@ -103,10 +106,13 @@ function wear(w, lady, far = false) {
   let g = kept.get(key);
   if (g) kept.delete(key);
   else {
-    const all = new kit.Corners(list.reduce((n, p) => n + p[take].length, 0));
-    let n = 0;
+    const all = new kit.Corners(list.reduce((n, p) => n + p[take].length + (far ? p.dim.length : 0), 0));
+    let n = 0, own = 0;
     for (const p of list) { all.set(p[take], n); n += p[take].length; }
+    own = n;
+    if (far) for (const p of list) { all.set(p.dim, n); n += p.dim.length; }
     g = new T.BufferGeometry();
+    if (far) twofold(g, own, n);
     g.attributes = kit.bodies[lady];
     g.setIndex(new T.BufferAttribute(all, 1));
     g.userData.near = near(w, lady);
@@ -274,7 +280,7 @@ export function person(gear, look) {
   const far = spare(), mesh = new T.SkinnedMesh(wear(w, look.sex ? 1 : 0, far), fabric());
   // The bones in between hang on nothing: they are worked out just before he is drawn, see Frame.
   mesh.bind(new Frame([...bones, ...Array.from({ length: N }, () => { const o = new T.Bone(); o.matrixAutoUpdate = false; return o; })], own), new T.Matrix4());
-  Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false, customDepthMaterial: SHADE });
+  Object.assign(shaded(mesh), { castShadow: true, receiveShadow: true, frustumCulled: false, customDepthMaterial: SHADE });
   mesh.userData.shared = true;
   g.add(mesh);
   // His hands close around whatever they hold and open again: only another list of corners. The left one is the one with his tool.
@@ -614,8 +620,10 @@ export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tal
 // ---------- from far away ----------
 // The same cage with fewer rows and columns, for the camera of the game. One of them may go as long as nothing of him moves by more than SLACK, a dot of the finest picture, and as long as
 // what lies there bends with the same bones as what is left of it: his knees and his elbows stay. Every facet that is left covers several of the old ones and keeps their part of the picture.
-const SLACK = 0.013, BEND = 0.3;
-function fewer({ w: W, h: H, open }, cages, joints, weights) {
+// In a face every line counts: when somebody speaks, or falls, the picture is nearer. So less than half of that may move there.
+// DIM: for his shadow twice as much will do, and what is smaller than a hand throws none.
+const SLACK = 0.012, FACE = 0.005, DIM = 0.028, HAND = 0.1, BEND = 0.3;
+function fewer({ w: W, h: H, open }, cages, joints, weights, SLACK) {
   const many = 1 + joints.reduce((a, b) => max(a, b), 0), pull = new Float32Array(W * H * many);
   for (let i = 0; i < W * H; i++) for (let j = 0; j < 3; j++) pull[i * many + joints[i * 3 + j]] += weights[i * 3 + j] / 255;
   const pick = (rows) => {
@@ -645,14 +653,17 @@ export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
   const name = bones.map(ours), known = new Set(), list = [], both = pieces.map((p) => {
     let o = p.at;
     const n = p.w * p.h, part = (Kind, many) => { const v = new Kind(buffer, o, n * many); o += v.byteLength; return v; }, metres = () => Float64Array.from(part(Int16Array, 3), (v) => v / unit), his = metres(), hers = p.lady ? metres() : null, joints = part(Uint8Array, 3), weights = part(Uint8Array, 3), round1 = p.soft === undefined ? part(Uint8Array, 1) : null, soft = round1 ? (i) => round1[i] / 255 : () => p.soft;
-    const a = unfold(p, size, his, soft), less = fewer(p, hers ? [his, hers] : [his], joints, weights), sets = [{ a, b: hers ? unfold(p, size, hers, soft, a) : a }];
-    if (less) {
-      const { rows, all, cols, list } = less, q = { ...p, w: cols.length, h: rows.length, gu: all.map((i) => a.gu[i]), gv: rows.map((j) => a.gv[j]) }, some = (P) => Float64Array.from({ length: list.length * 3 }, (_, i) => P[list[(i / 3) | 0] * 3 + (i % 3)]), softer = (i) => soft(list[i]), c = unfold(q, size, some(his), softer), d = hers ? unfold(q, size, some(hers), softer, c) : c;
+    const a = unfold(p, size, his, soft), on = bones.indexOf("head"), cages = hers ? [his, hers] : [his], sets = [{ a, b: hers ? unfold(p, size, hers, soft, a) : a }];
+    const some = (less) => {
+      if (!less) return sets[0];
+      const { rows, all, cols, list } = less, q = { ...p, w: cols.length, h: rows.length, gu: all.map((i) => a.gu[i]), gv: rows.map((j) => a.gv[j]) }, part = (P) => Float64Array.from({ length: list.length * 3 }, (_, i) => P[list[(i / 3) | 0] * 3 + (i % 3)]), softer = (i) => soft(list[i]), c = unfold(q, size, part(his), softer), d = hers ? unfold(q, size, part(hers), softer, c) : c;
       for (const o of new Set([c, d])) o.points = o.points.map((i) => list[i]);
-      sets.push({ a: c, b: d });
-    }
+      return { a: c, b: d };
+    };
+    const wide = [0, 1, 2].map((c) => { let lo = 1e9, hi = -1e9; for (let i = c; i < his.length; i += 3) { lo = min(lo, his[i]); hi = max(hi, his[i]); } return hi - lo; });
+    sets.push(some(fewer(p, cages, joints, weights, weights.reduce((v, w, i) => v + (joints[i] === on ? w : -w), 0) > 0 ? FACE : SLACK)), max(...wide) < HAND ? null : some(fewer(p, cages, joints, weights, DIM)));
     return { p, sets, joints, weights };
-  }), total = both.reduce((n, { p, sets }) => n + sets.reduce((v, { a }) => v + a.points.length, 0) * (p.sides ? 2 : 1), 0), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2);
+  }), total = both.reduce((n, { p, sets }) => n + [...new Set(sets)].reduce((v, q) => v + (q ? q.a.points.length : 0), 0) * (p.sides ? 2 : 1), 0), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2);
   let at = 0;
   for (const { p, sets, joints, weights } of both) {
     const on = [p.for].flat().map((v) => v.split(/[&+]/)), lists = sets.map(() => []), dye = { skin: 1, hair: 2, stubble: 4, glow: 5 }[p.tint] || 0;
@@ -673,7 +684,10 @@ export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
         l.sort((a, b) => b[1] - a[1]);
         return follow(l);
       });
-      sets.forEach(({ a, b }, far) => {
+      sets.forEach((q, far) => {
+      // What is not there from far away, and what looks the same there as before.
+      if (!q || sets.indexOf(q) < far) return;
+      const { a, b } = q;
       [a, b].forEach(({ pos: v, nor: d }, k) => { const p1 = pos[k], n1 = nor[k]; for (let i = 0, c = at; i < v.length; i += 3, c++) { p1[c * 3] = side * v[i]; p1[c * 3 + 1] = v[i + 1]; p1[c * 3 + 2] = v[i + 2]; n1[c * 4] = side * d[i]; n1[c * 4 + 1] = d[i + 1]; n1[c * 4 + 2] = d[i + 2]; } });
       a.points.forEach((point, i) => {
         const c = at + i;
@@ -685,9 +699,9 @@ export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
       at += a.points.length;
       });
     }
-    // corners: all of them, few: what is enough in the world, see spare.js.
-    const [corners, few = corners] = lists;
-    list.push({ n: list.length, id: p.id, on, corners, few, bag: bag && !strap, strap, tint: p.tint });
+    // corners: all of them, few: what is enough in the world, see spare.js, dim: for his shadow there.
+    const [corners, few, dim] = sets.map((q) => (q ? lists[sets.indexOf(q)] : []));
+    list.push({ n: list.length, id: p.id, on, corners, few, dim, bag: bag && !strap, strap, tint: p.tint });
   }
   return { list, known, total, pos, nor, uv, own, share, mark };
 }

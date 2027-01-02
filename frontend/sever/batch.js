@@ -6,7 +6,7 @@ import tiles from "./tiles.json";
 import decor from "./decor.json";
 import { rand } from "./dice.js";
 import { SHEET, STENCILS, letter } from "./stencils.js";
-import { around, plainer, slim, spare, swell } from "./spare.js";
+import { around, facesOf, plainer, slim, spare, swell, thick } from "./spare.js";
 
 const SQUARE = 16;
 // Size of one repeat in the world, roughness, and whether the grain follows the long side.
@@ -185,11 +185,11 @@ export class Batch {
     const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), turned = rx || ry || rz, M = turned ? spin(rx, ry, rz) : ID, half = [w / 2, h / 2, d / 2], mid = [x, y + h / 2, z], low = this.Y - this.base + y * this.K < 0.35;
     q.need(24, 36);
     // Seen from far away a sheet has two sides and no rim, and of the end of a thin bar nothing is to be seen.
-    const few = spare(), from = q.i, thin = few ? half.map((v) => v * this.K < 0.007) : null, sheet = few && thin.filter(Boolean).length === 1 ? thin.indexOf(true) : -1;
+    const few = spare(), from = q.i, seen = few && facesOf([w * this.K, h * this.K, d * this.K]);
     for (let f = 0; f < 6; f++) {
       if (f === 3 && low && (few ? !rx && !rz : !turned)) continue;
       const [n, U, V, ua, va] = FACES[f], hu = half[ua], hv = half[va], hn = half[f >> 1];
-      if (few && (sheet < 0 ? hu * this.K < 0.016 && hv * this.K < 0.016 : f >> 1 !== sheet)) continue;
+      if (few && !seen.includes(f)) continue;
       const a = q.v, flip = k.turn || (k.auto && hu > hv * 1.05);
       for (let i = 0; i < 4; i++) {
         const su = i === 1 || i === 2 ? hu : -hu, sv = i > 1 ? hv : -hv, px = n[0] * hn + U[0] * su + V[0] * sv, py = n[1] * hn + U[1] * su + V[1] * sv, pz = n[2] * hn + U[2] * su + V[2] * sv;
@@ -210,7 +210,7 @@ export class Batch {
   // Box with rounded edges: cushions, mattresses, car parts.
   soft(m, hex, x, y, z, w, h, d, r = 0.06, rx = 0, ry = 0, rz = 0) {
     // An edge as narrow as a finger looks like a sharp one from there, and what it stands on is straight.
-    const few = spare(), flat = few && !rx && !rz && this.Y - this.base + y * this.K < 0.35;
+    const few = spare(), flat = few && !rx && !rz, low = flat && this.Y - this.base + y * this.K < 0.35;
     if (few && Math.min(r, w * 0.45, h * 0.45, d * 0.45) * this.K < 0.028) return this.box(m, hex, x, y, z, w, h, d, rx, ry, rz);
     const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), M = rx || ry || rz ? spin(rx, ry, rz) : ID, H = [w / 2, h / 2, d / 2], my = y + h / 2, a = q.v;
     r = Math.min(r, H[0] * 0.9, H[1] * 0.9, H[2] * 0.9);
@@ -228,7 +228,7 @@ export class Batch {
     const id = (i, f) => a + i * 3 + f, tri = (A, B, C, out) => { q.idx[q.i++] = A; q.idx[q.i++] = out ? B : C; q.idx[q.i++] = out ? C : B; };
     for (let f = 0; f < 3; f++) {
       const u = 1 << ((f + 1) % 3), v = 1 << ((f + 2) % 3), n = 1 << f;
-      for (const s of [0, n]) { if (flat && f === 1 && !s) continue; tri(id(s, f), id(s | u, f), id(s | u | v, f), !!s); tri(id(s, f), id(s | u | v, f), id(s | v, f), !!s); }
+      for (const s of [0, n]) { if (low && f === 1 && !s) continue; tri(id(s, f), id(s | u, f), id(s | u | v, f), !!s); tri(id(s, f), id(s | u | v, f), id(s | v, f), !!s); }
       // The edge that runs along axis f joins the two other faces.
       const g = (f + 1) % 3, h2 = (f + 2) % 3;
       for (const su of [0, u]) for (const sv of [0, v]) {
@@ -245,7 +245,7 @@ export class Batch {
   lathe(m, hex, pts, x, y, z, n = 12, rx = 0, ry = 0, rz = 0, sx = 1, sz = 1) {
     const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), M = rx || ry || rz ? spin(rx, ry, rz) : ID, low = this.Y - this.base + y * this.K < 0.35, few = spare(), from = q.i;
     if (few) {
-      const own = Math.min(n, around(Math.max(...pts.map((p) => p[0])) * this.K * Math.max(sx, sz))), f = swell(own, n);
+      const wide = Math.max(...pts.map((p) => p[0])) * this.K * Math.max(sx, sz), own = Math.min(n, k.glow ? Math.max(6, around(wide * 1.6)) : around(wide)), f = swell(own, n);
       pts = plainer(pts, 0.008 / this.K).map(([r, h]) => [r * f, h]);
       n = own;
       // What it stands on nobody sees.
@@ -293,13 +293,13 @@ export class Batch {
   }
   ball(m, hex, x, y, z, w, h = w, d = w, n = 10, rows = 6) {
     const pts = [];
-    if (spare()) { const own = Math.min(rows, Math.max(2, Math.round(Math.max(4, around(Math.max(h, Math.max(w, d) * 0.7) * this.K)) / 2))); h *= swell(own * 2, rows * 2); rows = own; }
+    if (spare()) { const own = Math.min(rows, Math.max(m[0] === "!" ? 4 : 2, Math.round(Math.max(4, around(Math.max(h, Math.max(w, d) * 0.7) * this.K)) / 2))); h *= swell(own * 2, rows * 2); rows = own; }
     for (let i = 0; i <= rows; i++) { const a = (i / rows) * Math.PI; pts.push([Math.sin(a) * w, -Math.cos(a) * h]); }
     return this.lathe(m, hex, pts, x, y, z, n, 0, 0, 0, 1, d / w);
   }
   ring(m, hex, x, y, z, R, r, rx = 0, ry = 0, rz = 0, n = 16, k = 7) {
     const pts = [];
-    if (spare()) { const own = Math.min(k, Math.max(3, around(r * this.K))); r *= swell(own, k); k = own; }
+    if (spare()) { const own = Math.min(k, thick(r * this.K)); r *= swell(own, k); k = own; }
     for (let i = 0; i <= k; i++) { const a = (i / k) * 6.28319 - Math.PI / 2; pts.push([R + Math.cos(a) * r, Math.sin(a) * r]); }
     return this.lathe(m, hex, pts, x, y, z, n, rx, ry, rz);
   }

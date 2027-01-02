@@ -6,6 +6,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { apart, rand } from "./dice.js";
+import { around, facesOf, plainer, slim, spare, swell } from "./spare.js";
 
 const { sin, cos, abs, min, max, hypot, sqrt, exp, sign, floor, PI: P } = Math, E = P / 2;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -55,9 +56,26 @@ const span = (z, y, n) => { const w = flank(z, y); return Array.from({ length: n
 
 // ---------- surfaces ----------
 const pos = [], up3 = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), q1 = new T.Quaternion(), m4 = new T.Matrix4(), eul = new T.Euler(), hue = new T.Color();
+// In the yard it is seen from far away, and nobody misses a row that bends by less than a centimetre: so few of them are left of a skin there. Which ones, see skin().
+const SLACK = 0.011;
+function lines(rows) {
+  const pick = (n, m, at) => {
+    const keep = new Set([0, n - 1]), go = (a, b) => {
+      let far = SLACK, k = -1;
+      for (let r = a + 1; r < b; r++) for (let c = 0; c < m; c++) { const p = at(a, c), q = at(b, c), o = at(r, c), dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], ex = o[0] - p[0], ey = o[1] - p[1], ez = o[2] - p[2], l = dx * dx + dy * dy + dz * dz, u = l > 1e-12 ? clamp((ex * dx + ey * dy + ez * dz) / l) : 0, d = hypot(ex - u * dx, ey - u * dy, ez - u * dz); if (d > far) { far = d; k = r; } }
+      if (k > 0) { keep.add(k); go(a, k); go(k, b); }
+    };
+    go(0, n - 1);
+    return [...keep].sort((a, b) => a - b);
+  };
+  return [pick(rows.length, rows[0].length, (r, c) => rows[r][c]), pick(rows[0].length, rows.length, (r, c) => rows[c][r])];
+}
 // A skin over rows of points, bent softly everywhere. The rows are given so that its outside looks at whoever sees row after
-// row from below and the points from left to right. turn: the other way round.
-function skin(rows, turn = false) {
+// row from below and the points from left to right. turn: the other way round. whole: with every row, also from far away. from: in the
+// skin, which of the points that were given every one of its own is.
+function skin(rows, turn = false, whole = false) {
+  let from = null;
+  if (spare() && !whole && rows.length * rows[0].length > 4) { const [down, across] = lines(rows), n = rows[0].length; if (down.length < rows.length || across.length < n) { from = down.flatMap((j) => across.map((i) => j * n + i)); rows = down.map((j) => across.map((i) => rows[j][i])); } }
   pos.length = 0;
   const n = rows[0].length, idx = [];
   for (const row of rows) for (const p of row) pos.push(p[0], p[1], p[2]);
@@ -69,6 +87,7 @@ function skin(rows, turn = false) {
   g.setAttribute("position", new T.Float32BufferAttribute(pos.slice(), 3));
   g.setIndex(idx);
   g.computeVertexNormals();
+  g.userData.from = from;
   return g;
 }
 const seq = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
@@ -79,10 +98,12 @@ function band(path, profile) {
 }
 // A tube through points in space.
 function tube(pts, r, n = 5) {
-  const list = [];
+  const list = [], few = spare();
+  // From far away: as many bends as one sees, as many sides as it is thick, and no lids.
+  if (few) { pts = lines(pts.map((p) => [p]))[0].map((i) => pts[i]); n = min(n, around(r)); r *= n < 5 ? 1.12 : 1; }
   for (let i = 1; i < pts.length; i++) {
     v1.set(...pts[i - 1]); v2.set(...pts[i]);
-    const l = v1.distanceTo(v2), g = new T.CylinderGeometry(r, r, l + r * 0.5, n, 1);
+    const l = v1.distanceTo(v2), g = new T.CylinderGeometry(r, r, l + r * 0.5, n, 1, few);
     q1.setFromUnitVectors(up3, v2.clone().sub(v1).normalize());
     list.push(g.applyMatrix4(m4.compose(v1.add(v2).multiplyScalar(0.5), q1, new T.Vector3(1, 1, 1))));
   }
@@ -95,11 +116,11 @@ function plainly(g) {
   return g;
 }
 const join = (list) => { const g = mergeGeometries(list.map(plainly)); list.forEach((o) => o.dispose()); return g; };
-const soft = (w, h, d, r = 0.03, n = 1) => new RoundedBoxGeometry(w, h, d, n, min(r, w * 0.48, h * 0.48, d * 0.48));
+const soft = (w, h, d, r = 0.03, n = 1) => (spare() ? new T.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, n, min(r, w * 0.48, h * 0.48, d * 0.48)));
 // The same with sharp edges, where nobody gets near it.
 const plain = (w, h, d) => new T.BoxGeometry(w, h, d);
 const rod = (r, h, n = 10, top = r) => new T.CylinderGeometry(top, r, h, n);
-const turnOf = (pts, n = 18) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), n);
+const turnOf = (pts, n = 18) => { if (spare()) { const few = min(n, around(max(...pts.map(([r]) => r)))), f = swell(few, n); pts = plainer(pts, 0.007).map(([r, y]) => [r * f, y]); n = few; } return new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), n); };
 
 // ---------- paint and rust ----------
 // One picture for all of the painted metal: the car from above, its left side, its right one. So many points to a metre.
@@ -330,6 +351,12 @@ function look(o) {
   return l;
 }
 
+// A box from far away: see facesOf(). A crumb is not there at all.
+function bare(g) {
+  const { width: a, height: b, depth: c } = g.parameters, own = facesOf([a, b, c]), all = [...g.index.array];
+  return !own.length ? null : own.length === 6 ? g : g.clone().setIndex(own.flatMap((f) => all.slice(f * 6, f * 6 + 6)));
+}
+
 // ---------- a part of the car in the making ----------
 // Three heaps: painted metal, everything else, glass. mesh() makes one mesh of each.
 class Heap {
@@ -339,12 +366,14 @@ class Heap {
   skin(g, side = 0, at = null) {
     g = plainly(g);
     const p = g.attributes.position, uv = new Float32Array(p.count * 2);
-    for (let i = 0; i < p.count; i++) { const [x, y, z] = at ? at(i) : [p.getX(i), p.getY(i), p.getZ(i)]; uv[i * 2] = (side > 1 ? (x + 1.02) * K + (side > 2 ? AFT : 0) : X(z)) / N; uv[i * 2 + 1] = 1 - (side > 1 ? end(y) : side ? beside(y, side) : above(x)) / N; }
+    const { from } = g.userData;
+    for (let i = 0; i < p.count; i++) { const [x, y, z] = at ? at(from ? from[i] : i) : [p.getX(i), p.getY(i), p.getZ(i)]; uv[i * 2] = (side > 1 ? (x + 1.02) * K + (side > 2 ? AFT : 0) : X(z)) / N; uv[i * 2 + 1] = 1 - (side > 1 ? end(y) : side ? beside(y, side) : above(x)) / N; }
     g.setAttribute("uv", new T.BufferAttribute(uv, 2));
     this.paint.push(g);
     return this;
   }
   add(g, hex, shine = 0, at, turn, size) {
+    if (spare()) { const less = g.type === "BoxGeometry" ? bare(g) : slim(g, size); if (!less) return this; if (less !== g) g = less.clone(); }
     g = plainly(g);
     if (at || turn || size) g.applyMatrix4(m4.compose(v1.set(...(at || [0, 0, 0])), q1.setFromEuler(eul.set(...(turn || [0, 0, 0]), "YXZ")), v2.set(...(size || [1, 1, 1]))));
     const n = g.attributes.position.count, co = new Float32Array(n * 4);
@@ -356,7 +385,7 @@ class Heap {
   }
   // Glass: rows of points like a skin. half: 0 the windscreen, 1 the one behind, 2 the dusty other ones.
   pane(rows, half = 2, turn = false) {
-    const g = skin(rows, turn), n = rows[0].length, m = rows.length, uv = [];
+    const g = skin(rows, turn, true), n = rows[0].length, m = rows.length, uv = [];
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) uv.push(half ? (half - 1 + i / (n - 1)) * 0.5 : i / (n - 1), (half ? 0 : 0.5) + (j / (m - 1)) * 0.5);
     g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     this.glass.push(g);
@@ -722,8 +751,8 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     face(h, o, e); stern(h, o); cabin(h, o); glass(h, o); bay(e, under);
     h.add(new T.BoxGeometry(1.6, 0.1, 4.1), 0x100f0e, 0, [0, 0.27, 0]);
     // What nobody sees as long as it stands on its wheels: gearbox and shaft, the axle behind, the tank, two long pipes.
-    e.add(soft(0.34, 0.14, 0.8, 0.04), 0x4a4f52, 0.2, [0, 0.2, 0.75]).add(rod(0.04, 1.7, 7), 0x5c6164, 0.3, [0, 0.19, -0.45], [E, 0, 0]).add(rod(0.05, 1.5, 8), 0x4a4f52, 0.3, [0, 0.24, AXLE.rear], [0, 0, E]).add(new T.SphereGeometry(0.15, 9, 6), 0x565b5e, 0.3, [0, 0.24, AXLE.rear]).add(soft(0.9, 0.12, 0.44, 0.04), 0x6a5a48, 0.15, [0, 0.2, -1.95]);
-    for (const s of [-1, 1]) e.add(tube([[s * 0.3, 0.2, 1.3], [s * 0.5, 0.18, 0.6], [s * 0.5, 0.18, -1], [s * 0.5, 0.24, -2.2]], 0.034, 6), 0x8a8276, 0.4).add(soft(0.17, 0.09, 0.5, 0.04), 0x7a746a, 0.35, [s * 0.5, 0.18, -0.35]);
+    if (!spare()) e.add(soft(0.34, 0.14, 0.8, 0.04), 0x4a4f52, 0.2, [0, 0.2, 0.75]).add(rod(0.04, 1.7, 7), 0x5c6164, 0.3, [0, 0.19, -0.45], [E, 0, 0]).add(rod(0.05, 1.5, 8), 0x4a4f52, 0.3, [0, 0.24, AXLE.rear], [0, 0, E]).add(new T.SphereGeometry(0.15, 9, 6), 0x565b5e, 0.3, [0, 0.24, AXLE.rear]).add(soft(0.9, 0.12, 0.44, 0.04), 0x6a5a48, 0.15, [0, 0.2, -1.95]);
+    if (!spare()) for (const s of [-1, 1]) e.add(tube([[s * 0.3, 0.2, 1.3], [s * 0.5, 0.18, 0.6], [s * 0.5, 0.18, -1], [s * 0.5, 0.24, -2.2]], 0.034, 6), 0x8a8276, 0.4).add(soft(0.17, 0.09, 0.5, 0.04), 0x7a746a, 0.35, [s * 0.5, 0.18, -0.35]);
     // The sill under his door, and the frame he sees when it is open.
     h.add(soft(0.12, 0.08, D1 - D0 + 0.1, 0.02), 0x5a2a14, 0.1, [0.8, 0.29, (D0 + D1) / 2]).add(soft(0.06, 0.6, 0.05, 0.015), 0x4a2210, 0.1, [0.86, 0.6, D0 - 0.035]).add(soft(0.1, 0.56, 0.05, 0.015), 0x3a1c10, 0.1, [0.83, 0.58, D1 + 0.03]);
     // The tub of the boot.
