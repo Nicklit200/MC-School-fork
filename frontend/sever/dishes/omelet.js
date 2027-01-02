@@ -23,13 +23,13 @@ export function slices(dice = Math.random) {
 // ---------- the numbers ----------
 // white: so much of it is in one egg, falls: so long until all of it is in the pan. set: how fast it sets: [square millimetres a second, and so much is set at once]. brown: how fast, edge: so
 // much faster where nothing lies beside it. wet: so much has to run over a square that it stays white from below.
-export const EGG = { white: 46000, falls: 0.34, set: [1.3, 0.6], brown: 0.13, edge: 1.75, wet: 0.35 };
+export const EGG = { white: 46000, falls: 0.34, set: [1.3, 0.6], brown: 0.118, edge: 1.75, wet: 0.35 };
 // slope: so steep he can tilt the pan, still: so steep it may lie without running. flow: how fast.
 const RUN = { slope: 0.37, still: 0.065, flow: 0.19, step: 1 / 120 };
 // golden: from here on an edge is golden, dark: from here on it is burnt, coal: here he takes it off himself.
 export const GOLDEN = 0.6, DARK = 1.62, COAL = 2.6;
 // So much of the white may still run, and so much of the edge may be dark: nothing at all, and a small mistake.
-export const RAW = [0.05, 0.16], BURNT = [0.05, 0.2];
+export const RAW = [0.05, 0.16], BURNT = [0.07, 0.24];
 
 // soft: his first one ever. brief: this part of the time it takes a trained hand.
 export function begin({ soft = false, brief = 1, dice = Math.random } = {}) {
@@ -68,7 +68,7 @@ export function fry(q, dt, [tx, tz] = [0, 0]) {
   if (!q.yolks.length) return q;
   // ---------- it runs ----------
   const { slope, still, flow, step } = RUN, sx = slope * tx * CELL, sz = slope * tz * CELL, yields = still * CELL;
-  for (q.rest += min(dt, 0.1); q.rest >= step; q.rest -= step) {
+  for (q.rest += min(dt, 0.1) * q.pace ** 0.8; q.rest >= step; q.rest -= step) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const n = j * N + i; if (!inside[n]) continue;
       const h = g[n] + f[n] + w[n];
