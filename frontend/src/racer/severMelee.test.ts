@@ -198,7 +198,7 @@ describe('Sever blows', () => {
 
   it('the light behind a blade is one small mesh that is only there while it flies', () => {
     const scene = new T.Scene(), g = createGleam(scene), me = man('sabre'), mesh: any = scene.children[0]
-    expect([scene.children.length, mesh.visible, mesh.geometry.attributes.position.count < 250]).toEqual([1, false, true])
+    expect([scene.children.length, mesh.visible, mesh.geometry.attributes.position.count < 300]).toEqual([1, false, true])
     let on = 0
     me.blow(() => { if (me.r.bout.flies) me.r.bout.tips.forEach((tip: any, i: number) => g.add(me, me.r.bout.roots[i], tip)); g.step(DT); on += +mesh.visible })
     expect([on > 4, [...mesh.geometry.attributes.position.array].every(Number.isFinite), Math.max(...mesh.geometry.attributes.fade.array) <= 1]).toEqual([true, true, true])

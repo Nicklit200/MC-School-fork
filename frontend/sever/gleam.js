@@ -4,16 +4,17 @@ import * as T from "three";
 
 const { exp, max, min, sin } = Math;
 // So many can strike at once, so many places of a blade are remembered, and so long one sees them.
-const MOST = 3, ROWS = 30, LIFE = 0.15;
+const MOST = 3, ROWS = 44, LIFE = 0.15;
 export function createGleam(scene) {
-  const places = new T.BufferAttribute(new Float32Array(MOST * ROWS * 2 * 3), 3), fades = new T.BufferAttribute(new Float32Array(MOST * ROWS * 2), 1), index = [], g = new T.BufferGeometry();
+  const places = new T.BufferAttribute(new Float32Array(MOST * ROWS * 2 * 3), 3), fades = new T.BufferAttribute(new Float32Array(MOST * ROWS * 2), 1), outer = new Float32Array(MOST * ROWS * 2).map((_, i) => i % 2), index = [], g = new T.BufferGeometry();
   for (let n = 0; n < MOST; n++) for (let i = 0; i < ROWS - 1; i++) { const a = (n * ROWS + i) * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   places.setUsage(T.DynamicDrawUsage); fades.setUsage(T.DynamicDrawUsage);
-  g.setAttribute("position", places); g.setAttribute("fade", fades); g.setIndex(index);
+  g.setAttribute("position", places); g.setAttribute("fade", fades); g.setAttribute("outer", new T.BufferAttribute(outer, 1)); g.setIndex(index);
   const stuff = new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { light: { value: 1 } },
-    vertexShader: "attribute float fade; varying float vFade; void main() { vFade = fade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: "uniform float light; varying float vFade; void main() { gl_FragColor = vec4(vec3(.8, .87, .92) * light, vFade * .62);\n#include <colorspace_fragment>\n}",
+    vertexShader: "attribute float fade, outer; varying vec2 vAt; void main() { vAt = vec2(fade, outer); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    // Thin: bright along the way of the tip, and next to nothing of it further in.
+    fragmentShader: "uniform float light; varying vec2 vAt; void main() { gl_FragColor = vec4(vec3(.84, .9, .94) * light, vAt.x * (vAt.y * vAt.y * .5 + smoothstep(.72, .98, vAt.y) * .42));\n#include <colorspace_fragment>\n}",
   }), mesh = new T.Mesh(g, stuff);
   mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2;
   scene.add(mesh);
@@ -44,8 +45,8 @@ export function createGleam(scene) {
           // What is not there yet lies on the last place and is not seen.
           const j = min(i, o.n - 1), v = (k * ROWS + i) * 2, q = i < o.n && o.n > 1 ? max(0, 1 - o.age[j] / LIFE) ** 1.4 : 0;
           for (let e = 0; e < 6; e++) places.array[v * 3 + e] = o.at[j * 6 + e];
-          // Bright at its tip and where the blade has just been.
-          fades.array[v] = 0; fades.array[v + 1] = q;
+          // Bright where the blade has just been.
+          fades.array[v] = fades.array[v + 1] = q;
         }
       });
       if (!any && clean) return;

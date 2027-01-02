@@ -112,7 +112,7 @@ function bout(r) {
     feet: [0, 1].map(() => ({ x: 0, z: 0, turn: 0, high: 0, on: false, t: 1, long: 1, x0: 0, z0: 0, turn0: 0, high0: 0, to: [0, 0, 0] })), spots: [[0, 0, 0, 0], [0, 0, 0, 0]], wish: [[0, 0, 0], [0, 0, 0]], feetAt: REST, hurry: 0,
     // What the game wants to know of this picture: whether his blade flies (then one sees it), whether that has just begun (then one hears it), where it has been
     // since the last picture, and whether something heavy has just come down on the ground, and where. told: the blow he is at.
-    flies: false, whoosh: false, seen: -1, roots: [V(), V(), V()], tips: [V(), V(), V()], thud: false, down: V(), told: { side: 0, up: 0, ahead: 1, heavy: false, n: 0 },
+    flies: false, whoosh: false, seen: -1, roots: [V(), V(), V(), V()], tips: [V(), V(), V(), V()], thud: false, down: V(), told: { side: 0, up: 0, ahead: 1, heavy: false, n: 0 },
   });
 }
 // So long after a blow the next one is still the next one of a series.
@@ -359,11 +359,11 @@ function held(r, st, tool, other, left, fights, step) {
     if (other && !two) lay(r, 0, q3, k2);
   }
 }
-// Where his blade has been since the last picture, for the light that follows it: three places, or a fast blow would have corners.
+// Where his blade has been since the last picture, for the light that follows it: four places, or a fast blow would have corners.
 function trail(r, st, struck, crouch, x, z) {
   const [low, top, wide = 0] = LINE[struck], from = st.seen < 0 ? st.u - 0.01 : st.seen, h = st.left ? AT.other : AT.hand, l = st.left ? AT.otherLie : AT.lie;
-  for (let i = 0; i < 3; i++) {
-    const u = from + ((st.u - from) * (i + 1)) / 3, p = st.left ? mirror(st.flip, moment(st.goal, st.blow, mirror(st.flip, st.from), u)) : moment(st.goal, st.blow, st.from, u);
+  for (let i = 0; i < 4; i++) {
+    const u = from + ((st.u - from) * (i + 1)) / 4, p = st.left ? mirror(st.flip, moment(st.goal, st.blow, mirror(st.flip, st.from), u)) : moment(st.goal, st.blow, st.from, u);
     trunkQ.setFromEuler(e1.set(p[AT.bend] + crouch * 0.3, 0, p[AT.lean], "XZY")).multiply(q1.setFromAxisAngle(Y, p[AT.hips] + p[AT.trunk])); q2.fromArray(p, l);
     for (let e = 0; e < 2; e++) {
       const v = (e ? st.tips : st.roots)[i].set(0, e ? top : low, e ? abs(wide) : min(0, wide)).applyQuaternion(q2);
