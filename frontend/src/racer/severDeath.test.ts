@@ -158,7 +158,8 @@ describe('Sever: dying in the game', () => {
     g.travel(1); await until(() => s.zone === 1 && !g.paused); empty()
     goods({ log: 12, chain: 1, axe: 1 })
     // The last blow tears his jacket like every other one, all the rest of what he has on him and in his hands stays as it is.
-    const trips = s.trips, onHim = (gear: any) => JSON.stringify({ ...gear, body: gear.body?.k }), gear = onHim(s.gear)
+    // The backpack itself is gone with what was in it.
+    const trips = s.trips, onHim = (gear: any) => JSON.stringify({ ...gear, body: gear.body?.k }), gear = onHim({ ...s.gear, back: null })
     g.hurtHero(500)
     // Written down before he has touched anything. A new start of the page brings nothing back.
     const now = written()
@@ -201,10 +202,9 @@ describe('Sever: dying in the game', () => {
     expect([now.zone, has(now.bag), now.due, now.hp, now.gear.gun.k, now.roads.bor?.dead || []]).toEqual([0, [], undefined, 70, 'pistol', []])
     expect([text('#overlay .dialog h1'), /^Вас повалили в тумане, до цели остава/.test(text('.dialog .why')!), $('#run').className.includes('dead'), $('#run .slip').hidden]).toEqual(['Неизвестный принёс вас домой', true, true, true])
     expect(document.body.textContent).not.toMatch(/Ещё раз|доползли|потеряли сознание/)
-    // The picture behind the card goes on: he falls.
-    const high = g.runner.view.cam.position.y
+    // Their hands on him, a hard cut, and behind the card it stays dark.
+    expect([g.runner.view.gone, $('#run').className.includes('taken')]).toEqual([true, true])
     for (let i = 0; i < 40; i++) g.runner.frame(DT)
-    expect(g.runner.view.cam.position.y).toBeLessThan(high - 0.8)
     await press()
     expect([s.zone, has(s.bag), document.querySelector('#run'), document.body.className.includes('running')]).toEqual([0, [], null, false])
   })
@@ -266,6 +266,8 @@ describe('Sever: dying in the game', () => {
     const { run } = g.runner
     for (let i = 0; i < 120; i++) g.runner.frame(DT)
     for (const f of run.near.slice(0, 2)) { f.state = 'down'; f.fell = f.z; run.killed.push(f.id) }
+    // Nobody is at his heels: then the card says something else.
+    for (const f of run.near) if (f.state !== 'down') f.z = run.m + 30
     g.runner.act('pause')
     expect([text('#run .slip')!.includes('Если повернуть назад, рюкзак цел, но убитые не в счёт.'), text('#run [data-run=quit]')]).toEqual([true, 'Повернуть назад'])
     // But this is no door out of his death: not out of a grip, and not when he is badly hurt.

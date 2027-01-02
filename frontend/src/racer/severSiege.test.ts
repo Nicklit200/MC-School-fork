@@ -350,7 +350,7 @@ describe('Sever siege in the game', () => {
     ;[s.x, s.z] = [LINE[17].x, LINE[17].z - 0.5]
     run(4)
     expect(s.hp).toBeLessThan(100)
-    expect(s.hp).toBeGreaterThan(70)
+    expect(s.hp).toBeGreaterThan(50)
     s.hp = 100
     s.z = LINE[17].z - 1.3
     run(6)

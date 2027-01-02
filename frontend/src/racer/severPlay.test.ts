@@ -52,7 +52,7 @@ function stage(o = {}) {
   if (g.base.on) { g.base.close(); for (let i = 0; i < 30; i++) g.animate(1 / 30) }
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) press(k, 'keyup')
-  Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null }, o)
+  Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: { roll: 1 } }, o)
   // Nobody calls for help in the middle of it.
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
@@ -300,10 +300,10 @@ describe('Sever blows in the game', () => {
     for (const v of signs) expect(v).toBeGreaterThan(size > 1.2 ? 0.9 : 0.55)
   })
 
-  it('a fed hero beats a brute with it, who would kill him otherwise', () => {
+  it('a fed hero with a machete beats a brute with it, who would kill him otherwise', () => {
     const duel = (rolls: boolean) => {
       stage()
-      s.gear.weapon = { k: 'bat', n: 1, w: 999 }
+      s.gear.weapon = { k: 'machete', n: 1, w: 999 }
       const f = g.spawn('brute', s.x + 4, s.z, { alert: true })
       let lost = 0, seen = 0
       press('Space')
@@ -414,6 +414,10 @@ describe('Sever blows in the game', () => {
     delete s.count['once:roll']
     const tired = meet('heavy')
     expect([g.panel.mode, tired.aim > 0]).toEqual([null, true])
+    // Who has not learnt to roll is told nothing of it, and nothing slows down.
+    stage({ skills: {} })
+    delete s.count['once:roll']
+    expect([meet('heavy').aim > 0, g.slowed, $('#hint').hidden, s.count['once:roll']]).toEqual([true, 0, true, undefined])
     stage()
     delete s.count['once:roll']
     // A small one is no reason.
@@ -424,7 +428,7 @@ describe('Sever blows in the game', () => {
     run(8, () => s.count['once:roll'])
     // No window: everything slows down, a plate at the button says what to do, and the button glows.
     expect([g.panel.mode, g.slowed, f.aim > 0, s.hp]).toEqual([null, 2.5, true, 100])
-    expect([$('#hint').hidden, $('#hint').textContent, $('#sneak').classList.contains('glow')]).toEqual([false, 'Дважды быстро: перекат', true])
+    expect([$('#hint').hidden, $('#hint').textContent, $('#sneak').classList.contains('glow')]).toEqual([false, 'Дважды быстро: кувырок', true])
     // At a sixth of its speed there are more than three seconds for him, a part of them is enough.
     let t = 0
     run(5, () => { t += DT; return s.hp < 100 })
@@ -523,6 +527,48 @@ describe('Sever border in the game', () => {
     press(key, 'keyup')
     expect([g.panel.mode, t! > 0.5, t! < 1]).toEqual(['map', true, true])
     g.panel.close(true)
+  })
+
+  it('at home a tap on the small map opens it as well, wherever he stands, and he sets out from there', () => {
+    stage({ x: 6, z: 9 })
+    $('#map').click()
+    expect([g.panel.mode, Math.hypot(s.x - 6, s.z - 9) < 0.5]).toEqual(['map', true])
+    // To look at it and close it costs nothing.
+    g.panel.close(true)
+    run(0.5)
+    expect([g.panel.mode || null, s.zone, Math.hypot(s.x - 6, s.z - 9) < 0.5]).toEqual([null, 0, true])
+    $('#map').click()
+    const go = $('#overlay [data-op=go]') as HTMLButtonElement
+    expect(go && !go.disabled).toBe(true)
+    go.click()
+    expect([g.panel.mode, !!g.runner]).not.toEqual(['map', false])
+    if (g.panel.mode) g.panel.close(true)
+  })
+
+  it('but not out of a fight, not while the yard is attacked, and out there only over the border', () => {
+    const line = () => $('#toast').textContent
+    stage({ x: 6, z: 9 })
+    const f = g.spawn('walker', 9, 9, { alert: true })
+    f.wait = 99
+    $('#map').click()
+    expect([g.panel.mode || null, line()]).toEqual([null, 'Рядом зомби. Сначала отбейтесь'])
+    // Somebody who sleeps or is far away keeps nobody.
+    f.alert = false
+    $('#map').click()
+    expect(g.panel.mode).toBe('map')
+    g.panel.close(true)
+    f.alert = true; f.x = 30
+    $('#map').click()
+    expect(g.panel.mode).toBe('map')
+    g.panel.close(true)
+    s.wave = 1
+    $('#map').click()
+    expect([g.panel.mode || null, line()]).toEqual([null, 'Сначала отбейте атаку'])
+    s.wave = 0
+    s.zone = 1
+    $('#map').click()
+    s.zone = 0
+    expect([g.panel.mode || null, line()]).toEqual([null, 'Чтобы уйти отсюда, перейдите зелёную границу'])
   })
 
   it('a second finger counts in the window as well, but not on what has just come up under it', () => {

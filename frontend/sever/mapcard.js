@@ -8,7 +8,7 @@ import { ROADS, cleared, firstLock, isClear, left, lockOf } from "./roads.js";
 import { big } from "./clearing.js";
 import { WORDS, caller } from "./people.js";
 import { NEAR, WHY, farOf, grounded, isBeyond, lack, mountOf, owns } from "./cycle.js";
-import { BY, HAPPENED, NEED, happenedSign, mapGlyph, placeSign, trips } from "./mapsigns.js";
+import { BY, HAPPENED, NEED, flareOn, happenedSign, mapGlyph, placeSign, strayLine, trips } from "./mapsigns.js";
 
 export const NONE = -2;
 
@@ -50,7 +50,7 @@ export function createChart({ g, s, btn, art, at }) {
   const kindOf = (kind) => ({ ...HAPPENED[kind], ...g.events?.[kind] });
   // How many outings it is still there says its sign on the map.
   const told = (spot) => signsAt(s, spot).map((q) => { const v = kindOf(q.kind); return '<p class="told"><i>' + happenedSign(q.kind) + "</i>" + (v.hint || v.name || "Там что-то случилось") + "</p>"; }).join("");
-  const head = (i, name, cls = "") => '<section class="plan ' + cls + '">' + (i ? '<small class="risk' + i + '">' + ZONES[i].risk + "</small>" : "") + "<h1>" + name + "</h1>";
+  const head = (i, name, cls = "") => '<section class="plan ' + cls + '">' + (i ? '<small class="risk' + i + '">' + ZONES[i].risk + "</small>" : "") + "<h1>" + name + "</h1>" + strayLine(s, i, at()[1]);
   // What he meets there again and again, in pictures and words: the wood, the boulders, what the boxes are full of. What is rare is not
   // promised. Only the parts of his bicycle are, as long as he looks for them.
   const finds = (i) => '<ul class="common">' + (PLACES[i]?.common || []).map((k) => '<li class="' + (SAID[k].length > 8 ? "long" : "") + '">' + art(k) + "<span>" + SAID[k] + "</span></li>").join("") + (NEAR.includes(i) && lack(s).length ? '<li class="rare">' + mark("bike") + "<span>Части велосипеда</span></li>" : "") + "</ul>";
@@ -101,7 +101,7 @@ export function createChart({ g, s, btn, art, at }) {
   const rings = () => RINGS.map(({ by }, i) => (by === "foot" && owns(s, "bike") ? "" : '<em class="ring" data-ring="' + i + '">' + BY[by][0]() + BY[by][1] + "</em>")).join("");
   // What he has chosen shines: a ring around it, a sign above it, and the way from him to there. mapview.js lays them over the land.
   const CHOSEN = '<div class="chosen" aria-hidden="true" hidden><svg class="route"><polyline class="under"/><polyline/></svg><em class="goal"><i></i><svg viewBox="0 0 24 30"><path d="M12 29C7 21 2 16.500 2 11a10 10 0 0 1 20 0c0 5.500-5 10-10 18Z"/><circle cx="12" cy="11" r="4"/></svg></em></div>';
-  const view = () => '<div class="atlas" data-op="ground">' + CHOSEN + '<div class="pins">' + rings() + pins() + news() + "</div></div>" + '<button data-op="whole" class="whole" aria-label="Вся карта"><i>' + mapGlyph("whole") + "</i><i>" + mapGlyph("near") + "</i></button>" + card();
+  const view = () => '<div class="atlas" data-op="ground">' + CHOSEN + '<div class="pins">' + rings() + pins() + news() + flareOn(s) + "</div></div>" + '<button data-op="whole" class="whole" aria-label="Вся карта"><i>' + mapGlyph("whole") + "</i><i>" + mapGlyph("near") + "</i></button>" + card();
 
   // What the landscape has to know of his game, see build() in mapland.js.
   function state() {

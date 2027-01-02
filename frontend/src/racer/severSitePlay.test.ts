@@ -139,29 +139,23 @@ describe('Sever building site in the game', () => {
     expect(levelOf(s, 'store')).toBe(1)
   })
 
-  it('takes half as long when he takes a hand in it, at the trestle or from the window', () => {
+  it('stands as soon as he has built it himself, at the trestle or from the window, and what he has done stays done', () => {
     house({ house: 1, workshop: 1 })
     build('kitchen')
     const seen: any[] = [], open = vi.spyOn(g.handiwork, 'open').mockImplementation(((id: string, to: number, o: any) => { seen.push([id, to, o.from, Math.round(o.left)]); o.done(seen.length > 1 ? 1 : 0.5) }) as never)
     const was = g.site.left(s)
     g.use(g.scaffold.work)
-    expect([seen[0].slice(0, 3), Math.round((g.site.left(s) / was) * 100)]).toEqual([['kitchen', 1, 0], 75])
-    // The rest another time.
+    const half = (g.site.left(s) / was) * 100
+    expect([seen[0].slice(0, 3), half > 47 && half <= 50]).toEqual([['kitchen', 1, 0], true])
+    // The rest another time, and then there is nothing to wait for.
     g.base.open()
     run(1)
+    expect(document.querySelector('#base .halves')!.textContent).toContain('сразу готово')
     op('help').click()
-    run(1)
-    // His half is done, and the other one has gone on by itself for these two seconds.
-    const rest = (g.site.left(s) / was) * 100
-    expect([seen[1].slice(0, 3), rest > 48.5 && rest <= 50, g.site.mayHelp(s)]).toEqual([['kitchen', 1, 0.5], true, false])
-    // More than that he cannot do.
-    g.use(g.scaffold.work)
-    expect(seen).toHaveLength(2)
-    g.base.open()
-    run(0.5)
-    expect([op('help'), text('#base .done')]).toEqual([null, 'Ваша половина'])
-    op('shut').click()
-    run(1)
+    expect([seen[1].slice(0, 3), g.site.due(s), g.site.mayHelp(s)]).toEqual([['kitchen', 1, 0.5], true, false])
+    expect(run(3, () => g.growth.on)).toBeLessThan(2.5)
+    expect(run(14, () => !g.growth.on && !g.paused)).toBeLessThan(12)
+    expect([s.site, levelOf(s, 'kitchen')]).toEqual([undefined, 1])
     open.mockRestore()
   })
 
@@ -209,7 +203,7 @@ describe('Sever building site in the game', () => {
     window.dispatchEvent(new Event('pagehide'))
     on.mockRestore()
     now.mockRestore()
-    expect([s.site.hand, Math.round((g.site.left(s) / was) * 100)]).toEqual([0.8, 60])
+    expect([s.site.hand, Math.round((g.site.left(s) / was) * 100) > 17, Math.round((g.site.left(s) / was) * 100) <= 20]).toEqual([0.8, true, true])
     expect(JSON.parse(localStorage['mindcrafti.sever.v3']).site.hand).toBe(0.8)
   })
 

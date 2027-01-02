@@ -1,9 +1,10 @@
 // Packing before an outing, as in games about raids: on the left all he owns at home, everything or one kind of it by its tab, on the right his
-// inventory. The same list stands beside the box of what he rides, see boot(). First the rules without a screen, so that tests can cover
+// inventory. The same list stands beside the box of what he rides and beside himself when he opens his inventory at home: there his backpack
+// lies on top of it and stays, only the shelves below it change with the tabs. First the rules without a screen, so that tests can cover
 // them, then the window.
 import { ITEMS, RAGS, WEARS } from "./data.js";
 import { KIN, POCKETS, findTool, leftOf, packSize, pass, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
-import { arrange, attempt, boxes, forgot, stow } from "./stock.js";
+import { arrange, attempt, boxes, forgot, room, stow, used } from "./stock.js";
 import { isGun, shots, sureOf } from "./guns.js";
 import { cuts, powered } from "./power.js";
 import { gradeOf } from "./rarity.js";
@@ -97,12 +98,13 @@ function into(list, limit, o, j, side, to) {
   return left;
 }
 // Takes something along, from the shelves, out of a box or out of the backpack. It goes into its place when
-// that is empty or holds something worse, otherwise into the backpack. to: the side and the very place he let go of it over.
+// that is empty or holds something worse, otherwise into the backpack. to: the side and the very place he let go of it over. stays: he is not
+// about to leave, at home he may have the heaviest gun in his hands.
 // Returns { k, n, to: [[side, place]], old }, or in one word why nothing happened.
-export function grab(s, where, i, [side, spot] = []) {
+export function grab(s, where, i, [side, spot] = [], stays = false) {
   const from = listOf(s, where), o = from?.[i];
   if (!o) return "gone";
-  if (isHeavy(o.k) && !s.zone) return "heavy";
+  if (isHeavy(o.k) && !s.zone && !stays) return "heavy";
   const { k } = o, slot = side === "gear" && spot === "quick" ? spot : slotOf(k), pile = high(k) > 1, own = where === "bag", heap = pile && !own && !isBox(where), old = s.gear[slot];
   const hand = !!slot && (side === "gear" || own || (side !== "bag" && (!old || (pile && old.k === k ? old.n < high(k) : worth(s, o) > worth(s, old)))));
   let got = "full";
@@ -184,36 +186,49 @@ const WHY = { heavy: "Слишком тяжёлый", full: "Места нет",
 const HANDS = [["weapon", "fist"], ["quick", "hand"], ["gun", "gun"], ["knife", "knife"]], WORN = [["head", "hair"], ["body", "shield"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]];
 // The tab with everything.
 const ALL = "all";
-// He has packed before: nobody has to tell him how.
+// He has packed before: nobody has to tell him how. The same for his inventory at home.
 const KNOWN = "hint:pack";
+export const HOUSE = "hint:house";
 // What it gets from panel.js: art draws, tracked wraps whatever moves his things, render draws the window anew. trip: the way he has chosen
-// on the map, { road, on }: a road that is not free, or nothing, and what he sets out on.
-export function createPack({ g, s, root, art, tracked, render, trip }) {
+// on the map, { road, on }: a road that is not free, or nothing, and what he sets out on. hero draws him with what he wears, chosen: what he has
+// touched last in his inventory at home, eat: into his mouth or onto his wounds with it, if it is good for that.
+export function createPack({ g, s, root, art, tracked, render, trip, hero, chosen, eat }) {
   // cls: the tab he has open. box: whose box it is, as long as that is what he looks into. glow: an empty place he has touched. said: a name
   // or two words. seen: where everything lies on the left: what has gone leaves a hole, so that nothing moves under a quick finger. rolled:
   // how far the right side is rolled down, anew: another tab begins at its top.
-  let cls = ALL, anew = false, box = "", glow = "", said = "", moved = [], fresh = [], last = null, seen = {}, rolled = 0;
+  // house: this is his inventory at home, he goes nowhere.
+  let cls = ALL, anew = false, box = "", glow = "", said = "", moved = [], fresh = [], last = null, seen = {}, rolled = 0, slid = 0, house = false;
   // Whose box stands on the right.
-  const on = () => box || trip().on || "", mine = (side) => (box ? side === box : side === "gear" || side === "bag" || (side === on() && isBox(side)));
+  const on = () => (house ? "" : box || trip().on || ""), mine = (side) => (box ? side === box : side === "gear" || side === "bag" || (side === on() && isBox(side)));
   const label = (o) => ITEMS[o.k].name + (o.n > 1 ? ", " + o.n : "") + (isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? ", цело на " + share(o) + "%" : "");
   // A cell as it is everywhere. more: what else is to be seen of it, pale: what stands in an empty one, u: a small sign in its corner.
-  const cell = (ref, o, { more = "", pale = "", u = "" } = {}) => '<button class="cell' + (o ? "" : " none") + more + (fresh.includes(ref) ? " pop" : "") + '" data-slot="' + ref + '" aria-label="' + (o ? label(o) : "Пусто") + '">' + (o ? art(o.k) + (high(o.k) > 1 || o.n > 1 ? "<b>" + o.n + "</b>" : "") + lineOf(o) + (u && "<u>" + u + "</u>") : pale && '<span class="ghost">' + glyph(pale) + "</span>") + "</button>";
+  const cell = (ref, o, { more = "", pale = "", u = "" } = {}) => '<button class="cell' + (o ? "" : " none") + (house && chosen()?.join(":") === ref ? " chosen" : "") + more + (fresh.includes(ref) ? " pop" : "") + '" data-slot="' + ref + '" aria-label="' + (o ? label(o) : "Пусто") + '">' + (o ? art(o.k) + (high(o.k) > 1 || o.n > 1 ? "<b>" + o.n + "</b>" : "") + lineOf(o) + (u && "<u>" + u + "</u>") : pale && '<span class="ghost">' + glyph(pale) + "</span>") + "</button>";
 
   // ---------- on the left ----------
   const sign = (c, name, icon, off, task) => '<button data-op="kit:class:' + c + '" aria-label="' + name + '" aria-pressed="' + (c === cls) + '"' + (c === cls ? ' class="on"' : "") + (off ? " disabled" : "") + ">" + glyph(icon) + (task ? '<i class="task"></i>' : "") + "</button>";
   const part = (name, cells, drop = "") => '<div class="sect"' + (drop && ' data-drop="' + drop + '"') + "><h3>" + name + '</h3><div class="cells">' + cells + "</div></div>";
+  // At home the heaviest gun has its place on him as well.
+  const suits = (p, k) => fits(p, k) || (house && isHeavy(k) && slotOf(k) === p);
   // What the open tab shows, everything or one kind.
   const listing = (c = cls) => (c === ALL ? Object.keys(CLASSES) : [c]).flatMap((v) => goods(s, v, on()));
   function home() {
     const tools = needs(s, g.tools?.()), signs = { bike: glyph("bike"), moto: glyph("moto"), grom: glyph("car") }, tabs = Object.entries(CLASSES).map(([c, [name, icon]]) => { const list = goods(s, c, on()); return { c, name, icon, off: !list.length && c !== cls, task: list.some((o) => tools.includes(o.k)) }; });
     const list = listing(), ids = (seen[cls] ||= []);
     for (const { id } of list) if (!ids.includes(id)) ids.push(id);
-    const cells = ids.map((id) => list.find((o) => o.id === id)).map((o) => (o ? cell(o.where + ":" + o.i, o, { more: " ware" + (isHeavy(o.k) ? " heavy" : glow && fits(glow, o.k) ? " fits" : tools.includes(o.k) ? " task" : ""), u: isHeavy(o.k) ? glyph("lock") : signs[o.where] || "" }) : '<i class="cell ware"></i>')).join("");
-    // Before the box of what he rides his own backpack comes first, and under it all that lies at home.
-    const own = box && cls === ALL ? part(s.gear.back ? "Рюкзак" : "Карманы", s.bag.slice(0, slotCount(s)).map((o, i) => cell("bag:" + i, o)).join(""), "bag") : "";
-    return '<section class="hoard" data-drop="home"><nav class="classes">' + sign(ALL, "Все", "all") + tabs.map((v) => sign(v.c, v.name, v.icon, v.off, v.task)).join("") + '</nav><div class="goods"><div class="bin">' + own +
-      part(cls === ALL ? (own ? "Склад" : "Все") : CLASSES[cls][0], cells || '<p class="bare">Пусто</p>') + "</div>" + (s.count[KNOWN] || s.trips > 0 ? "" : '<p class="note">Коснитесь вещи, чтобы взять её с собой</p>') + "</div></section>";
+    const cells = ids.map((id) => list.find((o) => o.id === id)).map((o) => (o ? cell(o.where + ":" + o.i, o, { more: " ware" + (isHeavy(o.k) && !house ? " heavy" : glow && suits(glow, o.k) ? " fits" : tools.includes(o.k) ? " task" : ""), u: isHeavy(o.k) && !house ? glyph("lock") : signs[o.where] || "" }) : '<i class="cell ware"></i>')).join("");
+    return '<section class="hoard' + (box || house ? " both" : "") + '" data-drop="home"><nav class="classes">' + sign(ALL, "Все", "all") + tabs.map((v) => sign(v.c, v.name, v.icon, v.off, v.task)).join("") + '</nav><div class="goods">' + (box || house ? pack() : "") + '<div class="bin">' +
+      part(box || house ? "Склад" + (cls === ALL ? "" : " <small>" + CLASSES[cls][0] + "</small>") + full() : cls === ALL ? "Все" : CLASSES[cls][0], cells || '<p class="bare">Пусто</p>') + "</div>" + (house || s.count[KNOWN] || s.trips > 0 ? "" : '<p class="note">Коснитесь вещи, чтобы взять её с собой</p>') + "</div></section>";
   }
+  // His own backpack over the shelves: it stays as it is, whatever tab he opens. Two rows at least, more than three of them roll. What a better
+  // backpack would give him fills up the last one, pale and shut.
+  const ROW = 8;
+  function pack() {
+    const n = slotCount(s), rows = Math.min(3, Math.max(2, Math.ceil(n / ROW)));
+    return '<div class="sect own" style="--rows:' + rows + '" data-drop="bag"><h3>' + (s.gear.back ? "Рюкзак" : "Карманы") + (house ? "<span>" + said + "</span>" : "") + '</h3><div class="cells">' + s.bag.slice(0, n).map((o, i) => cell("bag:" + i, o, { more: house && o && glow && suits(glow, o.k) ? " fits" : "" })).join("") +
+      '<button class="cell locked" data-op="bigger" aria-label="Нужен рюкзак больше"></button>'.repeat(Math.max(0, rows * ROW - n)) + "</div></div>";
+  }
+  // How much lies on the shelves, and how much finds room there.
+  const full = () => { const all = room(s), n = used(s); return '<span class="' + (n >= all ? "full" : all - n <= Math.max(2, all / 10) ? "tight" : "") + '">' + n + " / " + all + "</span>"; };
 
   // ---------- on the right ----------
   const shelf = (name, cells, more = "", drop = "") => '<div class="shelf' + more + '"' + (drop && ' data-drop="' + drop + '"') + ">" + (name && "<label>" + name + "</label>") + '<div class="cells">' + cells + "</div></div>";
@@ -247,10 +262,32 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
   }
   // An empty place on him has been touched: the tab opens in which such things lie, and what fits there glows.
   function show(p) {
-    const list = Object.keys(CLASSES), c = (p === "quick" ? ["cure", ...list] : list).find((v) => goods(s, v, on()).some((o) => fits(p, o.k)));
-    glow = glow === p || !c ? "" : p;
-    play(c ? "click" : "full");
-    if (glow) turn(c);
+    const list = Object.keys(CLASSES), c = (p === "quick" ? ["cure", ...list] : list).find((v) => goods(s, v, on()).some((o) => suits(p, o.k))), own = house && s.bag.some((o) => o && suits(p, o.k));
+    glow = glow === p || !(c || own) ? "" : p;
+    play(c || own ? "click" : "full");
+    if (glow && c) turn(c);
+  }
+  // In his inventory at home the first tap shows what it is, and a second one on the same thing carries it over.
+  function look(side, i, k) {
+    if (!k) { chosen(null); if (side === "gear") show(i); else glow = ""; }
+    // The empty place he has touched before gets it at once.
+    else if (glow && side !== "gear" && suits(glow, k)) { const p = glow; chosen(null); act(side + ":" + i, () => grab(s, side, +i, ["gear", p], true)); }
+    else if (chosen()?.join(":") === side + ":" + i) carry();
+    else { glow = ""; chosen([side, i]); play("click"); }
+  }
+  // What he has chosen goes to the other side: from the shelves to him, from him onto the shelves, and into an empty place on him before that,
+  // a second weapon into the hand that is still free.
+  // Of a pile on the shelves one portion, and the next one may follow at once.
+  function carry() {
+    const [side, i] = chosen() || [], o = side && listOf(s, side)?.[i], id = side + ":" + i;
+    if (!o) return;
+    const pile = !mine(side) && high(o.k) > 1 && listing().find((v) => v.where === side && v.i === +i), p = slotOf(o.k), free = side !== "bag" || !p ? "" : !s.gear[p] ? p : ["weapon", "gun"].includes(p) && !s.gear.quick ? "quick" : "";
+    chosen(null);
+    if (mine(side)) act(id, () => (free ? grab(s, side, +i, ["gear", free], true) : giveBack(s, side, side === "gear" ? i : +i)));
+    else act(id, () => grab(s, side, +i, [], true));
+    const more = pile && listing().find((v) => v.id === pile.id);
+    if (more) chosen([more.where, more.i]);
+    s.count[HOUSE] = 1;
   }
   // One tap does it. ref: what is under the finger, [side, place].
   function tap(ref) {
@@ -259,6 +296,7 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
     if (last && last.id === id && now - last.at < 380 && last.k !== k) return;
     last = { id, at: now, k };
     said = "";
+    if (house) { look(side, i, k); return render(); }
     if (!k) { if (side === "gear" && !s.zone) show(i); else glow = ""; }
     else if (box) act(id, () => (side === box ? giveBack(s, side, +i) : stash(s, side, +i, box)));
     // Far from home one tap puts it on or takes it off.
@@ -277,12 +315,13 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
     if (!o || id === b.join(":")) return;
     last = null;
     said = "";
+    if (house) { chosen(null); s.count[HOUSE] = 1; }
     if (to === "gear") {
       const place = j === "quick" ? j : slotOf(o.k);
-      if (side === "gear") { if (j && tracked(() => pass(s, i, j))) play("equip"); } else if (place && (j === undefined || j === place)) act(id, () => grab(s, side, n, ["gear", place])); else play("full");
+      if (side === "gear") { if (j && tracked(() => pass(s, i, j))) play("equip"); } else if (place && (j === undefined || j === place)) act(id, () => grab(s, side, n, ["gear", place], house)); else if (!(house && j === undefined && eat(a))) play("full");
     } else if (to === "bag") {
       if (side === "bag") { if (j !== undefined && tracked(() => shift(s.bag, n, s.bag, +j))) play("drop"); }
-      else if (mine(side)) act(id, () => giveBack(s, side, n, j === undefined ? -1 : +j)); else act(id, () => grab(s, side, n, j === undefined ? (box ? ["bag"] : []) : ["bag", +j]));
+      else if (mine(side)) act(id, () => giveBack(s, side, n, j === undefined ? -1 : +j)); else act(id, () => grab(s, side, n, j === undefined ? (box || house ? ["bag"] : []) : ["bag", +j], house));
     } else if (isBox(to) && mine(to)) {
       const list = listOf(s, to);
       if (side !== to) act(id, () => stash(s, side, n, to, j === undefined ? -1 : +j)); else if (j !== undefined && tracked(() => shift(list, n, list, +j))) play("drop");
@@ -291,6 +330,7 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
   function turn(c) { anew ||= c !== cls; cls = c; seen[c] = null; }
   function run(what, a) {
     last = null;
+    if (what === "carry") { said = ""; carry(); return render(); }
     if (what !== "class") return;
     // An empty place he has touched still waits for something: it may lie under another tab.
     turn(a);
@@ -304,21 +344,24 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
     cancelAnimationFrame(rolls);
     rolls = 0;
     if (x === undefined) return;
-    const list = [...root.querySelectorAll(".bin, .bags")].find((e) => { const r = e.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top - 30 && y < r.bottom + 60; }), r = list?.getBoundingClientRect(), v = !r ? 0 : y > r.bottom - 34 ? 5 : y < r.top + 26 ? -5 : 0;
+    const list = [...root.querySelectorAll(".bin, .bags, .own .cells")].find((e) => { const r = e.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top - 30 && y < r.bottom + 60; }), r = list?.getBoundingClientRect(), v = !r ? 0 : y > r.bottom - 34 ? 5 : y < r.top + 26 ? -5 : 0;
     if (v) rolls = requestAnimationFrame(function on() { list.scrollTop += v; rolls = requestAnimationFrame(on); });
   }
 
   // ---------- after the window has been drawn ----------
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   function after() {
-    const bin = root.querySelector(".goods .bin"), bags = root.querySelector(".kit .bags"), list = moved;
+    const bin = root.querySelector(".goods .bin"), bags = root.querySelector(".kit .bags"), own = root.querySelector(".own .cells"), list = moved;
     moved = [];
     fresh = [];
     if (bags && rolled) bags.scrollTop = rolled;
     if (bin && anew) bin.scrollTop = 0;
+    if (own && slid) own.scrollTop = slid;
     anew = false;
+    // Where there is nothing to roll a finger carries the thing away in every direction, up and down as well.
+    for (const e of [bin, own]) e?.classList.toggle("still", e.scrollHeight <= e.clientHeight + 3);
     if (!list.length || still()) return;
-    const seenIn = (e) => { const r = e?.getBoundingClientRect(), b = e?.closest(".bin, .bags")?.getBoundingClientRect(); return r && (!b || (r.bottom > b.top + 8 && r.top < b.bottom - 8)) ? r : null; };
+    const seenIn = (e) => { const r = e?.getBoundingClientRect(), b = e?.closest(".bin, .bags, .own .cells")?.getBoundingClientRect(); return r && (!b || (r.bottom > b.top + 8 && r.top < b.bottom - 8)) ? r : null; };
     // What has moved flies to its new place, which jumps when it arrives. What lies out of sight flies to the tab of its kind.
     list.forEach(({ k, from, to }, i) => {
       const goal = seenIn(to ? at(to) : root.querySelector('.ware[aria-label^="' + ITEMS[k].name + '"]')) || root.querySelector(to ? ".kit footer" : '[data-op="kit:class:' + classOf(k) + '"]')?.getBoundingClientRect(), el = document.createElement("div");
@@ -330,11 +373,12 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
       el.animate([{ transform: way(from, 1) }, { transform: way(goal, 0.7), opacity: 0.7 }], { duration: 240, delay: i * 45, easing: "cubic-bezier(0.3, 0, 0.3, 1)", fill: "backwards" }).onfinish = () => el.remove();
     });
   }
-  // A new look into it. k: the box of this one, or nothing for an outing: then what is too heavy to come along goes onto the shelves.
+  // A new look into it. k: the box of this one, or nothing for an outing: then what is too heavy to come along goes onto the shelves. home: he
+  // has only opened his inventory there.
   let heavy = null;
-  function begin(k = "") {
-    box = k; cls = ALL; anew = true; glow = said = ""; last = null; moved = []; seen = {}; rolled = 0; heavy = null;
-    if (k) return;
+  function begin(k = "", home = false) {
+    box = k; house = home; cls = ALL; anew = true; glow = said = ""; last = null; moved = []; seen = {}; rolled = slid = 0; heavy = null;
+    if (k || house) return;
     heavy = isHeavy(s.gear.gun?.k) ? { ...s.gear.gun } : null;
     const left = tracked(() => lighten(s));
     if (left?.length) said = '<b class="no">' + ITEMS[left[0]].name + " остаётся дома</b>";
@@ -348,8 +392,11 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
   function view() {
     fresh = moved.map((v) => v.to).filter(Boolean);
     rolled = root.querySelector(".kit .bags")?.scrollTop || 0;
+    slid = root.querySelector(".own .cells")?.scrollTop || 0;
+    if (house) return home() + hero(glow);
     // Far from home there is nothing to choose from: he sees himself, and what he carries.
     return box ? home() + trunk() : (s.zone ? '<section class="hero"><div class="figure"></div></section>' : home()) + self();
   }
-  return { begin, undo, tap, move, run, hover, after, view };
+  // word: what there is to say about his things, for a moment.
+  return { begin, undo, tap, move, run, hover, after, view, say(word) { said = word; } };
 }

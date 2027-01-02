@@ -66,27 +66,20 @@ describe('Sever building site', () => {
     expect(site.crew(rich({ folk: live('farmer', 'smelter', 'carpenter') }), 'smeltery')).toEqual(['carpenter', 'smelter', 'farmer'])
   })
 
-  it('is half built when he has done his half, once, and his part of that when he goes away in the middle', () => {
+  it('stands at once when he has built it himself, and goes that much faster when he goes away in the middle', () => {
     const whole = rich(), twice = rich()
     for (const s of [whole, twice]) { site.begin(s, 'kitchen'); pass(s, 80) }
-    // Six minutes in all: three of them are his.
-    expect([site.left(whole), site.mayHelp(whole), site.after(whole), site.alone(whole)]).toEqual([280, true, 100, 80 / 360])
-    expect([Math.round(site.lend(whole, 1)), Math.round(site.left(whole)), site.mayHelp(whole), site.alone(whole)]).toEqual([180, 100, false, 80 / 180])
-    // Nothing more to be had from it.
-    expect([site.lend(whole, 1), Math.round(site.left(whole))]).toEqual([0, 100])
+    // Six minutes in all. Whoever does the work has nothing to wait for.
+    expect([site.left(whole), site.mayHelp(whole), site.label(whole)]).toEqual([280, true, 'Построить руками или ждать 5 мин'])
+    expect([Math.round(site.lend(whole, 1)), site.due(whole), site.left(whole), site.mayHelp(whole), site.lend(whole, 1)]).toEqual([280, true, 0, false, 0])
     site.lend(twice, 0.4)
-    expect([Math.round(site.left(twice)), site.mayHelp(twice)]).toEqual([208, true])
+    expect([Math.round(site.left(twice)), site.mayHelp(twice)]).toEqual([136, true])
+    // The same part of it a second time brings nothing.
     site.lend(twice, 0.2)
-    expect(Math.round(site.left(twice))).toBe(208)
-    site.lend(twice, 1)
-    expect(Math.round(site.left(twice))).toBe(100)
-    expect(pass(twice, 95)).toBe(false)
-    // If only a moment would be left after his work, it is ready, and he reads that before.
-    Object.assign(twice.site, { hand: 0, t: twice.site.all - 200 })
-    expect(site.after(twice)).toBe(0)
-    site.lend(twice, 0.9)
-    expect([Math.round(site.left(twice)), site.due(twice)]).toEqual([38, false])
-    site.lend(twice, 1)
+    expect(Math.round(site.left(twice))).toBe(136)
+    expect(pass(twice, 90)).toBe(false)
+    // If only a moment would be left, it is ready.
+    site.lend(twice, 0.5)
     expect([site.due(twice), site.mayHelp(twice)]).toEqual([true, false])
   })
 
@@ -97,8 +90,8 @@ describe('Sever building site', () => {
     site.begin(s, 'kitchen')
     expect(site.begun(s)).toBe('Стройка на 6 мин')
     pass(s, 120)
-    site.lend(s, 0.5)
-    expect([site.label(s), site.waits(s)]).toEqual(['Достроить свою половину: ещё 3 мин', 'Стройка: кухня, ещё 3 мин'])
+    site.lend(s, 0.25)
+    expect([site.label(s), site.waits(s)]).toEqual(['Достроить руками или ждать 3 мин', 'Стройка: кухня, ещё 3 мин'])
     for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const text of ['Стройка: ' + site.titleOf({ id, to }) + ', ещё 30 мин', site.told({ id, to }), 'Сначала достроим: ' + site.titleOf({ id, to })]) expect([text.length <= 48, /[\u2013\u2014]/.test(text)], text).toEqual([true, false])
     const open = (more: any) => (settleIn({ ...JSON.parse(JSON.stringify(s)), ...more }) as any).site
     expect(open({})).toEqual(s.site)

@@ -21,6 +21,31 @@ export const GEAR = {
     for (const y of [-0.18, -0.35, -0.52]) for (const z of [-1, 1]) s.add(BRASS, drum(0.022, 0.012, { n: 28 }), [0, y, z * 0.063], 1, [E, 0, 0]);
     s.add(dull({ hex: 0x9a2a1c, fade: 0.25 }), pipe([[0.03, -0.58, 0.05], [0.12, -0.7, 0.06], [0.04, -0.84, 0.02], [-0.08, -0.72, -0.05], [0.0, -0.58, -0.05]], 0.015, { n: 80, m: 10 }));
   } },
+  // The knife of the army: dark steel with a clipped point and a saw along its back, bright where it was ground, a guard across, and a grip of leather rings
+  // with a few turns of green cord around it.
+  armyknife: { turn: [0.18, 0.3, -0.74], draw(s) {
+    const L = 1.06, back = (t) => mix(-0.128, 0.034, smooth(0.6, 1.02, t) ** 1.05), edge = (t) => mix(0.136 + 0.02 * sin(min(1, t * 1.2) * PI), 0.036, smooth(0.6, 1, t) ** 2.1);
+    const BLADE = { shade(S, x, y, z) {
+      const t = clamp((y - 0.06) / L), b = back(t), k = (x - b) / max(0.02, edge(t) - b), n = fbm(x * 7, y * 5, z * 7, 4), line = noise(x * 90, y * 5, 1);
+      set(S, lin(0x4a545b)); S.metal = 1; S.rough = 0.36 + n * 0.14; const g = 1 + n * 0.42 + line * 0.12; S.r *= g; S.g *= g; S.b *= g;
+      if (k > 0.7) { set(S, lin(0xe8edf0)); S.rough = 0.14 + abs(line) * 0.1; }
+      S.bump = (a, c, d) => noise(a * 80, c * 5, d * 80); S.amp = 0.0008; if (S.first) { if (S.wear) blend(S, lin(0xf6f8f8), 0.65); blend(S, lin(0x07090a), S.dirt * 0.75); }
+    } };
+    const fuller = (x, t) => 0.021 * smooth(0.034, 0.014, abs(x + 0.012)) * smooth(0.03, 0.07, t) * smooth(0.66, 0.6, t);
+    s.add(BLADE, skin(220, 36, (u, v) => { const k = v < 0.5 ? v * 2 : 2 - v * 2, side = v < 0.5 ? 1 : -1, x = mix(back(u), edge(u), k), flat = k < 0.05 ? k / 0.05 : 1, thick = v === 0 || v === 0.5 || v === 1 ? 0 : 0.045 * flat * (k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3) * (1 - 0.5 * smooth(0.8, 1, u)) - fuller(x, u); return [x, 0.06 + u * L, side * thick]; }, { round: true }));
+    for (let i = 0; i < 7; i++) s.add(BLADE, slab([[-0.108, -0.045], [-0.108, 0.045], [-0.184, 0.024]], 0.076, { edge: 0.004, n: 4 }), [0, 0.19 + i * 0.078, 0]);
+    // The guard, rounded at both ends and bent a little to the front.
+    const G = metal({ hex: 0x9aa4aa, rough: 0.3, smudge: 0.16, dirty: 0.9 });
+    s.add(G, block(0.54, 0.075, 0.17, 0.03, 30, ([x, y, z]) => [x + 0.02, y + 0.05 * (x / 0.27) ** 2, z * (1 - 0.35 * (x / 0.27) ** 4)]), [0, 0.028, 0]);
+    // Ring beside ring, the dark ones between the light ones.
+    const ring = (hexa) => dull({ hex: hexa, fade: 0.22 }), A = ring(0x8a5a34), B = ring(0x6a4022), C = ring(0x3a2416);
+    for (let i = 0; i < 12; i++) { const y = -0.05 - i * 0.052, k = 1 + 0.09 * cos((i / 11) * 2 * PI), m = i % 4 === 3 ? C : i % 2 ? B : A; s.add(m, lathe([[0, -0.025], [0.088 * k, -0.025], [0.098 * k, -0.015], [0.098 * k, 0.015], [0.088 * k, 0.025], [0, 0.025]], { edge: 0.006, n: 60 }), [0, y, 0], [1.16, 1, 0.92]); }
+    s.add(G, lathe([[0, -0.07], [0.07, -0.07], [0.108, -0.045], [0.112, 0.03], [0.09, 0.045], [0, 0.045]], { edge: 0.012, n: 70 }), [0, -0.712, 0], [1.14, 1, 0.92]);
+    // The cord, three turns and what is left of it.
+    const K = dull({ hex: 0x6f7c46, fade: 0.2 });
+    for (let i = 0; i < 4; i++) s.add(K, torus(0.104, 0.0165, 70, 12), [0, -0.3 - i * 0.034, 0], [1.16, 0.94, 1], [E, 0.06, 0]);
+    s.add(K, pipe([[0.1, -0.31, 0.06], [0.17, -0.38, 0.09], [0.2, -0.5, 0.06], [0.17, -0.6, 0.03]], 0.014, { n: 50, m: 10 })); s.add(K, pipe([[0.09, -0.4, 0.07], [0.13, -0.47, 0.1], [0.12, -0.57, 0.08]], 0.014, { n: 40, m: 10 }));
+  } },
   // An adjustable spanner: one jaw stands, the other one is moved by the ribbed screw between them.
   wrench: { turn: [0.3, 0.26, -0.72], draw(s) {
     const C = metal({ hex: 0xc6ccd1, rough: 0.17, smudge: 0.18, grime: 0x0e0d0c, dirty: 0.95, rust: 0.05 }), shape = (pts, r = 0.05) => { const q = new T.Shape(), n = pts.length, at = (i, j, k) => { const u = pts[(i + n) % n], v = pts[(j + n) % n], l = hypot(v[0] - u[0], v[1] - u[1]), t = min(k / l, 0.48); return [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]; }; pts.forEach((v, i) => { const k = v[2] ?? r, x = at(i, i - 1, k), y = at(i, i + 1, k); i ? q.lineTo(...x) : q.moveTo(...x); q.quadraticCurveTo(v[0], v[1], ...y); }); return q; };

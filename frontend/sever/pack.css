@@ -1,6 +1,6 @@
-/* Packing before an outing and the box of what he rides, see pack.js: on the left all he owns at home, everything or one kind of it by its tab,
-   on the right his inventory, or the box. Both sides have the cells of the inventory. */
-.view-packing .window, .view-boot .window { gap: calc(var(--u) * 2.2); }
+/* Packing before an outing, the box of what he rides and his inventory at home, see pack.js: on the left all he owns at home, everything or one
+   kind of it by its tab, on the right his inventory, the box, or he himself. */
+.view-packing .window, .view-boot .window, .house .window { gap: calc(var(--u) * 2.2); }
 .window .hoard { flex-direction: row; gap: max(calc(var(--u) * 1), 7px); flex: 1 1 0; max-width: calc(var(--u) * 62); }
 /* The signs stand under the left thumb, as round as on the shelves. A thumb finds them: what can be touched is larger than what is seen. */
 .classes { flex: none; display: flex; flex-direction: column; justify-content: space-evenly; width: max(calc(var(--u) * 4.6), 40px); }
@@ -10,17 +10,39 @@
 .window .classes .on { background: #1f7268; border-color: var(--teal); color: #fff; box-shadow: 0 0 10px #3fd0bb55; }
 /* There lies the tool for his task: a golden point, and its cell has a golden frame. */
 .classes i { position: absolute; right: 0; top: 1px; width: 8px; height: 8px; border-radius: 50%; background: #ffc94f; box-shadow: 0 0 6px #ffc94f; }
-.goods { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.goods { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
 .goods .bin { position: relative; padding: 0 3px 3px; overscroll-behavior: contain; }
-.goods .bin .cell, .kit .cell, .view-boot .store .cell { touch-action: pan-y; }
+.goods .bin .cell, .own .cell, .kit .cell, .view-boot .store .cell { touch-action: pan-y; }
+.goods .still .cell { touch-action: none; }
 .window .goods .cells { grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr)); }
 /* The name of the open tab stays above its things. */
 .sect h3 { position: sticky; top: 0; z-index: 2; margin: 0 -3px; padding: 0.35em 5px 0.3em; font-size: 0.9em; font-weight: 400; line-height: 1.15; letter-spacing: 0.02em; text-transform: uppercase; color: #dbe5df; background: linear-gradient(#2c342ffa 82%, #2c342f00); }
 .sect + .sect { margin-top: 3px; }
+/* His own backpack lies on top of them and stays there, whatever tab is open: eight in a row, as below it. */
+.window .both .cells { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.own { flex: none; padding: 0 3px 3px; }
+.own .cells { max-height: calc(var(--rows) * ((100cqw - 27px) / 8 + 3px) - 3px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.own .cells::-webkit-scrollbar { display: none; }
+.both h3 { display: flex; align-items: baseline; gap: 0.7em; }
+.both h3 small { font-size: 0.92em; text-transform: none; color: var(--dim); }
+.both h3 span { margin-left: auto; text-transform: none; white-space: nowrap; color: var(--dim); }
+.both h3 .tight { color: #ffd479; }
+.both h3 .full, .both h3 .no { font-weight: 500; color: #ffb27a; }
+/* He himself beside it, with all he wears. */
+.house .hero { flex: none; width: calc(var(--u) * 33.5); }
+.house .hero header h1 { font-size: 1.6em; }
+.house .vital { justify-content: space-between; gap: 0.4em; padding: 0.15em 0 0.35em; }
+.house .gears { width: calc(var(--u) * 6.3); gap: 3px; }
+.house .gears .cell { aspect-ratio: 1; flex: 0 1 auto; }
+.hero .note { min-height: 0; margin-top: 4px; line-height: 1.2; font-size: 0.92em; }
+.window :is(.hero, .store) > .note:empty { display: none; }
+.house .hero footer { min-height: max(calc(var(--u) * 3.7), 44px); margin-top: 5px; gap: 4px; }
+.window.window .hero footer button:not(.square) { flex: 1 1 0; min-width: 0; padding: 0 0.2em; font-size: 0.86em; gap: 0.4em; }
+.cell.waits { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal), 0 0 9px #3fd0bb70; }
 /* From here something was taken. */
 i.ware { background: #0c15134d; border-color: #ffffff0a; }
 .ware.task { border-color: var(--gold); box-shadow: inset 0 0 0 1px #e8b23c80; }
-.ware.fits, .kit .cell.chosen { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal), 0 0 9px #3fd0bb70; }
+.ware.fits, .own .fits, .kit .cell.chosen { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal), 0 0 9px #3fd0bb70; }
 /* Too heavy for the way: he sees it, but it stays at home. */
 .ware.heavy .art { opacity: 0.4; filter: grayscale(0.7); }
 .ware u { position: absolute; left: 3px; top: 3px; color: #9fe6da; }
@@ -45,5 +67,6 @@ i.ware { background: #0c15134d; border-color: #ffffff0a; }
 .drag.fly { z-index: 45; }
 /* While he drags something, the side where it can go lights up. */
 .view-packing[data-drag="chest"] .kit .bags, .view-boot:is([data-drag="chest"], [data-drag="bag"]) .store .bin,
+.house:is([data-drag="chest"], [data-drag="gear"]) .own .cells, .house:is([data-drag="chest"], [data-drag="bag"]) .figure, .house:is([data-drag="bag"], [data-drag="gear"]) .goods .bin,
 .view-packing:is([data-drag="bag"], [data-drag="gear"], [data-drag="bike"], [data-drag="moto"], [data-drag="grom"]) .goods .bin, .view-boot:is([data-drag="bike"], [data-drag="moto"], [data-drag="grom"]) .goods .bin { outline: 2px dashed #3fd0bb; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .view-packing .pop, .view-boot .pop { animation: none; } }

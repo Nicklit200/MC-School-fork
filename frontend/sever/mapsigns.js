@@ -1,5 +1,8 @@
 // The small signs of the map, drawn on a grid of 24 like those in icons.js, and what has happened out there in a few words.
-import { glyph, mark, sign } from "./icons.js";
+import { flareSign, glyph, mark, sign } from "./icons.js";
+import { PINS, WAYS } from "./atlas.js";
+import { ROADS } from "./roads.js";
+import { lookOf, noteOf } from "./fallen.js";
 
 const D = {
   foot: "M7 2h7.500v8.800l4.800 2.900c1.700 1 2.400 2.400 2.400 4.300H7Zm-.3 17.300h15.200V22H6.700ZM8.600 4v1.500h4.300V4Zm0 3v1.500h4.300V7Z",
@@ -37,3 +40,23 @@ export const HAPPENED = {
 export const happenedSign = (kind) => (D[kind] ? own(kind) : kind === "moto" ? glyph("moto") : kind === "den" ? plain("wolf") : (() => { try { return sign(kind); } catch { return glyph("search"); } })());
 // "ещё 2 вылазки"
 export const trips = (n) => (n === 1 ? "последняя вылазка" : "ещё " + n + (n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? " вылазки" : n % 10 === 1 && n % 100 !== 11 ? " вылазка" : " вылазок"));
+
+// ---------- the backpack he has lost ----------
+// Where it lies on the map, and the place a tap on it leads to: on the line of that road as far along it as he has come, or beside the pin of the
+// place. { x, z, key }, or null.
+const BESIDE = { 0: [3, 3], 3: [-5, 2.4], 4: [-5.4, 3.4], 5: [-5.4, 2.6], 6: [-4.4, 2.2], 7: [-4, 1.8], 8: [-6.6, 2.6], 12: [-4.8, 2] };
+export function strayAt(s) {
+  const at = s.fallen?.at;
+  if (!at) return null;
+  if (!at.road) { const p = PINS.find((q) => q.zone === at.zone && (q.spot || null) === (at.spot || null)), [dx, dz] = BESIDE[at.zone] || [-2.7, 0.4]; return p && { x: p.at[0] + dx, z: p.at[1] + dz, key: p.key }; }
+  const way = WAYS.find((w) => w.road === at.road && (!at.spot || w.key.endsWith(":" + at.spot))), { path } = way, far = path.map((p, i) => (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0)), all = far.reduce((a, b) => a + b, 0);
+  // Never so near to either end that it seems to lie in the yard or in the place itself.
+  let left = Math.max(0.2, Math.min(0.84, at.m / ROADS[at.road].length)) * all, i = 1;
+  while (i < path.length - 1 && left > far[i]) left -= far[i++];
+  const u = Math.min(1, left / far[i]), [a, b] = [path[i - 1], path[i]];
+  return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, key: way.key };
+}
+// Its sign: a flare that glows, see fallen.css. mapview.js puts it where it belongs.
+export const flareOn = (s) => { const p = strayAt(s); return p ? '<button data-op="place:' + p.key + '" data-flare="' + p.x.toFixed(2) + "," + p.z.toFixed(2) + '" class="flare" aria-label="' + (lookOf(s.fallen) ? "Ваш рюкзак" : "Ваши вещи") + '">' + flareSign() + "</button>" : ""; };
+// One line for the card of a place: it lies there, or on the way there. Else nothing.
+export const strayLine = (s, zone, spot) => { const t = noteOf(s, zone, spot); return t && '<p class="stray">' + flareSign() + t + "</p>"; };
