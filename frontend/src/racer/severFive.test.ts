@@ -121,10 +121,14 @@ describe('Sever settlement of five in the game', () => {
     for (const k of ['steel', 'plank', 'stone', 'bolts', 'titanbar', 'kevlar']) {
       s.bag[0] = { k, n: 5 }
       g.panel.open('bag')
-      finger('pointerdown', $('[data-slot="bag:0"]'))
+      // His finger rests on it: what it is stands on the plate over it.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      finger('pointerdown', $('[data-slot="bag:0"]')); vi.advanceTimersByTime(300)
+      const plate = text('.about')
       finger('pointerup', window)
-      expect(text('#overlay'), k).toContain(ITEMS[k].name)
-      expect(text('#overlay'), k).not.toMatch(/бронеплит|кузниц|лесопил|большой склад|титановая броня|усиленная балка/i)
+      vi.useRealTimers()
+      expect(plate, k).toContain(ITEMS[k].name)
+      expect(plate + text('#overlay'), k).not.toMatch(/бронеплит|кузниц|лесопил|большой склад|титановая броня|усиленная балка/i)
       g.panel.close(true)
     }
     s.bag.splice(0, s.bag.length, ...bag)

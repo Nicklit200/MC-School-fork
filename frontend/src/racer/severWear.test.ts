@@ -434,10 +434,12 @@ describe('Sever wear in the game', () => {
     const tap = (el: HTMLElement) => { for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 5, clientY: 5 }), { pointerId: 3 })) }
     tap(cell())
     expect([text('[data-op=mend]'), ($('[data-op=mend]') as HTMLButtonElement).disabled, cell().getAttribute('aria-label')]).toEqual(['Зашить', false, 'Куртка, цело на ' + Math.ceil((900 / ITEMS.jacket.wear)) + '%'])
-    expect(text('.hero .note')).toMatch(/^Зашить: ткань 2\.Обычное\. Защита 8%\./)
+    // What it takes stands on the plate over his finger.
+    const rest = (el: HTMLElement) => { const at = (type: string, on: EventTarget) => on.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 5, clientY: 5 }), { pointerId: 3, pointerType: 'touch' })); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); at('pointerdown', el); vi.advanceTimersByTime(260); const t = text('.about'); at('pointerup', window); vi.useRealTimers(); return t }
+    expect(rest(cell())).toMatch(/^Куртка ?ОбычноеЗашить: ткань 2\.Защита 8%\./)
     expect(cell().querySelector('em')!.className).toBe('bad')
     $('[data-op=mend]').click()
-    expect([s.gear.body.w, of(s.chest, 'cloth'), cell().querySelector('em')!.className, ($('[data-op=mend]') as HTMLButtonElement).disabled]).toEqual([ITEMS.jacket.wear, 1, 'good', true])
+    expect([s.gear.body.w, of(s.chest, 'cloth'), cell().querySelector('em')!.className, $('[data-op=mend]')]).toEqual([ITEMS.jacket.wear, 1, 'good', null])
     g.panel.close(true)
     // The helmet on its peg in the storehouse: for that he needs a bar of steel, and he reads how much of it there is.
     s.chest = [{ k: 'helmet', n: 1, w: 10 }, ...Array(14).fill(null)]
@@ -447,7 +449,7 @@ describe('Sever wear in the game', () => {
     g.use(o)
     tap(slot())
     expect([!!mend(), mend().disabled, slot().getAttribute('aria-label')]).toEqual([true, true, 'Каска, цело на ' + Math.ceil(1000 / ITEMS.helmet.wear) + '%'])
-    expect(text('.stock .note')).toMatch(/^Починить: слиток стали 1, есть 0\./)
+    expect(rest(slot())).toMatch(/^Каска ?РедкоеПочинить: слиток стали 1, есть 0\./)
     g.panel.close(true)
     s.chest[3] = { k: 'steel', n: 1 }
     g.use(o)

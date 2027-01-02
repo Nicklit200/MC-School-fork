@@ -86,7 +86,7 @@ export const city = {
   air: 0xb09aa0,
   drift: [0xd8c8b0, 0xc89a68, 0xe8e2d4, 0x9a8a78],
   sky: skyline,
-  ground: { lane: ["asphalt", [0.78, 0.76, 0.78]], stones: ["gravel", [0.5, 0.48, 0.48]], field: ["asphalt", [0.62, 0.6, 0.62]], turf: [0.9, 0.84, 0.62], mix: 0.12, ruts: 0.2, middle: 0, edge: 5.2 },
+  ground: { lane: ["asphalt", [0.78, 0.76, 0.78]], stones: ["gravel", [0.5, 0.48, 0.48]], field: ["asphalt", [0.62, 0.6, 0.62]], turf: [0.9, 0.84, 0.62], mix: 0.12, ruts: 0, middle: 0, edge: 5.2, tar: 6.4, tone: [0.9, 0.88, 0.9] },
   build(k) {
     const { b, put, fence, bush, length } = k;
     // Lanes: white dashes, a yellow line on both sides, cracks full of grass.

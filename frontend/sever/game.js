@@ -666,13 +666,13 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
   $("tip").textContent = "";
   document.body.classList.add("running");
   runner = createRunner({
-    R, s: trial ? {} : s, road, by, back, tour, mild: ratio < 1.3, steady: !!s.steady, hung: by !== "moto" ? null : trial ? trial.kit || {} : gear.kitOf(s),
+    R, s: trial ? {} : s, road, by, back, tour, figure: () => { const h = survivor(s); kitOut(h, s); return h; }, grade: by === "bike" && s.built.find((b) => b.t === "bike")?.grade || 0, mild: ratio < 1.3, steady: !!s.steady, hung: by !== "moto" ? null : trial ? trial.kit || {} : gear.kitOf(s),
     car: by !== "grom" ? null : trial ? { hp: 100, kit: trial.kit || {}, look: { ...shape(s), rust: 0, flat: false, gone: false, crack: false, drop: false, dent: false, door: 0, worn: 0, bay: { v8: true }, kit: { ram: !!trial.kit?.ram, plates: !!trial.kit?.plates, spikes: !!trial.kit?.spikes, rack: !!trial.kit?.rack, lamps: !!trial.kit?.rack, pipes: !!trial.kit?.turbo } } } : { hp: s.grom.hp, kit: s.grom.kit, look: shape(s) },
     // What the car has lost is lost at once.
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { if (stray.passing(s, s.zone, i, goal2, road) === "then") stray.pickUp(s); bound(i, goal2); save(); } return !!trial || storage; },
-    gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
+    gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet, punch: it?.dmg,
     shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife, steel: (!trial && s.gear.knife?.k) || "knife",
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), long: skill.tend(s, ITEMS[cure.k].tend || RUN.salve), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: skill.rises(s) && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: by === "bike" ? oiled(s) : by === "foot" ? skill.fleet(s) : 1 }),
@@ -2331,7 +2331,7 @@ function stands() {
   growth.start(id, to, was, roomy(id, to) ? "close" : "");
 }
 let goesOn = false;
-// He builds his half himself, see handiwork.js: then only the other half takes its time.
+// He builds it himself, see handiwork.js: with the last stroke it stands.
 function lend() {
   if (!s.site) return;
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
@@ -2339,7 +2339,7 @@ function lend() {
   const { id, to, hand } = s.site;
   handiwork.open(id, to, { from: hand, left: site.left(s), done(share) {
     const won = site.lend(s, share);
-    if (won > 1 && !site.due(s)) say((s.site.hand > 0.999 ? "Ваша половина готова. Остальное: " : "Быстрее на " + site.span(won) + ". Ещё ") + site.span(site.left(s)));
+    if (won > 1 && !site.due(s)) say("Быстрее на " + site.span(won) + ". Ещё " + site.span(site.left(s)));
     hudAt = 0;
     save();
   } });

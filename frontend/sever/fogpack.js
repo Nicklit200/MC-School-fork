@@ -1,19 +1,19 @@
 // The backpack he has lost, as he sees it on his way through the fog: a red point far ahead, a red column over it, and then it stands there beside the
-// way. He comes past and takes it: a hand goes out to the strap, a swing, and it is on his back. Where it stands and when he has it is told by
-// wayside.js, how it looks by flare.js. Drawn in the picture of fog.js.
+// way. He comes past and takes it: a hand goes out to the strap, a swing, and it is on his back. Whoever rides leans out of the saddle for it and throws it
+// on to what is behind him, see behind.js. Where it stands and when he has it is told by wayside.js, how it looks by flare.js. Drawn in the picture of fog.js.
 import * as T from "three";
 import { Batch } from "./batch.js";
 import { STRAP, createFlare, drawFlare, drawPack } from "./flare.js";
 
-const { sin, cos, abs, min, max, exp, PI } = Math, clamp = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
+const { sin, abs, min, max, exp, sign, PI } = Math, clamp = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
 // Seconds: until his hand is at the strap, until it hangs on his back, until the hand is back where it was.
 const REACH = 0.09, SWING = 0.56, BACK = 0.84;
 // The way of his hand with the strap in it, from the ground over his shoulder, seen by his own eyes: x to the side he takes it from, and when.
 const WAY = [[0.2, 0.5, -0.38, -1.12], [0.46, 0.56, 0.02, -1], [0.74, 0.72, 0.2, -0.56], [1, 0.8, 0.16, 0.14]];
 
-// kind: which backpack, or null: a bundle, see drawPack(). soft fog: scene.fog, as it is right now.
-export function createFogpack({ scene, cam, at, kind = null, low = false, steady = false }) {
-  const place = new T.Group(), side = Math.sign(at.x) || 1, draw = (fn) => { const b = new Batch(); b.at(0, 0); fn(b); const g = b.mesh(); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g; };
+// kind: which backpack, or null: a bundle, see drawPack(). soft fog: scene.fog, as it is right now. out: he himself, where he sees himself.
+export function createFogpack({ scene, cam, at, kind = null, low = false, steady = false, out = null }) {
+  const place = new T.Group(), side = sign(at.x) || 1, draw = (fn) => { const b = new Batch(); b.at(0, 0); fn(b); const g = b.mesh(); g.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; } }); return g; };
   const pack = new T.Group(), stick = draw((b) => drawFlare(b)), flare = createFlare({ size: 1, high: 11, wind: [3.6 * side, 0.6], low });
   pack.add(draw((b) => drawPack(b, kind, true)));
   // It looks at whoever comes, a little to the middle. The flare stands behind it on the outer side, so it hides nothing.
@@ -26,15 +26,33 @@ export function createFogpack({ scene, cam, at, kind = null, low = false, steady
   scene.add(place);
   flare.air(scene.fog.color);
   let taken = null;
+  // He sees himself: an arm goes down to it as he comes up, and from his hand it flies in an arc on to the rack and stays there.
+  function aboard(run, dt, d) {
+    const strap = STRAP[kind] || STRAP.pack, me = out.all.position, s = sign(at.x - run.x) || side;
+    if (!taken) { const k = d > 0 && abs(at.x - run.x) < 1.9 ? ease(clamp(1 - d / 3.2)) : 0; if (k) { out.bow(s * k); out.reach(s, A.set(at.x, strap, -at.m), k); } return; }
+    if (taken.home) return;
+    // So far beside him it was when he had hold of it, and there it stays while he swings it.
+    if (!taken.from) { pack.updateMatrixWorld(); taken.turn = pack.getWorldQuaternion(new T.Quaternion()); taken.from = pack.getWorldPosition(new T.Vector3()).sub(me); taken.s = s; pack.removeFromParent(); scene.add(pack); }
+    const t = (taken.t += dt), u = ease(clamp(t / 0.5)), { from } = taken, v = 1 - u;
+    out.spot("load", 0, B); out.m.g.getWorldQuaternion(R).multiply(Q.setFromEuler(E.set(-PI / 2, 0, 0)));
+    // Out to his side and up over his shoulder.
+    A.set(taken.s * 1.15, 1.7, 0.35).add(me);
+    pack.position.copy(from).add(me).multiplyScalar(v * v).addScaledVector(A, 2 * u * v).addScaledVector(B, u * u);
+    pack.quaternion.copy(taken.turn).slerp(R, u);
+    out.bow(taken.s * (1 - ease(clamp(t / 0.3))));
+    out.reach(taken.s, pack.localToWorld(A.set(0, strap, 0)), 1 - ease(clamp((t - 0.28) / 0.2)));
+    if (t >= 0.5) { taken.home = true; out.m.g.attach(pack); }
+  }
   const A = new T.Vector3(), B = new T.Vector3(), grip = new T.Vector3(), Q = new T.Quaternion(), E = new T.Euler(), R = new T.Quaternion();
   return {
     at, flare, get taken() { return taken; },
     // He has it. From now on it is in his hand.
     take() {
       if (taken) return;
+      if (out) return void (taken = { t: 0, s: side, from: null });
       cam.updateMatrixWorld();
       pack.updateMatrixWorld();
-      const from = pack.getWorldPosition(A).clone(), turn = pack.getWorldQuaternion(Q).clone(), s = Math.sign(from.x - cam.position.x) || side;
+      const from = pack.getWorldPosition(A).clone(), turn = pack.getWorldQuaternion(Q).clone(), s = sign(from.x - cam.position.x) || side;
       cam.worldToLocal(from);
       turn.premultiply(R.setFromRotationMatrix(cam.matrixWorld).invert());
       pack.removeFromParent();
@@ -48,6 +66,7 @@ export function createFogpack({ scene, cam, at, kind = null, low = false, steady
       // Far behind him there is nothing to draw any more.
       place.visible = d > -9 && d < 120;
       if (place.visible) { const away = Math.hypot(max(0, d), at.x - run.x) * thick; flare.move(dt, { seen: exp(-((away * 0.34) ** 2)), glow: clamp(1.5 * exp(-((away * 0.26) ** 2))), far: max(0, d) }); }
+      if (out) return aboard(run, dt, d);
       if (!taken) return;
       const t = (taken.t += dt), { s, from, turn } = taken, strap = STRAP[kind] || STRAP.pack;
       if (t > BACK) { if (pack.parent) pack.removeFromParent(); return; }

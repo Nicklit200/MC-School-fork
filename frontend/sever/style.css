@@ -242,6 +242,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
 .window .cells { grid-template-columns: repeat(5, var(--cell)); }
 .window .store:not(.stock) .cells { grid-template-columns: repeat(5, minmax(var(--cell), 1fr)); }
+/* The words below the cells never make the box wider than its cells: a long line would push half the window off the screen. */
+.window .store:not(.stock) > .note { width: 0; min-width: 100%; }
 .cell { position: relative; aspect-ratio: 1; background: #0c1513a8; border: 1px solid #ffffff12; width: 100%; }
 .cell:hover:not(:disabled) { background: #1a2a27b8; }
 .cell .art { width: 82%; height: 82%; }
@@ -285,6 +287,14 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .figure.wide { overflow: visible; }
 .figure.wide canvas { left: -25%; width: 150%; pointer-events: none; }
 .doll .gears { position: relative; z-index: 1; }
+/* Over the finger that rests on a thing: what it is, and a few words about it. */
+.about { position: fixed; z-index: 60; width: max-content; max-width: min(18.5em, 46vw); pointer-events: none; box-shadow: 0 5px 16px #000b; animation: chatter 0.12s ease-out; }
+.about h4, .about p { margin: 0; }
+.cell.held { border-color: var(--teal); background: #1d5a58; }
+.about h4 { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.3em 0.65em 0.35em; font-size: 1.16em; font-weight: 500; line-height: 1.15; text-transform: uppercase; color: #fff; background: #3f8083; }
+.about h4 .rare { flex: none; padding: 0.1em 0.5em 0.15em; border-radius: 3px; font-size: 0.68em; text-transform: none; background: #0c1513b0; }
+.about p { padding: 0.45em 0.75em 0.55em; line-height: 1.26; color: #d3ecea; background: #2a4c50f2; }
+.about p b { font-weight: 500; color: #fff; }
 .drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 40; }
 .drag .art { width: calc(var(--u) * 7.6); height: calc(var(--u) * 7.6); filter: drop-shadow(0 8px 8px #000a); }
 #close { position: absolute; right: max(calc(var(--side) * 0.7), calc(var(--sr) - 14px)); top: calc(var(--u) * 1.8); flex-direction: column; gap: 0.9em; min-width: 44px; text-transform: uppercase; color: #dfe8e2; }
@@ -527,7 +537,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .life[data-k="low"] .line i { background: #ee4a35; }
 #run .life[data-k="low"] b { background: #a02a1c; color: #fff; }
 #run .life em { position: absolute; left: 3.2em; top: 0; font-size: 1.35em; font-style: normal; font-weight: 600; color: #ff6a55; opacity: 0; }
-#run.bite .life em, #run.nick .life em { animation: loss 1.1s ease-out; }
+#run.bite .life em, #run.graze .life em { animation: loss 1.1s ease-out; }
 @keyframes loss { 0% { opacity: 0; transform: translateY(0.4em); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-0.5em); } }
 #run .way { position: absolute; left: 50%; top: calc(var(--top) + var(--st)); width: min(42vw, 380px); transform: translateX(-50%); text-align: center; }
 #run .way b { font-size: 1.7em; font-weight: 500; line-height: 1.1; }
@@ -663,15 +673,16 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .worth .art { flex: none; width: 1.7em; height: 1.5em; }
 .worth b { font-weight: 500; color: #8fe6a0; white-space: nowrap; }
 .worth li:nth-child(2) b { color: #ff8b6e; }
-/* The storehouse: the shelves get all the room there is, and a round button for every kind of thing stands beside them. */
+/* The storehouse: the shelves get all the room there is, and a round button for every kind of thing stands to the right of them, under his thumb. */
 .window .stock { flex: 1; flex-direction: row; gap: calc(var(--u) * 1); max-width: calc(var(--u) * 66); }
 .rack { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.window .stock .classes { order: 1; }
 .stock header small { color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stock header span, .shelves { white-space: nowrap; }
-.tight, .window header > .tight { color: #ffc04a; }
-.full, .window header > .full { color: #ff8b6e; }
 .shelves { display: inline-flex; align-items: center; gap: 0.4em; }
 .window .shelves svg { width: 1.25em; height: 1.25em; }
+.tight, .window header > .tight { color: #ffc04a; }
+.full, .window header > .full { color: #ff8b6e; }
 /* A line in four parts, as the shelves in the yard fill up. */
 .fill { position: relative; flex: none; height: 5px; margin: 0 0 6px; }
 .fill i { background: var(--teal); }
@@ -873,8 +884,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* What he has brought and not put away yet: it glows softly, and one button sends all of it to the shelves. */
 .cell.goes { outline: 1.5px solid #ffd36acc; outline-offset: -1.5px; }
 .stock footer .gold svg { width: 1.3em; height: 1.3em; }
-.mine header .put { display: inline-flex; align-items: center; gap: 0.35em; height: 30px; padding: 0 0.7em; }
-.mine header .put svg { width: 1.2em; height: 1.2em; }
 /* With the places that are still shut it is six rows or seven: what finds no room is rolled. */
 @media (max-height: 520px) {
   .window .mine .shelf + .shelf { margin-top: 5px; padding-top: 5px; }
