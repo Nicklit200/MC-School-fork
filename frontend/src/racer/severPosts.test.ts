@@ -205,10 +205,11 @@ describe('Sever posts: three of them', () => {
     }
     // That is all. From now on the set tells of other things again.
     expect(P.errand(s)).toBeNull()
+    const words = said.flat()
     quiet(radio)
     expect(s.signs.some((v: any) => v.waits)).toBe(false)
     // Everything that is said or written fits and has no long dash.
-    for (const t of [...said.flat(), ...texts, P.TITLE, P.OVER, KINDS.post.name, KINDS.post.hint, ...KINDS.post.spy]) { expect(t.length, t).toBeLessThanOrEqual(FITS); expect(t).not.toMatch(/[—–%]|undefined/) }
+    for (const t of [...words, ...texts, P.TITLE, P.OVER, KINDS.post.name, KINDS.post.hint, ...KINDS.post.spy]) { expect(t.length, t).toBeLessThanOrEqual(FITS); expect(t).not.toMatch(/[—–%]|undefined/) }
   })
   it('others happen only to those who have been to the first one', () => {
     const s = hunter(), old = { trips: 9, dry: 3, past: [] }, kinds = (n: number) => new Set(Array.from({ length: n }, (_, i) => happens(s, 9, old, random(i + 1))))

@@ -4,6 +4,7 @@
 import { rand } from "./dice.js";
 import { kit, tree } from "./props.js";
 import { KINDS, ringOf } from "./events.js";
+import { been } from "./posts.js";
 import { LIE } from "./wheels.js";
 import { block, motorcycle, wheel } from "./moto.js";
 import { BARK, WOOD, bare, snag } from "./woodprops.js";
@@ -227,7 +228,7 @@ export const STAGES = {
     watch(L, w, at(1.4), z0 - 1.8, 2.8);
   },
   // They had stopped to hold something up. It has gone past them.
-  convoy(L, w) {
+  convoy(L, w, s) {
     const { b, W, E } = L, S = L.site, k = ring(w), canyon = !!S.at, n = KINDS.convoy.dead[k];
     // Along the road: u metres on it, v to its side. In the canyon it lies along the wall, in the wood along the sheet.
     const base = canyon ? S.along : null, a0 = canyon ? null : S.turn, at = canyon ? (u, v) => S.at(u, S.road + 0.3 + v) : (u, v) => [S.x + sin(a0) * u + cos(a0) * v, S.z + cos(a0) * u - sin(a0) * v];
@@ -245,6 +246,8 @@ export const STAGES = {
     chest(L, "crates", ...at(2.4, 3.9 * side), t + 0.3, "Ящик с пайками", "aid", { stew: 2 + k, water: 2, crackers: 4 }, { n: 2 });
     chest(L, "bag", ...at(-7, 2.9 * side), 1.2, "Вещмешок", "barracks", { bandage: 2, [k > 2 ? "helmet" : "powder"]: k > 2 ? 1 : 3, plug: 2 });
     L.at(...at(6.8, -3 * side), t).mark("soot", 0xffffff, 0, 0, 4, 4, 1, 0.8, 0.013).mark("rubble", 0xffffff, 0, 0, 2, 2, 0, 0.9, 0.015); L.put("barrier", ...at(11.3, 1.7 * side), t + 0.3);
+    // One of them has stayed at his post behind the jeep and looks at whoever comes along the road. Only for those who have met his kind before, see posts.js.
+    if (s && been(s)) { const q = canyon ? 1 : side; wall(-8.8, -2.15 * q, -8.7, -4.15 * q, 5); L.foe("sentry", ...at(-7.95, -3.1 * q), { guard: true, keeps: { dir: L.turn(t + P) } }); L.keep(...at(-7.95, -3.1 * q), 0.9); cartridges(L, ...at(-7.9, -3.1 * q), 16, 0.7); }
     // Some of them only look dead.
     const lies = [[7, 1.4], [3.2, -2.2], [-1.6, 2.4], [-6.6, -2.4], [8.4, 3.6], [-3.4, -2.6]]; lies.forEach(([u, v], i) => { const p = at(u, v * side); if (i < n) L.foe("soldier", ...p, { dormant: true, guard: true }); else { L.at(...p, i * 1.3); dead(b, { coat: GREEN, legs: 0x4c5638, helmet: i % 2 ? 0x4a5a3c : 0 }); } L.keep(...p, 0.8); }); cartridges(L, ...at(-1, 3.1 * side), 18, 1.6);
     L.glow(...((p) => [p[0], 1, p[1]])(at(-10.6, 0.2 * side)), 0xffe8b8, 10, 7, 0.8);

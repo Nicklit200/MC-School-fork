@@ -47,7 +47,8 @@ export const KINDS = {
   post: {
     name: "Застава", icon: "post", hint: "Кто-то до сих пор держит пост", often: { 1: 1, 9: 3, 11: 3 }, worth: 2, ground: () => "road",
     line: ["Застава % от вас не отвечает. Но стреляет.", "Не ходите по дороге % от вас. Там пост. Мёртвый."],
-    spy: ["Застава. И часовой на посту.", "Он мёртв. А пост так и не сдал."],
+    // This he says when it is over and quiet again: before that he needs his eyes for something else.
+    spy: ["Он мёртв. А пост так и не сдал.", "Смены он так и не дождался."],
     // They stand where outpost.js has put them. The first one he hears of on the radio, see posts.js: only then there are others.
     only: (s) => been(s) > 0,
     guard: { 1: ["sentry", "sentry"], 2: ["sentry", "sentry"], 3: ["sentry", "sentry", "sentry"] },
@@ -142,12 +143,13 @@ export const leftOf = ({ left }) => (left > 1 ? "ещё " + left + " вылаз�
 // it has done its time. stage: { kind, x, z, r } from the drawing. warm(): what he thinks at the fire of a camp.
 export function createHappening(g) {
   const { s } = g;
-  let stage = null, told = 0, look = 0;
+  let stage = null, told = 0, look = 0, calm = 0;
   const far = (o) => Math.hypot(o.x - s.x, o.z - s.z), box = () => g.world.place.finds.find((f) => f.o.prize), men = () => g.foes.filter((f) => f.keeps && f.hp > 0);
   // A post: when the last one of them lies it has been taken, and then he wants to see what is in the box.
   function held() {
-    if (!men().length && down(s)) g.save();
+    if (!men().length && down(s)) { calm = 0; g.save(); }
     if (box()?.seen && opened(s)) g.save();
+    if (s.wild.down && !s.wild.over && (calm = g.busy() ? 0 : calm + 0.2) > 1.6) { s.wild.over = 1; g.speak(spy("post", s.wild.seed)); g.save(); }
   }
   return {
     enter() { stage = g.world.place?.W.stage || null; told = s.wild?.seen ? 1 : 0; look = 0; },
@@ -164,7 +166,7 @@ export function createHappening(g) {
       if (!stage || (look -= dt) > 0) return;
       look = 0.2;
       if (stage.kind === "post") held();
-      if (!told && far(stage) < stage.r + 6.5 && !g.busy()) { told = 1; find(s); g.speak(spy(stage.kind, s.wild.seed)); g.save(); }
+      if (!told && far(stage) < stage.r + 6.5 && !g.busy()) { told = 1; find(s); if (stage.kind !== "post") g.speak(spy(stage.kind, s.wild.seed)); g.save(); }
       // The fire of a camp is still warm: once on every trip, when he comes near it, he thinks of his meat.
       else if (told && stage.kind === "camp" && g.warm && !s.wild.warm && !s.wild.fire && far(stage) < 5 && !g.busy()) { s.wild.warm = 1; g.speak(g.warm()); }
       // One after the other, and only those he has come near to.
