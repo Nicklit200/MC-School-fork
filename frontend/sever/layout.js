@@ -221,9 +221,9 @@ function gapTo(o, X, Z) {
 // Where two things leave a gap in which he would only get stuck a few stones lie, as if they had rolled there. Not in a house, not where
 // one goes in, and never across a brook or a trench: there it is a ford.
 function wedge(L, w) {
-  const { W, back } = L, list = [...W.solids.filter((o) => !o.l && !o.pass), ...W.walls.filter((o) => !o.l)], much = (o) => hypot(o.hw, o.hd), ditch = (o) => o.h === 0.05;
+  const { W, back } = L, list = [...W.solids.filter((o) => !o.l && !o.pass), ...W.walls.filter((o) => !o.l)], size = new Map(), much = (o) => size.get(o) ?? (size.set(o, Math.sqrt(o.hw * o.hw + o.hd * o.hd)), size.get(o)), ditch = (o) => o.h === 0.05;
   // How far a point is from it, as exactly as it can be asked.
-  const gap = (o, x, z) => { if (!o.test) return gapTo(o, x, z); if (o.round) return max(0, hypot(x - o.x, z - o.z) - o.round); if (!o.test(x, z, EASY)) return 9; let a = 0, c = EASY; for (let i = 0; i < 7; i++) { const m = (a + c) / 2; if (o.test(x, z, m)) c = m; else a = m; } return c; };
+  const gap = (o, x, z) => { if (o.round) return max(0, Math.sqrt((x - o.x) * (x - o.x) + (z - o.z) * (z - o.z)) - o.round); if (!o.test) return gapTo(o, x, z); if (!o.test(x, z, EASY)) return 9; let a = 0, c = EASY; for (let i = 0; i < 7; i++) { const m = (a + c) / 2; if (o.test(x, z, m)) c = m; else a = m; } return c; };
   const rim = (o) => {
     if (o.round) return Array.from({ length: 16 }, (_, i) => [o.x + cos(i * P / 8) * o.round, o.z + sin(i * P / 8) * o.round]);
     if (o.test) return Array.from({ length: 40 }, (_, i) => { const a = i * P / 20; let q = much(o) + 0.2; while (q > 0 && !o.test(o.x + cos(a) * q, o.z + sin(a) * q, 0)) q -= 0.1; return [o.x + cos(a) * q, o.z + sin(a) * q]; });
@@ -237,10 +237,17 @@ function wedge(L, w) {
   const close = (from) => { for (let turn = 0; turn < 9 && from < list.length; turn++) {
     const all = list.length;
     for (let i = 0; i < all; i++) for (let j = max(i + 1, from); j < all; j++) {
-      const a = list[i], c = list[j];
-      if (hypot(a.x - c.x, a.z - c.z) > much(a) + much(c) + EASY || (ditch(a) && ditch(c)) || (a.line && a.line === c.line)) continue;
-      const ways = [...of(a).map(([x, z]) => [gap(c, x, z), x, z, c]), ...of(c).map(([x, z]) => [gap(a, x, z), x, z, a])].sort((p, q) => p[0] - q[0]), least = ways[0][0];
+      const a = list[i], c = list[j], dx = a.x - c.x, dz = a.z - c.z, A = much(a) + EASY, C = much(c) + EASY;
+      if (dx * dx + dz * dz > (A + C) * (A + C) || (ditch(a) && ditch(c)) || (a.line && a.line === c.line) || (!c.test && gapTo(c, a.x, a.z) > A) || (!a.test && gapTo(a, c.x, c.z) > C)) continue;
+      // Most of them touch or are far enough apart: only what is neither is looked at closely.
+      const ways = []; let least = 9;
+      for (const [p, q, R] of [[a, c, C], [c, a, A]]) for (const [x, z] of of(p)) {
+        if (least <= SHUT) break;
+        if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) > R * R) continue;
+        const d = gap(q, x, z); if (d < least) least = d; if (d < EASY) ways.push([d, x, z, q]);
+      }
       if (least <= SHUT || least >= EASY) continue;
+      ways.sort((p, q) => p[0] - q[0]);
       for (const [d, x, z, o] of ways) {
         if (d > least + 0.04) break;
         // Half way from the one to the other.
