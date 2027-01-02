@@ -1030,6 +1030,19 @@ describe('Sever: several windows', () => {
     expect([b.found, b.s.step, b.s.time]).toEqual([{ line: '' }, 12, a.s.time])
   })
 
+  it('the second one is ready while he plays in the first one: he is not disturbed there, and the second one begins when he looks at it', async () => {
+    const server = createServer(), a = await played(server), b = createPhone(server, { box: a.box, jar: a.jar })
+    await b.open({ meanwhile: async () => { b.hide(); a.win.dispatchEvent(new Event('pointerdown')); await tick(100) } })
+    await a.play(40, { food: 44 })
+    expect([a.lines.filter((l: string) => l === LINES.window).length, a.reloads, a.local().food, b.lines, b.reloads]).toEqual([1, 0, 44, [], 0])
+    a.hide(); await tick(100); b.show(); await tick(100)
+    expect(b.reloads).toBe(1)
+    // Nobody has done anything meanwhile: then it just goes on.
+    await b.open({ meanwhile: async () => { b.hide(); await tick(100) } })
+    b.show(); await tick(100); await b.play(80, { food: 41 })
+    expect([b.reloads, b.lines, a.local().food, server.game().food]).toEqual([1, [], 41, 41])
+  })
+
   it('the same for the last seconds only, and for a second one in which nothing has changed at all', async () => {
     const server = createServer(), a = await played(server), b = createPhone(server, { box: a.box, jar: a.jar })
     await b.open({ meanwhile: async () => { a.win.dispatchEvent(new Event('pointerdown')); await a.play(8, { food: 44 }) } })

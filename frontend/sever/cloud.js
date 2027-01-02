@@ -402,9 +402,10 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     safe = s.time || 0;
     try { was = raw ? JSON.parse(raw) : null; } catch { /* A new one. */ }
     // He may have gone back to another window while this one was still being built, and have played on there. Then the newest game is the one
-    // that lies here now, and this window waits for his tap like every other one that was opened before.
+    // that lies here now, and this window waits for his tap like every other one that was opened before. So does one that nobody looks at when
+    // it is ready: it does not take the game out of the hands of the one he is playing in.
     const [, there] = look(), late = !!there && there !== raw && there !== found && stranger(there, { time: was?.time, line: was ? lineOf(was, raw) : {} }) !== "old";
-    if (late) doze(); else claim();
+    if (late || page.hidden) doze(); else claim();
     // What could not be read has become a new game. The old one stays beside it, and nothing of its line is in the new one.
     const goes = !!was && (was.id ? s.id === was.id : (s.time || 0) >= (was.time || 0));
     if (was && !goes && !late && begun(was)) aside({ raw, line: lineOf(was, raw) });
