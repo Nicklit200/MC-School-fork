@@ -3,6 +3,7 @@
 import { ITEMS } from "./data.js";
 import { buffed, equip, give, make, slotCount, unequip, wearOut } from "./inventory.js";
 import { HANDS, bladePlace, bladeOf, handFor, inHands, kindOf } from "./inhand.js";
+import { ownOf } from "./gunmods.js";
 import { force, mighty, tempo } from "./skills.js";
 import { broke, num } from "./guns.js";
 import { grant, knows } from "./stock.js";
@@ -77,7 +78,7 @@ export function handOver(s, k = "chainsaw", w = ITEMS[k].def ? Math.round(ITEMS[
   if (powered(k)) { s.sheath = (old || s.gear[was])?.k || s.sheath; s.count["once:" + k] = 1; if (was && was !== to) [s.gear[was], s.gear[to]] = [s.gear[to], s.gear[was]]; }
   const told = it.name + (hand ? " в руках" : " на вас");
   if (!old) return told;
-  grant(s, old.k, old.n, old.w);
+  grant(s, old.k, old.n, ownOf(old));
   return told + ". " + ITEMS[old.k].name + lies(old.k);
 }
 

@@ -1332,7 +1332,7 @@ function strike() {
     float(next1, String(n1), "hit");
   }
   // Out of the dark it costs the blade nothing, and only whoever stands right beside him notices.
-  if (!dark && wearOut(s, own)) { play("break"); fail("Оружие сломалось"); changed(); }
+  if (!dark && wearOut(s, own)) { play("break"); fail("Оружие сломалось" + (bladeOf(s) ? ". В руках " + ITEMS[bladeOf(s).k].name.toLowerCase() : "")); changed(); }
   for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (dark ? quiet.NEAR : other.busy ? 2.2 : 5)) { if (dark && other !== f && !other.alert) float(other, "!", "spot"); other.alert = true; }
   if (n1 && next1.hp <= 0) kill(next1);
   if (f.hp <= 0) kill(f);
