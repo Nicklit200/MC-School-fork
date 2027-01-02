@@ -5,7 +5,7 @@ import { TONE } from "./gunmetal.js";
 import { within } from "./gunforge.js";
 import { dents, mix, on, smooth, span } from "./bladeforge.js";
 
-const { PI: P, abs, max, min, sin, cos, sqrt } = Math;
+const { abs, max, min, sin, sqrt } = Math;
 const CHERRY = 0x3b2013, CORD = 0x7c1d12;
 
 // ---------- the machete ----------

@@ -4,24 +4,18 @@ import { ARMYKNIFE, rough, whet } from "../bladeknife.js";
 import { CROWBAR, END, SPLIT, TIP, WHEEL, WRENCH, claw as cold, curl, deep, notch, rust, width } from "../bladecrowbar.js";
 import { SLEDGE } from "../bladesledge.js";
 import { M0, M1, MACHETE, MBACK, MBELLY, steel, tang } from "../blademachete.js";
-import { beat, clay, die, ends, flash, gone, hard, knead, mix, on, out, place, rings, sheen, smooth, span, star } from "./shapes.js";
+import { beat, clay, die, ends, gone, knead, mix, on, out, rings, span, star } from "./shapes.js";
 
-const P = Math.PI, { sin, cos, min, max, abs, sign, hypot, floor, exp } = Math;
-const TAPE = 0x2f6fb0, DARK = 0x14181b, IRON = 0x59666e, STEEL = 0xb4bec2, PALE = 0xc8d2d6, RED = 0xb8342a, BRASS = 0xd8b86a;
+const P = Math.PI, { sin, cos, min, max, abs, sign, floor } = Math;
+const BLUE = 0x1d3c5e;
 // A colour in the numbers the renderer counts with, and so much of it.
 const lin = (hex) => [16, 8, 0].map((s) => { const v = ((hex >> s) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }), times = (c, k) => c.map((v) => v * k);
 // How iron glows: from cold, 0, over dark red and orange to nearly white, 1.
 const RAMP = [[0, 0.02, 0.012, 0.012], [0.15, 0.07, 0.009, 0.004], [0.35, 0.4, 0.03, 0.004], [0.55, 1, 0.16, 0.01], [0.75, 1, 0.4, 0.04], [0.9, 1, 0.7, 0.2], [1, 1, 0.92, 0.55]];
 const glow = (h) => { let i = 1; while (i < RAMP.length - 1 && RAMP[i][0] < h) i++; const a = RAMP[i - 1], b = RAMP[i], u = span(h, a[0], b[0]); return [1, 2, 3].map((k) => mix(a[k], b[k], u)); };
 const circle = (a, b, r, n = 22) => Array.from({ length: n }, (_, i) => [a + cos((i / n) * 2 * P) * r, b + sin((i / n) * 2 * P) * r]), box = (a, b, c, d, r = 0) => [[a, b, r], [c, b, r], [c, d, r], [a, d, r]];
-// Light lies on polished steel in soft bands, askew. seed: every piece has its own, turn: which way they run, deep: how strong they are.
-const sheen2 = (seed, { turn = 0.35, deep = 0.34, many = 15 } = {}) => (c, a, b) => { const v = a * cos(turn) + b * sin(turn); c.multiplyScalar(1 + deep * (0.62 * sin(v * many + seed * 2.1) + 0.38 * sin(v * many * 2.6 + seed * 5))); };
-// What the file and the years leave on it: a few fine scratches, some catch the light, some are dark.
-function scratches(o, n, [a0, b0, a1, b1], thick, seed, turn = 0.15) { for (let i = 0; i < n; i++) { const a = mix(a0, a1, die(seed + i * 3)), b = mix(b0, b1, die(seed + i * 5 + 1)), l = 0.012 + 0.03 * die(seed + i * 7), w = turn + 0.5 * (die(seed + i * 11) - 0.5); o.line(i % 3 ? 0xc3ced4 : 0x6b7880, [a - cos(w) * l * 0.5, b - sin(w) * l * 0.5], [a + cos(w) * l * 0.5, b + sin(w) * l * 0.5], 0.0009, thick); } return o; }
-// Tape around something round: turn beside turn.
-const wound = (o, from, to, r, turns, hex = TAPE) => { const n = turns * 2; return o.lathe("shiny", hex, [[r - 0.004, from], [r, from + 0.002], ...Array.from({ length: n - 1 }, (_, i) => [r - (i % 2 ? 0 : 0.0024), from + ((to - from) * (i + 1)) / n]), [r, to - 0.002], [r - 0.004, to]], 0, { seg: 20 }); };
 // The blue roll he knows from the self made gun.
-const roll = (o, name, a, b) => { const q = o.own(name, [a, b, 0]); q.slab("shiny", TAPE, circle(a, b, 0.075), 0.05, { hole: [circle(a, b, 0.05)], bevel: 0.004, worn: 0.2 }).slab("plain", 0xc8a873, circle(a, b, 0.0505), 0.054, { hole: [circle(a, b, 0.043)], bevel: 0.002 }); for (const r of [0.056, 0.063, 0.069]) q.slab("shiny", 0x255a90, circle(a, b, r + 0.0012), 0.0512, { hole: [circle(a, b, r)], bevel: 0.0004, steps: 1, worn: 0 }); return q; };
+const roll = (o, name, a, b) => { const q = o.own(name, [a, b, 0]); q.slab("poly", BLUE, circle(a, b, 0.066), 0.044, { hole: [circle(a, b, 0.043)], bevel: 0.0022, rub: 1.5 }).slab("hide", 0x6e5a3e, circle(a, b, 0.0435), 0.047, { hole: [circle(a, b, 0.0375)], bevel: 0.0012 }); for (const r of [0.049, 0.055, 0.061]) q.slab("poly", 0x132941, circle(a, b, r + 0.0011), 0.0446, { hole: [circle(a, b, r)], bevel: 0.0003, steps: 1 }); return q; };
 
 // ---------- the machete ----------
 // Its shape is that of the blade he carries afterwards, see blademachete.js. Here it is clay that glows, and when it is cold the blade itself comes out of it.
