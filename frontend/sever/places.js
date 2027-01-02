@@ -149,11 +149,17 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       }
       W.cover("pavilion", [gx - 2, gz - 2, gx + 2, gz + 2], 3.6, (g) => g.lathe("sheet", hex, [[2.35, 2.35], [1.3, 2.95], [0.12, 3.6], [0, 3.6]], 0, 0, 0, 8, 0, 0.39).lathe("grain", white, [[2.2, 2.2], [2.36, 2.36]], 0, 0, 0, 8, 0, 0.39).ball("*metal", 0xc89a3c, 0, 3.72, 0, 0.13));
     },
-    fire(b, x, y, z) {
-      const [X, Z] = W.world(x, z), g = new T.Group(), Y = b.Y + y;
+    // Flames that never stand still: red, in it orange, in it yellow.
+    flame(X, Y, Z) {
+      const g = new T.Group();
       for (let i = 0; i < 3; i++) { const f = new Batch(); for (let k = 0; k < 2; k++) f.lathe("!plain", [0xd8380a, 0xee7412, 0xf8b848][i], [[0.001, 0], [0.12 - i * 0.034, 0.08], [0.1 - i * 0.03, 0.18], [0.04 - i * 0.01, 0.36 - i * 0.08], [0, 0.52 - i * 0.13]], (k - 0.5) * 0.24, 0, k * 0.05 + i * 0.03, 7); g.add(f.mesh()); }
       W.own(g, X, Y - 0.12, Z);
       movers.push((t) => g.children.forEach((m, i) => { m.scale.set(1 + Math.sin(t * 9 + i) * 0.12, 1 + Math.sin(t * 13 + i * 2) * 0.22, 1); m.rotation.y = Math.sin(t * 3 + i) * 0.3; }));
+      return g;
+    },
+    fire(b, x, y, z) {
+      const [X, Z] = W.world(x, z), Y = b.Y + y;
+      W.flame(X, Y, Z);
       W.lamp(X, Y - b.base + 0.7, Z + 0.7, 0xff9040, 13, 7, 0.35);
     },
     pool(x, z, r, y, hex) { const [X, Z] = W.world(x, z); water(W, X, Z, () => r, batch.Y + y, hex); },

@@ -418,7 +418,7 @@ export function createWorld(scene, s, arrive) {
   });
   // The fire in a camp he comes upon is a real one, see eventprops.js. camp: nobody keeps it burning there, sits: on that side he sits at it.
   const coals = wild && place.W.hearth;
-  if (coals) add("fire", coals.x, coals.z, coals.rot, { r: 0.5, lift: coals.y, body: coals.g, camp: true, sits: coals.sits, lamp: coals.lamp });
+  if (coals) add("fire", coals.x, coals.z, coals.rot, { r: 0.5, lift: coals.y, body: coals.g, camp: true, sits: coals.sits, lamp: coals.lamp, flame: coals.flame });
   if (zone === 3) { const fill = { got: !lies(s, "gastank") }; add("oldmoto", ...scraps[0], 0.9, { piece: "gastank", fill, empty: fill.got, name: "Разбитый мотоцикл" }); }
   // What the car needs lies there until he has it, and so long somebody stands around it.
   for (const q of HEAPS) if (q.zone === zone && !wild) {

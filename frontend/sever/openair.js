@@ -9,7 +9,7 @@ export const FAR = 34;
 const LOW = 12, LESS = 6, REACH = 1.7;
 
 export function openair(scene, mood, [x, z]) {
-  const sun = new T.DirectionalLight(mood.sun, mood.power), sky = new T.HemisphereLight(mood.sky, mood.earth, mood.fill), dir = new T.Vector3(...mood.dir).normalize(), round = dome(mood), state = { at: 1, turn: 0 };
+  const air = near(mood, x, z), sun = new T.DirectionalLight(mood.sun, air.sky.power), sky = new T.HemisphereLight(mood.sky, mood.earth, air.sky.fill), dir = new T.Vector3(...mood.dir).normalize(), round = dome(mood), state = { at: 1, turn: 0 };
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.008;
@@ -17,12 +17,11 @@ export function openair(scene, mood, [x, z]) {
   sun.target.position.set(x, 0.3, z); sun.position.copy(sun.target.position).addScaledVector(dir, 4.5);
   scene.fog = new T.Fog(mood.fog, Math.max(1.5, mood.near - LOW), mood.far - LESS);
   round.material.uniforms.k.value = 1;
-  const air = near(mood, x, z);
   scene.add(sun, sun.target, sky, round, air.g);
   sun.target.updateMatrixWorld();
   return {
     sun, sky, dir, state, set: () => state, size() {},
-    step(t, dt, eye) { round.position.set(eye.x, 0, eye.z); },
+    step(t, dt, eye) { round.position.set(eye.x, 0, eye.z); air.step(t, dt); sun.intensity = air.sky.power; sky.intensity = air.sky.fill; },
     dispose() { round.geometry.dispose(); round.material.dispose(); round.removeFromParent(); air.dispose(); sun.shadow.map?.dispose(); sun.shadow.map = null; sun.dispose(); sky.dispose(); },
   };
 }

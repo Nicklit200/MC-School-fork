@@ -198,12 +198,13 @@ describe('Sever: the fire in a camp, in the game', () => {
   })
   it('the fire burns on when he gets up, and after a while it only glows again', () => {
     const o = go({ meat: 3, log: 1 }, { times: 2 }), flames = () => g.scene.children.filter((m: any) => m.isSprite && m.visible && far(m.position, o) < 0.5).length
-    step(0.1); expect([flames(), o.lamp.power, o.lamp.far]).toEqual([0, 9, 6])
+    step(0.1); expect([flames(), o.flame.visible, o.lamp.power, o.lamp.far]).toEqual([0, false, 9, 6])
     sit(3); play(60); expect([has(), s.wild.fire.heat]).toEqual([[0, 0, labor.yieldOf(3, 1)], 0])
     for (let i = 0; i < 90; i++) step(1 / 30)
-    expect([flames(), o.lamp.power > 22, o.lamp.far > 8.5]).toEqual([12, true, true])
+    expect([flames(), o.flame.visible, o.lamp.power > 22, o.lamp.far > 8.5]).toEqual([12, true, true, true]); const tall = o.flame.scale.y
     s.time += pit.BURNS - 12; step(1 / 30); const low = g.scene.children.filter((m: any) => m.isSprite && m.visible && far(m.position, o) < 0.5).reduce((a: number, m: any) => Math.max(a, m.position.y), 0); expect(low).toBeGreaterThan(0); expect(low).toBeLessThan(0.75)
-    for (let i = 0; i < 600; i++) step(1 / 30); expect([flames(), o.lamp.power < 9.2, pit.blaze(s)]).toEqual([0, true, 0])
+    for (let i = 0; i < 90; i++) step(1 / 30); expect(o.flame.scale.y).toBeLessThan(tall * 0.8)
+    for (let i = 0; i < 600; i++) step(1 / 30); expect([flames(), o.flame.visible, o.lamp.power < 9.2, pit.blaze(s)]).toEqual([0, false, true, 0])
     // It does not warm him as his own does, and it takes nobody's torch away.
     Object.assign(s, { hp: 50, food: 10, water: 10 }); for (let i = 0; i < 60; i++) step(1 / 30); expect(s.hp).toBeLessThan(52)
   })
@@ -287,6 +288,12 @@ describe('Sever: the fire in a camp, in the game', () => {
   it('told to work by himself he leaves it alone', () => {
     go({ meat: 4, log: 2 }); const open = vi.spyOn(g.panel, 'open'); g.setAuto(true); for (let i = 0; i < 240; i++) step(1 / 30); g.setAuto(false)
     expect([open.mock.calls.filter(([k]: any) => k === 'fire').length, g.crafts.on, has('roast')]).toEqual([0, false, [0]])
+  })
+  it('whoever goes home with him waits beside him, and when that one is in danger he is up as well', () => {
+    go({ meat: 6, log: 2 }, { times: 2 }); s.follow = { k: 'carpenter', hp: 100, left: 0, wave: 3 }; g.load(false); empty(); const o = fire(); Object.assign(s, { x: o.x + Math.sin(o.sits) * 1.5, z: o.z + Math.cos(o.sits) * 1.5 }); Object.assign(g.mate, { x: s.x + 1.2, z: s.z + 1.2 }); step(1 / 30)
+    sit(6); play(60); expect([g.crafts.on, has(), g.mate?.k, s.follow.hp, far(g.mate, s) < 4]).toEqual([false, [0, 0, labor.yieldOf(6, 1)], 'carpenter', 100, true])
+    bag(s, { meat: 6, log: 2 }); sit(6); play(2); expect(g.crafts.on).toBe(true); g.spawn('walker', g.mate.x + 2, g.mate.z + 1, { alert: true }); play(1, null, () => !g.crafts.on); expect([g.crafts.on, has()]).toEqual([false, [6, 2, 0]])
+    s.follow = null; g.load(false); empty(); expect(g.mate).toBe(null)
   })
   it('leaves nothing behind: no drawing, no drop of rain, and what the wood has lent is whole', () => {
     for (const sky of ['storm', 'snow']) {

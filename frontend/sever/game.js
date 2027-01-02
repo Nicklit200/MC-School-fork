@@ -4080,7 +4080,7 @@ function animate(dt) {
   arrow.rotation.set(-Math.PI / 2, 0, facing + Math.PI);
   // In a camp the fire only glows, and burns up when he sits down at it, see campfire.js. It has a lamp of its own there.
   const hearth = world.objects.find((o) => o.t === "fire"), fire = !s.zone && hearth, high = hearth ? pit.blaze(s) : 0;
-  if (hearth?.lamp) { hearth.high = (hearth.high ?? high) + (high - (hearth.high ?? high)) * Math.min(1, dt * 2); Object.assign(hearth.lamp, { power: 9 + 15 * hearth.high, far: 6 + 3 * hearth.high }); }
+  if (hearth?.camp) { const u = (hearth.high = (hearth.high ?? high) + (high - (hearth.high ?? high)) * Math.min(1, dt * 2)); Object.assign(hearth.lamp, { power: 9 + 15 * u, far: 6 + 3 * u }); hearth.flame.visible = u > 0.03; hearth.flame.scale.setScalar(0.35 + 0.75 * u); }
   // Under the ground this is his torch. Some places have one of their own: whiter, and it shines ahead.
   const torch = !fire && big?.torch;
   fireLight.color.setHex(torch ? torch.hex : 0xff8a3a);
@@ -4107,7 +4107,8 @@ function animate(dt) {
     const t = (clock * 0.95 + i / 12) % 1, a = i * 2.4, wide = 0.2 + blaze * 0.12;
     p.position.set(hearth.x + Math.cos(a) * wide * (1 - t), hearth.g.position.y + 0.25 + t * (0.7 + blaze * 0.65) * high, hearth.z + Math.sin(a) * wide * (1 - t));
     p.scale.setScalar((0.95 - t * 0.75) * (0.72 + blaze * 0.42) * (0.3 + 0.7 * high));
-    p.material.opacity = (1 - t) * 0.75;
+    // The one in a camp has flames of its own: here it is only the shine around them.
+    p.material.opacity = (1 - t) * (hearth.camp ? 0.2 : 0.75);
   });
   flash.visible = flash.life > 0;
   if (flash.life > 0) flash.life -= dt;

@@ -122,7 +122,8 @@ function patter(W, much) {
   W.junk.push({ material: { dispose() { if (!src) return; g.gain.setTargetAtTime(0, g.context.currentTime, 0.25); src.stop(g.context.currentTime + 1.5); } } });
 }
 function lightning(W, sky) {
-  const { power, fill } = sky;
+  // calm: how bright it is between two of them.
+  const { power, fill } = (sky.calm ??= { power: sky.power, fill: sky.fill });
   let next = 9 + Math.random() * 14, t = 0;
   W.movers.push((_, dt) => {
     if ((next -= dt) < 0) { next = 16 + Math.random() * 26; t = 0.42; setTimeout(() => W.wild && play("boom", 0.3), 700 + Math.random() * 1500); }
@@ -143,10 +144,11 @@ export function weather(W, plan) {
   if (m) fog(W, m, plan.sky.haze ?? 0x8fa4a6);
   if (fires.length) smoke(W, fires.slice(0, 8));
 }
-// The same rain or snow for a picture seen through his own eyes, see openair.js: around [x, z], where he sits.
-export function near(sky, x, z) {
-  const W = { root: new T.Group(), junk: [] }, own = { hero: { value: new T.Vector4(x, 0, z, 0) } };
+// The same rain, snow and lightning for a picture seen through his own eyes, see openair.js: around [x, z], where he sits. What can be heard of it goes on by itself. sky: how bright it is just now.
+export function near(mood, x, z) {
+  const W = { root: new T.Group(), junk: [], movers: [], wild: {} }, own = { hero: { value: new T.Vector4(x, 0, z, 0) } }, sky = { ...mood, ...mood.calm };
   if (sky.rain) rain(W, sky.rain, 1, own);
   if (sky.snow) snow(W, sky.snow, 1, own);
-  return { g: W.root, dispose() { for (const q of W.junk) q.material.dispose(); } };
+  if (sky.rain > 1) lightning(W, sky);
+  return { g: W.root, sky, step(t, dt) { for (const f of W.movers) f(t, dt); }, dispose() { for (const q of W.junk) q.material.dispose(); } };
 }
