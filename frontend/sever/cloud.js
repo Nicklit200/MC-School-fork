@@ -21,6 +21,8 @@ const LIGHT = 60000;
 const LAST = 150;
 // He stays here while somebody is still playing on the other phone: so many seconds of that are part of what he has decided against.
 const MEANWHILE = 600;
+// So many seconds of a game nobody would miss.
+const LITTLE = 60;
 // Everything he is told, a line at a time.
 export const LINES = {
   kept: "Прогресс теперь хранится и на сервере", code: "Код для другого телефона: в настройках", other: "Игра открыта и на другом телефоне",
@@ -94,7 +96,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // what he has given up himself, his game may go over that. me: the name of this browser. at: when the copy was renewed, seen: when he
   // played here last, anew: he has begun again, bound: the code his account knows, told: what he was told already, skip: a copy nobody can
   // read, apart: a game that has nothing to do with the one the cookie leads to, left: the games he has given up, see back(), stayed: the
-  // version he has decided against, as long as his own has not gone over it.
+  // version he has decided against, as long as his own has not gone over it, bare: how far his game was when it got its line.
   let note = {}, blind = false;
   function read() {
     // What could not be written is only in the memory.
@@ -237,23 +239,25 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // lies here is the newest game, and the page begins again with it. false: that is what happens now. Without the net it could not be loaded,
   // and nothing would be left of it: then it waits for his next tap.
   function awake() {
-    const [owner, there] = look();
-    if (owner !== leaf || asleep) {
-      if (there && there !== lies && stranger(there, g.s) !== "old") {
-        asleep = true;
-        if (win.navigator.onLine === false) g.say(LINES.away, 5000); else g.again();
-        return false;
-      }
-      claim();
+    const [owner, there] = look(), other = there && there !== lies ? stranger(there, g.s) : "old";
+    // A page of the version before never says that it is there. What it has written counts as soon as somebody has played on in it.
+    if (other !== "old" && (owner !== leaf || asleep || grown(other, g.s))) {
+      asleep = true;
+      if (win.navigator.onLine === false) g.say(LINES.away, 5000); else g.again();
+      return false;
     }
+    if (owner !== leaf) claim();
     asleep = false;
     return true;
   }
   // What lies here has not been written by this page. "old": all of it is in the game of this page as well, it comes from a page of the version
-  // before, which knows nothing of all this. Otherwise the game itself, { raw, game, line }.
+  // before, which knows nothing of all this. Otherwise the game itself, { raw, game, line }. Somebody may have played on in such a page: then the
+  // line says nothing of it, but the clock of the game does.
   function stranger(raw, s) {
-    try { const game = JSON.parse(raw), line = lineOf(game, raw); return holds(s.line, headOf(line)) ? "old" : { raw, game, line }; } catch { return "old"; /* No game. */ }
+    try { const game = JSON.parse(raw), line = lineOf(game, raw); return holds(s.line, headOf(line)) && (game.time || 0) <= (s.time || 0) + LITTLE ? "old" : { raw, game, line }; } catch { return "old"; /* No game. */ }
   }
+  // Is that a whole game, or more of this one than a few seconds? What comes from before there were lines says only how long it has been played.
+  const grown = (o, s) => begun(o.game) && (fresh(o.line, s.line) > FEW || (o.game.time || 0) > (isObject(o.game.line) ? s.time || 0 : read().bare || 0) + LITTLE);
   // The text of the game. With every change it gets its next number, and that is put into the finished text: to write everything twice
   // would be felt in the picture.
   function written(s) {
@@ -274,7 +278,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (owner !== leaf && (owner || other !== "old")) { doze(); return true; }
     if (!owner) claim();
     // It has written something in its very last moment. A whole game stays beside, a few seconds do not.
-    if (other !== "old" && begun(other.game) && (fresh(other.line, s.line) > FEW || (other.game.time || 0) > (s.time || 0) + 60)) aside(other);
+    if (other !== "old" && grown(other, s)) aside(other);
     const raw = written(s);
     try { if (there !== raw) put(names.KEY, raw); lies = raw; safe = s.time || 0; } catch { fine = false; }
     // Nothing goes out either as long as he has not chosen: then the question is worth being asked again.
@@ -399,7 +403,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     try { was = raw ? JSON.parse(raw) : null; } catch { /* A new one. */ }
     // He may have gone back to another window while this one was still being built, and have played on there. Then the newest game is the one
     // that lies here now, and this window waits for his tap like every other one that was opened before.
-    const [, there] = look(), late = !!there && there !== raw && there !== found && stranger(there, { line: was ? lineOf(was, raw) : {} }) !== "old";
+    const [, there] = look(), late = !!there && there !== raw && there !== found && stranger(there, { time: was?.time, line: was ? lineOf(was, raw) : {} }) !== "old";
     if (late) doze(); else claim();
     // What could not be read has become a new game. The old one stays beside it, and nothing of its line is in the new one.
     const goes = !!was && (was.id ? s.id === was.id : (s.time || 0) >= (was.time || 0));
@@ -407,6 +411,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (!goes) delete s.id;
     s.id ||= random(10);
     s.line = Object.fromEntries(Object.entries(goes ? lineOf(was, raw) : {}).slice(1 - PAGES));
+    if (goes && !late && !isObject(was.line)) keep({ bare: was.time || 0 });
     // To open a game is no new version of it.
     if (goes) { text = JSON.stringify(s); state = s; }
     // He has tapped, and then the phone was locked: what was answered before is no longer true.

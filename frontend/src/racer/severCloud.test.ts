@@ -1056,6 +1056,50 @@ describe('Sever: several windows', () => {
   })
 })
 
+describe('Sever: a page of the version before is still open when this one goes live', () => {
+  it('he has played on in it: a few seconds nobody would miss, but more than that is asked about', async () => {
+    const server = createServer(), p = createPhone(server), old = JSON.stringify(game()), on = (sec: number, step: number) => JSON.stringify({ ...JSON.parse(old), time: 900 + sec, step })
+    // Both pages have begun with the same game, and it had no line then.
+    p.box.set(p.k.KEY, old)
+    await p.open(); await p.play(400, { step: 12 })
+    p.hide(); await tick(300)
+    p.box.set(p.k.KEY, on(30, 7))
+    p.show(); await tick(100); await p.play(4)
+    expect([p.reloads, p.local().step, p.box.has(p.k.BEFORE)]).toEqual([0, 12, false])
+    p.hide(); await tick(300)
+    // By its clock that one is still behind the newer one.
+    p.box.set(p.k.KEY, on(200, 8))
+    p.show(); await tick(100)
+    expect([p.reloads, p.local().step]).toEqual([1, 8])
+    await p.open({ choose: '' })
+    expect([p.found.ask.there.title, p.found.ask.here.title]).toEqual([titleOf(12), titleOf(8)])
+  })
+
+  it('this page is closed and nobody has looked at it again: what was played in the old one stays beside', async () => {
+    for (const withLine of [false, true]) {
+      const server = createServer(), p = createPhone(server)
+      p.box.set(p.k.KEY, JSON.stringify(game()))
+      await p.open(); await p.play(400, { step: 12 })
+      p.hide(); await tick(300)
+      // The old one has begun either before there were lines, or with what this page had written. Of a line it knows nothing, it only hands it on.
+      const from = withLine ? p.local() : game()
+      p.box.set(p.k.KEY, JSON.stringify({ ...from, time: from.time + 1800, step: 15 }))
+      await p.close()
+      expect([p.local().step, JSON.parse(p.box.get(p.k.BEFORE)!).step, p.c.state.left]).toEqual([12, 15, true])
+      await p.open()
+      expect((await wait<any>(p.c.earlier())).card.title).toBe(titleOf(15))
+    }
+  })
+
+  it('it only lies there and writes its old game down again and again: this page goes on, and nothing is put aside for it', async () => {
+    const server = createServer(), p = createPhone(server), old = JSON.stringify(game())
+    p.box.set(p.k.KEY, old)
+    await p.open(); await p.play(40, { step: 12 })
+    for (let i = 0; i < 5; i++) { p.box.set(p.k.KEY, old); await p.play(4); p.box.set(p.k.KEY, JSON.stringify({ ...JSON.parse(old), time: 903 })); await p.play(4) }
+    expect([p.local().step, p.reloads, p.offers.length, p.box.has(p.k.BEFORE), p.note().left]).toEqual([12, 0, 0, false, undefined])
+  })
+})
+
 describe('Sever: the browser loses something', () => {
   it('it was full for an hour: the next time nothing of that hour is missing, and nobody asks', async () => {
     const server = createServer(), p = await played(server)
