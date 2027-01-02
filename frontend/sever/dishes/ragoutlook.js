@@ -1,6 +1,6 @@
 // The ragout: how it looks and what his hands do with it. The rules: ragout.js and swirl.js, his kitchen: ../kitchen.js.
 import * as T from "three";
-import { BOARD, BOWL, KNIFE, LADLE, POT, board, bowl, knife, ladle, pot, spoon as wooden } from "../cookware.js";
+import { BOARD, BOWL, POT, board, bowl, knife, ladle, pot, spoon as wooden } from "../cookware.js";
 import { voice } from "../craftsound.js";
 import { ease, span } from "../deeds.js";
 import { back, dye, lin } from "../gloss.js";
@@ -11,17 +11,20 @@ import { V } from "../palms.js";
 import { more } from "../sound.js";
 import { KINDS, SIDES, THIN, flock, rest, seared, squashed, taper } from "./larder.js";
 import { brew, disc, ladleful, potful } from "./potful.js";
-import { LONG, MANY, RIM, begin, chops, creeps, edge, floats, hand, pale, saws, shown, stews, sweeps, up, worth } from "./ragout.js";
+import { LONG, MANY, begin, chops, creeps, edge, floats, hand, pale, saws, shown, stews, sweeps, up, worth } from "./ragout.js";
 import { SQUARES } from "./swirl.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, sqrt } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a);
 // Both pieces as they lie on the board: half as high and half as deep as they are, and how far to him. FROM: where they begin, from the middle of the board.
-const LIE = { pumpkin: { h: 0.027, d: 0.037, z: -0.049, own: [["kind", 4]] }, meat: { h: 0.0215, d: 0.03, z: 0.035, own: SIDES } }, KIND = ["pumpkin", "meat"], FROM = -0.122, ON = BOARD.high, W2 = BOARD.w * 500;
+const LIE = { pumpkin: { h: 0.027, d: 0.037, z: -0.049, own: [["kind", 4]] }, meat: { h: 0.0215, d: 0.03, z: 0.035, own: SIDES } }, KIND = ["pumpkin", "meat"], FROM = -0.122, ON = BOARD.high;
 // So many of each swim on top, the others have gone under. And what lies in his bowl: [which, aside, to him, turned, how it leans].
 const SWIM = { pumpkin: 8, meat: 7 }, BITS = { pumpkin: [[-46, -30, 0.4, 1.18], [38, -44, 2.1, 1.32], [56, 24, 3.6, 1.12], [-18, 50, 5.1, 1.26], [4, -4, 1.3, 1.36]], meat: [[-62, 20, 1.1, 1.24], [-4, -58, 2.6, 1.2], [20, 30, 4.4, 1.3], [60, -14, 0.2, 1.22], [-32, 8, 5.6, 1.1]] };
 // Sour cream: it is the last thing that falls on it.
 const sour = () => dye("sour", { uni: { sheet: null }, paint: `gloss = .2; diffuseColor = vec4(${lin(0xf3ecdc)}, 1.);`, light: "totalEmissiveRadiance += mirror(normal, eye, .22) * sheen(normal, eye, .045) * .8 + diffuseColor.rgb * .12;" });
-const dollop = (n = 26) => { const g = new T.SphereGeometry(1, n, Math.round(n * 0.6)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = hypot(x, z), k = 1 + 0.07 * sin(a * 3 + 1) + 0.05 * sin(a * 5), tip = max(0, 1 - r * 2.1); p.setXYZ(i, x * k + 0.16 * tip, max(-0.3, y * 0.62 + 0.42 * tip * tip + 0.07 * sin(r * 9 - a * 1.0) * (1 - r)), z * k); } g.computeVertexNormals(); return g.scale(0.026, 0.021, 0.023); };
+// A spoonful of it, as it falls off the spoon: round below, a fold around it, and a soft tip that leans over.
+const dollop = (n = 40) => { const g = new T.SphereGeometry(1, n, Math.round(n * 0.7)), p = g.attributes.position, smooth = (v) => v * v * (3 - 2 * v); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = hypot(x, z), up2 = smooth(clamp((y + 0.15) / 1.15)), fold = 0.075 * sin(a * 2 + up2 * 7) * up2 * (1 - up2) * 4, k = (1 + 0.05 * sin(a * 3 + 1) - 0.34 * up2 ** 3) * (1 + fold), tip = smooth(clamp(1 - r * 2.3)) * (y > 0 ? 1 : 0); p.setXYZ(i, x * k + 0.13 * up2 * up2, max(-0.42, y * 0.66 + 0.2 * tip), z * k); } g.computeVertexNormals(); weld(g, n + 1, Math.round(n * 0.7) + 1); return g.scale(0.0275, 0.023, 0.025); };
+// Where the ball is sewn together both sides have to lean the same way.
+function weld(g, w, h) { const a = g.attributes.normal; for (let j = 0; j < h; j++) { const p = j * w, q = p + w - 1, v = [0, 1, 2].map((c) => a.array[p * 3 + c] + a.array[q * 3 + c]), l = hypot(...v) || 1; for (const i of [p, q]) v.forEach((n, c) => (a.array[i * 3 + c] = n / l)); } }
 
 // ---------- what can be heard ----------
 more(({ tone, hiss, rnd: r, sfx, echo }) => ({
@@ -64,7 +67,7 @@ export function cook(K, o) {
   const fat = { of: 1 }, sits = (kind, [x, z, yaw, lean], i, to) => { const { h, d } = LIE[kind]; to.position.set(x * M, 0, z * M); to.quaternion.copy(EU(0, yaw, 0)).multiply(EU(0.16 * sin(i * 2.7), 0, lean)); to.scale.set(0.0072 * fat.of, h * 0.8, d * 0.78); return to; }, list = Object.fromEntries(KIND.map((kind) => [kind, BITS[kind].map((v, i) => sits(kind, v, i, new T.Object3D()))]));
   const plain = Object.fromEntries(KIND.map((kind) => { const geo = KINDS[kind].slice([1, 4, 4]), n = BITS[kind].length; for (const [name, size] of LIE[kind].own) geo.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(n * size), size)); BITS[kind].forEach((_, i) => { const seed = (i * 0.37 + 0.2) % 1, v = 0.66; if (kind === "pumpkin") geo.attributes.kind.array.set([seed, 1, 0.55, 0], i * 4); else { geo.attributes.side0.array.set([v, v * 1.1, v, v * 0.9], i * 4); geo.attributes.side1.array.set([v * 0.95, v * 1.1, 0.55, seed], i * 4); } }); return [kind, geo]; }));
   const LEVEL = BOWL.deep, spot0 = V(-0.014, LEVEL + 0.004, 0.012), top = new T.Object3D(); top.position.copy(spot0); top.quaternion.copy(EU(0, 0.6, 0));
-  const many = K.crowd([{ geo: K.solid(bowl({ n: 28 })), mat: K.solid(own, true) }, { geo: disc(BOWL.wide, 8, 28), mat: eaten, y: LEVEL, order: 2 }, ...KIND.map((kind) => ({ geo: plain[kind], mat: skins[kind][0], y: LEVEL, each: list[kind] })), { geo: dollop(14), mat: white, each: [top] }]);
+  const many = K.crowd([{ geo: K.solid(bowl({ n: 28 })), mat: K.solid(own, true) }, { geo: disc(BOWL.wide, 8, 28), mat: eaten, y: LEVEL, order: 2 }, ...KIND.map((kind) => ({ geo: plain[kind], mat: skins[kind][0], y: LEVEL, each: list[kind] })), { geo: dollop(18), mat: white, each: [top] }]);
   k.drops.push(() => { for (const m of paints) back(m); broth2.dispose(); load.dispose(); filled.dispose(); });
 
   // ---------- on the board ----------
@@ -122,7 +125,7 @@ export function cook(K, o) {
     broth2.boil(hot * (stage === "cut" ? 0.7 : 1), thick, dt, (v) => { if (stage !== "cut" || Math.random() < 0.4) k.play("cook-blub", (0.24 + 0.3 * thick) * hot * (stage === "cut" ? 0.5 : 1), clamp(0.3 * v + 0.7 * thick)); });
     u.thick.value = thick; u.hot.value = hot * 0.9; u.fat.value = 0.5 + 0.3 * thick; HUE.copy(u.c0.value).lerp(u.c1.value, clamp(q.brown * 1.1)).multiplyScalar(0.72); for (const kind of KIND) { const w = skins[kind][1].userData.uni; w.level.value = deep + 0.0005; w.hue.value.copy(HUE); w.thick.value = 0.45 + 0.45 * thick; }
     broth2.lay({ color: (n) => shown(q, n), soot: (n) => q.s[n] + q.c[n] * 0.55, swims: q.swims, spoon: q.pool.in ? q.pool : null, wakes: q.pool.wakes, thick });
-    if ((jet.puff -= dt) < 0) { jet.puff = 0.11; const a = rnd(0, 7), r = sqrt(Math.random()) * 105; K.steam.add(g.localToWorld(at.set(cos(a) * r * M, deep + 0.02, sin(a) * r * M)), rnd(0.1, 0.17), rnd(0.28, 0.46) * S.fog * hot, 0, rnd(0.9, 1.4)); }
+    if ((jet.puff -= dt) < 0) { jet.puff = 0.11; const a = rnd(0, 7), r = sqrt(Math.random()) * 105; K.steam.add(g.localToWorld(at.set(cos(a) * r * M, deep + 0.02, sin(a) * r * M)), rnd(0.1, 0.17), rnd(0.24, 0.4) * (1 - 0.45 * thick) * S.fog * hot, 0, rnd(0.9, 1.4)); }
     // Where it catches it smokes: there he has to go.
     if (stage === "stew" && (jet.smoke -= dt) < 0) { jet.smoke = 0.05; for (let i = 0; i < 4; i++) { const [n, x, z] = SQUARES[Math.floor(Math.random() * SQUARES.length)]; if (q.c[n] > 0.12) { K.steam.add(g.localToWorld(at.set(x * M, deep + 0.012, z * M)), rnd(0.06, 0.1), 0.35 + 0.6 * q.c[n], 0.9, rnd(0.9, 1.3)); break; } } }
     voice("boil", (0.22 + 0.3 * (1 - thick)) * hot * (stage === "cut" ? 0.55 : 1), clamp(0.3 - 0.2 * thick), 1); if (stirred > 0.01) voice("stir", clamp(stirred) * (0.35 + 0.35 * thick), 0.7 - 0.5 * thick, 1); stirred *= exp(-dt * 9);
@@ -156,7 +159,7 @@ export function cook(K, o) {
   const carried = () => { tray.updateMatrixWorld(true); K.grab(k.left, tray.localToWorld(at.set(-BOARD.w / 2 - 0.045, ON * 0.5, 0)), at2.copy(F.u).multiplyScalar(0.94).addScaledVector(UP, 0.1).addScaledVector(F.h, -0.3).normalize(), 40); };
   const scrapes = (x, high = 0, stiff = 50) => { blade.position.copy(tray.localToWorld(at.set(x * M - 0.2, ON + 0.0262 + high, 0.1))); blade.quaternion.copy(tray.quaternion).multiply(EU(0, 0.03, 0.1)); grips(stiff); };
   function* pushes() {
-    const { thumb } = k, p0 = tray.position.clone(), r0 = tray.quaternion.clone(), least = min(...falls.map((v) => (v.x + v.slide) * M ** 0)) * 1000 + 200; let blade2 = max(30, least - 40), goal = blade2, x0 = 0, base = 0, made = 0, shown = false; q.swept = blade2;
+    const { thumb } = k, p0 = tray.position.clone(), r0 = tray.quaternion.clone(), least = min(...falls.map((v) => v.x + v.slide)) * 1000 + 200; let blade2 = max(30, least - 40), goal = blade2, x0 = 0, base = 0, made = 0, hint = null; q.swept = blade2;
     for (const v of falls) v.s.lies = (v.x + v.slide) * 1000 + 200; cutting = false; sweeping = true; k.rest(10); k.play("hand-lift", 0.6); k.stand(wide.p, wide.at, 4.5);
     yield* over(0.5, (u) => { const w = ease(u); tray.position.lerpVectors(p0, over2, w).addScaledVector(UP, 0.1 * sin(w * P)); tray.quaternion.slerpQuaternions(r0, tipped, w); carried(); scrapes(blade2, 0.05 * (1 - w), 30); });
     k.play("hand-board", 0.5); K.say("Сдвиньте всё в кастрюлю");
@@ -166,7 +169,7 @@ export function cook(K, o) {
       const was = blade2; blade2 += (goal - blade2) * (1 - exp(-dt * 20)); const on = sweeps(q, blade2), far = blade2 - was; made += far; if (made > 26) { made = 0; k.play("ragout-sweep", 0.8); }
       for (const v of falls) { if (v.s.gone || v.s.lies < blade2 + 9) continue; const near = clamp(1 - (v.s.lies - blade2) / 120); if (far > 0.05 && v.s.lies > (v.had ?? v.s.lies) + 0.02) { v.yaw += far * 0.006 * sin(v.s.i * 3.1); v.lean += (1.2 + 0.25 * sin(v.s.i * 1.9) - v.lean) * min(1, far * 0.03); v.up += ((0.004 + 0.012 * ((v.s.i * 0.618) % 1)) * near - v.up) * min(1, far * 0.05); } v.had = v.s.lies; }
       on.forEach((s) => { drops(falls[s.i]); k.buzz(5); }); carried(); scrapes(blade2, 0.0015 * sin(t * 3));
-      const a = k.pixels(tray.localToWorld(at.set(blade2 * M - 0.2, ON, 0.05))), from = [clamp(a[0], 60, k.W - 80 - k.W * 0.38), clamp(a[1] + 10, 70, k.H - 40)]; if (!shown) shown = from; k.want = { how: "swipe", kind: "sweep", sec: 1.1, quiet: !o.talk, path: [shown, [shown[0] + k.W * 0.36, shown[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : from };
+      const a = k.pixels(tray.localToWorld(at.set(blade2 * M - 0.2, ON, 0.05))), from = [clamp(a[0], 60, k.W - 80 - k.W * 0.38), clamp(a[1] + 10, 70, k.H - 40)]; hint ??= from; k.want = { how: "swipe", kind: "sweep", sec: 1.1, quiet: !o.talk, path: [hint, [hint[0] + k.W * 0.36, hint[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : from };
       if (q.phase === "stew") break;
     }
     k.want = null;
@@ -175,14 +178,15 @@ export function cook(K, o) {
   }
 
   // ---------- the spoon ----------
-  const wields = (p, high, more2 = {}) => K.wield(spoon, g.localToWorld(at2.set(p[0] * M, deep + high, p[1] * M)), { pot: { at: g.position }, yaw: -0.62, held: 0.272, stiff: 46, ...more2 });
+  // The nearer to him it stirs, the more the stick leans out to the side: or his own hand would be before the pot.
+  const wields = (p, high, more2 = {}) => K.wield(spoon, g.localToWorld(at2.set(p[0] * M, deep + high, p[1] * M)), { pot: { at: g.position }, yaw: -0.3 + 0.0046 * p[1], held: 0.278, stiff: 46, ...more2 });
   function* stirs() {
     const { thumb } = k; stage = "stew"; k.stand(K.view.pot.p, K.view.pot.at, 4); const spot = [104, 62]; let goal = [84, 48], t = 0, high = 0.1, told = false, last = 0;
     K.say("Мешайте везде, иначе пригорит");
     for (;;) {
       const dt = yield; t += dt; const e = 1 - exp(-dt * 24);
       if (thumb.down) { const p = g.worldToLocal(k.ray(thumb.x, thumb.y - 22, g.localToWorld(at.set(0, deep, 0)), UP)), x = p.x / M, z = p.z / M, r = hypot(x, z), s = r > 112 ? 112 / r : 1; goal = [x * s, z * s]; }
-      spot[0] += (goal[0] - spot[0]) * e; spot[1] += (goal[1] - spot[1]) * e; high += (-0.021 - high) * (1 - exp(-dt * 11));
+      spot[0] += (goal[0] - spot[0]) * e; spot[1] += (goal[1] - spot[1]) * e; high += (-0.036 - high) * (1 - exp(-dt * 11));
       const had = q.left, x1 = q.pool.x, z1 = q.pool.z, on = stews(q, dt, high < 0.006 ? spot : null), far = hypot(q.pool.x - x1, q.pool.z - z1); stirred = max(stirred, clamp(far / 9));
       if ((digs += (had - q.left) * 90) > 1 && (last -= dt) < 0) { digs = 0; last = 0.1; k.play("ragout-dig", 0.7); k.buzz(4); }
       wields(spot, high, { roll: clamp(q.pool.vz * 0.0006, -0.25, 0.25), tip: clamp(-q.pool.vx * 0.0006, -0.25, 0.25) });
@@ -220,7 +224,7 @@ export function cook(K, o) {
       // Everything in the bowl is as he has made it: as brown, as burnt, as thick.
       fat.of = clamp(thick2.reduce((a, s) => a + s.thick, 0) / max(1, thick2.length) / 13.5, 0.85, 2); for (const kind of KIND) BITS[kind].forEach((v, i) => sits(kind, v, i, list[kind][i]));
       for (const m of [dipped, eaten]) { const u = m.userData.uni; u.thick.value = stew.userData.uni.thick.value; u.fat.value = 0.85; u.fleck.value = 0; }
-      const soot = (x, z) => clamp(q.burnt * 3.2 * (0.5 + 0.5 * sin(x * 0.11 + 1) * sin(z * 0.13)) + q.burnt * 0.5), color = (x, z) => 0.86 + 0.14 * sin(x * 0.05) * sin(z * 0.06 + 1); filled.lay({ color, soot, swims: KIND.flatMap((kind) => BITS[kind].map(([x, z]) => ({ x, z, r: 15 }))) }); load.lay({ color, soot, high: (x, z) => 7 * max(0, 1 - (x * x + z * z) / 1500) });
+      const streak = (x, z) => 0.5 + 0.5 * sin(0.052 * x + 0.031 * z + 2.1 * sin(0.037 * z - 0.019 * x + 1) + 1.3 * sin(0.061 * x + 2)), soot = (x, z) => clamp(q.burnt * (0.3 + 3.4 * streak(x, z) ** 2)), color = (x, z) => 0.86 + 0.14 * sin(x * 0.05) * sin(z * 0.06 + 1); filled.lay({ color, soot, swims: KIND.flatMap((kind) => BITS[kind].map(([x, z]) => ({ x, z, r: 15 }))) }); load.lay({ color, soot, high: (x, z) => 7 * max(0, 1 - (x * x + z * z) / 1500) });
       for (const kind of KIND) { const w = skins[kind][0].userData.uni; w.hue.value.copy(HUE); w.thick.value = 0.9; list[kind].forEach((_, i) => tells(bits[kind], kind, i, (i * 0.37 + 0.2) % 1, 1, 0.55)); tells(bits[kind], kind, BITS[kind].length, 0.5, 1, 0.6); bits[kind].m.visible = true; }
       const ride = (shown) => KIND.forEach((kind, j) => { const f = bits[kind], i = BITS[kind].length; if (!shown) return f.hide(i); serving.worldToLocal(at.copy(scoop.g.position).addScaledVector(F.u, j ? 0.011 : -0.013).addScaledVector(F.h, j ? 0.008 : -0.006).addScaledVector(UP, 0.004)); f.put(i, at, q0.copy(EU(0.2, 1.3 + j * 2, 1.15)), size.set(0.0064 * fat.of, LIE[kind].h * 0.62, LIE[kind].d * 0.6)); });
       // In, and up again.
@@ -240,4 +244,3 @@ export function cook(K, o) {
   };
 }
 const ZED = V(0, 0, 1);
-void KNIFE; void LADLE; void RIM;

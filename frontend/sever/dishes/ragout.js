@@ -13,16 +13,16 @@ export const LONG = 168, SHORT = 0.36, LEAST = 7.5, MOST = 34, CREEP = [36, 13],
 // down, up: so long the blade needs. BEAT: points his thumb has to go until the blade follows it.
 export const BLADE = { down: 0.062, up: 0.1 }, BEAT = 13;
 // holds: so long something may lie at the bottom until it catches, and so long after that until it is coal. digs: so far from the middle of the spoon it comes up, scrapes: after so many millimetres.
-export const FOND = { holds: 6, chars: 3.4, digs: 45, scrapes: 15, left: 0.13 };
+export const FOND = { holds: 8.5, chars: 3.4, digs: 41, scrapes: 19, left: 0.12 };
 // So many of the slices may be lumps, and so much may have caught: nothing at all, and a small mistake.
-export const COARSE = [0.2, 0.5], BURNT = [0.05, 0.22];
+export const COARSE = [0.2, 0.5], BURNT = [0.06, 0.24];
 
 // soft: his first one ever. brief: this part of the time it takes a trained hand: he has cut a part of it already.
 export function begin({ soft = false, brief = 1, dice = Math.random } = {}) {
   const long = round(LONG * (SHORT + (1 - SHORT) * brief)), f = new Float32Array(N * N), age = new Float32Array(N * N), a = dice() * TAU, slices = [];
   for (const [n, x, z] of SQUARES) { f[n] = 0.82 + 0.2 * Math.sin(x * 0.05 + a) * Math.sin(z * 0.061 - a) + 0.16 * dice(); age[n] = -1.2 * dice(); }
   // What a trained hand has cut before he looks: before.
-  for (let x = LONG; x > long + 6;) { const thick = min(x - long, 12 + 3 * dice()); slices.push({ i: slices.length, x: x - thick / 2, thick, before: true }); x -= thick; }
+  for (let x = LONG; x > long;) { const far = x - long, thick = far < 21 ? far : 12 + 3 * dice(); slices.push({ i: slices.length, x: x - thick / 2, thick, before: true }); x -= thick; }
   return { soft, dice, brief, pace: 1 / brief ** 0.5, t: 0, phase: "cut", long, rest: long, ahead: LEAST, slices, lumps: 0, swept: 0, fallen: 0, pool: pot(), f, age, b: new Float32Array(N * N), c: new Float32Array(N * N), s: new Float32Array(N * N), all: f.reduce((s, v) => s + v, 0), left: 1, brown: 0, burnt: 0, swims: [], on: true };
 }
 
@@ -95,7 +95,7 @@ export function stews(q, dt, spoon) {
     q.left = left / q.all; q.brown = clamp(sum / SQUARES.length); q.burnt = (q.coal || 0) / SQUARES.length; q.chars = coal / SQUARES.length;
     if (catches && !q.told) { q.told = true; on.push("catches"); }
     if (q.left < FOND.left) { q.phase = "ready"; on.push("ready"); } else if (q.chars > 0.7) { q.phase = "gone"; on.push("gone"); }
-  } else carries(pool, b, dt, 3);
+  } else { const e = exp(-dt * 4); for (const [n] of SQUARES) f[n] *= e; carries(pool, b, dt, 3); }
   drifts(pool, q.swims, dt, 7 - 3 * q.brown);
   return on;
 }
