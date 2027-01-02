@@ -30,7 +30,7 @@ vi.mock('three', async (load) => {
 })
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 // @ts-ignore: three comes without types
-import { Group } from 'three'
+import { Box3, Group, Vector3 } from 'three'
 import { intoHouse } from './severHouse'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
@@ -109,6 +109,16 @@ describe('a car on paper', () => {
     const read = (f: string) => readFileSync(resolve(process.cwd(), 'sever/' + f)).toString(), names = (text: string) => [...text.matchAll(/^ {2}(\w+)\(t(?:,|\))/gm)].map((m) => m[1]), own = names(read('cars.js'))
     expect(own.length).toBeGreaterThan(5)
     for (const f of ['sound.js', 'workshop.js', 'saw.js', 'moto.js', 'crowd.js', 'cage.js', 'knocker.js', 'mine.js']) expect(names(read(f)).filter((k) => own.includes(k)), f).toEqual([])
+  })
+  it('carries a gun in its boot no larger than he holds it, on its side and beside the next one', () => {
+    const size = (o: any) => { const v = new Vector3(); new Box3().setFromObject(o).getSize(v); return v }, all = ['pistol', 'rifle', 'shotgun', 'bat'].map((k) => ({ k, n: 1 })), heap = rules.heaped(all), [pistol, rifle, shotgun] = heap.children
+    expect(heap.children.length).toBe(4)
+    // A pistol is no longer than a hand and a half, and not as long as the boot is wide.
+    for (const [o, a, b] of [[pistol, 0.2, 0.34], [rifle, 1, 1.25], [shotgun, 0.9, 1.1]] as [any, number, number][]) { const v = size(o); expect([v.x > a, v.x < b, v.y < 0.2], JSON.stringify(v)).toEqual([true, true, true]) }
+    // They lie in the tub and not in each other.
+    const boxes = [pistol, rifle, shotgun].map((o) => new Box3().setFromObject(o)), mids = boxes.map((b) => b.getCenter(new Vector3()).z)
+    for (const b of boxes) expect([b.min.x > -0.66, b.max.x < 0.66, b.min.z > -0.37, b.max.z < 0.39, b.min.y > -0.001]).toEqual([true, true, true, true, true])
+    for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) expect(Math.abs(mids[i] - mids[j])).toBeGreaterThan(0.15)
   })
   it('is locked or not for good, and whoever burnt out has no seat', () => {
     const zone = 5, list = Array.from({ length: 60 }, (_, i) => ({ id: '0:' + i * 7 + ':3', o: {}, kind: 'sedan' })), locked = list.filter((c) => rules.nature(c, zone).locked)

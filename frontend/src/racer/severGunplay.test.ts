@@ -188,6 +188,10 @@ describe('Sever guns: every one of them has a mind of its own', () => {
       dispose(o.r.g)
     }
   })
+  it('carries what hangs on him with few corners: from above nobody sees more of it, and his phone draws it twice', () => {
+    const many = (g: any) => { let n = 0; g?.traverse((m: any) => { if (m.isMesh) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; expect(m.isLOD).not.toBe(true) }); return n }
+    for (const k of GUNS) { const gear: any = { body: { k: 'jacket', w: 1e9 }, back: { k: 'pack' }, gun: { k, n: 1, w: 1e9 } }, r = survivor({ look: LOOK, gear }); kitOut(r, { gear }); const q = r.kit.list.find((o: any) => o.k === k); expect(!!q, k).toBe(true); expect(many(q.away), k).toBeGreaterThan(300); expect(many(q.away), k).toBeLessThan(2900) }
+  })
   it('somebody without a clock of his own gets the same hold', () => {
     const r = survivor({ look: LOOK, gear: {} }), mesh = fitted(live('rifle'), 'rifle'); mesh.rotation.x = Math.PI; r.hold.add(mesh)
     pose(r, { idle: 1 }); people.stand(r, 1, 0); bears(r, 'rifle', mesh, 1); r.g.updateMatrixWorld(true)

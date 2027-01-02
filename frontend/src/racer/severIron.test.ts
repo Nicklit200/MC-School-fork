@@ -16,6 +16,8 @@ import { MISFITS, band, fewer, flowing, forge, girdle, loft, ruler, shaft, skin,
 // @ts-ignore: plain JS game module
 import { HOLD } from '../../sever/gunmoves.js'
 // @ts-ignore: plain JS game module
+import { small } from '../../sever/models.js'
+// @ts-ignore: plain JS game module
 import { PARTS } from '../../sever/table.js'
 // @ts-ignore: plain JS game module
 import { sizeOf } from '../../sever/inhand.js'
@@ -144,8 +146,11 @@ describe('Sever: what is carved, sewn and wound', () => {
     const shape = [[-0.03, 0, 0], [0.03, 0, 0.01], [0, 0, -0.05], [0.01, 0, -0.02]], ring = girdle([shape], 0.004, 40)
     for (const [x, , z] of shape) { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (ring[i][2] > z !== ring[j][2] > z && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][2])) / (ring[j][2] - ring[i][2]) + ring[i][0]) inside = !inside; expect(inside, x + ' ' + z).toBe(true) }
     for (const q of ring) expect(Math.min(...shape.map((v) => near(v, q)))).toBeLessThan(0.05)
-    const rings = loft(STOCK, 24).rings(0, 0.3, 30), few = fewer(rings, 8)
-    expect([few[0].length, few.length < 14, near(few[0][0], rings[0][0]), near(few.at(-1)[0], rings.at(-1)[0])]).toEqual([8, true, 0, 0])
+    const rings = loft(STOCK, 24).rings(0, 0.3, 30), few = fewer(rings, 0.006, { most: 8 })
+    expect([few[0].length > 4, few[0].length < 9, few.length < 14, near(few[0][0], rings[0][0]), near(few.at(-1)[0], rings.at(-1)[0])]).toEqual([true, true, true, 0, 0])
+    // Nothing of it stands out by more than it may, and what lies over something else covers it.
+    const fine = fewer(rings, 0.001), wide = fewer(rings, 0.001, { over: true }), full = fewer(rings.map((pts: number[][]) => ({ pts, rub: pts.map((_, i) => i), dirt: 0.5 })), 0.001, { full: true })
+    expect([fine.length < 12, fine[0].length < 20, wide[0].every((q: number[], i: number) => Math.hypot(q[0], q[2] - 0.03) > Math.hypot(fine[0][i][0], fine[0][i][2] - 0.03)), full[0].pts.length === full[0].rub.length, full[0].dirt]).toEqual([true, true, true, true, 0.5])
   })
   it('leads something round along any line, and a strap along a soft one', () => {
     for (const to of [[0, 1, 0], [1, 0, 0], [0, 0, 1], [0.3, -0.5, 0.8]]) for (const [i, { pts }] of shaft([0, 0, 0], to, [[0.01, 0], [0.02, 0.1]], 9).entries()) { const l = Math.hypot(...to); for (const q of pts) { const d = (q[0] * to[0] + q[1] * to[1] + q[2] * to[2]) / l; expect(d).toBeCloseTo(i * 0.1, 9); expect(Math.sqrt(Math.max(0, near(q, [0, 0, 0]) ** 2 - d * d))).toBeCloseTo(0.01 + i * 0.01, 9) } }
@@ -160,8 +165,9 @@ describe('Sever: near and far', () => {
     for (const k of ALL) {
       const g = arm(k).mesh(), [near, far] = g.levels.map((l: any) => many(l.object))
       expect(g.isLOD, k).toBe(true)
-      expect(near, k).toBeLessThan(30000)
-      expect(far, k).toBeLessThan(near * 0.42)
+      // His phone has to draw all of it again for every shadow: these numbers are a promise, whoever draws a weapon anew keeps to them.
+      expect(near, k).toBeLessThanOrEqual(9000)
+      expect(far, k).toBeLessThanOrEqual(k === 'minigun' ? 2500 : 1500)
       // In the yard the camera is farther away than that, on the road and at the bench it is nearer.
       expect(g.levels[1].distance).toBe(11)
       // It is the same thing: as long, as high.
@@ -169,6 +175,13 @@ describe('Sever: near and far', () => {
       expect(Math.abs(a.y - b.y), k + ' long').toBeLessThan(a.y * 0.06)
       expect(Math.abs(a.z - b.z), k + ' high').toBeLessThan(a.z * 0.12)
     }
+  })
+  it('stays below that with everything on it as well, and hangs on him, lies in a boot and is in the hands of others with few corners only', () => {
+    for (const k of ALL) for (const id of FITS[k] || []) {
+      const [a, b] = [k, k + '+' + id].map((look) => [many(arm(look).mesh().levels[0].object), many(arm(look).small())]), gone = id === 'bigmag' ? 0 : 1
+      expect(b[0], k + ' ' + id).toBeLessThan(a[0] + 2400); expect(b[1], k + ' ' + id).toBeLessThan(a[1] + 220); expect(gone ? b[0] > a[0] : true, k + ' ' + id).toBe(true)
+    }
+    for (const look of [...ALL, 'smg+silencer+laser+bigmag', 'rifle+silencer+laser+bigmag']) { const g = new T.Group(), m = small(look, g); expect([m.isLOD === true, g.children.length, many(g) <= 2500], look).toEqual([false, 1, true]) }
   })
   it('keeps every corner once, and nothing of it is lost', () => {
     for (const k of ALL) {
