@@ -4,7 +4,7 @@
 import { BAT, LONG, NAILBAT, NAILS, PLACES, nail, thick } from "../bladebat.js";
 import { KNIFE, STONE } from "../bladeknife.js";
 const { PI, sin, cos, sqrt, max, min, hypot, floor } = Math, TURN = 2 * PI;
-const span = (u, a, b) => max(0, min(1, (u - a) / (b - a))), mix = (a, b, u) => a + (b - a) * u, out = (u) => 1 - (1 - u) ** 3;
+const span = (u, a, b) => max(0, min(1, (u - a) / (b - a))), mix = (a, b, u) => a + (b - a) * u, out = (u) => 1 - (1 - u) ** 3, times = (l, k) => l.map((c) => c * k);
 // A die that always falls the same way: a thing never changes its face.
 const die = (n) => { const v = sin(n * 91.7 + 3.1) * 43758.5453; return v - floor(v); };
 const CUT = 0xf0cf98;

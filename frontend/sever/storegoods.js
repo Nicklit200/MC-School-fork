@@ -78,16 +78,6 @@ function soupOf(m, bright = 1) {
   return s;
 }
 
-// What he strikes with says at every corner what it is made of, see gunmetal.js. Its colours are meant for metal that mirrors: here they are lighter, and where it is rubbed it is bright.
-function ironOf(g) {
-  const s = new Soup(), { position: p, normal: n, color: c, skin } = g.attributes, I = g.index.array, names = Object.keys(STUFF);
-  for (const v of I) {
-    const what = names[skin.getX(v) * 255 + 0.5 | 0], metal = METAL.includes(what), much = what === "oiled" ? 2.1 : metal ? 1.5 : 1.4, rub = metal || what === "paint" ? 0.5 * skin.getZ(v) : 0;
-    s.p.push(p.getX(v), p.getY(v), p.getZ(v)); s.n.push(n.getX(v), n.getY(v), n.getZ(v)); s.c.push(...[c.getX(v), c.getY(v), c.getZ(v)].map((h) => min(1, h * much + (0.28 - h * much) * rub))); s.k.push(metal ? SHINY : what === "oiled" ? CODE("grain") : PLAIN);
-  }
-  return s;
-}
-
 // ---------- guns from far away ----------
 // The very parts he puts together at his table, drawn by another brush: outlines without broken edges, tubes with five sides, and nothing
 // of what is smaller than a finger.
@@ -164,6 +154,15 @@ function coarse(s, to = (v) => v, lost = false) {
   };
   // A rail is a bar from there, and nobody reads what is stamped on it or sees its screws.
   return Object.assign(o, gunwords(() => o), { bolt: () => o, seam: () => o, stamp: () => o });
+}
+// What he strikes with says at every corner what it is made of, see gunmetal.js and blades.js: the same colours as the guns beside it, and a pale line where an edge is rubbed.
+function ironOf(g) {
+  const s = new Soup(), { position: p, normal: n, color: c, skin } = g.attributes, names = Object.keys(STUFF);
+  for (const v of g.index.array) {
+    const what = names[Math.round(skin.getX(v) * 255)], bright = BRIGHT.includes(what), much = PALER[what] || 1.15, rub = bright || ["steel", "paint"].includes(what) ? 0.45 * skin.getZ(v) : 0;
+    s.p.push(p.getX(v), p.getY(v), p.getZ(v)); s.n.push(n.getX(v), n.getY(v), n.getZ(v)); s.c.push(...[c.getX(v), c.getY(v), c.getZ(v)].map((h) => min(1, h * much + (0.26 - h * much) * rub))); s.k.push(bright ? SHINY : what === "oiled" ? CODE("grain") : PLAIN);
+  }
+  return s;
 }
 const SOUPS = new Map();
 // look: what it is, and what is on it if it is a gun he has worked on.

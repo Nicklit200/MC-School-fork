@@ -31,7 +31,7 @@ export const KNIFE = {
     const q = o.own("blade", [0.15, 0, 0]);
     q.knap(FLINT, LINE, high, { spots: FLAKES, size: () => 0.045, seed: 6, tilt: 0.2, flat: 0.16, scoop: 0.62, ridge: 0.17 });
     // Along both edges it is struck once more, in small bites: there it is so thin that light comes through.
-    for (const [l, s] of [[STONE.back, 1], [STONE.belly, -1]]) q.both("flint", THIN, l.slice(4).map(([y, z], i) => { const w = (0.005 + 0.0045 * die(i * 7 + s)) * span(l.length - 5 - i, 0, 12), dip = i % 2 ? 0.0011 : 0; return [0, 0.5, 1].map((v) => { const at = z + s * w * v; return [max(0.0002, v ? high(y, at) + 0.0011 - dip * v : 0.0002), y, at, v < 1 ? 0.7 : 0.1]; }); }), { crease: 0.9 });
+    for (const [l, s] of o.far ? [] : [[STONE.back, 1], [STONE.belly, -1]]) q.both("flint", THIN, l.slice(4).map(([y, z], i) => { const w = (0.005 + 0.0045 * die(i * 7 + s)) * span(l.length - 5 - i, 0, 12), dip = i % 2 ? 0.0011 : 0; return [0, 0.5, 1].map((v) => { const at = z + s * w * v; return [max(0.0002, v ? high(y, at) + 0.0011 - dip * v : 0.0002), y, at, v < 1 ? 0.7 : 0.1]; }); }), { crease: 0.9 });
   },
 };
 

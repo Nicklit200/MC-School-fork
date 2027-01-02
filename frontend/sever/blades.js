@@ -30,4 +30,4 @@ function hung(g) { const m = new T.Mesh(g, gunmetal()); m.castShadow = m.receive
 // As item() gives them: mesh(where) hangs a new one there.
 export const blade = (k) => ({ mesh(at) { const g = new T.LOD(); g.addLevel(hung(shapeOf(k).clone()), 0); g.addLevel(hung(shapeOf(k, true).clone()), FAR); at?.add(g); return g; } });
 // One part of it by itself.
-export const piece = (k, id) => ({ mesh(at) { const m = hung(drawn(k, [id], false)); at?.add(m); return m; } });
+export const piece = (k, id, far = false) => ({ mesh(at) { const m = hung(drawn(k, [id], far)); at?.add(m); return m; } });

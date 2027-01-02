@@ -172,6 +172,7 @@ export function hewer(k, own, top, bent, far = false) {
     },
     // Rope, wire, a strap: something round along a line of points [x, y, z]. flat: how thick it is the other way, r may change: (u) => r.
     cable(kind, hex, pts, r, { n = 7, flat = 1, twist = 0, ends = true, ...more } = {}) {
+      if (far && typeof r === "number" && r < 0.0022) return o;
       const m = pts.length, q = far ? pts.filter((_, i) => !(i % 3) || i === m - 1) : pts, seg = far ? 4 : n, R = typeof r === "function" ? r : () => r;
       let a = null;
       const rows = q.map((p, i) => { const d = unit(sub(q[min(q.length - 1, i + 1)], q[max(0, i - 1)])); a = unit(a ? sub(a, d.map((v) => v * dot(a, d))) : cross(d, abs(d[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0])); const b = cross(d, a), u = i / (q.length - 1); return Array.from({ length: seg }, (_, j) => { const w = (j / seg) * 2 * P + twist * u, x = R(u) * cos(w), y = R(u) * flat * sin(w); return [0, 1, 2].map((c) => p[c] + a[c] * x + b[c] * y); }); });
@@ -215,7 +216,7 @@ export function hewer(k, own, top, bent, far = false) {
       return o;
     },
     // Split stone. line: its outline, [along, down], high(along, down): half as thick as it is there. size, spots, seed, tilt, scoop: see flint() in brushes.js.
-    knap: (hex, line, high, { size = () => 0.04, spots, ...more } = {}) => split.flint("flint", hex, line, high, { ...(far ? { size: (a, c) => size(a, c) * 1.9 } : { size, spots }), ...more }),
+    knap: (hex, line, high, { size = () => 0.04, spots, ...more } = {}) => split.flint("flint", hex, far ? line.filter((_, i) => i % 9 === 0) : line, high, { ...(far ? { size: (a, c) => size(a, c) * 1.9 } : { size, spots }), ...more }),
     // What is drawn by "draw" in the words for a flat face is laid onto one that is not: high(along, down): half as thick as the thing is there. So letters lie on a slope. bend(along): so far down their line goes
     // there, on something that is bent.
     onto(high, draw, lift = 0.0006, bend = () => 0) {
