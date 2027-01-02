@@ -591,9 +591,9 @@ describe('Sever two hands in the game', () => {
   const wait = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec - 1e-9; t += DT) { g.runner.frame(DT); if (each?.()) return t + DT } return null }
   const home = async () => { g.runner.end(false, 'quit'); await until(() => !g.runner && !g.paused) }
   const prey = (r: any) => { const f = { id: 'x' + Math.random(), look: 'walker', x: r.x, z: r.m + 9, r: 0.7, state: 'seen', do: 'drift', t: 0, side: 1, least: 9 }; r.near.push(f); return f }
-  for (const by of ['', 'bike', 'moto']) it('on the road ' + (by ? 'on his ' + by : 'on foot') + ' he shoots with the one in front, changes them with one tap, and goes on with the second one when the first is used up', async () => {
+  it('on the road on foot he shoots with the one in front, changes them with one tap, and goes on with the second one when the first is used up', async () => {
     has(three(m('pistol', 1, 3), m('smg', 1, 50)))
-    const r = await setOut(by)
+    const r = await setOut()
     wait(0.5)
     const small = $('#run .swap'), name = () => small.getAttribute('aria-label')
     expect([small.hidden, name(), $('#run .fire').hidden, r.punch]).toEqual([false, 'Взять: автомат', false, ITEMS.pistol.dmg])
@@ -606,6 +606,18 @@ describe('Sever two hands in the game', () => {
     wait(1); prey(r); g.runner.act('fire'); wait(0.3)
     expect(s.gear.gun.w).toBeLessThan(50)
     await home()
+  })
+  for (const by of ['bike', 'moto']) it('on his ' + by + ' both of them are on the handlebar: no gun, no bandage, no button for them, and everything he has with him stays as it is', async () => {
+    s.hp = 40
+    has(three(m('pistol', 1, 3), m('bandage', 2)), [m('med', 1)])
+    const r = await setOut(by)
+    wait(0.5)
+    expect(['.fire', '.swap', '.balm'].map((q) => $('#run ' + q).hidden)).toEqual([true, true, true])
+    prey(r)
+    for (const k of ['fire', 'swap', 'heal']) { g.runner.act(k); wait(0.5) }
+    expect([r.shots, r.cure ?? null, keys(s), s.gear.weapon.w ?? s.gear.gun.w, s.hp <= 40, /инт|трел/.test($('#run .tip').textContent!)]).toEqual([0, null, ['pistol', 'bandage', ''], 3, true, false])
+    await home()
+    s.hp = 100
   })
   it('in the car as well: whoever hangs on it he shoots with the one in front, and one tap brings the other one there', async () => {
     Object.assign(s.grom, { hp: 100, kit: {} })

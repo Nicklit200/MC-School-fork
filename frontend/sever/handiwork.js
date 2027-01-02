@@ -27,7 +27,8 @@ const CLOTH = { jacket: [0x98a26e, 0x7e8a5a], vest: [0x7e8a92, 0x626e76], armor:
 const wearOf = (s) => { const c = CLOTH[s.gear?.body?.k]; return c ? { hex: c[0], trim: c[1] } : { bare: LOOKS.skin[s.look?.skin || 0] }; };
 // The small hands that show what to do. They are shown until he has done it once, and again when nothing happens for a while. A pull
 // that way is another one than a pull this way, and so is one of its own kind. sec: so long it takes the hand, shows(x, y, down): where it is, for
-// whoever wants to go along with it. quiet: he has to find it out himself, only the robots are told.
+// whoever wants to go along with it. quiet: he has to find it out himself, only the robots are told. As a number: it only
+// comes when he has done nothing for so many seconds.
 const seen = new Set(), kindOf = (w) => w.how + (w.how === "pull" ? " " + w.dir : "") + (w.kind ? " " + w.kind : "");
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
 
@@ -408,11 +409,15 @@ export function createHandiwork(g) {
 
     // ---------- fingers and keys ----------
     // A finger that is down stays the one. But when somebody rings, the glass may never tell that it has gone: the next first finger takes over.
-    // swap: every new finger takes over. "both": and when he lifts that one, the other one that still lies there goes on.
-    const spots = new Map(), lifts = (e) => { spots.delete(e.pointerId); if (thumb.id !== e.pointerId) return false; thumb.id = null; return true; }, passes = () => { const next = k.swap === "both" && [...spots].pop(); if (next) { thumb.id = next[0]; queue.push(["down", ...next[1]]); } };
+    // swap: every new finger takes over. "both": and when he lifts that one, the other one that still lies there goes on. And one that
+    // moves takes over from one that only lies there: a palm, or the thumb he holds his phone with.
+    const spots = new Map(), goes = (q) => (q ? hypot(q[0] - q[2], q[1] - q[3]) : 0), lifts = (e) => { spots.delete(e.pointerId); if (thumb.id !== e.pointerId) return false; thumb.id = null; return true; }, passes = () => { const next = k.swap === "both" && [...spots].pop(); if (next) { thumb.id = next[0]; queue.push(["down", ...next[1]]); } };
     const touch = {
-      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0) return; if (e.isPrimary === true) spots.clear(); spots.set(e.pointerId, [e.clientX, e.clientY]); if (thumb.id !== null && !k.swap && e.isPrimary !== true) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
-      pointermove(e) { if (spots.has(e.pointerId)) spots.set(e.pointerId, [e.clientX, e.clientY]); if (thumb.id === e.pointerId) queue.push(["move", e.clientX, e.clientY]); },
+      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0) return; if (e.isPrimary === true) spots.clear(); spots.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]); if (thumb.id !== null && !k.swap && e.isPrimary !== true) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
+      pointermove(e) {
+        const q = spots.get(e.pointerId); if (q) { q[0] = e.clientX; q[1] = e.clientY; } if (thumb.id === e.pointerId) return void queue.push(["move", e.clientX, e.clientY]);
+        if (q && k.swap === "both" && thumb.id !== null && goes(q) > 12 && goes(spots.get(thumb.id)) < 6) { queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", q[0], q[1]]); }
+      },
       pointerup(e) { if (lifts(e)) { queue.push(["up", e.clientX, e.clientY]); passes(); } },
       pointercancel(e) { if (lifts(e)) { queue.push(["up"]); passes(); } },
       click(e) { if (e.target.closest?.(".shut")) { g.play("click"); leave(); } },
@@ -439,9 +444,9 @@ export function createHandiwork(g) {
     // The small hand.
     function hint(dt) {
       const w = k.want;
-      if (!w || w.quiet || thumb.down || phase !== "work") { finger.hidden = true; if (thumb.down) idle = 0; show = 0; return; }
+      if (!w || w.quiet === true || thumb.down || phase !== "work") { finger.hidden = true; if (thumb.down) idle = 0; show = 0; return; }
       idle += dt;
-      if (idle < (seen.has(kindOf(w)) ? 3.2 : 0.5)) { finger.hidden = true; return; }
+      if (idle < (w.quiet || (seen.has(kindOf(w)) ? 3.2 : 0.5))) { finger.hidden = true; return; }
       show += dt;
       let x = 0, y = 0, down = 0, a = 1;
       const at = (p) => (Array.isArray(p) ? p : pixels(p)), T0 = w.sec || 1.7, u = (show % T0) / T0;

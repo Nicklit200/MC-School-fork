@@ -36,6 +36,8 @@ export function cooking(k, o) {
     weight: 1, view: () => (o.talk ? K.view.come : dish.view),
     *own() {
       k.stand(dish.view.p, dish.view.at, o.talk ? 3 : 5);
+      // A palm that touches the glass does not take the pan out of his hand.
+      k.swap = "both";
       const skill = yield* dish.own(), sec = +(k.clock() - t0).toFixed(1);
       k.log = [{ all: o.all, k: o.k, skill, sec, ...dish.log?.() }];
       // All of it is his before it is shown: he may leave at any moment from now on.
