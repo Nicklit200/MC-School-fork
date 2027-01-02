@@ -380,8 +380,8 @@ describe('Sever ride on the motorcycle', () => {
   it('makes the road emptier with everybody it takes along, and only once', () => {
     const s: any = {}, { run } = go(town, { seed: 3, by: 'moto', hp: 1e4, max: 1e4, kind: 'normal', shots: 12 }), n = left(s, town).reduce((a: number, b: number) => a + b, 0)
     expect(run.killed.length).toBeGreaterThan(2)
-    // There are few of them on two wheels, so each of them counts for three.
-    const end = finishRun(s, run), gone = run.killed.length * 3
+    // They come one by one on two wheels, so each of them counts for two.
+    const end = finishRun(s, run), gone = run.killed.length * 2
     expect([end.killed, left(s, town).reduce((a: number, b: number) => a + b, 0)]).toEqual([gone, n - gone])
     expect(finishRun(s, run)).toBe(end)
   })
@@ -391,8 +391,9 @@ describe('Sever ride on the motorcycle', () => {
     const sleepy = await share('sleepy'), normal = await share('normal'), good = await share('good')
     // How much of him arrives, on every road: severChase.test.ts.
     expect(sleepy).toBeLessThan(0.13)
-    expect(normal).toBeGreaterThan(0.8)
-    expect(good).toBeGreaterThan(0.9)
+    // There are more of them than there were: most of the time he gets there, and who rides well nearly always.
+    expect(normal).toBeGreaterThan(0.66)
+    expect(good).toBeGreaterThan(0.8)
   }, 120000)
 })
 

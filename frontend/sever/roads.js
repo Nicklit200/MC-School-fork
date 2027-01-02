@@ -584,8 +584,8 @@ export const canShoot = (run, f) => { const away = f.z - run.m; return run.feel?
 
 // The end of an attempt. Only a run to the far end counts, and it counts once. Everybody he has got is one less, around
 // the landmark where he fell or, if nobody is left there, around the next one.
-// On two wheels only a few of them come near him, so each one he gets rid of there counts for three: the road gets free in as many rides as ever.
-export const worth = (run) => (run.chase ? 3 : 1);
+// On two wheels they come one by one, so each one he gets rid of there counts for two: the road gets free in as many rides as ever.
+export const worth = (run) => (run.chase ? 2 : 1);
 export function finishRun(s, run) {
   const road = ROADS[run.road], p = progressOf(s, road);
   if (p.last?.id === run.id) return p.last;

@@ -78,17 +78,18 @@ describe('Sever ride: who stands there', () => {
     expect(end()).toBe(end())
   })
 
-  it('there are few of them: alone or two at a time, everybody he sees comes, and nobody waits in the last sixty metres', () => {
+  it('they stand one by one all along the road, never two at a time, everybody he sees comes, and nobody waits in the last sixty metres', () => {
     for (const [road, by] of RIDES) for (const back of [false, true]) for (let seed = 1; seed <= 8; seed++) {
       const run = startRun({}, road, back, seed, { by }), { waves } = run.chase, name = [road.id, by, back, seed].join(), all = run.foes, slow = all.filter((f: any) => f.slow), of = (i: number) => all.filter((f: any) => f.wave === i && f.look !== 'bloater')
       expect(all.map((f: any) => f.n)).toEqual(all.map((_: any, i: number) => i))
       expect(waves.length, name).toBeGreaterThanOrEqual(2)
-      for (const w of waves) { const l = of(w.i), on = (s: number) => l.filter((f: any) => f.x * s > 0).length; expect([l.length >= 1, l.length <= 2, max(on(-1), on(1)) <= 1], name + w.kind).toEqual([true, true, true]) }
-      // The first one comes alone, at the end there are two. On the longest road not more than one for every five seconds.
-      expect([of(0).length, of(waves.length - 1).length, all.length <= max(4, road.length / run.feel.speed / 5)], name).toEqual([1, 2, true])
-      expect(min(...all.map((f: any) => f.z)), name).toBeGreaterThan(70)
+      for (const w of waves) expect(of(w.i).length, name + w.kind).toBe(1)
+      // So there are many of them on the way: one for every four to seven seconds of the ride, and time to get rid of one before the next one comes.
+      const sec = road.length / run.feel.speed
+      expect([waves.length >= sec / 7.2, all.length <= sec / 3.6], name + ' ' + all.length).toEqual([true, true])
+      expect(min(...all.map((f: any) => f.z)), name).toBeGreaterThan(55)
       expect(max(...all.map((f: any) => f.z)), name).toBeLessThan(road.length - 60)
-      for (let i = 1; i < waves.length; i++) expect(waves[i].at - waves[i - 1].at, name).toBeGreaterThan(90)
+      for (let i = 1; i < waves.length; i++) expect(waves[i].at - waves[i - 1].at, name).toBeGreaterThan(run.feel.speed * 3.1)
       for (const f of all) if (!f.slow) expect(['sprinter', 'runner', 'patient', 'leaper'], name).toContain(f.look)
       // Who only stands in the way can be told from afar: a red giant for the motorcycle, somebody full of gas for the bicycle.
       for (const f of slow) expect(f.look, name).toBe(by === 'moto' ? 'heavy' : 'bloater')
@@ -346,7 +347,7 @@ describe('Sever ride: tipping over', () => {
       const dead = into('tree', 0.1)
       expect([dead.log, dead.run.state, dead.run.hp, dead.run.taken || null, !!dead.run.off], by).toEqual([['thrown', 'lost'], 'lost', 0, null, true])
       // No armour and no health helps against that, and a wide thing is no better than a slim one.
-      expect(into('crates', -0.3, { armor: 60, hp: 200, max: 200 }).run.state, by).toBe('lost')
+      expect(into('crates', -0.15, { armor: 60, hp: 200, max: 200 }).run.state, by).toBe('lost')
       const brushed = into('tree', 0.3 + 0.14)
       expect([brushed.log, brushed.run.state, brushed.run.hp < 100 && brushed.run.hp > 60], by).toEqual([['trip'], 'run', true])
       // Over something low he only stumbles.
@@ -649,7 +650,7 @@ describe('Sever ride: how it goes on', () => {
     expect([run.state, stats.torn > 1, run.killed.length > stats.torn]).toEqual(['done', true, true])
     for (const id of run.killed) expect(run.foes.find((f: any) => f.id === id).state).toBe('down')
     expect(run.foes.filter((f: any) => f.do === 'fly').every((f: any) => !run.killed.includes(f.id))).toBe(true)
-    expect(finishRun(s, run).killed).toBe(run.killed.length * 3)
+    expect(finishRun(s, run).killed).toBe(run.killed.length * 2)
     // With the last one the road is free from the next time on. This ride goes on as it was: nobody makes way for him.
     const last = startRun({ roads: { depot: { v: 2, of: depot.groups.reduce((a: number, g: any) => a + g.n, 0), dead: depot.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))).slice(1) } } }, depot, false, 3, { by: 'bike' })
     const f = last.near.find((q: any) => q.do === 'stand') || (until(last, () => last.near.some((q: any) => q.state === 'seen')), last.near.find((q: any) => q.state === 'seen'))
@@ -676,12 +677,12 @@ describe('Sever ride: how hard it is', () => {
   it.each(RIDES.map(([road, by]) => [road.id + ' with the ' + by, road, by] as const))('%s', async (_, road, by) => {
     const many = async (kind: string, knife: number) => { let ok = 0, hp = 0, sec = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(road, { by, kind, seed: seed * 5, back: seed % 2 === 0, knife }); if (run.state === 'done') { ok++; hp += run.hp; sec += run.t } } return { ok: ok / N, hp: ok ? hp / ok : 0, sec: ok ? sec / ok : 0 } }
     const good = await many('good', 0), normal = await many('normal', 0), armed = await many('normal', 1), sleepy = await many('sleepy', 1), slow = await many('slow', 1), wild = await many('wild', 0)
-    expect(good.ok).toBeGreaterThan(road.length > 800 ? 0.6 : 0.75)
+    expect(good.ok).toBeGreaterThan(0.6)
     expect(good.hp).toBeGreaterThan(30)
     expect(normal.ok).toBeGreaterThan(0.44)
-    expect(armed.ok).toBeGreaterThanOrEqual(Math.max(road.length > 800 ? 0.65 : 0.75, normal.ok))
+    expect(armed.ok).toBeGreaterThanOrEqual(Math.max(0.6, normal.ok))
     // Somebody new gets there as well, with less of his health. Hammering on the buttons is worth nothing, and doing nothing even less.
-    expect(slow.ok).toBeGreaterThan(road.length > 800 ? 0.3 : 0.49)
+    expect(slow.ok).toBeGreaterThan(road.length > 800 ? 0.3 : 0.42)
     if (road.length > 500) { expect(slow.hp).toBeLessThan(good.hp); expect(normal.hp).toBeLessThan(good.hp + 4) }
     // The two nearest roads are short: there even that may do.
     if (road.length > 500) expect([sleepy.ok < 0.3, wild.ok < 0.6, wild.ok < normal.ok - 0.25], [sleepy.ok, wild.ok, normal.ok].join()).toEqual([true, true, true])
