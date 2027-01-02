@@ -57,6 +57,8 @@ description: "Использовать при любой работе над п�
 - `scripts/human.py`: фигура из данных CC0. `man(muscle, weight, ideal, tall)` даёт крупные черты, `shape({цель: сила})` любую смесь, `build()` ставит в сцену тело с UV, весами и скелетом из 53 костей с пальцами.
 - `scripts/views.py`: студийный свет и одинаковые ракурсы. `studio()`, затем `sheet("out/x.png", views=("front", "half", "side", "back", "face", "game"))`.
 
+Владелец поставил себе ещё набор `blender-agent-skills` (28 навыков и проверок, лицензия MIT). В новом чате его нет, пока он не поставлен снова: `claude plugin marketplace add EL4CTEO/blender-skills`, затем `claude plugin install blender-agent-skills@blender-agent-skills`. Без него всё остальное работает тоже. Его проверки запускаются внутри нашего Blender: `/opt/blender/env/bin/python scripts/tool.py FILE.blend TOOL`, где TOOL это `rig_check --armature Rig`, `qa_check`, `stress_poses`, `loop_check`, `texel_density`, `mesh_stats`, `check_export`, `make_lods`.
+
 В облаке нет видеокарты: рисует только Cycles на процессоре, Eevee и Workbench не работают. Картинка 300x430 с шумоподавлением и 14 проб занимает 3-5 секунд. Долгое запускать в фоне.
 
 ## Наша игра в цифрах
