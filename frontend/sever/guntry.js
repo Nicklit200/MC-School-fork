@@ -145,7 +145,7 @@ export function createTry(stage, { s, play, buzz, steady }) {
       }
       if (life > 0 && (life -= dt) <= 0) for (const f of [...fire, streak]) { f.visible = false; f.material.opacity = 0; }
       // And then another magazine, where it has one: out with the old one, in with the next.
-      if (over && m.mag && !calm) { const u = t - (over - AFTER) - 0.34; if (u > 0 && u - dt <= 0) play("reload"); const far = u < 0.3 ? soft(clamp(u / 0.16)) : 1 - soft(clamp((u - 0.3) / 0.14)); m.mag.position.set(0, -0.05 * far, 0.3 * far); m.mag.visible = far < 0.96; if (u > 0.44 && u - dt <= 0.44) stage.kick(0, 0.9, 0.2); }
+      if (over && m.mag && !calm) { const u = t - (over - AFTER) - 0.34; if (u > 0 && u - dt <= 0) play("smith-load"); const far = u < 0.3 ? soft(clamp(u / 0.16)) : 1 - soft(clamp((u - 0.3) / 0.14)); m.mag.position.set(0, -0.05 * far, 0.3 * far); m.mag.visible = far < 0.96; if (u > 0.44 && u - dt <= 0.44) stage.kick(0, 0.9, 0.2); }
       // The last breath of smoke out of its mouth.
       if (!left && !calm && o.k !== "crossbow" && t < over - 0.25 && (fume -= dt) < 0) { fume = 0.055; aimed(); stage.puff(mouth, 1, { way: v2.set(0, 0.42, 0), big: 0.045, grow: 0.16, a: 0.13, life: 0.9 }); }
       for (const b of shells) {

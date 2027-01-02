@@ -85,6 +85,8 @@ export function rearm(s, { put, slotCount }) {
   s.built = s.built.filter((b) => Object.hasOwn(BUILDS, b?.t));
   // Boxes he has looked into, and shelves in the big places: [thing, how many, where it stands, wear, rounds, what is on a gun, how often it was mended].
   for (const list of lists(s.rests)) if (Array.isArray(list)) turn(list);
+  // And the backpack he has lost, see fallen.js.
+  if (Array.isArray(s.fallen?.list)) turn(s.fallen.list);
   for (const place of lists(s.places)) for (const v of lists(place?.loot)) {
     if (!Array.isArray(v?.s)) continue;
     const loose = {}, free = [], rows = [];

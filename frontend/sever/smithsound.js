@@ -19,6 +19,8 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     // The last turn: it will not move any more.
     "smith-home"(t, v) { v *= 0.82; hiss(t, 0.02, 3300, 0.5 * v, { q: 1.1 }); thud(t, 120, 0.6 * v, 0.12); ring(t, [890, 1480, 2360], 0.16, 0.06 * v, true); const a = t + 0.085; hiss(a, 0.03, 2600, 0.62 * v, { wet: 0.25 }); thud(a, 76, 0.7 * v, 0.2); ring(a, [352, 583, 966, 1610, 2540], 0.5, 0.075 * v, true); },
     "smith-off"(t, v) { hiss(t, 0.06, 1900, 0.34 * v, { bend: 0.6, q: 1.3 }); ring(t + 0.01, [1240, 2050, 3120], 0.1, 0.045 * v); thud(t + 0.02, 132, 0.4 * v, 0.1); },
+    // Another magazine: out with the old one, in with the next, and his hand on it.
+    "smith-load"(t, v) { ring(t, [1380, 2240], 0.05, 0.045 * v); hiss(t + 0.015, 0.1, 1500, 0.28 * v, { bend: 0.55, q: 1.5 }); const a = t + 0.36; hiss(a - 0.07, 0.07, 1250, 0.24 * v, { bend: 1.9, attack: 0.03, q: 1.6 }); thud(a, 158, 0.5 * v, 0.12); hiss(a, 0.035, 2200, 0.5 * v, { wet: 0.15 }); ring(a, [930, 1540, 2380], 0.13, 0.055 * v, true); },
     // Light runs along clean steel.
     "smith-clean"(t, v) { hiss(t, 0.5, 2600, 0.14 * v, { attack: 0.2, bend: 2.1, q: 1.6, wet: 0.5 }); ring(t + 0.3, [3080, 4610, 6150], 0.5, 0.014 * v, true); },
     // A casing jumps on the stone: three times, each time lower.

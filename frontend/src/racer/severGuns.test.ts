@@ -42,13 +42,14 @@ describe('Sever guns without rounds', () => {
     for (const k of GONE) expect(keys, k).not.toContain(k)
     const words = JSON.stringify([ITEMS, BUILDS, CHAPTERS, FROM, SKILLS])
     expect(words).not.toMatch(/патрон|гильз|обойм|дроб[ьи]\b|зарядит|заряжа|перезаряд|стрелы/i)
-    for (const k of GUNS) { expect(ITEMS[k].ammo ?? ITEMS[k].mag ?? ITEMS[k].load, k).toBeUndefined(); expect(FIXES[k], k).toBeUndefined() }
+    for (const k of GUNS) { expect(ITEMS[k].ammo ?? ITEMS[k].load, k).toBeUndefined(); expect(FIXES[k], k).toBeUndefined() }
   })
 
   it('fire so often and jam, and what he has nailed together falls apart', () => {
     expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 200, shotgun: 90, rifle: 150, crossbow: 130, smg: 900, minigun: 1600, carbine: 180 })
     // What he has made at the bench is his for many fights, and an automatic longer than a pistol. Not for ever: see BEST in gunmods.js.
-    for (const k of GUNS) if (k !== 'zipgun') expect(ITEMS[k].wear * ITEMS[k].rate, k).toBeGreaterThan(75)
+    // So many seconds he can go on shooting with it, with the time in which he loads it.
+    for (const k of GUNS) if (k !== 'zipgun') expect(ITEMS[k].wear * ITEMS[k].rate + (ITEMS[k].mag > 1 ? (ITEMS[k].wear / ITEMS[k].mag) * ITEMS[k].fill : 0), k).toBeGreaterThan(75)
     expect(ITEMS.smg.wear).toBeGreaterThan(ITEMS.pistol.wear * 3)
     const at = { ...inv.fresh(), built: [{ t: 'gunbench', x: 0, z: 0, rot: 0, grade: 0 }] }
     expect([guns.wanted(at, 'pistol'), guns.wanted(at, 'rifle'), guns.wanted(at, 'zipgun')]).toEqual(['Заклинило. Почините на верстаке', 'Заклинило. Почините на верстаке', 'Самопал сломался. Нужен новый'])
@@ -281,10 +282,12 @@ describe('Sever games from before', () => {
   })
 
   it('from the hours when they hardly broke at all keep their share, once, with everything on them', () => {
-    const lies = (k: string, w: number, more = {}) => ({ k, n: 1, w, ...more }), was = { ...(inv.fresh() as any), arms: 4, gear: { ...inv.fresh().gear, gun: lies('pistol', 300), weapon: lies('smg', 1500, { mods: ['laser'] }) }, bag: bag(lies('pistol', 600, { mods: ['bigmag'] }), lies('zipgun', 5), lies('rifle', 0), lies('shotgun', 1)), places: { 5: { loot: { a: { t: 0, g: 1, k: 1, s: [['smg', 1, 4, 750, 0, ['silencer']]] } } } } }
+    const lies = (k: string, w: number, more = {}) => ({ k, n: 1, w, ...more }), was = { ...(inv.fresh() as any), arms: 4, gear: { ...inv.fresh().gear, gun: lies('pistol', 300), weapon: lies('smg', 1500, { mods: ['laser'] }) }, bag: bag(lies('pistol', 600, { mods: ['bigmag'] }), lies('zipgun', 5), lies('rifle', 0), lies('shotgun', 1)), places: { 5: { loot: { a: { t: 0, g: 1, k: 1, s: [['smg', 1, 4, 750, 0, ['silencer']]] } } } }, fallen: { at: { zone: 4, x: 1, z: 1, l: 0 }, back: null, list: [lies('pistol', 100, { mods: ['laser'] }), { k: 'log', n: 3 }] } }
     const s = inv.restore(JSON.stringify(was), null)
     expect([s.gear.gun, s.gear.weapon, ...s.bag.slice(0, 4)]).toEqual([lies('pistol', 150), lies('smg', 900, { mods: ['laser'] }), lies('pistol', 300, { mods: ['bigmag'] }), lies('zipgun', 5), lies('rifle', 0), lies('shotgun', 1)])
     expect([s.places[5].loot.a.s, s.gift.find(Boolean), s.arms]).toEqual([[['smg', 1, 4, 450, 0, ['silencer']]], lies('pistol', inv.GIFT), 5])
+    // In the backpack he has lost as well.
+    expect(s.fallen.list).toEqual([lies('pistol', 50, { mods: ['laser'] }), { k: 'log', n: 3 }])
     expect(JSON.stringify(inv.restore(JSON.stringify(s), null))).toBe(JSON.stringify(s))
   })
 

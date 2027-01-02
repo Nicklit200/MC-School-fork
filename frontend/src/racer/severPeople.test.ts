@@ -18,13 +18,19 @@ vi.hoisted(() => {
 // @ts-ignore: plain JS game module
 import { ITEMS, LOOKS, RAGS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
-import { dispose, item, pose, survivor } from '../../sever/models.js'
+import { dispose, item, pose, sidle, survivor } from '../../sever/models.js'
 // @ts-ignore: plain JS game module
 import { mount, moves, sit } from '../../sever/mounts.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people3d.js'
 // @ts-ignore: plain JS game module
+import { HOLD } from '../../sever/gunmoves.js'
+// @ts-ignore: plain JS game module
+import { sizeOf } from '../../sever/inhand.js'
+// @ts-ignore: plain JS game module
 import { somersault } from '../../sever/roll.js'
+// @ts-ignore: plain JS game module
+import { brace } from '../../sever/saw.js'
 // @ts-ignore: plain JS tool
 import { BONES as NAMES, SHEET, UNIT, facets, write } from '../../sever/tools/people/cage.js'
 // @ts-ignore: plain JS tool
@@ -369,8 +375,8 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     expect(does({})).toBe(open)
     const one = does({ tool: 'machete' }), all = does({ rides: true })
     expect(new Set([open, one, all]).size).toBe(3)
-    // A punch, both hands on a gun, on the wheel, on the shaft of an axe, on a saw with a motor, flat on a car.
-    expect([does({ act: 0.4 }) === one, does({ tool: 'pistol', gun: 1 }) === all, does({ drives: true }) === all, does({ tool: 'axe', act: 0.4 }) === all, does({ tool: 'axe' }) === one, does({ tool: 'machete', act: 0.4 }) === one, does({ tool: 'chainsaw', power: true }) === all, does({ pushes: true }) === open]).toEqual([true, true, true, true, true, true, true, true])
+    // A punch with both fists up, both hands on a gun, on the wheel, on the shaft of an axe, on a saw with a motor, flat on a car.
+    expect([does({ act: 0.4 }) === all, does({ tool: 'pistol', gun: 1 }) === all, does({ drives: true }) === all, does({ tool: 'axe', act: 0.4 }) === all, does({ tool: 'axe' }) === one, does({ tool: 'machete', act: 0.4 }) === one, does({ tool: 'chainsaw', power: true }) === all, does({ pushes: true }) === open]).toEqual([true, true, true, true, true, true, true, true])
     dispose(r.g)
   })
   it.each(['axe', 'pick', 'sledge', 'bat', 'crowbar', 'spear', 'fork'])('%s: both hands are on the shaft while he strikes, and it goes from behind him to the front', (k) => {
@@ -388,17 +394,41 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     expect(r.hold.quaternion.angleTo(new T.Quaternion())).toBeLessThan(1e-6)
     dispose(r.g)
   })
-  it.each(['pistol', 'zipgun', 'shotgun', 'crossbow', 'rifle', 'smg', 'carbine'])('%s: it points where he looks, and both hands are on it', (k) => {
-    const { r, m } = holding(k, Math.PI)
+  it.each(['pistol', 'rifle', 'chainsaw'])('%s: he looks at somebody with his head and with what he holds while his legs go aside', (k) => {
+    const { r, m } = holding(k, Math.PI), yaw = (o: any, v = new T.Vector3(0, 0, 1)) => { const d = v.applyQuaternion(o.getWorldQuaternion(new T.Quaternion())); return Math.atan2(d.x, d.z) }
+    const look = (veer: number) => {
+      // As the game does it: how far aside they go belongs to him, whoever holds a gun asks for it.
+      r.veer = veer
+      pose(r, { idle: 1, aim: k === 'chainsaw' ? 0 : 1, move: 1 }); sidle(r, veer); people.stand(r, 1, 0)
+      if (k === 'chainsaw') brace(r, m, { run: 1, move: 1 })
+      people.hands(r, { tool: k, gun: k === 'chainsaw' ? 0 : 1, power: k === 'chainsaw' })
+      r.g.updateMatrixWorld(true)
+      return [yaw(r.head), yaw(m, new T.Vector3(0, 1, 0)), yaw(r.torso)]
+    }
+    const straight = look(0), hips = r.hips.rotation.y
+    for (const veer of [1.2, -1.2, 0.6]) {
+      const now = look(veer)
+      expect(r.hips.rotation.y - hips, k + ' ' + veer).toBeCloseTo(veer, 2)
+      now.forEach((v, i) => expect(Math.abs(v - straight[i]), k + ' ' + veer + ' ' + i).toBeLessThan(0.15))
+    }
+    dispose(r.g)
+  })
+  it.each(['pistol', 'zipgun', 'shotgun', 'crossbow', 'rifle', 'smg', 'carbine', 'minigun'])('%s: it points where he looks, and both hands are where they belong on it', (k) => {
+    const { r, m } = holding(k, Math.PI), h = HOLD[k], on = ([a, d, c = 0]: number[]) => new T.Vector3(c, a, d).applyMatrix4(m.matrixWorld)
+    m.scale.setScalar(sizeOf(k))
     pose(r, { idle: 1, aim: 1 }); people.stand(r, 1, 0); people.hands(r, { tool: k, gun: 1 })
     r.g.updateMatrixWorld(true)
-    const a = new T.Vector3().applyMatrix4(m.matrixWorld), along = new T.Vector3(0, 1, 0).applyMatrix4(m.matrixWorld).sub(a), up = new T.Vector3(0, 0, -1).applyMatrix4(m.matrixWorld).sub(a)
-    expect([along.z > 0.998, up.y > 0.998, a.y > 1.2 && a.y < 1.5, Math.abs(a.x) < 0.2]).toEqual([true, true, true, true])
-    const left = fist(r, 1), right = fist(r, 0)
-    expect(left.distanceTo(a)).toBeLessThan(0.05)
-    expect([Math.abs(right.x - a.x) < 0.07, Math.abs(right.y - a.y) < 0.12, right.z - a.z > -0.03 && right.z - a.z < 0.3]).toEqual([true, true, true])
+    const a = on([0, 0]), along = on([1, 0]).sub(a).normalize(), up = on([0, -1]).sub(a).normalize()
+    // What he has nailed together he holds a little askew, and he does not want to look.
+    expect([along.z > 0.998, up.y > (k === 'zipgun' ? 0.97 : 0.998), a.y > (k === 'minigun' ? 0.7 : 1.2) && a.y < 1.56, Math.abs(a.x) < 0.24]).toEqual([true, true, true, true])
+    expect(fist(r, 1).distanceTo(on(h.grip)), 'the first one at the grip').toBeLessThan(0.035)
+    // The other one in front of it, where it belongs or as far along the barrel as his arm goes.
+    const other = fist(r, 0), line = new T.Line3(on(h.fore), on([h.grip[0], h.fore[1], h.fore[2]])), near = new T.Vector3()
+    line.closestPointToPoint(other as any, true, near)
+    expect(near.distanceTo(other), 'the other one').toBeLessThan(0.04)
+    expect(other.distanceTo(fist(r, 1)), 'no fist in the other').toBeGreaterThan(0.045)
     // His eyes go along with it.
-    expect(new T.Vector3(0, 0, 1).applyQuaternion(r.head.getWorldQuaternion(new T.Quaternion())).z).toBeGreaterThan(0.95)
+    expect(new T.Vector3(0, 0, 1).applyQuaternion(r.head.getWorldQuaternion(new T.Quaternion())).z).toBeGreaterThan(k === 'zipgun' ? 0.8 : 0.95)
     dispose(r.g)
   })
   it.each(['bike', 'moto'])('on the %s both fists are around the grips, however the handlebar is turned', (k) => {

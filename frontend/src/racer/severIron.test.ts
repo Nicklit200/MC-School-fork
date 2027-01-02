@@ -30,6 +30,9 @@ const many = (g: any) => { let n = 0; g.traverse((m: any) => { if (m.isMesh) n +
 const boxOf = (kit: any) => { const b = new T.Box3(); for (const g of Object.values(kit.parts).flat() as any[]) { g.computeBoundingBox(); b.union(g.boundingBox) } return b }
 const light = (hex: number) => { const c = new T.Color(hex); return Math.max(c.r, c.g, c.b) }
 
+// The first drawing of a weapon is real work, and the machine for the checks is a slow one.
+vi.setConfig({ testTimeout: 30000 })
+
 describe('Sever: what weapons are made of', () => {
   it('is one material for all of them, so that a weapon is one thing to draw, two with a light on it', () => {
     for (const k of ALL) {

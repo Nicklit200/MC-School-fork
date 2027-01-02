@@ -149,6 +149,8 @@ export function brace(r, saw, { run = 0, fell = 0, load = 0, sway = 0, pull = 0,
   const twist = mix(0.2, 0.38, run) - sway * 0.12 * load, lean = r.torso.rotation.x;
   r.torso.rotation.set(lean * (1 - 0.4 * run) + 0.1 * run + 0.22 * fell * run, twist, 0);
   r.head.rotation.set(-r.torso.rotation.x * 0.55, -twist * 0.75, 0);
+  // While he walks past somebody only his legs go aside, see sidle() in models.js.
+  r.torso.quaternion.premultiply(q0.copy(r.hips.quaternion).invert());
   // Planted feet: nobody saws on tiptoe.
   const stand = run * (1 - Math.min(1, move * 3)) * (1 - crouch);
   if (stand > 0.01) for (const [i, l] of r.legs.entries()) {

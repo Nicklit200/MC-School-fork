@@ -17,7 +17,7 @@ function words(g) {
   const said = document.querySelector("#toast.on"), text = (e) => (e?.innerText ?? e?.textContent ?? "").replace(/\s+/g, " ").trim();
   return [text(root), text(said)].filter(Boolean).join(" | ").slice(0, WORDS);
 }
-const thing = (o) => (o ? { k: o.k, ...(o.n > 1 && { n: o.n }), ...(o.w !== undefined && { w: Math.round(o.w) }), ...(o.mods && { mods: o.mods }) } : null);
+const thing = (o) => (o ? { k: o.k, ...(o.n > 1 && { n: o.n }), ...(o.w !== undefined && { w: Math.round(o.w) }), ...(o.mods && { mods: o.mods }), ...(o.fix && { fix: o.fix }) } : null);
 
 // What the browser has to measure out first: the words on the glass and its edges. Asked a moment after all the rest, so that it does not
 // fall into the same picture.

@@ -7,7 +7,7 @@ import { ITEMS } from "./data.js";
 // The three places of a gun, in the order in which they are written down.
 export const PLACES = { muzzle: "Дуло", rail: "Планка", mag: "Магазин" };
 // at: its place. In one place there is room for one thing, so silencer and barrel, laser and grip are a choice. What it does and what it costs him
-// is said in one line by its note, see ITEMS. to: what becomes of the gun: dmg, range, rate, life (so many times as many shots), burst: so many times as much. aim:
+// is said in one line by its note, see ITEMS. to: what becomes of the gun: dmg, range, rate, life (so many times as many shots), mag: so many times as many shots in it before he has to load it. aim:
 // so many more of a hundred shots hit. lift: so many seconds until he has brought it up. quiet: nobody hears it but who stands beside the one
 // who is hit. steady: on the move he aims as if he stood. beam: the red dot and its thin line. load: so much slower are his feet with it.
 export const MODS = {
@@ -15,7 +15,7 @@ export const MODS = {
   longbarrel: { at: "muzzle", to: { range: 1.25, aim: 8, lift: 0.35 } },
   laser: { at: "rail", to: { aim: 12, beam: true } },
   foregrip: { at: "rail", to: { steady: true, load: 0.97 } },
-  bigmag: { at: "mag", to: { life: 1.5, burst: 2, load: 0.97 } },
+  bigmag: { at: "mag", to: { life: 1.5, mag: 2, load: 0.97 } },
 };
 export const IDS = Object.keys(MODS);
 export const isMod = (k) => Object.hasOwn(MODS, k);
@@ -86,7 +86,7 @@ export function specOf(x) {
       if (what === "aim") q.aim += n;
       else if (what === "life") q.wear = Math.round(q.wear * n);
       else if (what === "load") q.load = (q.load || 1) * n;
-      else if (what === "burst") { if (q.burst) q.burst *= n; }
+      else if (what === "mag") { if (q.mag) q.mag *= n; }
       else if (typeof n === "number" && what !== "lift") q[what] *= n;
       else q[what] = n;
     }
@@ -125,8 +125,8 @@ export const timesOf = (o) => Math.min(BEST.length - 1, Math.max(0, Math.floor(+
 export const bestOf = (o) => (lasts(o?.k) ? BEST[timesOf(o)] : 1);
 // What the next mending would give back. After the last one there is none.
 export const nextOf = (o) => (lasts(o?.k) && BEST[timesOf(o) + 1]) || 0;
-// Worth his while as soon as there is something to be won.
-export const wantsCare = (o) => !!o && Number.isFinite(o.w) && o.w < fullOf(o) * nextOf(o) * 0.9;
+// Worth his while only when at least half of what it gives back is used up: it can be done three times, and before that he would throw one of them away.
+export const wantsCare = (o) => !!o && Number.isFinite(o.w) && o.w < (fullOf(o) * nextOf(o)) / 2;
 // It has served: it has jammed once more, and nothing helps any longer. He takes it apart. What he has put on it is his again, and some of what it was made of.
 export const spent = (o) => jammed(o) && !nextOf(o);
 export const SCRAP = {

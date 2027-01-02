@@ -14,7 +14,7 @@ import { Kit, item } from "./models.js";
 import { count, leftOf, missing } from "./inventory.js";
 import { added, bodyOf, partOf, partsOf, pieces } from "./gunparts.js";
 import { INSTEAD, SEATS, WAY, axisOf, spotOf } from "./gunextras.js";
-import { FITS, MODS, PLACES, bestOf, has, inPlace, jammed, looks, modsOf, nextOf, placesOf, spent, wantsCare } from "./gunmods.js";
+import { FITS, MODS, PLACES, bare, bestOf, has, inPlace, jammed, looks, modsOf, nextOf, placesOf, spent, wantsCare } from "./gunmods.js";
 import { atBench, canCare, care, careOf, gunAt, guns, knowsCare, knowsFit, mount, partsOf as scrapOf, pick, pickFor, strip, unmount } from "./gunwork.js";
 import { createBeam } from "./gunbeam.js";
 import { FREE, REST, UNIT, createStage } from "./gunstage.js";
@@ -28,6 +28,8 @@ import "./tablesound.js";
 import { breath } from "./smithsound.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, round } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+// A part looks a little different on every gun. Where its picture knows that, "bigmag@pistol", it is shown as it will be on this one.
+const KNOWS = bare("bigmag@pistol") === "bigmag";
 const low = (k) => ITEMS[k].name.toLowerCase(), soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, hard = (u) => u * u, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), span = (v, a, b) => clamp((v - a) / (b - a));
 // TURNS: so often he turns a part until it sits, the first times and later. OUT: so far it stands out before that.
 const TURNS = [1.7, 0.6], OUT = { muzzle: 0.055, rail: 0.016, mag: 0.075 };
@@ -35,12 +37,15 @@ const TURNS = [1.7, 0.6], OUT = { muzzle: 0.055, rail: 0.016, mag: 0.075 };
 const SIDE = { muzzle: { yaw: -0.58, roll: 0.16 }, rail: { yaw: -0.44, roll: -0.24 }, mag: { yaw: 0.34, roll: 0.05 } };
 // The bow is not to be seen from the side: that one hangs so that he looks a little down on it.
 const HANG = { crossbow: { yaw: -0.3, roll: 0.62 } };
+// So many times its own length he can wipe in a second, however fast his thumb is.
+const WIPE = 1.7;
 // What he wipes, where it is not one barrel.
 const WIPES = { shotgun: "стволы", minigun: "стволы", crossbow: "арбалет" };
 // Before he knows it: what his finger has to do, each of them once in the game.
 const KNOWN = "hint:gunfit";
-// So long nobody has touched anything, then the gun hangs from the side again. So long he looks at what he has put on, then he sees all of it.
-const IDLE = 2.6, STAY = 1.15;
+// So long nobody has touched anything, then the gun hangs from the side again. So long he looks at what he has put on, then he sees all of it. HASTE: so
+// many times as fast goes what moves by itself while he already wants something else.
+const IDLE = 2.6, STAY = 1.15, HASTE = 2.6;
 const TEAL = [0.25, 0.82, 0.73], PALE = [0.8, 0.9, 0.86], GOLD = [0.98, 0.78, 0.34];
 const TURN = '<svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="36"/><circle cx="44" cy="44" r="36" stroke-dasharray="0 999"/><path d="M76 22l10 17-19-1Z"/></svg>';
 const AIM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.200a6.800 6.800 0 1 0 0 13.600 6.800 6.800 0 0 0 0-13.600Zm0 1.700a5.100 5.100 0 1 1 0 10.200 5.100 5.100 0 0 1 0-10.200ZM11.150 2h1.700v5h-1.700Zm0 15h1.700v5h-1.700ZM2 11.150h5v1.700H2Zm15 0h5v1.700h-5ZM12 10.600a1.400 1.400 0 1 1 0 2.800 1.400 1.400 0 0 1 0-2.800Z"/></svg>';
@@ -52,7 +57,7 @@ const ghosts = () => {
     transparent: true, depthWrite: false, depthFunc: T.LessEqualDepth, uniforms, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     vertexShader: "attribute vec3 color; varying vec3 n, v, c; varying float along; void main() { vec4 q = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -q.xyz; c = color; along = (modelMatrix * vec4(position, 1.)).x; gl_Position = projectionMatrix * q; }",
     // What is painted on it is still to be seen, as light and shade.
-    fragmentShader: "uniform float k, t; uniform vec3 hue; varying vec3 n, v, c; varying float along; void main() { vec3 N = normalize(n); float f = pow(1. - abs(dot(N, normalize(v))), 1.7), lit = max(0., dot(N, normalize(vec3(-.45, .8, .5)))), ink = sqrt(dot(c, vec3(.3, .5, .2))), run = smoothstep(.88, 1., fract(along * .3 - t * .4)); vec3 h = hue * (.16 + .5 * ink + .62 * lit * lit) ; gl_FragColor = vec4(mix(h, vec3(.84, 1., .96), clamp(f * .78 + run * .42 + pow(lit, 9.) * .5, 0., 1.)), (.56 + .4 * f + .16 * run) * k); }",
+    fragmentShader: "uniform float k, t; uniform vec3 hue; varying vec3 n, v, c; varying float along; void main() { vec3 N = normalize(n); float f = pow(1. - abs(dot(N, normalize(v))), 1.7), lit = max(0., dot(N, normalize(vec3(-.45, .8, .5)))), ink = sqrt(dot(c, vec3(.3, .5, .2))), at = fract(along * .3 - t * .4), run = smoothstep(.8, .9, at) * (1. - smoothstep(.9, 1., at)); vec3 h = hue * (.16 + .5 * ink + .62 * lit * lit) ; gl_FragColor = vec4(mix(h, vec3(.84, 1., .96), clamp(f * .78 + run * .42 + pow(lit, 9.) * .5, 0., 1.)), (.56 + .4 * f + .16 * run) * k); }",
   }), hull: new T.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }) };
 };
 
@@ -76,7 +81,7 @@ function towel() {
 
 // g: what the game lends: { R, scene, s, play, say, save, changed, resize, mild, panel, rest, resume, gainXp, art(k), workshop(k): the page of its recipe }.
 export function createGunshop(g) {
-  const { s } = g;
+  const { s } = g, seen = new Set();
   let on = null;
   // k: which gun he means, or none. It opens at his own bench and nowhere else. id: a part that he wants to put on, then a gun without it.
   function open(k = null, id = null) {
@@ -91,8 +96,9 @@ export function createGunshop(g) {
   function show(at) {
     const stage = createStage(g), { scene, gun } = stage, lines = createLines(scene), ghost = ghosts(), moves = [], hushAir = breath();
     // phase: "free", "seat": something glides by itself, "fasten": his finger turns it home, "care": he has the rag in his hand, "try": it fires.
-    // place: the one his eye is at, picked: the part he has touched there. wish: where he wants to go as soon as his hands are free.
-    let phase = "free", o = gunAt(at), place = "", picked = "", clock = 0, told = 0, over = false, hand = null, work = null, rag = null, idle = 0, shown = 0, stay = 0, ready = false, wish = "";
+    // place: the one his eye is at, picked: the part he has touched there. wish: what he has touched while something still moved by itself, done as soon
+    // as his hands are free.
+    let phase = "free", o = gunAt(at), place = "", picked = "", clock = 0, told = 0, over = false, hand = null, work = null, rag = null, idle = 0, shown = 0, stay = 0, ready = false, wish = null;
 
     // ---------- above the picture ----------
     const el = document.createElement("div");
@@ -122,7 +128,15 @@ export function createGunshop(g) {
       root.add(body);
       const b = new T.Box3().setFromObject(root, true);
       b.getCenter(q.c); b.getSize(q.long);
+      q.tip = where === "mag" ? lower(root, b) : q.c;
       return q;
+    }
+    // The upper half of a magazine is in the gun, and it may be bent: the middle of what hangs out of it.
+    function lower(root, b) {
+      const all = V(), from = b.max.z - 0.34 * (b.max.z - b.min.z);
+      let n = 0;
+      root.traverse((m) => { const q = m.isMesh && m.geometry.attributes.position; for (let i = 0; i < (q?.count || 0); i++) if (q.getZ(i) > from) { all.x += q.getX(i); all.y += q.getY(i); all.z += q.getZ(i); n++; } });
+      return n ? all.divideScalar(n) : b.getCenter(all);
     }
     // How a part stands: off: how far from its place, u: how far it is screwed home.
     function pose(q) {
@@ -162,9 +176,11 @@ export function createGunshop(g) {
       for (const id of modsOf(o)) if (!fitted.has(id)) { const q = extra(id); gun.add(q.root); fitted.set(id, q); pose(q); }
       stands();
       dirt();
-      if (fresh) stage.expose(bright(), !ready);
+      if (fresh) { stage.expose(bright(), !ready); face = ""; dues = dues.filter((look) => instead.has(look)); }
       layout(fresh);
       draw();
+      // What he may put on it is drawn before he asks for it.
+      if (fresh) for (const id of FITS[o.k]) owes(faceOf(id));
     }
     // What one sees of it: where a ghost stands the part below it is out of the way.
     function stands() {
@@ -180,6 +196,8 @@ export function createGunshop(g) {
         spectre.root.traverse((m) => m.isMesh && all.push(m));
         // First only how deep it lies, then its light: so nobody sees into it.
         for (const m of all) { m.material = ghost.skin; m.castShadow = m.receiveShadow = false; m.renderOrder = 5; const hull = new T.Mesh(m.geometry, ghost.hull); hull.renderOrder = 4; m.add(hull); }
+        // A little before the steel, where both would lie in one plane. But half of a magazine is in the gun, and nothing of that shines through.
+        ghost.skin.polygonOffset = ghost.hull.polygonOffset = spectre.place !== "mag";
         gun.add(spectre.root);
         ghost.uniforms.k.value = 0;
       }
@@ -229,8 +247,7 @@ export function createGunshop(g) {
     // Where a line ends: on the thing that is there, else on the bare steel of its place.
     function endOf(where) {
       const q = [...fitted.values()].find((p) => p.place === where) || (spectre?.place === where ? spectre : null), { muzzle, rail } = SEATS[o.k];
-      // Of a larger magazine one sees the lower end.
-      if (q) return where === "rail" ? pointOf(where) : [q.c.x, q.c.y + (where === "mag" ? WAY.bigmag[0] * 0.3 * q.long.z : 0), q.c.z + (where === "mag" ? 0.16 * q.long.z : 0)];
+      if (q) return where === "rail" ? pointOf(where) : q.tip.toArray();
       return where === "muzzle" ? [muzzle[0][3], muzzle[0][0] - 0.004, muzzle[0][1]] : where === "rail" ? [rail[2], rail[0] + 0.06, rail[1] - 0.012] : pointOf(where);
     }
     const safeH = () => stage.box.h, safeW = () => stage.box.w;
@@ -251,6 +268,8 @@ export function createGunshop(g) {
     function placeFields(dt) {
       const way = cos(stage.eye.yaw), mirror = ((stage.middle[0] - stage.box.l) / stage.f) * 2, busy = phase !== "free" && phase !== "seat" && !work?.fast, turned = stage.loose && !place, close = stage.eye.near > 1.35, k = 1 - exp(-dt * 15);
       if (abs(way) > 0.16) other2 = way < 0;
+      // So close that what stands beside it would lie on the steel: it steps back as well.
+      if (close !== el.classList.contains("close")) el.classList.toggle("close", close);
       let n = 0;
       for (const q of fields) {
         const own = q.at === place, a = busy || close ? 0 : turned ? 0.72 : 1, aside = place && !own;
@@ -272,6 +291,30 @@ export function createGunshop(g) {
 
     // ---------- cards and words ----------
     const toneAt = (q) => toneOf(leftOf(q)) + (jammed(q) ? " jam" : ""), gone = (q) => "--best:" + round(bestOf(q) * 100) + "%", lineOf = (q) => { const u = leftOf(q); return '<em class="' + toneAt(q) + '" style="' + gone(q) + '"><i style="width:' + max(jammed(q) ? 100 : 3, round(u * 100)) + '%"></i></em>'; };
+    const faceOf = (id) => (KNOWS ? id + "@" + o.k : id), artOf = (id) => { seen.add(faceOf(id)); return g.art(faceOf(id)); };
+    // The first time a picture is asked for it has to be drawn, and that takes a moment. It is not to be the one in which something clicks in or his eye
+    // flies: it is drawn when everything hangs still, one after the other (dues), and until then the one before stands there (instead). seen: what has
+    // been drawn. face: how the gun before him is shown just now.
+    const instead = new Map();
+    let dues = [], face = "", still = 0;
+    const owes = (look) => { if (!seen.has(look) && !dues.includes(look)) dues.push(look); };
+    function picture(look, now) {
+      if (now && ready && face && !seen.has(look)) instead.set(look, face);
+      if (!seen.has(look) && instead.has(look)) { owes(look); return instead.get(look); }
+      seen.add(look);
+      const art = g.art(look);
+      if (now) face = art;
+      return art;
+    }
+    function catchUp(dt) {
+      still = ready && phase === "free" && !moves.length && !grip && !hand && !wish ? still + dt : 0;
+      if (still < 0.45 || !dues.length) return;
+      still = 0.3;
+      const look = dues.shift();
+      seen.add(look);
+      g.art(look);
+      if (instead.delete(look)) draw();
+    }
     // How a part is just now: on the gun, among his things, or nowhere.
     const stateOf = (id) => (has(o, id) ? "on" : count(s, id) > 0 ? "" : "none"), fitsAt = (where) => FITS[o.k].filter((id) => MODS[id].at === where);
     let list = [];
@@ -282,7 +325,7 @@ export function createGunshop(g) {
       const mine = guns(s), rack = $(".rack"), down = rack.scrollTop;
       list = mine;
       rack.hidden = mine.length < 2;
-      rack.innerHTML = mine.map((q, i) => { const v3 = gunAt(q); return '<button data-r="gun:' + i + '" class="' + (q.list === at.list && q.i === at.i ? "on" : "") + '" aria-label="' + ITEMS[v3.k].name + (jammed(v3) ? ", заклинило" : "") + '">' + (jammed(v3) ? '<i class="jam">' + glyph("craft") + "</i>" : "") + g.art(looks(v3)) + lineOf(v3) + "</button>"; }).join("");
+      rack.innerHTML = mine.map((q, i) => { const v3 = gunAt(q); return '<button data-r="gun:' + i + '" class="' + (q.list === at.list && q.i === at.i ? "on" : "") + '" aria-label="' + ITEMS[v3.k].name + (jammed(v3) ? ", заклинило" : "") + '">' + (jammed(v3) ? '<i class="jam">' + glyph("craft") + "</i>" : "") + picture(looks(v3), q.list === at.list && q.i === at.i) + lineOf(v3) + "</button>"; }).join("");
       rack.scrollTop = down;
       // The fields stay what they are as long as it is the same gun: under his finger nothing goes away.
       if (fieldsEl.dataset.k !== o.k) { fieldsEl.dataset.k = o.k; fieldsEl.innerHTML = fields.map(({ at: where }) => '<button class="field" data-at="' + where + '"><i class="pic"></i><u></u><span>' + PLACES[where] + "</span></button>").join(""); }
@@ -290,11 +333,11 @@ export function createGunshop(g) {
         const e = (q.el = fieldsEl.querySelector('[data-at="' + q.at + '"]')), id = inPlace(o, q.at), can = (q.can = !id && fitsAt(q.at).some((k) => count(s, k) > 0)), pic = e.firstChild, want = id || "plus";
         e.className = "field" + (id ? " r" + rareOf(id) + " full" : can ? " ready" : "") + (q.at === place ? " open" : place ? " aside" : "");
         e.setAttribute("aria-label", PLACES[q.at] + ": " + (id ? low(id) : "пусто"));
-        if (pic.dataset.id !== want) { pic.dataset.id = want; pic.innerHTML = id ? g.art(id + "@" + o.k) : "<b></b>"; }
+        if (pic.dataset.id !== want) { pic.dataset.id = want; pic.innerHTML = id ? artOf(id) : "<b></b>"; }
       }
       // So do the cards: on a phone a finger that has taken something from one of them is lost with it.
       const parts = $(".parts"), key2 = place && o.k + ":" + place;
-      if (place && parts.dataset.k !== key2) { parts.dataset.k = key2; parts.innerHTML = fitsAt(place).map((id) => '<button data-id="' + id + '">' + g.art(id + "@" + o.k) + "<b></b><u></u></button>").join(""); }
+      if (place && parts.dataset.k !== key2) { parts.dataset.k = key2; parts.innerHTML = fitsAt(place).map((id) => '<button data-id="' + id + '">' + artOf(id) + "<b></b><u></u></button>").join(""); }
       for (const b of place ? parts.children : []) {
         const { id } = b.dataset, how = stateOf(id), n = count(s, id), mark = how === "on" ? "check" : how === "none" ? "craft" : "", sign = b.lastElementChild;
         b.className = "part r" + rareOf(id) + " " + how + (picked === id ? " pick" : "") + (hand?.id === id || work?.q.id === id ? " away" : "");
@@ -337,17 +380,19 @@ export function createGunshop(g) {
     const card = (id) => el.querySelector('.part[data-id="' + id + '"]'), cardAt = (id) => { const b = card(id)?.getBoundingClientRect(); return b && b.width ? [b.left + b.width / 2, b.top + b.height / 2] : stage.spot(safeW() / 2, safeH() - 46); };
 
     // ---------- he goes near a place, and back ----------
-    // So near that what belongs there fills the room above the row, and a good piece of the gun is with it.
+    // So near that what belongs there fills the room above the row, and a good piece of the gun is with it. A magazine stands on that row: never does its lower
+    // end vanish behind it.
     function nearer(pace = 13) {
-      const q = spectre || fitted.get(picked) || [...fitted.values()].find((p) => p.place === place), { yaw, roll } = SIDE[place], [x, y, z] = q ? [q.c.x, q.c.y, q.c.z] : pointOf(place), wide = q ? max(0.2, q.long.y) : 0.26, high = q ? max(0.12, q.long.z) : 0.2;
-      stage.look({ yaw, roll, zoom: clamp(min(232 / (wide * S), 158 / (high * S)), 1.3, 3), at: [x, y - (place === "muzzle" ? wide * 0.03 : 0), z + high * (place === "mag" ? 0.13 : -0.08)], lift: 22 }, pace);
+      const q = spectre || fitted.get(picked) || [...fitted.values()].find((p) => p.place === place), { yaw, roll } = SIDE[place], [x, y, z] = q ? [q.c.x, q.c.y, q.c.z] : pointOf(place), wide = q ? max(0.2, q.long.y) : 0.26, high = q ? max(0.12, q.long.z) : 0.2, mag = place === "mag";
+      const zoom = clamp(min(232 / (wide * S), 158 / (high * S)), mag ? 1.35 : 1.3, 3);
+      stage.look({ yaw, roll, zoom, at: [x, y - (place === "muzzle" ? wide * 0.03 : 0), mag ? max(z + high * 0.13, z + high * 0.5 - 84 / (S * zoom)) : z - high * 0.08], lift: 22 }, pace);
     }
     const home = (pace = 9) => (place ? nearer(pace) : stage.look({}, pace));
     function enter(where, id = "") {
       if (phase !== "free" || hand) return;
       const all = fitsAt(where);
       place = where;
-      wish = "";
+      wish = null;
       stay = 0;
       hush();
       // What is on it comes first, then what he has: so he sees at once what can be done here.
@@ -383,6 +428,21 @@ export function createGunshop(g) {
       draw();
     }
     const toggle = (where) => (place === where ? leave() : enter(where));
+    // Something moves by itself just now. What he touches meanwhile is not lost: he hears that it has been understood, and what still moves makes haste.
+    // led: a part that his own hand has brought clicks in, and after that he has to fasten it. Then every finger is there for that and for nothing else.
+    let led = false;
+    const moving = () => (phase === "seat" && !led) || !!work?.fast, later = (fn) => { wish = fn; g.play("smith-touch", 0.7); };
+    // The cross leads one step back: out of what he is doing just now, from a place to the whole gun, and only from there out of the door.
+    function back() {
+      g.play("click");
+      if (hand) return drop();
+      if (phase === "try") return tryer.stop();
+      if (phase === "care" && rag) return rest();
+      if (phase === "fasten" && !work.fast) return undo();
+      if (place && phase === "free") return leave();
+      if (place && phase !== "free" && !wish) return later(() => leave());
+      shut();
+    }
 
     // ---------- things that move ----------
     const move = (sec, fn, then) => { moves.push({ t: 0, sec, fn, then }); }, buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* Not everywhere. */ } };
@@ -417,7 +477,8 @@ export function createGunshop(g) {
     function drop() { const h = hand; hand = null; el.classList.remove("holds"); if (h) lay(h.q); }
     // Near enough: what was in its place comes off by itself, then it glides in and clicks. fast: nobody leads it, it comes from its card.
     function seat(h) {
-      hand = null;
+      hand = early = null;
+      led = !h.fast;
       el.classList.remove("holds");
       phase = "seat";
       ghostly("");
@@ -462,15 +523,18 @@ export function createGunshop(g) {
     }
 
     // ---------- he fastens it ----------
-    // h: the finger that has brought it may go on at once. Most people let go as soon as it has clicked in: then any other one begins.
+    // h: the finger that has brought it may go on at once. Most people let go as soon as it has clicked in: then any other one begins, and who is so quick that
+    // it lies there before the part sits need not lift it again (early).
+    let early = null;
     function fasten(q, h) {
+      led = false;
       phase = "fasten";
-      const slam = q.place === "mag", on2 = touches.has(h.pid);
-      work = { q, slam, fast: !!h.fast, pid: on2 ? h.pid : undefined, last: on2 ? [h.x, h.y] : null, far: 0, a: null, said: 0, turns: TURNS[+knowsFit(s)] };
+      const slam = q.place === "mag", pid = [early, h.pid].find((n) => touches.has(n));
+      work = { q, slam, fast: !!h.fast, pid, last: pid === undefined ? null : [...touches.get(pid)], far: 0, a: null, said: 0, turns: TURNS[+knowsFit(s)] };
       if (h.fast) {
         if (slam) move(0.12, (u) => { q.u = 0.5 * soft(u); pose(q); }, home2);
         else { let n = 0; move(0.46, (u) => { q.u = u; q.spin = soft(u) * 4.4 * P; pose(q); if (u * 5 > n) { n++; g.play("gun-thread", 0.7, u); stage.kick(0, 0.05, 0.08); } }, home2); }
-      } else line(slam ? "Вставьте до щелчка" : "Закрутите", 1e9);
+      } else if (wish) { wish = null; return undo(); } else line(slam ? "Вставьте до щелчка" : "Закрутите", 1e9);
       draw();
     }
     // Every movement counts: a circle around it is best, but to and fro does it as well. A magazine wants to be pushed home.
@@ -485,6 +549,15 @@ export function createGunshop(g) {
       w.q.u = u; w.q.spin = w.far; pose(w.q);
       if (w.far - w.said > 0.95) { w.said = w.far; g.play("gun-thread", 0.9, u); buzz(5); stage.kick(0, 0.06, 0.1); }
       if (u >= 1) home2();
+    }
+    // He would rather not: it goes back into its card, and what has been on the gun before is on it again.
+    function undo() {
+      const { q } = work;
+      work = null;
+      phase = "seat";
+      hush();
+      g.play("smith-off", 0.8);
+      lay(q, 0.28, () => { phase = "free"; load(); if (place && picked) ghostly(stateOf(picked) === "on" ? "" : picked); });
     }
     function home2() {
       if (!work) return;
@@ -550,28 +623,50 @@ export function createGunshop(g) {
       phase = "care";
       stage.look({ yaw: 0, roll: 0 }, 8);
       const body = towel();
-      rag = { root: body, at: stage.spot(safeW() * 0.3, safeH() * 0.72), pid: null, near: false, last: 0, said: 0 };
+      rag = { root: body, at: stage.spot(safeW() * 0.3, safeH() * 0.72), pid: null, near: false, last: 0, said: 0, heard: 0, y: 0, lo: 0, hi: 0, far: 0, gap: 0 };
       body.scale.setScalar(4.1);
       scene.add(body);
       g.play("desk-cloth");
       line("Протрите " + (WIPES[o.k] || "ствол") + " тряпкой", 1e9);
       draw();
     }
-    // Where the rag goes the soot goes. Two times over it, and later once.
+    // Where the rag goes the soot goes. Two times over it, and later once. What counts is everything his finger has passed since the last picture, not where the
+    // rag is just now: the quicker his thumb the sooner it shines, and it never takes less than a good second.
+    const alongOf = (x, y) => gun.worldToLocal(stage.under(x, y, v.set(0, 0, 0.34), v2).setZ(0)).y;
+    function rub(x, y) { const u = alongOf(x, y); rag.far += abs(u - rag.y); rag.y = u; rag.lo = min(rag.lo, u); rag.hi = max(rag.hi, u); rag.at = [x, y]; }
     function wipe(dt) {
-      const [x, y] = rag.at, p = stage.under(x, y - (rag.pid !== null && rag.touch ? 12 : 0), v.set(0, 0, 0.34), V()), w = 1 - exp(-dt * 20), q = rag.root, was = q.position.x;
-      q.position.lerp(p, rag.near ? w : 1);
+      const [x, y] = rag.at, p = stage.under(x, y - (rag.pid !== null && rag.touch ? 12 : 0), v.set(0, 0, 0.34), V()), q = rag.root, was = q.position.x;
+      q.position.lerp(p, rag.near ? 1 - exp(-dt * 38) : 1);
       rag.near = true;
       q.rotation.set(0, 0, 0.3 + 0.2 * sin(q.position.x * 2.2));
-      if (rag.pid === null) return;
-      const local = gun.worldToLocal(v.copy(q.position).setZ(0)), far = abs(q.position.x - was) / stage.scale, wide = (box.max.y - box.min.y) * 0.13, on2 = local.z > box.min.z - 0.12 && local.z < box.max.z + 0.12;
-      if (!on2 || far < 0.0004) return;
-      let all = 0, any = false;
-      for (let i = 0; i < LANES; i++) { const y2 = box.min.y + ((i + 0.5) / LANES) * (box.max.y - box.min.y), d = abs(y2 - local.y); if (d < wide && lanes[i] < 1) { lanes[i] = min(1, lanes[i] + (far / (wide * 2)) * (knowsCare(s) ? 1.5 : 0.75) * (1.2 - d / wide)); any = true; } all += lanes[i]; }
+      const { lo, hi, far } = rag, z = gun.worldToLocal(v.copy(p).setZ(0)).z, all = box.max.y - box.min.y, wide = all * 0.13, sec = (rag.gap = min(0.05, rag.gap + dt));
+      rag.lo = rag.hi = rag.y; rag.far = 0;
+      if (rag.pid === null || far < 0.0004 || z < box.min.z - 0.12 || z > box.max.z + 0.12) return;
+      rag.gap = 0;
+      // times: so often it has gone over this stretch. Most of it is wiped where the middle of the rag has been.
+      const times = (far / max(hi - lo, 1e-4)) * min(1, (WIPE * all * sec) / far) * (knowsCare(s) ? 1.5 : 0.75), half = (u) => 1.2 * u - (u * abs(u)) / (2 * wide);
+      let sum = 0, any = false;
+      for (let i = 0; i < LANES; i++) {
+        const y2 = box.min.y + ((i + 0.5) / LANES) * all, a = clamp(lo - y2, -wide, wide), b = clamp(hi - y2, -wide, wide);
+        if (b > a && lanes[i] < 1) { lanes[i] = min(1, lanes[i] + ((half(b) - half(a)) / (wide * 2)) * times); any = true; }
+        sum += lanes[i];
+      }
       if (any) soot();
-      if ((rag.last += far) - rag.said > 0.12) { rag.said = rag.last; g.play("gun-rag", 0.8, all / LANES); buzz(4); stage.kick(0.12 * Math.sign(was - q.position.x), 0); if (Math.random() < 0.4) stage.puff(q.position, 1, { a: 0.1, hue: 0.16, big: 0.08 }); }
+      if ((rag.last += far) - rag.said > 0.12 && clock - rag.heard > 0.075) { rag.said = rag.last; rag.heard = clock; g.play("gun-rag", 0.8, sum / LANES); buzz(4); stage.kick(0.12 * Math.sign(was - q.position.x), 0); if (Math.random() < 0.4) stage.puff(q.position, 1, { a: 0.1, hue: 0.16, big: 0.08 }); }
       // Nobody has to look for the last speck at either end.
-      if (all / LANES > 0.93) clean();
+      if (sum / LANES > 0.93) clean();
+    }
+    // He would rather not: the rag goes, and the soot is what it was.
+    function rest() {
+      const cloth = rag.root;
+      rag = null;
+      phase = "free";
+      hush();
+      g.play("desk-lay", 0.6);
+      move(0.22, (u) => { cloth.scale.setScalar(4.1 * (1 - hard(u))); cloth.position.y -= 0.03 * u; }, () => clear(cloth));
+      stage.look({}, 7);
+      dirt();
+      draw();
     }
     function clean() {
       const next = care(s, at), cloth = rag.root;
@@ -606,7 +701,7 @@ export function createGunshop(g) {
         phase = "free";
         const all = strip(s, at), next = guns(s)[0];
         g.play("smith-seat", 0.6); g.save();
-        if (!all || !next) return shut();
+        if (!all || !next) { shut(); return all && g.say("Детали на складе"); }
         at = next;
         load();
         enters();
@@ -638,12 +733,15 @@ export function createGunshop(g) {
     // ---------- fingers and keys ----------
     // touches: the fingers that are on the glass just now, and where. grip: the one that does something, two: two of them that come closer or go apart.
     const touches = new Map();
-    let grip = null, two = null, told2 = -1e9;
+    // spare: a finger of the other hand on a button.
+    let grip = null, two = null, spare = null, told2 = -1e9;
     const grab = (e) => { try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } };
     const press = (r) => {
-      if (r === "shut") { g.play("click"); return shut(); }
+      if (r === "shut") return back();
       if (r === "make") { const p = wants; if (p) make(p); return; }
       if (r === "try" && phase === "try") return tryer.more();
+      // The golden button says something else by then: that touch is only one too many.
+      if (moving() && !hand && r !== "do") { const mine = r.startsWith("gun:") && gunAt(list[+r.slice(4)]); return later(mine ? () => change(guns(s).find((q) => gunAt(q) === mine)) : () => press(r)); }
       if (phase !== "free" || hand) return;
       if (r === "do") act(); else if (r === "care") begin(); else if (r === "strip") scrap(); else if (r === "try") test(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) change(list[+r.slice(4)]);
     };
@@ -667,19 +765,20 @@ export function createGunshop(g) {
         touches.set(e.pointerId, [e.clientX, e.clientY]);
         idle = stay = 0;
         const c = e.target.closest?.(".part"), q = e.target.closest?.(".field"), b = e.target.closest?.("[data-r]");
-        if (b) return;
+        // A browser makes a click out of the first finger on the glass only. While a thumb rests there the other hand is heard like this.
+        if (b) { if (e.isPrimary === false) spare = { pid: e.pointerId, b, x: e.clientX, y: e.clientY }; return; }
         e.preventDefault();
         // A thumb that rests somewhere on the glass or turns the gun is no hindrance for the other hand. While something is being fastened the cards are only
         // glass like everything else: a magazine is pushed in from below, and that is where they lie.
         // By itself something may still glide into its place: then he is taken at his word a moment later.
-        const soon = q && (phase === "seat" || work?.fast);
-        if ((c || q) && (phase === "free" || soon) && !hand && !grip?.id && !grip?.field) { two = null; grip = { pid: e.pointerId, id: c?.dataset.id, field: q?.dataset.at, x0: e.clientX, y0: e.clientY }; (c || q).classList.add("down"); return grab(e); }
+        if ((c || q) && (phase === "free" || moving()) && !hand && !grip?.id && !grip?.field) { two = null; grip = { pid: e.pointerId, id: c?.dataset.id, field: q?.dataset.at, x0: e.clientX, y0: e.clientY }; (c || q).classList.add("down"); return grab(e); }
         // Whichever finger comes last has it, wherever the others are.
         if (phase === "fasten" && work && !work.fast) { work.pid = e.pointerId; work.last = [e.clientX, e.clientY]; work.a = null; }
-        else if (phase === "care" && rag) Object.assign(rag, { pid: e.pointerId, at: [e.clientX, e.clientY], touch: e.pointerType !== "mouse" });
+        else if (phase === "care" && rag) { const y = alongOf(e.clientX, e.clientY); Object.assign(rag, { pid: e.pointerId, at: [e.clientX, e.clientY], touch: e.pointerType !== "mouse", y, lo: y, hi: y, far: 0 }); }
         else if (phase === "try") tryer.stop();
         else if (phase === "free" && !hand && grip?.turns && !two && touches.has(grip.pid)) { two = { a: grip.pid, b: e.pointerId, ...apart(grip.pid, e.pointerId) }; grip.how = "two"; stage.grab(); }
         else if (phase === "free" && !hand && !grip) { grip = { pid: e.pointerId, turns: true, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), how: "" }; }
+        else if (phase === "seat") early = e.pointerId;
         else return;
         grab(e);
       },
@@ -687,7 +786,7 @@ export function createGunshop(g) {
         if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
         if (hand?.pid === e.pointerId) { hand.x = e.clientX; hand.y = e.clientY; return; }
         if (work && !work.fast && work.pid === e.pointerId) { idle = 0; return turns(e.clientX, e.clientY); }
-        if (rag?.pid === e.pointerId) { rag.at = [e.clientX, e.clientY]; idle = 0; return; }
+        if (rag?.pid === e.pointerId) { rub(e.clientX, e.clientY); idle = 0; return; }
         if (two && (two.a === e.pointerId || two.b === e.pointerId)) { const n = apart(two.a, two.b); stage.pinch(n.d / max(20, two.d), n.x - two.x, n.y - two.y); Object.assign(two, n); idle = 0; return; }
         if (grip?.pid !== e.pointerId) return;
         const X = e.clientX - grip.x0, Y = e.clientY - grip.y0;
@@ -703,6 +802,7 @@ export function createGunshop(g) {
       },
       pointerup(e) {
         touches.delete(e.pointerId);
+        if (spare?.pid === e.pointerId) { const { b, x, y } = spare; spare = null; if (b.isConnected && hypot(e.clientX - x, e.clientY - y) < 24) press(b.dataset.r); return; }
         if (hand?.pid === e.pointerId) {
           hand.x = e.clientX; hand.y = e.clientY;
           const h = hand, { f } = stage, [a, b] = placeOf(h.id), [x, y] = stage.glass(worldOf3([h.q.c.x + h.q.off.x, h.q.c.y + h.q.off.y, h.q.c.z + h.q.off.z], v2));
@@ -718,11 +818,10 @@ export function createGunshop(g) {
         told2 = performance.now();
         if (q.turns) { stage.let(performance.now() - q.t > 90); if (!q.how && phase === "free") aimed(e.clientX, e.clientY); return; }
         if (!tap) return;
-        if (q.field && phase !== "free") { wish = q.field === place ? "" : q.field; return g.play("smith-touch", 0.7); }
-        if (phase !== "free") return;
+        if (phase !== "free") { if (moving()) later(() => (q.field ? q.field !== place && enter(q.field) : choose(q.id))); return; }
         if (q.field) toggle(q.field); else if (q.id) choose(q.id);
       },
-      pointercancel(e) { touches.delete(e.pointerId); if (hand?.pid === e.pointerId) drop(); if (work && work.pid === e.pointerId) { work.pid = undefined; work.last = null; } if (rag?.pid === e.pointerId) rag.pid = null; if (two && (two.a === e.pointerId || two.b === e.pointerId)) { two = grip = null; stage.let(true); } if (grip?.pid === e.pointerId) { if (grip.turns) stage.let(true); let_(); } },
+      pointercancel(e) { touches.delete(e.pointerId); if (spare?.pid === e.pointerId) spare = null; if (hand?.pid === e.pointerId) drop(); if (work && work.pid === e.pointerId) { work.pid = undefined; work.last = null; } if (rag?.pid === e.pointerId) rag.pid = null; if (two && (two.a === e.pointerId || two.b === e.pointerId)) { two = grip = null; stage.let(true); } if (grip?.pid === e.pointerId) { if (grip.turns) stage.let(true); let_(); } },
       click(e) { const b = e.target.closest?.("[data-r]"); if (b) return press(b.dataset.r); if (performance.now() - told2 < 700 || phase !== "free") return; const c = e.target.closest?.(".part"), q = e.target.closest?.(".field"); if (c) choose(c.dataset.id); else if (q) toggle(q.dataset.at); },
       contextmenu(e) { e.preventDefault(); },
       wheel(e) { idle = 0; stage.pinch(exp(-clamp(e.deltaY, -60, 60) * 0.004), 0, 0); stage.let(); },
@@ -737,11 +836,11 @@ export function createGunshop(g) {
     }
     for (const [name, fn] of Object.entries(touch)) el.addEventListener(name, fn, name === "wheel" ? { passive: true } : undefined);
     // The game behind it hears no key.
-    const key = (e) => { if (e.type === "keydown" && !e.repeat) { if (e.code === "Escape") { if (place && phase === "free") leave(); else shut(); } else if (["ArrowLeft", "ArrowRight"].includes(e.code)) { idle = 0; stage.spin(e.code === "ArrowLeft" ? -3 : 3); } } e.stopImmediatePropagation(); if (e.code !== "F5" && !e.ctrlKey && !e.metaKey && !["Tab", "Enter", "Space"].includes(e.code)) e.preventDefault(); };
+    const key = (e) => { if (e.type === "keydown" && !e.repeat) { if (e.code === "Escape") back(); else if (["ArrowLeft", "ArrowRight"].includes(e.code)) { idle = 0; stage.spin(e.code === "ArrowLeft" ? -3 : 3); } } e.stopImmediatePropagation(); if (e.code !== "F5" && !e.ctrlKey && !e.metaKey && !["Tab", "Enter", "Space"].includes(e.code)) e.preventDefault(); };
     addEventListener("keydown", key, true);
     addEventListener("keyup", key, true);
     // A call, another window: whatever hangs on his finger lies where it was.
-    const away = () => { drop(); touches.clear(); two = null; let_(); stage.let(true); if (work) { work.pid = undefined; work.last = null; } if (rag) rag.pid = null; };
+    const away = () => { drop(); touches.clear(); two = spare = null; let_(); stage.let(true); if (work) { work.pid = undefined; work.last = null; } if (rag) rag.pid = null; };
     addEventListener("blur", away);
 
     // ---------- the picture fits the screen ----------
@@ -765,10 +864,11 @@ export function createGunshop(g) {
       idle += dt;
       // Nobody touches it any more: it hangs from the side again, and after something has been put on he sees all of it.
       if (stage.loose && phase === "free" && !grip && !two && idle > IDLE) home(3.6);
-      if (wish && phase === "free" && !hand) enter(wish);
+      if (wish && phase === "free" && !hand) { const fn = wish; wish = null; fn(); if (over) return; }
       if (stay > 0 && phase === "free" && !hand && !grip && (stay -= dt) <= 0) leave(false);
       stage.step(dt, phase === "free" && !hand ? 1 : 0.3);
-      if (moves.length) for (const m of moves.splice(0)) { m.t += dt; const u = min(1, m.t / m.sec); m.fn(u); if (over) return; if (u < 1) moves.push(m); else m.then?.(); if (over) return; }
+      const pace = wish || grip?.id || grip?.field ? HASTE : 1;
+      if (moves.length) for (const m of moves.splice(0)) { m.t += dt * pace; const u = min(1, m.t / m.sec); m.fn(u); if (over) return; if (u < 1) moves.push(m); else m.then?.(); if (over) return; }
       // What hangs on his finger comes along a little late, and is drawn to where it belongs.
       if (hand) {
         const h = hand, { q } = h, { f } = stage, [a, b] = placeOf(h.id), lift2 = (h.touch ? 30 * out(min(1, h.t / 0.25)) : 0) * f, to = offAt(q, h.x, h.y - lift2, V()), [x, y] = stage.glass(worldOf3([q.c.x + to.x, q.c.y + to.y, q.c.z + to.z], v2)), [mx, my] = stage.glass(worldOf3([q.c.x, q.c.y, q.c.z], v2)), d = min(hypot(x - mx, y - my), hypot(h.x - a, h.y - lift2 - b)) / f, pulls = 0.6 * span(d, 92, 30);
@@ -780,6 +880,7 @@ export function createGunshop(g) {
       }
       if (rag) wipe(dt);
       if (over) return;
+      catchUp(dt);
       if (phase === "try" && !tryer.step(dt)) tried();
       // The ghost comes up quickly, and breathes as long as it waits for him.
       ghost.uniforms.t.value = clock;

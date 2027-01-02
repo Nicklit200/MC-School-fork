@@ -6,6 +6,7 @@ import { item, rand, reseed, dispose, soil, survivor } from "./models.js";
 import { bare, specOf } from "./gunmods.js";
 import { sizeOf } from "./inhand.js";
 import { createBeam } from "./gunbeam.js";
+import { GLOVE, createEyes } from "./guneyes.js";
 import { RUN, feelOf } from "./roads.js";
 import { createMob } from "./mob.js";
 import { FRONT, createOutcar } from "./outcar.js";
@@ -123,21 +124,20 @@ function ground(root, length, look = {}) {
   root.add(g);
 }
 
-// A gloved hand with a sleeve, looking away from the player. The left one, mirrored it is the right one.
-// guns: all he may take into it on this run, only the one in front is to be seen.
-function hand(guns = []) {
-  const b = new Batch(), leather = 0x7a5642, seam = 0x523628, cloth = 0x6a7458;
+// A gloved hand with a sleeve, looking away from the player. The left one, mirrored it is the right one. knife: what he has in it. What he does with a gun is in guneyes.js.
+function hand(knife = "") {
+  const b = new Batch(), k = ["plain", GLOVE.skin];
   b.at(0, 0);
-  b.rod("fabric", cloth, 0.03, -0.2, 0.5, 0, -0.015, 0.105, 0.088, 12, 0.066).ring("fabric", 0x565f48, 0, -0.012, 0.1, 0.066, 0.012, 0.35, 0, 0, 14, 6);
-  b.rod("plain", leather, 0, -0.012, 0.115, 0, 0.004, 0.03, 0.05, 12, 0.044).box("plain", seam, 0, -0.03, 0.058, 0.098, 0.05, 0.022).ball("*metal", 0xb8a878, -0.034, 0.03, 0.058, 0.009, 0.009, 0.009, 7, 5);
-  b.soft("plain", leather, 0, -0.048, -0.03, 0.108, 0.094, 0.098, 0.026);
-  for (let i = 0; i < 4; i++) { const x = -0.039 + i * 0.026, k = [0.94, 1, 0.97, 0.88][i]; b.soft("plain", leather, x, 0.006, -0.082, 0.0255, 0.046 * k, 0.052, 0.011, -0.12).soft("plain", leather, x, -0.04, -0.088, 0.0245, 0.05 * k, 0.034, 0.01).box("plain", seam, x, 0.028, -0.052, 0.021, 0.006, 0.03); }
-  b.soft("plain", leather, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
+  b.rod("fabric", GLOVE.cloth, 0.03, -0.2, 0.5, 0, -0.015, 0.105, 0.088, 14, 0.066).rod("fabric", GLOVE.cuff, 0, -0.0165, 0.118, 0, -0.011, 0.1, 0.07, 16, 0.069);
+  b.rod(...k, 0, -0.012, 0.115, 0, 0.004, 0.03, 0.05, 14, 0.044).rod("plain", GLOVE.guard, 0, -0.0065, 0.083, 0, -0.0025, 0.062, 0.0515, 18, 0.05).soft("plain", GLOVE.seam, -0.012, 0.0465, 0.07, 0.03, 0.008, 0.019, 0.003, 0.2);
+  b.soft(...k, 0, -0.048, -0.03, 0.108, 0.094, 0.098, 0.026).soft("plain", GLOVE.seam, -0.002, 0.0005, -0.022, 0.07, 0.008, 0.044, 0.004);
+  // A hard guard over his knuckles, and one on each finger.
+  b.soft("plain", GLOVE.guard, 0, 0.0035, -0.056, 0.104, 0.016, 0.022, 0.006);
+  for (let i = 0; i < 4; i++) { const x = -0.039 + i * 0.026, u = [0.94, 1, 0.97, 0.88][i]; b.soft(...k, x, 0.006, -0.082, 0.0255, 0.046 * u, 0.052, 0.011, -0.12).soft("plain", GLOVE.palm, x, -0.04, -0.088, 0.0245, 0.05 * u, 0.034, 0.01).soft("plain", GLOVE.guard, x, 0.029 * u, -0.086, 0.0165, 0.008, 0.022, 0.003, -0.12); }
+  b.soft(...k, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
   const g = b.mesh(), all = new T.Group();
   all.add(g);
-  const kept = (all.userData.guns = {});
-  for (const gun of guns) if (!kept[gun]) { const i = item(gun).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); const great = bare(gun) === "minigun"; a.scale.setScalar(great ? 0.3 : 0.7 * sizeOf(gun)); a.position.set(0, great ? 0.03 : 0.052, -0.05); all.add(a); kept[gun] = a; a.visible = gun === guns[0]; }
-  all.userData.gun = kept[guns[0]];
+  if (knife) { const i = item(knife).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.7 * sizeOf(knife)); a.position.set(0, 0.052, -0.05); all.add(a); }
   all.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.renderOrder = 6; } });
   return all;
 }
@@ -216,11 +216,9 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
   leaf.frustumCulled = false;
   scene.add(leaf);
 
-  const left = hand(), right = hand(guns), flash = new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
+  // His fists, and his guns with both hands on them.
+  const left = hand(), right = hand(), eyes = guns.length ? createEyes(cam, { guns, steady, soft, play }) : null;
   right.scale.x = -1;
-  flash.scale.setScalar(0.5);
-  flash.position.set(0.2, -0.15, -0.95);
-  flash.renderOrder = 7;
   // The way of a bullet, and the dust where one goes into the ground.
   const streak = new T.Mesh(new T.BoxGeometry(0.022, 0.022, 1), new T.MeshBasicMaterial({ color: 0xffe6ae, transparent: true, opacity: 0, depthWrite: false, fog: false })), dust = Array.from({ length: 4 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: i % 2 ? 0xa8977a : 0xdccfb2, transparent: true, opacity: 0, depthWrite: false })); s.renderOrder = 3; scene.add(s); return s; });
   let trail = 0, cloud = 0;
@@ -228,9 +226,9 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
   scene.add(streak);
   // From the muzzle to where it goes.
   function fly() { streak.position.copy(A).lerp(END, 0.5); streak.scale.z = A.distanceTo(END); streak.lookAt(END); }
-  function bullet(f, hit, run) {
+  function bullet(f, hit, run, last = false) {
     // A miss goes past him, on the side of the gun, and into the road behind.
-    if (out?.shot) out.shot(f, A, hit); else A.set(cam.position.x + 0.17, EYE - 0.17, -run.m - 0.95);
+    if (out?.shot) out.shot(f, A, hit, run.rate, last); else if (!eyes?.mouth(A)) A.set(cam.position.x + 0.17, EYE - 0.17, -run.m - 0.95);
     if (hit) B.set(f.x, 1.2, -f.z); else B.set(f.x + (A.x < f.x ? -0.9 : 0.9), 0.05, -f.z - 2.6);
     END.copy(B);
     fly();
@@ -239,10 +237,10 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     cloud = 1;
     dust.forEach((s, i) => { s.userData = { x: B.x + (i - 1.5) * 0.13, z: B.z, up: 0.5 + i * 0.22, side: (i - 1.5) * 0.35, big: 1 }; s.material.color.setHex(i % 2 ? 0xa8977a : 0xdccfb2); });
   }
-  const blade = hand([steel]);
+  const blade = hand(steel);
   blade.scale.x = -1;
   blade.visible = false;
-  cam.add(left, right, flash, blade);
+  cam.add(left, right, blade);
   // What he winds around his arm while he runs: one turn beside the other on the sleeve, and the roll in his other hand.
   const linen = new T.MeshStandardMaterial({ color: 0xefe7d6, roughness: 0.95 }), shade = new T.MeshStandardMaterial({ color: 0xd9ceb6, roughness: 0.95 }), turns = Array.from({ length: 7 }, (_, i) => { const t = new T.Mesh(new T.CylinderGeometry(0.0815 + i * 0.0018, 0.078 + i * 0.0018, 0.038, 20, 1, true), i % 2 ? shade : linen); t.rotation.set(P / 2, 0, i % 2 ? 0.05 : -0.05); t.position.set(0, -0.014 - i * 0.0004, 0.125 + i * 0.0235); return t; });
   const roll2 = new T.Mesh(new T.CylinderGeometry(0.034, 0.034, 0.062, 16), linen), strip = new T.Mesh(new T.PlaneGeometry(0.034, 1), linen);
@@ -282,7 +280,8 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
   veil.visible = false;
   cam.add(veil);
   let mist = 0, wreck = null, back8 = 9;
-  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, tall = 390, fallen = 0, dead = null;
+  // ruined: so long it has been since his gun has jammed.
+  let ruined = -1, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, tall = 390, fallen = 0, dead = null;
   // What was hit and flies: straw and boards go to pieces, a wreck turns over and lies there.
   const thrown = [];
   function smash(o, side, power = 1) {
@@ -303,7 +302,6 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     step += dt * on * 2.75 * P * (run.slow > 0 ? 0.6 : 0.45 + 0.55 * (run.gait ?? 1));
     tend += ((run.cure ? 1 : 0) - tend) * Math.min(1, dt * 8);
     if (tend < 0.004) tend = 0;
-    kick = Math.max(0, kick - dt * 5);
     shake = Math.max(0, shake - dt * 2.6);
     sway += (vx / feel.strafe - sway) * Math.min(1, dt * 9);
     // His head goes down when he stumbles.
@@ -313,7 +311,7 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     else if (out) out.move(run, dt, cam, z, clock, shake);
     else {
     cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04 + trip * (hop ? 0.28 : -0.22), z);
-    cam.rotation.set(-0.055 - tend * 0.05 + kick * 0.018 - trip * (hop ? 0.1 : 0.17), 0, trip * 0.05 * (hop ? 1 : -1), "YXZ");
+    cam.rotation.set(-0.055 - tend * 0.05 + (eyes?.kick || 0) - trip * (hop ? 0.1 : 0.17), 0, trip * 0.05 * (hop ? 1 : -1), "YXZ");
       mist = Math.max(0, mist - dt * (wreck ? 1.5 : 0.9));
       // He runs already, his head is still turned back: there it stands in its steam. Then he looks where he goes.
       if (back8 < GLANCE[1]) { back8 += dt; const u = 1 - Math.min(1, Math.max(0, (back8 - GLANCE[0]) / (GLANCE[1] - GLANCE[0]))), e = u * u * (3 - 2 * u); cam.rotation.y = P * 0.97 * e; cam.rotation.x -= 0.05 * e; cam.position.x += 0.35 * e; }
@@ -364,26 +362,17 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
       leaf.setMatrixAt(i, M4.compose(V.set(x + ((((l.x - x) % 12) + 12) % 12) - 6, l.y, z - q + 1 + lag * 0.5), Q.setFromEuler(EU.set(clock * 1.7 * l.v + l.a, clock * l.v + l.a, Math.sin(clock + l.a))), SIZE.setScalar(Math.max(0.001, Math.min(1, (q - 2) / 1.5)))));
     });
     leaf.instanceMatrix.needsUpdate = true;
-    // Fists go with the steps, the pistol hardly moves.
-    const a = Math.sin(step), c = Math.cos(step), wide = Math.min(1, cam.aspect / 1.9);
-    left.position.set(-0.3 * wide - 0.02 + c * 0.012 + sway * 0.02, -0.285 + Math.max(0, a) * 0.075 * on - (1 - on) * 0.1, -0.56 - a * 0.1 * on);
+    // With a gun both his hands are on it, and it looks at whoever he could hit. It goes down when they are needed for something else, and when it has jammed for good.
+    const a = Math.sin(step), c = Math.cos(step), wide = Math.min(1, cam.aspect / 1.9), sees = fallen < 0.4 && !out && back8 >= GLANCE[1], grabs = lost?.reaches || 0, f = sight && sight.state !== "down" ? sight : null;
+    turned += ((f ? Math.max(-0.5, Math.min(0.5, Math.atan2(x + 0.12 - f.x, Math.max(1.5, f.z - m)))) : 0) - turned) * Math.min(1, dt * 11);
+    if (ruined >= 0) ruined += dt;
+    if (eyes && !out) { eyes.load(run.loads?.share ?? null); eyes.move(dt, { sight: !!f, step, on, side: sway, hide: !sees || tend > 0.02 || !!run.held || grasp.busy || thrust > 0 || grabs > 0 || ruined > 1.9, one: grabs < 0, dead: ruined > 1, empty: !!run.loads?.empty, turned, wide }); }
+    // Without one his fists go with his steps. They come from below as soon as the gun is down.
+    const free = eyes && !out ? eyes.down : 1, low = (1 - free) * 0.4;
+    left.position.set(-0.3 * wide - 0.02 + c * 0.012 + sway * 0.02, -0.285 + Math.max(0, a) * 0.075 * on - (1 - on) * 0.1 - low, -0.56 - a * 0.1 * on);
     left.rotation.set(0.18 + a * 0.22 * on, -0.42 - sway * 0.08, 0.1);
-    if (gun) {
-      right.position.set(0.2 * wide + 0.02 + sway * 0.018, -0.235 + Math.abs(a) * 0.008 * on + kick * 0.03, -0.58 + kick * 0.09);
-      right.rotation.set(kick * 0.32, 0.02 + sway * 0.05, 0);
-      // With a laser on it one sees where it points: it goes with whoever he could hit.
-      if (beam) {
-        const f = lit() && sight && sight.state !== "down" ? sight : null;
-        turned += ((f ? Math.max(-0.55, Math.min(0.55, Math.atan2(right.position.x + x - f.x, Math.max(1.5, f.z - m)))) : 0) - turned) * Math.min(1, dt * 11);
-        right.rotation.y += turned;
-        flash.position.x = 0.2 - 0.37 * Math.sin(turned);
-      }
-      left.position.y -= 0.06;
-    } else {
-      right.position.set(0.3 * wide + 0.02 + c * 0.012 + sway * 0.02, -0.285 + Math.max(0, -a) * 0.075 * on - (1 - on) * 0.1, -0.56 + a * 0.1 * on);
-      right.rotation.set(0.18 - a * 0.22 * on, 0.42 - sway * 0.08, -0.1);
-    }
-    flash.material.opacity = kick > 0.72 && !quiet && !out ? 1 : 0;
+    right.position.set(0.3 * wide + 0.02 + c * 0.012 + sway * 0.02, -0.285 + Math.max(0, -a) * 0.075 * on - (1 - on) * 0.1 - low, -0.56 + a * 0.1 * on);
+    right.rotation.set(0.18 - a * 0.22 * on, 0.42 - sway * 0.08, -0.1);
     // He binds his arm: it comes up across the picture, the gun is down, and the other hand goes round and round with the roll.
     if (tend && !out && !dash) {
       const u = run.cure ? Math.min(1, run.cure.t / run.cure.long) : 1, n = u * turns.length, w = clock * 7.6, z = 0.125 + Math.min(6, n) * 0.0235, mix = (a, b) => a + (b - a) * tend, r = 0.15;
@@ -397,27 +386,26 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
       strip.rotation.set(0, 0, w + 0.55); strip.scale.set(1, r * 1.05, 1);
       left.updateMatrix();
       const at = V.copy(roll2.position).applyMatrix4(left.matrix);
-      if (right.userData.gun) right.userData.gun.visible = false;
       right.position.set(mix(right.position.x, at.x + 0.05), mix(right.position.y - (1 - tend) * 0.25, at.y - 0.02), mix(right.position.z, at.z + 0.07));
       right.rotation.set(mix(right.rotation.x, 0.3), mix(right.rotation.y, 0.95), mix(right.rotation.z, -0.35));
     } else if (roll2.visible || turns[0].visible) for (const t of [...turns, roll2, strip]) t.visible = false;
-    if (!tend && gun && right.userData.gun) right.userData.gun.visible = true;
     trail = Math.max(0, trail - dt * 11);
     streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
     streak.visible = trail > 0;
     if (out?.muzzle && trail > 0) { out.muzzle(A, END); fly(); }
     // His laser goes where the barrel looks. What he rides holds the gun somewhere else, see barrel(). Of two guns in his hands only the one in front shines.
     if (beam) {
-      const own = right.userData.gun, held = !lit() ? null : out ? out.barrel?.() : gun && right.visible && own.visible ? own.children[0] : null;
-      if (held) beam.shine(held, bare(gun), dt); else beam.off(dt);
+      const held = !lit() ? null : out ? out.barrel?.() : eyes?.seen ? eyes.mesh : null;
+      // Out of the window it ends at the one who hangs there.
+      if (held) { out?.muzzle?.(A, END); beam.shine(held, bare(gun), dt, out?.muzzle ? END : null); } else beam.off(dt);
     }
     cloud = Math.max(0, cloud - dt * 1.7);
     for (const s of dust) { const u = s.userData, t = 1 - cloud; s.visible = cloud > 0; if (s.visible) { s.position.set(u.x + u.side * t, 0.15 + u.up * t * (1.7 - t), u.z); s.scale.setScalar((0.65 + t * 1.5) * (u.big || 1)); s.material.opacity = 0.95 * cloud; } }
     // The knife is in his hand while he is held, and strikes once.
     thrust = Math.max(0, thrust - dt * 3.2);
     blade.visible = !out && ((!!run.held && run.knife > 0) || thrust > 0);
-    right.visible = !blade.visible && fallen < 0.4 && !out && back8 >= GLANCE[1];
-    left.visible = fallen < 0.4 && !out && back8 >= GLANCE[1];
+    right.visible = !blade.visible && sees && free > 0.03;
+    left.visible = sees && free > 0.03;
     const hit = thrust > 0 ? Math.sin(Math.min(1, (1 - thrust) * 2.2) * P) : 0;
     blade.position.set(0.27 * wide - hit * 0.2, -0.17 + hit * 0.05 + Math.sin(clock * 9) * 0.006, -0.5 - hit * 0.24);
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
@@ -442,10 +430,12 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
   return {
     scene, cam, faces, meet, move, ride,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
-    shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
-    disarm() { gun = null; right.userData.gun.visible = false; out?.disarm?.(); },
-    // Another gun comes to the front.
-    arm(k, hushed) { const own = right.userData; gun = k; quiet = hushed; if (own.gun) own.gun.visible = false; own.gun = own.guns[k]; if (own.gun) own.gun.visible = true; kick = 0; out?.arm?.(k); },
+    // last: nothing is left in it.
+    shot(run, f, hit, last = false) { if (!out) eyes?.shot(run.rate, last, quiet); bullet(f, hit, run, last); },
+    // jams: it has only jammed: he hits it, looks at it and puts it away. The others are gone at once.
+    disarm(jams = false) { gun = null; if (jams && !out) { ruined = 0; eyes?.jam(); } else eyes?.arm(""); out?.disarm?.(); },
+    // Another gun comes to the front, in so many seconds.
+    arm(k, hushed, sec) { gun = k; quiet = hushed; ruined = -1; eyes?.arm(k, sec); out?.arm?.(k); },
     // Whom he could hit right now, or nobody.
     aim(f) { sight = f; out?.aim?.(f); },
     // Somebody bursts over there: a cloud, and a wave over the ground.
@@ -497,10 +487,11 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); out?.trip?.(high); },
     get drawn() { return mob?.drawn || 0; },
     // Everybody is drawn once behind the curtain, so that nobody costs a picture when he comes out of the fog, and so is the first shot, the first dust, the knife.
-    warm(R) { mob.show(true); beam?.warm(true); const back = out?.show?.(); R.render(scene, cam); mob.show(false); beam?.warm(false); back?.(); },
+    warm(R) { mob.show(true); beam?.warm(true); eyes?.warm(true); const back = out?.show?.(); R.render(scene, cam); mob.show(false); beam?.warm(false); eyes?.warm(false); back?.(); },
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
     size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); out?.size?.(tall); },
-    clear() { ride?.clear(); out?.clear(); lost?.clear(); wreck?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); U.focus.value.forEach((v) => v.set(0, -99, 0, 0)); U.slim.value = 1; },
+    get eyes() { return eyes; },
+    clear() { ride?.clear(); out?.clear(); eyes?.clear(); lost?.clear(); wreck?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); U.focus.value.forEach((v) => v.set(0, -99, 0, 0)); U.slim.value = 1; },
   };
 }

@@ -3,7 +3,7 @@ import { createFog } from "./fog.js";
 import { many, shootable } from "./boarders.js";
 import { createBoardGlass } from "./boardglass.js";
 import { createGlass } from "./chaseglass.js";
-import { createDoing } from "./doing.js";
+import { BRIEF, createDoing } from "./doing.js";
 import { FIRE, RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun } from "./roads.js";
 import { bar, saying, shade } from "./clearing.js";
 import { flareSign, glyph } from "./icons.js";
@@ -16,7 +16,8 @@ import "./flaresound.js";
 import { num } from "./guns.js";
 import { ITEMS } from "./data.js";
 import { HEARD } from "./gunbeam.js";
-import { bare } from "./gunmods.js";
+import { bare, read } from "./gunmods.js";
+import { createLoader, fillOf } from "./magazine.js";
 import { fleet } from "./skills.js";
 import { room, stand } from "./wayside.js";
 
@@ -45,6 +46,9 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   const loud = () => (quiet ? 5 : 13) + (beam ? HEARD : 0);
   const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, punch, calm, noisy: loud(), car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, guns: all().map((o) => o.gun), quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   run.nimble = nimble;
+  // What is in the gun in front belongs to that very gun, and he loads it while he runs, see magazine.js.
+  const loads = (run.loads = createLoader()), puts = () => { const o = gun ? one.of || (one.own ??= read(gun)) : null; loads.take(o, o ? fillOf(s || {}, o) : 0); };
+  puts();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -71,7 +75,9 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     one = o;
     ({ gun, art = "", sound = "shot", punch = 40, quiet = false, beam = false, few = 0, aim = null, rate = 0, calm = 0 } = o);
     Object.assign(run, { aim, punch, calm, rate: rate || RUN.rate, noisy: loud(), wait: Math.max(run.wait, swap) });
-    view.arm(gun, quiet);
+    run.draws = swap;
+    puts();
+    view.arm(gun, quiet, swap);
     const b = $(".fire"), t = document.createElement("template");
     t.innerHTML = art || glyph("bullet");
     b.firstElementChild.replaceWith(t.content.firstElementChild);
@@ -210,6 +216,8 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (over) return;
     paused = on;
     letGo();
+    // Whoever puts his hands into his lap does not load meanwhile.
+    loads.breaks();
     // Whoever turns round is no dead man: he is back where he set out, with all he carries, but whom he has got on this run does not count.
     // Out of a grip nobody turns round, and badly hurt he would not get far either: this is no door out of his death.
     // Two thumbs need a moment until they lie where they lay.
@@ -274,7 +282,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       const hit = e.t !== "miss";
       // One that has cost the gun nothing: the button shines for a moment.
       if (onShot?.()) { const b = $(".fire"); b.classList.remove("free"); void b.offsetWidth; b.classList.add("free"); }
-      view.shot(run, f, hit);
+      view.shot(run, f, hit, e.last);
       play(sound);
       setTimeout(() => play(e.t === "hit8" ? "attack" : hit ? "die" : "miss", 1, undefined, pan * 0.5), hit ? 90 : 50);
       if (!hit) miss(f);
@@ -283,8 +291,10 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       const ends = one.jams ? "jam" : "snap";
       if (next?.of && next.of !== one.of) { const was = one.broke, k0 = bare(gun), k = bare(next.gun); setTimeout(() => play(ends), 160); bear(next); say(was + ". В руках " + (k !== k0 ? ITEMS[k].name.toLowerCase() : ITEMS[k].she ? "следующая" : "следующий"), 2.2); }
       // One that has jammed stays on its button, with the sign that it has to be mended.
-      else if (!armed()) { dry = true; view.disarm(); setTimeout(() => play(ends), 160); say((one.broke || names.broke) + ". Уклоняйтесь", 2.6); if (one.jams) { $(".fire").classList.add("jammed"); $(".fire").insertAdjacentHTML("beforeend", '<i class="jam">' + glyph("craft") + "</i>"); } }
+      else if (!armed()) { dry = true; view.disarm(one.jams); setTimeout(() => play(ends), 160); say((one.broke || names.broke) + ". Уклоняйтесь", 2.6); if (one.jams) { $(".fire").classList.add("jammed"); $(".fire").insertAdjacentHTML("beforeend", '<i class="jam">' + glyph("craft") + "</i>"); } }
     }
+    // It is in: the line under him and the ring around the button light up, and a thumb that has stayed there goes on firing.
+    else if (e.t === "loaded") { doing.end(); const b = $(".fire"); b.classList.remove("filled"); void b.offsetWidth; b.classList.add("filled"); }
     else if (e.t === "cure") { wound = 0; play("bandage"); }
     // Nothing is used up before it is on.
     else if (e.t === "torn" && !f) { play("rend", 0.8); say("Перевязку сорвали", 1.4); }
@@ -382,7 +392,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       slow -= dt;
       let stepped = false;
       // A finger that has stayed on the button does not tear the bandage out of his hands, only one that presses it anew.
-      if ((trigger !== null || keys.has("Space")) && !tour && !run.held && !run.cure && !wantHeal && run.wait <= 0 && armed()) wantShot = target()?.id || wantShot;
+      if ((trigger !== null || keys.has("Space")) && !tour && !run.held && !run.cure && !wantHeal && run.wait <= 0 && loads.able && armed()) wantShot = target()?.id || wantShot;
       while (acc >= RUN.step && run.state === "run") {
         stepped = true;
         acc -= RUN.step;
@@ -398,7 +408,8 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       }
       // A tap that came too early is not kept for later, unless the gun is ready in a moment. On a fast screen some
       // pictures have no step at all.
-      if (stepped && !(run.wait > 0 && run.wait < 0.3)) wantShot = null;
+      const soon = Math.max(run.wait, loads.rest);
+      if (stepped && !(soon > 0 && soon < 0.3)) wantShot = null;
     }
     if (closed) return;
     if (!paused && !over) { if (run.pack) fizz(); if (!seated()) heart(dt); if (wheels && run.by !== "foot") rush(); if (seated()) { if (!run.wreck) v8(view.dash.revs, { load: run.pace < 0.9 || run.car.boost ? 1 : 0.55, blower: !!run.car.kit.turbo }); } else if (engine && run.by !== "foot") rev(run.off ? (run.off.t > 1.4 ? 0.1 : 0) : Math.min(1.25, 0.12 + view.revs * 0.88 + (run.trim?.boost > 0 ? 0.3 : 0)), run.pace, Math.abs(run.vx) / feel.strafe); }
@@ -455,7 +466,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (!hot.hidden) { const { boost, cool } = blaze; hot.classList.toggle("on", !cool); hot.classList.toggle("burns", boost > 0); hot.querySelector(".v").style.strokeDashoffset = String(289 * (boost > 0 ? 1 - boost / break8.FIRE : cool / (break8.FIRE + (inside ? break8.COOL : FIRE.cool)))); }
     if (!$(".combo").hidden && run.t - comboAt > 1.3) $(".combo").hidden = true;
     // The button lights up while somebody is near enough.
-    if (gun) { const left = Math.min(1, n / (few * 5 || 1)), bar = $(".fire b i").style, wide = Math.ceil(left * 100) + "%"; if (bar.width !== wide) bar.width = wide; fire.classList.toggle("empty", !n); fire.classList.toggle("some", left < 0.6 && left >= 0.3); fire.classList.toggle("few", left < 0.3); fire.classList.toggle("on", !!mark && run.wait <= 0); }
+    if (gun) { const left = Math.min(1, n / (few * 5 || 1)), bar = $(".fire b i").style, wide = Math.ceil(left * 100) + "%"; if (bar.width !== wide) bar.width = wide; fire.classList.toggle("empty", !n); fire.classList.toggle("some", left < 0.6 && left >= 0.3); fire.classList.toggle("few", left < 0.3); fire.classList.toggle("on", !!mark && run.wait <= 0 && loads.able); }
     const cure = $(".balm"), rest = balm?.left() || 0;
     cure.hidden = !rest || over || !!run.off || inside || tour;
     // As long as he puts it on: the ring closes, the bar shows how far it will go, and his gun is down.
@@ -463,7 +474,11 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (run.state !== "run" || over) run.cure = null;
     const done = run.cure ? Math.min(1, run.cure.t / run.cure.long) : 0;
     box.classList.toggle("tending", !!run.cure);
-    doing.tick(run.cure && { share: done, word: "Перевязываюсь" }, 1);
+    // Loading is an action like that one: the line, the word, and a ring around the button of the gun that closes together with them.
+    const fill = over || run.state !== "run" || fire.hidden ? null : loads.share, ring = fire.classList;
+    if (fill !== null) fire.style.setProperty("--fill", fill.toFixed(3));
+    if (ring.contains("fills") !== (fill !== null)) ring.toggle("fills", fill !== null);
+    doing.tick(run.cure ? { share: done, word: "Перевязываюсь" } : fill !== null && loads.long >= BRIEF ? { share: fill, word: "Перезаряжаюсь" } : null, 1);
     if (run.cure) {
       cure.querySelector(".ring").style.strokeDashoffset = String(289 * (1 - done));
       life.style.setProperty("--to", 100 * Math.min(1, (run.hp + run.cure.hp) / run.max) + "%");
