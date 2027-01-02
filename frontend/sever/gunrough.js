@@ -84,8 +84,8 @@ function coarse(s, to = (v) => v, lost = false) {
       return o;
     },
     // What is carved or sewn: few rings with six points.
-    hull(kind, hex, rings, { x = 0, loop } = {}) {
-      const all = fewer(rings, 0.008, { most: 6, loop }).map((l) => l.map(([a, b, c]) => [a + x, b, c])), flat = all.flat(), wide = [0, 1, 2].map((c) => { const v = flat.map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a), k = code(kind), mid = (l) => [0, 1, 2].map((c) => l.reduce((m, p) => m + p[c], 0) / l.length);
+    hull(kind, hex, rings, { x = 0, loop, over } = {}) {
+      const all = fewer(rings, over ? 0.004 : 0.008, { most: over ? 8 : 6, loop, over, even: over }).map((l) => l.map(([a, b, c]) => [a + x, b, c])), flat = all.flat(), wide = [0, 1, 2].map((c) => { const v = flat.map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a), k = code(kind), mid = (l) => [0, 1, 2].map((c) => l.reduce((m, p) => m + p[c], 0) / l.length);
       if (wide[0] < 0.05 || wide[0] * wide[1] < 0.0012) return o;
       hex = hue(kind, hex);
       for (let r = 1; r < all.length + (loop ? 1 : 0); r++) { const A = all[r - 1], B = all[r % all.length], m = mid([...A, ...B]); A.forEach((_, i) => { const j = (i + 1) % A.length; face([A[i], A[j], B[j], B[i]], m, hex, k); }); }
@@ -117,7 +117,10 @@ function coarse(s, to = (v) => v, lost = false) {
     top: () => coarse(s, ([x, y, z]) => to([-z, y, x]), lost),
   };
   // A rail is a bar from there, and nobody reads what is stamped on it or sees its screws.
-  return Object.assign(o, gunwords(() => o, true), { bolt: () => o, seam: () => o, stamp: () => o });
+  return Object.assign(o, gunwords(() => o, true), {
+    // Of what is wound around it one sees only where it is.
+    winding: (kind, hex, turns, more) => o.hull(kind, hex, [turns[0][0], turns[0][1], turns.at(-1)[2], turns.at(-1)[3]], { ...more, over: true }),
+    bolt: () => o, seam: () => o, stamp: () => o });
 }
 const ROUGH = new Map(), SPAN = new Map();
 // look: what it is, and what is on it if he has worked on it.
