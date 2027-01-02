@@ -97,7 +97,7 @@ const open = (w: any) => { for (const d of w.place?.doors || []) if (!d.free) w.
 
 // The places that always look the same. A box stands somewhere else there on every trip: each of its spots has to be as good as the others.
 describe('Sever room: where people used to live', () => {
-  const PLACES = [3, 4, 5, 6, 7]
+  const PLACES = [3, 4, 5, 6, 7, 8, 12]
   it.each(PLACES.map((z) => [ZONES[z].name, z] as [string, number]))('%s, every house and every storey', (_, zone) => {
     const w = open(createWorld(new Group(), Object.assign(inv.fresh(), { zone }), true)), list = things(w).filter((t) => t.name !== 'crate' || t.raw.hw)
     expect(wrong(w)).toEqual([])
