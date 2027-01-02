@@ -75,6 +75,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     put(name, x, z, turn = 0, o = {}) {
       const p = ALL[name];
       if (!p) throw new Error("No thing " + name);
+      // It knows itself how it stands: what it brings with it, a body or something that moves, turns with it.
+      o = { turn, ...o };
       const [w, d, h, draw, mode] = p, wall = mode === "wall", R = W.roomAt(wall ? x + Math.sin(turn) * 0.4 : x, wall ? z + Math.cos(turn) * 0.4 : z), find = findOf(name, o, zone);
       // Shelves that can be searched are drawn without their goods.
       batch.bare = !!find;

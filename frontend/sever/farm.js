@@ -341,7 +341,7 @@ export const farm = {
     const ripe = [[10.4, 19.8], [11.6, 21], [15.2, 19.8], [16.2, 21], [22, 21], [12.8, 15.2], [14, 16.6], [12.8, 18.2], [14, 22.4], [12.8, 24], [14, 25.6], [23, 15], [24.2, 16.4], [23, 17.8], [24.2, 19.2], [12.8, 26.8]];
     for (let z = 14; z < 27.4; z += 0.86) for (let x = 9; x < 26.6; x += 0.56) if (Math.hypot(x - 19, z - 20.4) > 2.5 && !(Math.abs(z - 20.4) < 0.75 && x < 24.2) && Math.abs(x - 13.4) > 0.75 && !(Math.abs(x - 23.6) < 0.75 && z < 21) && !ripe.some((q) => Math.hypot(x - q[0], z - q[1]) < 0.5) && rand() < 0.95) crops.corn(b, x + wob(0.18), z + wob(0.2), 0.34);
     for (const [x, z] of ripe) W.node("maize", x, z);
-    put("campsite", 19, 20.4, 0.5); put("suitcase", 19.5, 19.1, 0.9, { hex: 0x4a6a58, title: "Вещи туриста", sure: { med: 1 } });
+    put("campsite", 19, 20.4, 0.5); put("suitcase", 19.28, 19.2, 0.9, { hex: 0x4a6a58, title: "Вещи туриста", sure: { med: 1 } });
     for (let z = 13.6; z < 27.6; z += 0.72) for (const x of [6.2, 7.1]) if (rand() < 0.93) crops.sun(b, x + wob(0.2), z + wob(0.2), 0.5);
     // The wheat, and in it the combine and the lane it is going to mow, see cab.js. It is drawn with dice of its own, but as many
     // as ever are thrown here: everything behind it stays where it was. Nobody has sat in it yet: then it has not driven either.

@@ -130,7 +130,7 @@ function veteran(b, o, W) {
   // Jacks: three legs each, red.
   for (const [x, z] of [[-2.05, 0.9], [2.05, 0.9], [0, -3.4]]) { for (let i = 0; i < 3; i++) { const a = i * 2.09 + 0.5; b.rod("*metal", 0xc83a2c, x + cos(a) * 0.42, 0, z + sin(a) * 0.42, x, 1, z, 0.04, 6); } b.cyl("*metal", 0xd8dcdc, x, 0.7, z, 0.06, z < 0 ? up + 0.1 : 1.55, 8); }
   both((s) => wheel(b, s * 2.05, 1.1, 0.4, 0.34, 0.2));
-  W.solids.push(...[[0, 0.4, 0.7, 3.4], [-2.05, 0.9, 0.42, 0.42], [2.05, 0.9, 0.42, 0.42], [0, -3.4, 0.42, 0.42]].map(([x, z, hw, hd]) => { const [X, Z] = W.world(x, z); return { x: X, z: Z, hw, hd, turn: o.turn || 0, h: 1.4 }; }));
+  W.solids.push(...[[0, 0.4, 0.7, 3.4], [-2.05, 0.9, 0.38, 0.38], [2.05, 0.9, 0.38, 0.38], [0, -3.4, 0.38, 0.38]].map(([x, z, hw, hd]) => { const [X, Z] = W.world(x, z); return { x: X, z: Z, hw, hd, turn: o.turn || 0, h: 1.4 }; }));
 }
 export const PLANES = {
   flyer: [1.15, 5, 1.5, flyer], copter: [2, 3.6, 2.4, copter], veteran: [0, 0, 0, veteran], jet12: [1.6, 2.7, 1.6, (b, o) => jet(b, o.burnt !== 0)],

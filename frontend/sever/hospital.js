@@ -30,14 +30,15 @@ const THINGS = {
         blade(0.55, 4.5, 0.75, 1); blade(2.2, 4.3, 0.55, 1); blade(3.6, 1.5, 0.12, 0); blade(5.15, 4.4, 2.5, 0);
       });
     });
-    // The tail broke off.
+    // The tail broke off, only cables still hold it.
+    for (const [x, y, u, v, c] of [[-0.12, 1.9, -0.72, 0.74, 0x1a1c1e], [0.1, 1.7, -0.5, 0.62, 0xa83a2c], [0, 1.45, -0.66, 0.4, 0x1a1c1e]]) b.rod("plain", c, x, y, -2.4, (x + u) / 2, v * 0.55, -2.75, 0.022, 5).rod("plain", c, (x + u) / 2, v * 0.55, -2.75, u, v, -3.12, 0.022, 5);
     b.frame(-0.75, 0.3, -3.4, 0.1, 0.42, 0.24, () => {
       b.loft("*plain", WHITE, [[-3.2, 0.2, 0.22, 0], [-2.4, 0.26, 0.28, 0], [0, 0.46, 0.48, 0], [0.28, 0.34, 0.4, 0.03]].map((r) => ring(r))).loft("*plain", RED, [[-1.6, 0.35, 0.37, 0], [-1.05, 0.4, 0.42, 0]].map((r) => ring(r, 0, 6.2832, 14, 1.02)), { caps: false });
       b.face("*plain", RED, [[0.05, 0.02, -2.5], [0.05, 0.02, -3.2], [0.05, 1.15, -3.75], [0.05, 1.15, -3.35]], 2, 1).face("*plain", RED, [[-0.05, 0.02, -3.2], [-0.05, 0.02, -2.5], [-0.05, 1.15, -3.35], [-0.05, 1.15, -3.75]], 2, 1).bar("*plain", RED, 0, 0.02, -3.2, 0, 1.15, -3.75, 0.1, 0.05).bar("*plain", RED, 0, 0.06, -2.5, 0, 1.15, -3.35, 0.1, 0.05).box("*plain", WHITE, 0, 0, -2.2, 1.5, 0.05, 0.42);
       b.cyl("*metal", 0x3a3e40, 0.1, 0.5, -3.3, 0.06, 0.12, 8, 0.06, 0, 0, E); for (const a of [0.5, 0.5 + P]) b.bar("*metal", 0x3a4246, 0.16, 0.5, -3.3, 0.16, 0.5 + Math.sin(a) * 0.62, -3.3 + Math.cos(a) * 0.62, 0.03, 0.12);
     });
     b.frame(3.1, 0.05, 2.1, 0.02, 0.8, 0.05, () => b.box("*metal", 0x3a4246, 0, 0, 0, 3, 0.05, 0.3).box("*plain", 0xe0b838, 1.35, 0.005, 0, 0.3, 0.055, 0.31)); b.mark("soot", 0xffffff, -0.4, -2.6, 3.4, 3.4, 1, 0.9, 0.095).mark("soot", 0xffffff, 1.2, 0.8, 2.8, 2.8, 2, 0.7, 0.096).mark("shards", 0xffffff, 0.6, 2.7, 2, 2, 1, 1, 0.097).mark("shards", 0xffffff, -1.6, 1.4, 1.4, 1.4, 3, 1, 0.097).mark("oil", 0xffffff, -0.6, -1.6, 1.8, 1.8, 0, 0.8, 0.098);
-    for (const [x, z, hw, hd, t] of [[0, 0, 0.98, 2.3, 0], [-1.4, -4.9, 0.3, 1.9, 0.42]]) { const [X, Z] = W.world(x, z); W.solids.push({ x: X, z: Z, hw, hd, turn: (o.turn || 0) + t }); }
+    for (const [x, z, hw, hd, t] of [[0, 0, 0.98, 2.3, 0], [-1.22, -4.45, 0.3, 2.2, 0.42]]) { const [X, Z] = W.world(x, z); W.solids.push({ x: X, z: Z, hw, hd, turn: (o.turn || 0) + t }); }
   }],
   truck: [2.3, 6.2, 2.8, (b, o) => {
     const c = SAGE, d = 0x4a5240; b.box("*metal", 0x2c302a, 0, 0.5, -0.1, 1, 0.2, 6).soft("*plain", c, 0, 0.72, 1.55, 2, 1.36, 1.45, 0.1).soft("*plain", c, 0, 0.72, 2.6, 1.46, 0.66, 1.1, 0.08).box("*metal", 0x2c302a, 0, 0.78, 3.16, 1.1, 0.5, 0.03).box("*metal", d, 0, 0.42, 3.22, 2.1, 0.2, 0.14);
@@ -374,7 +375,7 @@ export const hospital = {
     put("lamp", -9.4, 15.8, E); put("lamp", -1.7, 15.6, -E, { off: true }); put("lamp", -13.4, 1.4, E); put("lamp", 2.6, 6.8, P);
 
     // ---------- the helicopter ----------
-    paint.disc(1, -21.5, 13.5, 6.4); put("helipad", -21.5, 13.5, 0); W.floor(-26, 9, -17, 18, 0.08, false); put("heli", -21.2, 13.2, 0.7, { lift: 0.08 }); put("windsock", -28.6, 9.4, 0.4); put("aid", -16.2, 17.8, 0.5, { n: 1 }); put("boxes", -17.05, 10.44, 0.4, { loot: 0 }); put("crates", -16.4, 11, 0.5, { title: "Груз с вертолёта", loot: "medicine", sure: { med: 1 } }); put("cone", -15.6, 14.6); put("cone", -16.4, 8.8); put("gurney", -17.2, 13.6, -0.9, { messy: true }); put("mess", -24.4, 9.6, 0, { r: 1.4 }); W.lamp(-19.6, 2.2, 14.8, 0xff7a50, 7, 7, 0.6);
+    paint.disc(1, -21.5, 13.5, 6.4); put("helipad", -21.5, 13.5, 0); W.floor(-26, 9, -17, 18, 0.08, false); put("heli", -21.2, 13.2, 0.7, { lift: 0.08 }); put("windsock", -28.6, 9.4, 0.4); put("aid", -16.2, 17.8, 0.5, { n: 1 }); put("boxes", -17.05, 10.44, 0.4, { loot: 0 }); put("crates", -16.4, 11, 0.5, { title: "Груз с вертолёта", loot: "medicine", sure: { med: 1 } }); put("cone", -15.6, 14.6); put("cone", -16.4, 8.8); put("gurney", -17.06, 13.6, -0.9, { messy: true }); put("mess", -24.4, 9.6, 0, { r: 1.4 }); W.lamp(-19.6, 2.2, 14.8, 0xff7a50, 7, 7, 0.6);
     b.at(-29.4, 17.6).mark("tyres", 0xffffff, 0, 0, 1.6, 5, 1.2, 0.8, 0.02);
 
     // ---------- the garden ----------
