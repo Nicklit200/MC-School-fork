@@ -9,6 +9,7 @@ import { ITEMS } from "./data.js";
 import { HANDS, fitted, grips, kindOf, sizeOf, wields } from "./inhand.js";
 import { M, dispose, item } from "./models.js";
 import { looks, read } from "./gunmods.js";
+import { HOLD } from "./gunmoves.js";
 
 const { PI: P, max, min } = Math;
 const ON_BACK = ["spear", "fork", "pick", "titanpick", "sledge", "chainsaw", "cutter"], BLADES = ["machete", "sabre"], THIGH = ["pistol", "zipgun"], CHEST = ["smg"];
@@ -42,10 +43,11 @@ const HIPS = [0, 0.92, 0], TORSO = [0, 0.92, 0], LEG = [0.095, 0.89, 0];
 function spot(bone, joint, [x, y, z]) { const g = new T.Group(); g.position.set(x - joint[0], y - joint[1], z - joint[2]); bone.add(g); return g; }
 
 // Where such a thing hangs, the best place first: [what kind of place, on which side]. 1 is the side of his right hand. p: which place of his it is.
-// Before his chest there is room for one, in the holsters for two, on his back for one behind each shoulder and a third one across.
+// Before his chest there is room for one, in the holsters for two, on his back for one behind each shoulder and a third one across. A gun hangs where
+// the hand that shoots reaches it.
 function nails(k, p) {
-  const s1 = p === HANDS[0] ? 1 : -1, rear = [["back", -1], ["back", 1], ["back", 0]];
-  return THIGH.includes(k) ? [["thigh", s1], ["thigh", -s1], ["belt", 0]] : CHEST.includes(k) ? [["chest", 0], ...rear] : ITEMS[k].slot === "gun" ? rear : ON_BACK.includes(k) ? [["back", s1], ["back", -s1], ["back", 0]] : [["belt", s1], ["belt", -s1], ["belt", 0]];
+  const s1 = p === HANDS[0] ? 1 : -1, rear = [["back", 1], ["back", -1], ["back", 0]];
+  return THIGH.includes(k) ? [["thigh", 1], ["thigh", -1], ["belt", 0]] : CHEST.includes(k) ? [["chest", 0], ...rear] : ITEMS[k].slot === "gun" ? rear : ON_BACK.includes(k) ? [["back", s1], ["back", -s1], ["back", 0]] : [["belt", s1], ["belt", -s1], ["belt", 0]];
 }
 // The leather for a short gun is cut after it, so that one sees what is in it: narrow around the barrel, wider from the guard on, open below for the muzzle, and its mouth is higher over the
 // sights than behind the guard. Seen on his leg, the muzzle down. mouth, knee, end: where it is open above, where the guard ends, where it is open below. fore, aft, guard: how far it
@@ -59,7 +61,10 @@ function shell(c, { w, mouth, knee, end, fore, aft, guard }, light) {
   // Folded over at its foot, and a seam down the side that looks away from him.
   c.body([ring(end + 0.008, 0.0016, back - 0.0015, fore + 0.0015), ring(end + 0.019, 0.0016, back - 0.0015, fore + 0.0015)], EDGE, { ends: false });
 }
-// On which side: see above, 0 is the middle. look: a gun with what is on it. Returns the group that is shown or hidden.
+// Whatever hangs on the belt would stand in the way of a holster below it: then it goes to the other side.
+const inWay = ([where, side], taken) => taken.includes((where === "belt" ? "thigh," : where === "thigh" ? "belt," : "-") + side);
+// On which side: see above, 0 is the middle. look: a gun with what is on it. Returns the thing that is shown or hidden. Its userData: on: what stays on him without it, the leather
+// and the strap, place and side: where, for the hand that gets it from there, see gunhold.js.
 function hang(rig, k, [where, s1], { body, back }, look = k) {
   const it = ITEMS[k], holder = new T.Group(), m = item(look).mesh(holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = where === "back" && it.slot === "gun" ? "rear" : where, u = SMALL[place] * sizeOf(k), top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
   let g;
@@ -85,14 +90,16 @@ function hang(rig, k, [where, s1], { body, back }, look = k) {
       m.position.set(0.8, 0.6, 0).multiplyScalar((top + low) / 2);
       const c = new Cage(), e = long * 0.42, z = -0.03;
       strap(c, [[0.8 * e, 0.6 * e, z], [0.118, 0.33, -front * 0.75], [0.1, 0.355, -front - 0.06], [0.06, 0.25, -front - rear - 0.06], [-0.08, 0.05, -front - rear - 0.058], [-0.19, -0.07, -front - 0.05], [-0.19, -0.1, -front * 0.5], [-0.8 * e, -0.6 * e, z]], 0.013, DARK);
-      solid(c, g);
+      g.userData.strap = solid(c, g);
     } else {
-      // Behind his shoulder, the muzzle up. With a backpack beside it, and the third one across it. Two of them cross.
-      g = spot(rig.torso, TORSO, back ? (s1 ? [s1 * 0.235, 1.3, -rear - 0.1] : [0, 1.16, -rear - 0.4]) : [0.0, 1.25, -rear - 0.045 - (s1 < 0 ? 0 : s1 ? 0.06 : 0.12)]);
-      const lean = back ? (s1 ? 0.06 * -s1 : 1.1) : -0.62 * s1;
-      m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(-Math.sin(lean), Math.cos(lean), 0), new T.Vector3(-Math.cos(lean), -Math.sin(lean), 0)));
-      m.position.set(Math.sin(lean), -Math.cos(lean), 0).multiplyScalar((top + low) / 2);
-      if (!back && s1 < 1) { const c = new Cage(); strap(c, [[-0.12, 0.2, 0.02], [-0.105, 0.245, rear + 0.05], [-0.09, 0.2, rear + 0.1], [-0.02, 0.08, rear + front + 0.05], [0.1, -0.1, rear + front + 0.03], [0.175, -0.2, rear + 0.05], [0.15, -0.22, 0.02]], 0.013, DARK); solid(c, g); }
+      // The stock stands above his shoulder, the muzzle looks down: so his hand finds the grip over it. With a backpack it hangs beside that, without one across
+      // his back, and two of them cross.
+      const low1 = [0.3, 1.47, -rear - 0.1], flat = [0.1, 1.44, -rear - 0.05 - (s1 > 0 ? 0 : s1 ? 0.06 : 0.12)], [x, y, z] = back && s1 ? low1 : flat, grip = HOLD[k]?.grip || [0, 0], lean = back ? (s1 ? 0.05 * s1 : -1.1) : 0.62 * s1;
+      g = spot(rig.torso, TORSO, [back && !s1 ? -0.34 : x * (s1 || 1), back && !s1 ? 1.28 : y + (k === "minigun" ? 0.12 : 0), back && !s1 ? -rear - 0.42 : z]);
+      const down = new T.Vector3(-Math.sin(lean), -Math.cos(lean), 0), belly = back && s1 ? new T.Vector3(0, 0, -1) : new T.Vector3(Math.cos(lean), -Math.sin(lean), 0).multiplyScalar(s1 || 1);
+      m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(down, belly), down, belly));
+      m.position.set(0, grip[0], grip[1]).multiplyScalar(-u).applyQuaternion(m.quaternion);
+      if (!back && s1) { const c = new Cage(), q = (x1, y1, z1) => [x1 * -s1 - g.position.x, y1 + 0.33 - g.position.y, z1 - rear - 0.045 - g.position.z]; strap(c, [q(-0.12, 0.2, 0.02), q(-0.105, 0.245, rear + 0.05), q(-0.09, 0.2, rear + 0.1), q(-0.02, 0.08, rear + front + 0.05), q(0.1, -0.1, rear + front + 0.03), q(0.175, -0.2, rear + 0.05), q(0.15, -0.22, 0.02)], 0.013, DARK); g.userData.strap = solid(c, g); }
     }
   } else if (place === "back") {
     // Upright behind his shoulder: what is broad on it stands above it.
@@ -113,7 +120,8 @@ function hang(rig, k, [where, s1], { body, back }, look = k) {
   g.add(holder);
   // Nobody misses the shadow of what hangs on him, and it would be drawn twice.
   g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  return g;
+  Object.assign(holder.userData, { on: g, thing: m, place: place === "rear" ? (back && s1 ? "side" : "back") : place, side: s1 });
+  return holder;
 }
 // His knife in its sheath, in front on the belt.
 function sheath(rig, body, k) {
@@ -149,7 +157,7 @@ export { wields };
 export function kitOut(rig, { gear }) {
   const now = [gear.weapon && looks(gear.weapon), gear.quick && looks(gear.quick), gear.gun && looks(gear.gun), gear.knife?.k, gear.body?.k, !!gear.back].join();
   if (rig.kit?.now === now) return;
-  for (const o of rig.kit?.list || []) for (const g of [o.hand, o.away]) if (g) { g.removeFromParent(); dispose(g); }
+  for (const o of rig.kit?.list || []) for (const g of [o.hand, o.stays || o.away]) if (g) { g.removeFromParent(); dispose(g); }
   const on = { body: gear.body?.k, back: !!gear.back }, list = [], taken = [], { knife } = gear;
   if (!rig.other) { rig.other = new T.Group(); rig.other.position.set(0, -0.03, 0.03); rig.arms[0].hand.add(rig.other); }
   let pouches = 0, little = 0;
@@ -160,9 +168,10 @@ export function kitOut(rig, { gear }) {
     if (!k) continue;
     if (kind === "cure") o.away = pouch(rig, on.body, pouches++);
     else if (kind === "weapon" || kind === "gun" || ON_BACK.includes(k)) {
-      const all = nails(k, slot), at = all.find((v) => !taken.includes(v.join())) || all.at(-1);
+      const all = nails(k, slot), at = all.find((v) => !taken.includes(v.join()) && !inWay(v, taken)) || all.at(-1);
       taken.push(at.join());
       o.away = hang(rig, k, at, on, looks(gear[slot]));
+      o.stays = o.away.userData.on;
     } else o.away = onBelt(rig, on.body, k, little++);
     if (kind === "weapon") { o.hand = new T.Group(); fitted(item(k).mesh(o.hand), k); rig.other.add(o.hand); } else if (kind !== "gun" && kind !== "cure") o.hand = inFist(rig.other, k);
     list.push(o);

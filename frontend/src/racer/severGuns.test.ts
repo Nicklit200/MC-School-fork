@@ -42,13 +42,14 @@ describe('Sever guns without rounds', () => {
     for (const k of GONE) expect(keys, k).not.toContain(k)
     const words = JSON.stringify([ITEMS, BUILDS, CHAPTERS, FROM, SKILLS])
     expect(words).not.toMatch(/патрон|гильз|обойм|дроб[ьи]\b|зарядит|заряжа|перезаряд|стрелы/i)
-    for (const k of GUNS) { expect(ITEMS[k].ammo ?? ITEMS[k].mag ?? ITEMS[k].load, k).toBeUndefined(); expect(FIXES[k], k).toBeUndefined() }
+    for (const k of GUNS) { expect(ITEMS[k].ammo ?? ITEMS[k].load, k).toBeUndefined(); expect(FIXES[k], k).toBeUndefined() }
   })
 
   it('fire so often and jam, and what he has nailed together falls apart', () => {
     expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 200, shotgun: 90, rifle: 150, crossbow: 130, smg: 900, minigun: 1600, carbine: 180 })
     // What he has made at the bench is his for many fights, and an automatic longer than a pistol. Not for ever: see BEST in gunmods.js.
-    for (const k of GUNS) if (k !== 'zipgun') expect(ITEMS[k].wear * ITEMS[k].rate, k).toBeGreaterThan(75)
+    // So many seconds he can go on shooting with it, with the time in which he loads it.
+    for (const k of GUNS) if (k !== 'zipgun') expect(ITEMS[k].wear * ITEMS[k].rate + (ITEMS[k].mag > 1 ? (ITEMS[k].wear / ITEMS[k].mag) * ITEMS[k].fill : 0), k).toBeGreaterThan(75)
     expect(ITEMS.smg.wear).toBeGreaterThan(ITEMS.pistol.wear * 3)
     const at = { ...inv.fresh(), built: [{ t: 'gunbench', x: 0, z: 0, rot: 0, grade: 0 }] }
     expect([guns.wanted(at, 'pistol'), guns.wanted(at, 'rifle'), guns.wanted(at, 'zipgun')]).toEqual(['Заклинило. Почините на верстаке', 'Заклинило. Почините на верстаке', 'Самопал сломался. Нужен новый'])

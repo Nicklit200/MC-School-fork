@@ -46,6 +46,8 @@ export function createFogpack({ scene, cam, at, kind = null, low = false, steady
   const A = new T.Vector3(), B = new T.Vector3(), grip = new T.Vector3(), Q = new T.Quaternion(), E = new T.Euler(), R = new T.Quaternion();
   return {
     at, flare, get taken() { return taken; },
+    // Which of his hands is at it right now, -1 or 1, or none.
+    get reaches() { return taken && !out && taken.t < BACK ? taken.s : 0; },
     // He has it. From now on it is in his hand.
     take() {
       if (taken) return;
@@ -84,7 +86,6 @@ export function createFogpack({ scene, cam, at, kind = null, low = false, steady
       // The hand of that side holds it by the strap, and is back in its place a moment later.
       const hand = s < 0 ? left : right, hold = t < REACH ? ease(t / REACH) : t < SWING * 0.8 ? 1 : 1 - ease(clamp((t - SWING * 0.8) / (BACK - SWING * 0.8)));
       hand.visible = true;
-      if (hand.userData.gun) hand.userData.gun.visible = hold < 0.1;
       hand.position.lerp(A.set(grip.x, grip.y + 0.03, min(grip.z, -0.4) + 0.05), hold);
       hand.rotation.set(mix(hand.rotation.x, 0.24, hold), mix(hand.rotation.y, s * 0.3, hold), mix(hand.rotation.z, s * 0.25, hold));
     },

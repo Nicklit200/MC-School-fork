@@ -24,6 +24,10 @@ import { mount, moves, sit } from '../../sever/mounts.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people3d.js'
 // @ts-ignore: plain JS game module
+import { HOLD } from '../../sever/gunmoves.js'
+// @ts-ignore: plain JS game module
+import { sizeOf } from '../../sever/inhand.js'
+// @ts-ignore: plain JS game module
 import { somersault } from '../../sever/roll.js'
 // @ts-ignore: plain JS tool
 import { BONES as NAMES, SHEET, UNIT, facets, write } from '../../sever/tools/people/cage.js'
@@ -388,17 +392,22 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     expect(r.hold.quaternion.angleTo(new T.Quaternion())).toBeLessThan(1e-6)
     dispose(r.g)
   })
-  it.each(['pistol', 'zipgun', 'shotgun', 'crossbow', 'rifle', 'smg', 'carbine'])('%s: it points where he looks, and both hands are on it', (k) => {
-    const { r, m } = holding(k, Math.PI)
+  it.each(['pistol', 'zipgun', 'shotgun', 'crossbow', 'rifle', 'smg', 'carbine', 'minigun'])('%s: it points where he looks, and both hands are where they belong on it', (k) => {
+    const { r, m } = holding(k, Math.PI), h = HOLD[k], on = ([a, d, c = 0]: number[]) => new T.Vector3(c, a, d).applyMatrix4(m.matrixWorld)
+    m.scale.setScalar(sizeOf(k))
     pose(r, { idle: 1, aim: 1 }); people.stand(r, 1, 0); people.hands(r, { tool: k, gun: 1 })
     r.g.updateMatrixWorld(true)
-    const a = new T.Vector3().applyMatrix4(m.matrixWorld), along = new T.Vector3(0, 1, 0).applyMatrix4(m.matrixWorld).sub(a), up = new T.Vector3(0, 0, -1).applyMatrix4(m.matrixWorld).sub(a)
-    expect([along.z > 0.998, up.y > 0.998, a.y > 1.2 && a.y < 1.5, Math.abs(a.x) < 0.2]).toEqual([true, true, true, true])
-    const left = fist(r, 1), right = fist(r, 0)
-    expect(left.distanceTo(a)).toBeLessThan(0.05)
-    expect([Math.abs(right.x - a.x) < 0.07, Math.abs(right.y - a.y) < 0.12, right.z - a.z > -0.03 && right.z - a.z < 0.3]).toEqual([true, true, true])
+    const a = on([0, 0]), along = on([1, 0]).sub(a).normalize(), up = on([0, -1]).sub(a).normalize()
+    // What he has nailed together he holds a little askew, and he does not want to look.
+    expect([along.z > 0.998, up.y > (k === 'zipgun' ? 0.97 : 0.998), a.y > (k === 'minigun' ? 0.7 : 1.2) && a.y < 1.56, Math.abs(a.x) < 0.24]).toEqual([true, true, true, true])
+    expect(fist(r, 1).distanceTo(on(h.grip)), 'the first one at the grip').toBeLessThan(0.035)
+    // The other one in front of it, where it belongs or as far along the barrel as his arm goes.
+    const other = fist(r, 0), line = new T.Line3(on(h.fore), on([h.grip[0], h.fore[1], h.fore[2]])), near = new T.Vector3()
+    line.closestPointToPoint(other as any, true, near)
+    expect(near.distanceTo(other), 'the other one').toBeLessThan(0.04)
+    expect(other.distanceTo(fist(r, 1)), 'no fist in the other').toBeGreaterThan(0.045)
     // His eyes go along with it.
-    expect(new T.Vector3(0, 0, 1).applyQuaternion(r.head.getWorldQuaternion(new T.Quaternion())).z).toBeGreaterThan(0.95)
+    expect(new T.Vector3(0, 0, 1).applyQuaternion(r.head.getWorldQuaternion(new T.Quaternion())).z).toBeGreaterThan(k === 'zipgun' ? 0.8 : 0.95)
     dispose(r.g)
   })
   it.each(['bike', 'moto'])('on the %s both fists are around the grips, however the handlebar is turned', (k) => {
