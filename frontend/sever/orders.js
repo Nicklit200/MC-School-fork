@@ -9,7 +9,7 @@ import { built, count, replaced, sumOf } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { isGun } from "./guns.js";
 import { form, lives } from "./people.js";
-import { most } from "./stock.js";
+import { most, wider } from "./stock.js";
 import * as labor from "./labor.js";
 import { AFTER, gone, news, told as said } from "./forage.js";
 import * as village from "./village.js";
@@ -54,7 +54,7 @@ export function createOrders(g) {
     if (why === "dead") return [glyph("boot"), "Ждёт, у дома мертвецы", "Потом пойдёт " + AFTER[k], true];
     if (why === "walk") return [glyph("boot"), "Собирается " + AFTER[k], "Скоро выйдет", true];
     if (why === "lack") return [art(what), small ? 'Ждёт: <i class="miss">' + art(what) + "</i>" : "Ждёт материал", ITEMS[what].name];
-    if (why === "full") return [glyph("turn"), "Склад почти полон", "Освободите место на полках"];
+    if (why === "full") return [glyph("shelf"), "На складе мало места", wider(s)];
     if (why === "done") return [glyph("turn"), "Запас готов", "Можно заказать ещё", true];
     return [glyph("plus"), small ? form(k, "Свободен", "Свободна") : "Заказов нет", form(k, "Свободен, ждёт дела", "Свободна, ждёт дела")];
   }

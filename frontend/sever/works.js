@@ -7,7 +7,7 @@
 import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS, forged } from "./data.js";
 import { built, count, levelOf, missing, nextLevel, note, pull, sumOf } from "./inventory.js";
 import { form, lives } from "./people.js";
-import { arrange, barnOf, isLoot, stow } from "./stock.js";
+import { arrange, barnOf, isLoot, stow, times } from "./stock.js";
 import { GLAD, idle, moodOf, souls } from "./village.js";
 import { shotsOf, isGun } from "./guns.js";
 import { burns, all as mines, played, reach, sane as sound, shelve, batch } from "./labor.js";
@@ -101,21 +101,30 @@ export const price = (k, n, t) => Object.fromEntries(Object.entries(RECIPES[k].c
 // Is the station there, and good enough for it?
 export const able = (s, k) => { const t = standOf(s, k), r = RECIPES[k]; return !!t && stands(s, t) && (isHall(r.at) || levelOf(s, r.at) >= (r.lvl || 1)) && (!r.who || lives(s, r.who)); };
 // What one piece takes: from the shelves, and what is missing for it. What is made at the same station he makes himself as well,
-// that takes its own time. more: what is left over of a batch. modest: who makes it without being asked: he leaves some of everything for the hero.
-function bill(s, t, cost, own, modest, out = { take: {}, lack: {}, more: {}, sec: 0 }) {
+// that takes its own time. more: what is left over of a batch. may: for who makes it without being asked: so much of a thing he may take.
+function bill(s, t, cost, own, may, out = { take: {}, lack: {}, more: {}, sec: 0 }) {
   for (const [k, n] of Object.entries(cost)) {
-    const there = Math.max(0, Math.min(n, (modest ? spare(s, k, modest) : lying(s, k, own)) - (out.take[k] || 0))), rest = n - there, r = RECIPES[k];
+    const there = Math.max(0, Math.min(n, (may ? may(k) : lying(s, k, own)) - (out.take[k] || 0))), rest = n - there, r = RECIPES[k];
     if (there) out.take[k] = (out.take[k] || 0) + there;
     if (rest <= 0) continue;
     if (!r || r.order || standOf(s, k) !== t || !able(s, k)) { out.lack[k] = (out.lack[k] || 0) + rest; continue; }
     const lots = Math.ceil(rest / (r.n || 1)), over = lots * (r.n || 1) - rest;
     if (over) out.more[k] = (out.more[k] || 0) + over;
     out.sec += secOf(k, t) * lots;
-    bill(s, t, price(k, lots, t), own, modest, out);
+    bill(s, t, price(k, lots, t), own, may, out);
   }
   return out;
 }
-const piece = (s, t, job, many = 1, from = job.done) => bill(s, t, Object.fromEntries(Object.entries(ruleOf(job).cost).map(([q, c]) => [q, share(c, from, many, lessAt(t))])), !job.keep, job.usual && WHO[t]);
+const piece = (s, t, job, many = 1, from = job.done) => bill(s, t, Object.fromEntries(Object.entries(ruleOf(job).cost).map(([q, c]) => [q, share(c, from, many, lessAt(t))])), !job.keep, job.usual && modestly(s, WHO[t]));
+// What lies there and will go into the orders of all of them, and into what he has begun with his own hands.
+function promised(s) {
+  const all = {}, add = (list) => { for (const [k, n] of Object.entries(list)) all[k] = (all[k] || 0) + n; };
+  for (const w of Object.keys(s.orders || {})) for (const job of jobsOf(s, w)) { const now = +!!job.now, left = job.n - job.done - now; if (left > 0) add(piece(s, standOf(s, job.k), job, left, job.done + now).take); }
+  for (const [, q] of mines(s)) add(times(RECIPES[q.k].cost, Math.max(0, q.n - q.done - +!!q.took)));
+  return all;
+}
+// So much of it somebody may take for what nobody has asked him for: he leaves some of everything for the hero, and all of what is promised.
+const modestly = (s, w) => { let all; return (k) => Math.max(0, spare(s, k, w) - ((all ??= promised(s))[k] || 0)); };
 // A whole order as it could be given now: seconds until it is ready, and what is missing for all of it.
 export function plan(s, k, n) { const t = standOf(s, k), { sec, lack } = piece(s, t, { k, done: 0 }, n); return { sec: (sec + secOf(k, t) * n) / (speedOf(s, masterOf(t)) || 1), lack }; }
 
@@ -174,7 +183,10 @@ export const usual = (s, k) => { const w = WHO[standOf(s, k)]; return self(s, w)
 export const kept = (s, k) => s.keep?.[k] ?? usual(s, k);
 export function hoard(s, k, n) {
   if (!piles(k)) return false;
-  if (n > 0) { (s.keep ||= {})[k] = Math.min(MOST, Math.floor(n)); const o = duty(s, masterOf(standOf(s, k))); if (!o.jobs.length && !o.extra) o.at = s.time; } else if (usual(s, k)) (s.keep ||= {})[k] = 0; else if (s.keep) delete s.keep[k];
+  const many = n > 0 ? Math.min(MOST, Math.floor(n)) : 0;
+  // As many as he keeps by himself: then he does it by himself again, and leaves the hero some of what it takes.
+  if (many !== usual(s, k)) (s.keep ||= {})[k] = many; else if (s.keep) delete s.keep[k];
+  if (many) { const o = duty(s, masterOf(standOf(s, k))); if (!o.jobs.length && !o.extra) o.at = s.time; }
   return true;
 }
 // What lies at a station of his when it is taken apart. What a master had in his hands comes back by itself, see work().
@@ -250,7 +262,7 @@ function bench(s, o, w, sec, got) {
 }
 // What his orders wait for, one list for each of them that his station is good enough for. An empty one: he could be at it now.
 const lacking = (s, o) => o.jobs.filter((job) => able(s, job.k)).map((job) => (job.now ? [] : Object.keys(piece(s, standOf(s, job.k), job).lack)));
-// He goes out when no order holds him and nothing waits for a place, never right behind somebody else, and never more than half of them are out.
+// He goes out when no order holds him and nothing waits for a place, never right behind somebody else, and of five no more than three are out.
 // Nor does he look for what somebody at home is making for him already.
 function off(s, o, w, now) {
   const others = Object.entries(s.orders).filter(([k, q]) => k !== w && q.out).map(([, q]) => q.out), lacks = lacking(s, o), comes = lacks.length ? due(s) : {};
@@ -279,7 +291,7 @@ export function work(s) {
         const due = o.out.till + (o.out.here && !s.zone ? LATE : 0);
         if (due > end) break;
         now = Math.max(now, due);
-        o.ready = o.out.load.map(([k, n]) => ({ k, n }));
+        o.ready = [...(o.ready || []), ...o.out.load.map(([k, n]) => ({ k, n }))];
         for (const [k, n] of o.out.load) { if (s.zone) (o.found ??= {})[k] = (o.found[k] || 0) + n; got.push({ t: "", who: w, k, n, all: false, sum: n, out: 1 }); }
         delete o.out;
         o.next = now + STAY;
@@ -326,10 +338,10 @@ export function stateOf(s, x) {
 // room, "done": enough of everything lies there. "": he is just free.
 export function waits(s, x) {
   const w = who(x), met = (k) => k && (s.count["get:" + k] || s.count["craft:" + k]) > 0;
-  if (!self(s, w)) return { why: "" };
+  if (!self(s, w) && !walks(s, w)) return { why: "" };
   if (walks(s, w) && find(s, w, dutyOf(s, w).walk || 0)) return { why: besieged(s) ? "dead" : "walk" };
   const row = Object.keys(USUAL[w]), low = low1(s, w).sort((a, b) => row.indexOf(a.k) - row.indexOf(b.k)), k = low.map((job) => Object.keys(piece(s, seatAt(s, job), { ...job, done: 0 }).lack)[0]).find(met);
-  return k ? { why: "lack", k } : { why: tight(s) && (low.length || walks(s, w)) ? "full" : "done" };
+  return k ? { why: "lack", k } : { why: tight(s, w) && (low.length || walks(s, w)) ? "full" : "done" };
 }
 // The station at which somebody has something in his hands right now, or nothing. Asked for every picture, so nothing is counted here.
 export function busyAt(s, w) {

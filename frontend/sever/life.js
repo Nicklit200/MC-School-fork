@@ -446,7 +446,6 @@ export function createLife(g) {
       if (far(o, p.out) < 0.1) { p.out = null; p.at = null; }
     } else if (alarm) {
       // Home, as fast as he can. Whoever does not find the way in time is taken for being inside.
-      if (p.trip === "out") { staysHome(s, p.k); p.trip = ""; }
       if (p.at?.id !== "hide") { p.aside = null; p.load = false; go(p, { id: "hide", ...(open(p) ? refuge(p) : step(p)) }, HURRY); p.late += 3; }
       // In his chamber he crouches in the corner. Whoever has none runs into the house.
       if (room(p)) { if (!p.way.length || p.late < 0 || far(o, p.at) < 0.2) hide(p); else v = follow(p, dt); }
@@ -822,6 +821,8 @@ export function createLife(g) {
       if (danger !== alarm) { alarm = danger; if (danger) stop(EVERY); else for (const p of list) if (!p.inside) p.at = p.way = null; }
       // Hunger stops the work at once, and the first meal starts it again.
       if (idle(s) !== faint) { faint = !faint; for (const p of list) if (!p.inside && !p.seat && !p.out && !alarm) p.at = p.way = null; }
+      // Nobody sets out while they hide, and what he would have found does not come by itself. Whoever is through the gate already goes on.
+      if (alarm) for (const p of list) if (trip(p) && !p.gone && !p.off && p.trip !== "back") { staysHome(s, p.k); p.trip = ""; }
       // guard: he fights, see guards.js.
       for (const p of list) if (!p.guard) { live(p, dt); draw(p, dt); }
       houses(dt);
@@ -869,8 +870,14 @@ export function createLife(g) {
     // Those who have come, the one the hero sees best first.
     there: () => list.filter((p) => !guest(p) && !p.inside && !p.way && p.at?.id === "fire").sort((a, b) => b.o.x + b.o.z - a.o.x - a.o.z).map((p) => p.o),
     many: () => list.filter((p) => !guest(p) && !p.inside).length,
-    // His master has something to do now: he leaves what he does and goes there.
-    hurry(k) { const p = list.find((v) => v.k === k); if (!p || p.inside || p.out || p.seat || p.trip || alarm || council || (p.at?.id === "work" && (p.at.duty || null) === busy(k))) return; if (p.pal) p.pal = p.pal.pal = null; Object.assign(p, { rush: true, look: 0, again: 0, at: null, way: null, aside: null, was: null }); },
+    // His master has something to do now: he leaves what he does and goes there. Whoever is only on his way out turns around for it.
+    hurry(k) {
+      const p = list.find((v) => v.k === k), turns = p?.trip === "out" && !alarm;
+      if (turns) { staysHome(s, k); Object.assign(p, { trip: "", come: p.off ? p.gate : null, off: null }); }
+      if (!p || p.inside || p.out || p.seat || p.trip || p.come || alarm || council || (!turns && p.at?.id === "work" && (p.at.duty || null) === busy(k))) return;
+      if (p.pal) p.pal = p.pal.pal = null;
+      Object.assign(p, { rush: true, look: 0, again: 0, at: null, way: null, aside: null, was: null });
+    },
     // The yard is laid out anew while somebody is on his way out or home: he goes on from where he was. Out in the grass nobody looks at him.
     resume(p, was) { if (!p.gone || alarm || !was.trip || was.gone || was.off || was.come) return; Object.assign(p, { gone: false, inside: false, trip: was.trip === "back" ? "back" : "" }); p.o.empty = false; p.o.g.visible = true; if (p.trip) trip(p).here = 1; },
     // Somebody comes through this gate.
