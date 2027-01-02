@@ -8,7 +8,7 @@ const OAK = 0x4a3019, END = 0x85643c, BLUE = 0x1d3c5e, IRON = 0x2b3033, FACE = 0
 // ---------- the sledgehammer ----------
 const HANDLE = smooth([[-0.137, 0.005, 0.0188, 0.0248, 2.2], [-0.118, 0.0035, 0.022, 0.029, 2.2], [-0.088, 0.001, 0.0202, 0.0258, 2.2], [-0.03, 0, 0.0184, 0.0226, 2.2], [0.1, -0.001, 0.0176, 0.022, 2.2], [0.4, -0.001, 0.0174, 0.0224, 2.3], [0.62, 0, 0.0182, 0.0236, 2.3], [0.72, 0, 0.0196, 0.0256, 2.2], [0.8, 0, 0.0204, 0.0264, 2.2], [0.88, 0, 0.0204, 0.0264, 2.2]], 56);
 // The head: where its middle is on the handle, and half of it, cut after cut from the eye to the face: [down, half as high, half as thick, how much of its corners is broken].
-export const MID = 0.79, TOP = 0.846;
+export const MID = 0.79;
 const HALF = [[0, 0.0562, 0.0536, 0.017], [0.034, 0.0562, 0.0536, 0.017], [0.046, 0.0548, 0.0518, 0.018], [0.056, 0.054, 0.0508, 0.0185], [0.095, 0.054, 0.0508, 0.0185], [0.108, 0.0552, 0.052, 0.018], [0.117, 0.0572, 0.054, 0.017], [0.1325, 0.0578, 0.0546, 0.017], [0.1385, 0.0556, 0.0524, 0.016], [0.1425, 0.0508, 0.0476, 0.014]];
 const block = ([z, a, h, b], more) => slice(z, MID - a, MID + a, h, { b, n: 7, ...more });
 // Its upper end is split in two, and the wedge drives both halves apart. d: 1 or -1, which of them.

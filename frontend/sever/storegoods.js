@@ -7,6 +7,7 @@ import { apart, rand } from "./dice.js";
 import { ITEMS, WEARS } from "./data.js";
 import { isTool, tool } from "./heldtools.js";
 import { isBlade, shapeOf } from "./blades.js";
+import { running } from "./saw.js";
 import { drawsOf, isArm } from "./gunparts.js";
 import { fewer, gunwords } from "./gunforge.js";
 import { STUFF, aged, isStuff } from "./gunmetal.js";
@@ -170,7 +171,11 @@ function ready(look) {
   let s = SOUPS.get(look);
   const { k } = read(look);
   if (!s) {
-    if (isBlade(k)) s = ironOf(shapeOf(k, true));
+    if (isBlade(k)) {
+      s = ironOf(shapeOf(k, true));
+      // Around the bar of the chainsaw lies its chain, a thing of its own.
+      if (k === "chainsaw") { const m = running(), c = soupOf(m, 0.12); for (const q of ["p", "n", "c", "k"]) s[q].push(...c[q]); m.geometry.dispose(); }
+    }
     else if (isTool(k)) { const m = tool(k).mesh(); s = soupOf(m); m.traverse((o) => o.isMesh && o.geometry.dispose()); }
     else if (isArm(k)) { s = new Soup(); const brush = coarse(s); for (const p of drawsOf(look)) if (!p.inside) p.draw(brush); }
     else { const m = item(k).mesh(); s = soupOf(m, 0.6); }

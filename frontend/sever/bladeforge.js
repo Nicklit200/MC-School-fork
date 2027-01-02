@@ -235,7 +235,9 @@ export const penned = ({ add, self }) => {
   const turns = (line, from, to, pitch, more, lean) => { const n = min(14, max(2, floor((to - from) / pitch))), high = (y) => on(line, y)[3] ?? on(line, y)[2]; add(on(line, from)[2] + more, sides(line, from, to, more)); for (let i = 1; i < n; i++) { const y = mix(from, to, i / n), z = on(line, y)[1], h = high(y) + more; add(on(line, y)[2] + more + 0.001, [[y - lean, z - h], [y + lean, z + h]], { thin: true, open: true }); } return self(); };
   const around2 = (rows) => { const low = rows.map((r) => r.reduce((a, p) => (p[1] < a[1] ? p : a))), top = rows.map((r) => r.reduce((a, p) => (p[1] > a[1] ? p : a))); return [...low.map((p) => [p[1], p[2]]), ...top.reverse().map((p) => [p[1], p[2]])]; };
   return {
-    web: () => self(), both: () => self(), onto: () => self(),
+    // What goes all around something has two sides, seen from above: on every cut the two corners that lie farthest from its middle line.
+    web(kind, hex, rows, { round } = {}) { if (!round || rows.length < 3) return self(); const mid = rows.map(middle), pick = (r, i, s) => { const a = mid[max(0, i - 1)], b = mid[min(rows.length - 1, i + 1)], n = [-(b[2] - a[2]), b[1] - a[1]]; return r.reduce((p, q) => (s * (q[1] * n[0] + q[2] * n[1]) > s * (p[1] * n[0] + p[2] * n[1]) ? q : p)).slice(1, 3); }; return add(0.02, [...rows.map((r, i) => pick(r, i, 1)), ...rows.map((r, i) => pick(r, i, -1)).reverse()]); },
+    both: () => self(), onto: () => self(),
     haft: (kind, hex, line, { from = line[0][0], to = line.at(-1)[0] } = {}) => add(0.02, sides(line, from, to)),
     strip: (kind, hex, line, from, to, { wide = 0.021, high = 0.0028, hand = 1 } = {}) => turns(line, from, to, wide, high, 0.005 * hand),
     cord: (hex, line, from, to, { r = 0.0042, hand = 1 } = {}) => turns(line, from, to, r * 3, r, 0.002 * hand),

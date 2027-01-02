@@ -2,7 +2,7 @@
 // tied with rope, and a red rag so that friends see him from afar. The fork: four slender tines that have been forged out of one piece. Told as [along the handle, down to the edge].
 import { die, mix, on, smooth, span } from "./bladeforge.js";
 
-const { PI: P, abs, cos, max, min, sin } = Math;
+const { PI: P, abs, max, min, sin } = Math;
 const BRANCH = 0x38241a, CUT = 0x7a5a38, LEATHER = 0x281a12, HEMP = 0x6c6248, RAG = 0x6e1a12;
 
 // ---------- the spear ----------

@@ -230,7 +230,8 @@ export const isTool = (k) => Object.hasOwn(TOOLS, k);
 let stuff = null;
 // As item() gives them: mesh(where) hangs a new one there.
 // What has been drawn anew comes from blades.js.
-export const tool = (k) => (isBlade(k) ? forged(k) : {
+// The chain of the saw has a picture of its own that runs, see saw.js.
+export const tool = (k) => (k === "chainsaw" ? { mesh(at) { const g = new T.Group(); forged(k).mesh(g); g.add(running()); at?.add(g); return g; } } : isBlade(k) ? forged(k) : {
   mesh(at) {
     const all = [new Cage(), new Cage()], root = new T.Group();
     TOOLS[k](...all);

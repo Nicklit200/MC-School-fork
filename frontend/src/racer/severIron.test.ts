@@ -71,7 +71,7 @@ describe('Sever: what weapons are made of', () => {
     for (const k of ['black', 'graphite', 'slate', 'dark']) expect(light((TONE as any)[k]), k).toBeLessThan(0.07)
   })
   // The drawings measure while they are being loaded, and the brush, the drawings and the list of guns know each other: the workshop could not be opened when the brush came first.
-  it.each(['gunforge', 'gunpistol', 'gunsmg', 'gunshotgun', 'gunrifle', 'guncrossbow', 'guncarbine', 'gunzip', 'gunmini', 'gunextras', 'gunparts', 'bladeforge', 'bladeaxe', 'bladeknife', 'blademachete', 'bladebat', 'blades', 'heldtools'])('can be loaded whichever comes first: %s', async (first) => {
+  it.each(['gunforge', 'gunpistol', 'gunsmg', 'gunshotgun', 'gunrifle', 'guncrossbow', 'guncarbine', 'gunzip', 'gunmini', 'gunextras', 'gunparts', 'bladeforge', 'bladeaxe', 'bladeknife', 'blademachete', 'bladebat', 'bladecrowbar', 'bladesledge', 'bladespear', 'bladesaw', 'blades', 'heldtools'])('can be loaded whichever comes first: %s', async (first) => {
     vi.resetModules()
     await import(`../../sever/${first}.js`)
     const { arm: again } = await import('../../sever/gunparts.js' as string)

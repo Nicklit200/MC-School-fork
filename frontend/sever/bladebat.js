@@ -1,9 +1,8 @@
 // His bat, and the same bat after the first winter: with six long nails through it and barbed wire around it. Slender in the hand and no thicker at its end than a real one, dark from sweat and weather, black tape
 // around the grip, a name burnt into it, a stripe of his own, and dents where it has met something hard. Turned on a lathe: [along, how thick]. The table drives its nails to the same places, see kits/clubs.js.
-import { TONE } from "./gunmetal.js";
 import { around, die, mix, on, smooth, span } from "./bladeforge.js";
 
-const { PI: P, abs, cos, floor, hypot, max, min, sin, sqrt } = Math;
+const { PI: P, abs, cos, hypot, max, min, sin, sqrt } = Math;
 const ASH = 0x55361d, GREY = 0x3d2a1c, END = 0x7a5734, TAPE = 0x1c1a18, RAG = 0x6e1a12, SPLINTER = 0x77623f;
 // From the grip to its round end, and the knob below the hand that is a piece of its own until he has driven its nails in.
 const turned = (pts, n) => smooth(pts.map(([y, r]) => [y, 0, r]), n).map(([y, , r]) => [y, 0, r, r]);
