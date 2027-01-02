@@ -844,8 +844,13 @@ describe('Sever storehouse in the game', () => {
     s.chest[1] = { k: 'pistol', n: 1, w: 9 }
     s.hp = 40
     run(0.2)
-    expect($('#quick').textContent).toBe('2')
+    // Nothing at hand: a heart beats on his backpack, and it opens with the bandage from the shelves chosen.
+    expect([$('#quick').hidden, $('#dock [data-k=pack]').classList.contains('heals')]).toEqual([true, true])
     g.heal()
+    const gold = $('#overlay .hero .gold') as HTMLButtonElement
+    expect([g.panel.mode, gold.textContent]).toEqual(['bag', 'Лечиться'])
+    gold.click()
+    g.panel.close(true)
     expect([Math.round(s.hp) >= 65, s.chest[0]]).toEqual([true, { k: 'bandage', n: 1 }])
     // The last shot of the one in his hand.
     s.gear.gun = { k: 'zipgun', n: 1, w: 1 }

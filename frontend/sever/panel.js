@@ -131,7 +131,8 @@ export function createPanel(g) {
     const o = at(sel), it = o && ITEMS[o.k], lying = o && !["bag", "gear"].includes(sel[0]), worn = o && sel[0] === "gear" && it.slot, { mark } = load();
     const over = (cls) => btn("kit:carry", lying ? "Взять" : worn ? "Снять" : "На склад", cls), act = (cls) => (usable(it) && !worn ? btn("use", verb(it), cls) : "");
     return (o ? "" : advice("Коснитесь дважды, чтобы переложить")) + "<footer>" + (!o ? (mark === "full" ? btn("more", glyph("plus") + "Улучшить склад", "gold wide") : spare() ? btn("unload", glyph("shelf") + "Разгрузить рюкзак", "gold wide") : "")
-      : (lying || !act("") ? over("gold wide") + act("teal wide") : act("gold wide") + over("teal wide")) + (canMend(s, o) && leftOf(o) < 1 ? (worn ? mender(o) : btn("mend", glyph("craft"), "square teal", !!missing(s, FIXES[o.k]).length).replace("<button", '<button aria-label="' + mendWord(o.k) + '"')) : "") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : ""))) + "</footer>";
+      // Hurt as he is he wants to put it on, wherever it lies.
+      : ((lying && !(it.quick && s.hp < maxHp(s) * 0.6)) || !act("") ? over("gold wide") + act("teal wide") : act("gold wide") + over("teal wide")) + (canMend(s, o) && leftOf(o) < 1 ? (worn ? mender(o) : btn("mend", glyph("craft"), "square teal", !!missing(s, FIXES[o.k]).length).replace("<button", '<button aria-label="' + mendWord(o.k) + '"')) : "") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : ""))) + "</footer>";
   }
   // waits: the empty place on him that he has touched, at home something for it is looked for then.
   function hero(waits) {
