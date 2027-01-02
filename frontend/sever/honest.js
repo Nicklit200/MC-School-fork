@@ -84,7 +84,8 @@ function thing(v) {
   return o;
 }
 const things = list(or(nothing, thing), { hole: null });
-const somewhere = (shape) => { const f = shaped(shape, { must: ["t"] }); return (v) => { const o = f(v); if (o) { o.x ??= 0; o.z ??= 0; } return o; }; };
+// What is somewhere, a thing or somebody: when it is nonsense where, it is there all the same.
+const somewhere = (shape, must = []) => { const f = shaped(shape, { must }); return (v) => { const o = f(v); if (o) { o.x ??= 0; o.z ??= 0; } return o; }; };
 // What somebody makes at a station, see labor.js and works.js.
 const work = shaped({ k: id, n: num(0, 1e6), done: num(0, 1e6), t: num(), all: num(), full: num(), own: num(), took: count, worn: count, more: count });
 const SHAPE = {
@@ -96,13 +97,12 @@ const SHAPE = {
   skills: count, risen: flag, won: flag, steady: flag, wave: whole(0, 9), hordes: whole(0, 1e6), raid: or(nothing, one({ horde: 1, signal: 1 })),
   buff: or(nothing, shaped({ k: one(BUFFS), from: id, until: num() }, { must: ["k", "until"] })),
   bag: things, chest: things, truck: things, gift: things, closet: things, gear: each(or(nothing, thing)),
-  // Where it stands may be nonsense, what lies in it is not lost with that.
   built: list(somewhere({
     t: id, x: spot, z: spot, rot: num(-100, 100), hp: num(0, 1e6), grade: whole(0, 9), i: num(0, 999), k: or(nothing, id), crop: id, mod: id, at: num(), grown: num(), feed: num(), egg: num(), eggs: num(), wait: num(), left: num(), car: num(), loose: yes,
     store: things, in: things, out: things, line: things, ready: things, jobs: list(work), made: count, mine: work, from: list(num()),
-  }), { most: 1000 }),
+  }, ["t"]), { most: 1000 }),
   taken: count, rests: each(things), dead: list(or(id, num(), nothing)), count, base: count, hands: count, keep: count, estate: count, took: count, stays: each(count),
-  folk: each(shaped({ x: spot, z: spot, rot: num(), t: num(), raw: num() }, { must: ["x", "z"] }), FOLK), cast: each(one(FOLK)),
+  folk: each(somewhere({ x: spot, z: spot, rot: num(), t: num(), raw: num() }), FOLK), cast: each(one(FOLK)),
   follow: or(nothing, shaped({ k: one(FOLK), x: spot, z: spot, l: whole(-9, 99), t: num(), hp: or(nothing, num()) }, { must: ["k"] })),
   track: id, riding: id, sheath: or(nothing, id), watched: id, pin: or(nothing, id, shaped({ id, so: num() }, { must: ["id"] })),
   home: shaped({ t: id, grade: num(0, 9), mod: id }), stove: shaped({ t: id, mine: work }), fire: shaped({ t: id, heat: num(), burnt: num(), in: things, out: things }),

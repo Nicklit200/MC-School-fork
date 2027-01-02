@@ -109,7 +109,9 @@ describe('Sever: a save from somebody else', () => {
     // A number may be a text, as it always could. How many it is when that is nonsense nobody knows: then there are none.
     expect(s.chest.filter(Boolean)).toEqual([{ k: 'log', n: 9 }])
     expect(inv.restore(text({ ...inv.fresh(), chest: [{ k: 'axe', n: 1, w: MARK }, { k: 'pick', w: '12' }] }), null).chest.filter(Boolean)).toEqual([{ k: 'axe', n: 1, w: expect.any(Number) }, { k: 'pick', n: 1, w: 12 }])
-    // Where something stands is nonsense: what lies in it is still there.
+    // Where something stands is nonsense: what lies in it is still there. The same with somebody who lives there.
+    const { folk } = inv.restore(text({ ...inv.fresh(), folk: { carpenter: { x: MARK, t: 5 }, smelter: 'x' } }), null)
+    expect([Object.keys(folk), folk.carpenter.t, typeof folk.carpenter.x]).toEqual([['carpenter'], 5, 'number'])
     expect(inv.restore(text({ ...inv.fresh(), built: [{ t: 'castle', x: MARK, store: [{ k: 'steel', n: 2 }] }, { t: MARK, x: 1, z: 1, store: [{ k: 'steel', n: 9 }] }] }), null).chest.find((o: any) => o?.k === 'steel')).toEqual({ k: 'steel', n: 2 })
     expect(text(s)).not.toMatch(/pwn|proto/)
     expect(inv.restore(text({ ...inv.fresh(), buff: { k: 'toString', until: 9 } }), null).buff).toBeNull()
