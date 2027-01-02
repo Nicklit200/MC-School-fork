@@ -235,7 +235,7 @@ export function cook(K, o) {
       posePin(dt); lay(); loud += ((q.pin.on && q.pin.h ? clamp(abs(q.pin.v) / 700) : 0) - loud) * (1 - exp(-dt * 14)); voice("pin", loud * 0.9, clamp(0.2 + 0.5 * clamp(abs(q.pin.v) / 1200) + 0.3 * (1 - q.pin.load)), 1);
       // A good hand goes from one edge to the other, and back.
       const r = min(150, 24 + [0, 21, 42, 63].reduce((a, j) => a + hypot(q.x[RINGS * ROUND + j], q.z[RINGS * ROUND + j]) / 4, 0)); if (up && q.pin.z < -r + 14) up = false; else if (!up && q.pin.z > r - 14) up = true;
-      k.want = { how: "swipe", kind: "roll", sec: 1.5, quiet: t > 6 ? 7 : K.hush, path: [glass(0, r), glass(0, -r), glass(0, r)], next: glass(0, (up ? -1 : 1) * (r + 46)) };
+      k.want = { how: "swipe", kind: "roll", sec: 1.5, quiet: t > 6 ? 5 : K.hush(), path: [glass(0, r), glass(0, -r), glass(0, r)], next: glass(0, (up ? -1 : 1) * (r + 46)) };
       if (q.done) break;
     }
     k.want = null;
@@ -272,7 +272,7 @@ export function cook(K, o) {
       const c = curls(dt); if (c > 0.02 && !folds) { folds = 1; k.play("pie-folds", 0.7); }
       // From the far side to the right, and all around; or the way he has begun.
       const way = f.way || -1, n = f.a0 === null ? P : f.a0 + way * (f.done + 0.55), ahead = Array.from({ length: 19 }, (_, i) => { const a = n + way * (i / 18) * TAU * 0.94; return glass(sin(a) * 104, cos(a) * 104, 0, 14); });
-      k.want = { how: "swipe", kind: "fan", sec: 2.4, quiet: K.hush, path: ahead, next: ahead[0] };
+      k.want = { how: "swipe", kind: "fan", sec: 2.4, quiet: K.hush(), path: ahead, next: ahead[0] };
       if (f.ready) break;
     }
     k.want = null; k.line(null); k.rest(9);
@@ -297,7 +297,7 @@ export function cook(K, o) {
     const { thumb } = k; let t = 0, u = 0, top = thumb.y; K.say("В печь: толкните от себя"); k.stand(SHOVE.p, SHOVE.at, 5);
     for (;;) {
       const dt = yield; t += dt; if (thumb.hit || !thumb.down) top = thumb.y + u * 84; else top = max(top, thumb.y); const want = thumb.down ? clamp((top - thumb.y) / 84) : 0; u += clamp(want - u, -dt * 3, dt * 7); serving.position.copy(K.at(0, HOT.y + 0.05 * (1 - ease(min(1, u * 2.4))), BEFORE - (BEFORE - HOT.c) * 0.45 * u)); both(44);
-      const a = k.safe(serving.position, 0, -100); k.want = { how: "pull", kind: "in", at: a, dir: [0, -1], long: 96, free: t > 0.12, quiet: K.hush };
+      const a = k.safe(serving.position, 0, -100); k.want = { how: "pull", kind: "in", at: a, dir: [0, -1], long: 96, free: t > 0.12, quiet: K.hush() };
       if (u > 0.62 || t > 30) break;
     }
     k.want = null; k.play("pie-slides", 1); const z0 = BEFORE - (BEFORE - HOT.c) * 0.45 * u; k.stand(look.p, look.at, 5.5);
@@ -318,7 +318,7 @@ export function cook(K, o) {
       slid += abs(ov.v) * dt; if (slid > 0.5) { slid = 0; k.play("pie-scrapes", 0.7); if (thumb.down) k.buzz(3); }
       // The tip of his hook sticks to the near rim and goes along with it, as far as his arm goes.
       if (turn !== null) { side = clamp(side - turn, -0.95, 0.95); } L.hook += ((turn !== null ? 1 : 0) - L.hook) * (1 - exp(-dt * 16)); goal.copy(point(sin(side) * (IRON + 2), cos(side) * (IRON + 2), 0.008 + 0.035 * (1 - L.hook))); tip.lerp(goal, 1 - exp(-dt * 30)); pokes(tip, hand, way);
-      k.want = ov.all || ov.dark > 0.3 ? { how: "swipe", kind: "out", sec: 1.3, path: [[cx, clamp(cy - 20, 60, k.H - 150)], [cx, clamp(cy + 110, 90, k.H - 24)]], next: thumb.down ? [cx, thumb.y + 90] : [cx, clamp(cy - 20, 60, k.H - 150)], quiet: ov.dark < 0.1 && K.hush } : { how: "turn", kind: "spin", at: [cx, cy], r: 74, speed: 3.4, quiet: K.hush };
+      k.want = ov.all || ov.dark > 0.3 ? { how: "swipe", kind: "out", sec: 1.3, path: [[cx, clamp(cy - 20, 60, k.H - 150)], [cx, clamp(cy + 110, 90, k.H - 24)]], next: thumb.down ? [cx, thumb.y + 90] : [cx, clamp(cy - 20, 60, k.H - 150)], quiet: K.hush(ov.dark >= 0.1) } : { how: "turn", kind: "spin", at: [cx, cy], r: 74, speed: 3.4, quiet: K.hush() };
       const pulled = h.pull >= OUT && h.far <= h.pull * STRAY; if ((pulled && lets(q)) || gone(q)) break;
       // It is not ready: it only comes a little way, and goes back.
       if (pulled && !tugs) { tugs = true; L.tug = 1; k.play("pie-scrapes", 1); } else if (!pulled) tugs = false; L.tug *= exp(-dt * 7); serving.position.copy(K.at(0, HOT.y, HOT.c + 0.03 * L.tug * (1 - L.tug) * 4));

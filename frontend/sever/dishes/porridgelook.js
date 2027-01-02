@@ -228,7 +228,7 @@ export function cook(K, o) {
   }
   // For the small hand and for the robots: round and round along the wall, and to whatever swells.
   const glass = (x, z) => { const [u, v] = k.pixels(point(x, z)); return [clamp(u, 40, k.W - 90), clamp(v + 30, 50, k.H - 20)]; };
-  function wants(a, t) { const ring = Array.from({ length: 13 }, (_, i) => glass(cos(a + i * 0.56) * 96, sin(a + i * 0.56) * 96)), [x, z] = leads(q, a); k.want = { how: "swipe", kind: "round", sec: 2, quiet: t > 7 ? 7 : K.hush, path: ring, next: q.domes.some((v) => v.u < 1 && v.u > 0.12) ? glass(x, z) : glass(x * 1.24, z * 1.24) }; }
+  function wants(a, t) { const ring = Array.from({ length: 13 }, (_, i) => glass(cos(a + i * 0.56) * 96, sin(a + i * 0.56) * 96)), [x, z] = leads(q, a); k.want = { how: "swipe", kind: "round", sec: 2, quiet: q.burnt > 0.01 ? K.hush(true) : t > 7 ? 5 : K.hush(), path: ring, next: q.domes.some((v) => v.u < 1 && v.u > 0.12) ? glass(x, z) : glass(x * 1.24, z * 1.24) }; }
 
   // ---------- the spoon stands ----------
   function* stands() {
@@ -285,7 +285,7 @@ export function cook(K, o) {
       if (aim) on3(aim[0], aim[1], high2, goal); else goal.copy(up); p.lerp(goal, 1 - exp(-dt * (held ? 17 : 6))); flows += ((held && q.honey.left > 0 ? 1 : 0) - flows) * (1 - exp(-dt * 16)); dips(p, 0.3 * flows); dip.left(sqrt(q.honey.left));
       tip.copy(p).addScaledVector(UP, DIPPER.low + 0.001); const down = line.runs(dt, tip, flows > 0.35, low2), spot = down ? local2(down) : null;
       const left = sweetens(q, dt, spot); spreads(dt); if (held && left > 0) voice("honey", 0.8, 0.3 + 0.4 * left, 1);
-      const u = 1 - left, [nx, nz] = spiral(clamp(u + 0.05)), px = (x, z) => { const [a, b] = k.pixels(on3(x, z)); return [clamp(a, 40, k.W - 60), clamp(b + 32, 50, k.H - 20)]; }; k.want = { how: "swipe", kind: "honey", sec: 3.4, quiet: K.hush, path: Array.from({ length: 31 }, (_, i) => px(...spiral(i / 30))), next: px(nx * 1.12, nz * 1.12) };
+      const u = 1 - left, [nx, nz] = spiral(clamp(u + 0.05)), px = (x, z) => { const [a, b] = k.pixels(on3(x, z)); return [clamp(a, 40, k.W - 60), clamp(b + 32, 50, k.H - 20)]; }; k.want = { how: "swipe", kind: "honey", sec: 3.4, quiet: K.hush(), path: Array.from({ length: 31 }, (_, i) => px(...spiral(i / 30))), next: px(nx * 1.12, nz * 1.12) };
       if (left <= 0 || (t > 14 && wait > 6)) break;
     }
     k.want = null; k.line(null); k.play("honey-drop", 0.8);

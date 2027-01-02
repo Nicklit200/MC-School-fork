@@ -11,7 +11,7 @@ import { EU, mesh } from "../layers.js";
 import { V } from "../palms.js";
 import { more } from "../sound.js";
 import { SIDES, berry, flock, morsel, red, seared } from "./larder.js";
-import { BERRY, CELL, EDGE, FLOOR, HALF, LIP, MANY, N, RIPE, begin, below, clings, fry, grip, hold, laid, pour, press, tip, toss, whole, worth } from "./skewer.js";
+import { BERRY, CELL, DARK, EDGE, FLOOR, HALF, LIP, MANY, N, RIPE, begin, below, clings, fry, grip, hold, laid, pour, press, tip, toss, whole, worth } from "./skewer.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, floor, sqrt } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v, hump = (t, a, b, c) => ease(clamp((t - a) / (b - a))) * (1 - ease(clamp((t - b) / (c - b))));
 
@@ -174,7 +174,7 @@ export function cook(K, o) {
       if (h.fast && !jerk && !q.flying) jerks(h.fast);
       // His eyes go up with them.
       const up = q.flying ? q.meat.reduce((a, p) => (p.air && !p.air.in ? max(a, 4 * p.air.high * clamp(p.air.t / p.air.last) * (1 - clamp(p.air.t / p.air.last))) : a), 0) : 0; k.stand(eye.copy(view.p).addScaledVector(UP, 0.12 * up), look.copy(view.at).addScaledVector(UP, 0.42 * up), 9);
-      const x = k.W * 0.5, y = k.H * 0.74; k.want = ripe() && !jerk && !q.flying ? { how: "swipe", kind: "toss", sec: 1.05, quiet: K.hush, path: [[x, y], [x, k.H * 0.28]], next: thumb.down ? [thumb.x, h.spent ? thumb.y + 60 : thumb.y - 150] : [x, y] } : null;
+      const x = k.W * 0.5, y = k.H * 0.74; k.want = ripe() && !jerk && !q.flying ? { how: "swipe", kind: "toss", sec: 1.05, quiet: K.hush(below(q) > DARK * 0.9 || q.bitter > 0), path: [[x, y], [x, k.H * 0.28]], next: thumb.down ? [thumb.x, h.spent ? thumb.y + 60 : thumb.y - 150] : [x, y] } : null;
       if (until()) break;
     }
     k.want = null;
@@ -212,7 +212,7 @@ export function cook(K, o) {
       lift += ((low ? (far < 46 ? 0.0135 : 0.045) : 0.062 + 0.004 * sin(k.clock() * 2)) - lift) * (1 - exp(-dt * (low ? 34 : 11)));
       const on = press(q, low && lift < 0.024 ? spot : null); if (on.length) { heard(on); lift = max(lift, 0.017); } if (stab && lift < 0.02 && far < 12) stab = null;
       K.wield(ladle, within(spot[0], spot[1], lift * 1000).clone(), { pot: { at: pan.position, r: 0.172, high: PAN.high + 0.012 }, yaw: -0.5, lean: 1.2, roll: 0.24, held: 0.262, stiff: 44 });
-      const left = whole(q), near = left.map((b) => [hypot(b.x - spot[0], b.z - spot[1]), b]).sort((a, b) => a[0] - b[0])[0]?.[1]; if (near && t > 1) { const g = (b) => { const [x, y] = k.pixels(within(b.x, b.z, 8)); return [clamp(x, 40, k.W - 90), clamp(y + AIM, 60, k.H - 24)]; }, a = g(near), z = g(left.find((b) => b !== near && hypot(b.x - near.x, b.z - near.z) > 50) || near); k.want = { how: "swipe", kind: "crush", sec: 1.1, quiet: K.hush, path: [a, abs(a[0] - z[0]) + abs(a[1] - z[1]) < 20 ? [a[0] + 40, a[1]] : z], next: a }; } else k.want = null;
+      const left = whole(q), near = left.map((b) => [hypot(b.x - spot[0], b.z - spot[1]), b]).sort((a, b) => a[0] - b[0])[0]?.[1]; if (near && t > 1) { const g = (b) => { const [x, y] = k.pixels(within(b.x, b.z, 8)); return [clamp(x, 40, k.W - 90), clamp(y + AIM, 60, k.H - 24)]; }, a = g(near), z = g(left.find((b) => b !== near && hypot(b.x - near.x, b.z - near.z) > 50) || near); k.want = { how: "swipe", kind: "crush", sec: 1.1, quiet: K.hush(), path: [a, abs(a[0] - z[0]) + abs(a[1] - z[1]) < 20 ? [a[0] + 40, a[1]] : z], next: a }; } else k.want = null;
       if (q.phase !== "berries") break;
     }
     k.want = null; wood.visible = false; const p1 = ladle.g.position.clone();

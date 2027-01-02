@@ -149,7 +149,7 @@ export function cook(K, o) {
       const gone = q.rest < 46; lift += ((gone ? 1 : 0) - lift) * (1 - exp(-dt * 8)); keeps(FROM + clamp(q.rest * M - 0.098, -0.045, 0.02) - 0.07 * lift, 0.05 * lift);
       // His eyes go with the knife.
       const aside = (FROM + edge(q) * M - 0.03) * 0.42; k.stand(eye.copy(view.p).addScaledVector(F.u, aside), look.copy(view.at).addScaledVector(F.u, aside), 5);
-      const px = k.W * 0.6, py = k.H * 0.56, goes = h.way === 0 && h.u < 0.5 && q.ahead > 11.5; k.want = q.phase === "cut" ? { how: "swipe", kind: "cut", sec: 0.55, quiet: K.hush, path: [[px, py - 26], [px, py + 34]], next: thumb.down ? [thumb.x, thumb.y + (goes ? 1 : -1) * (goes && !h.low ? 60 : h.low && !goes ? 60 : 0)] : [px, py - 26] } : null;
+      const px = k.W * 0.6, py = k.H * 0.56, goes = h.way === 0 && h.u < 0.5 && q.ahead > 11.5; k.want = q.phase === "cut" ? { how: "swipe", kind: "cut", sec: 0.55, quiet: K.hush(), path: [[px, py - 26], [px, py + 34]], next: thumb.down ? [thumb.x, thumb.y + (goes ? 1 : -1) * (goes && !h.low ? 60 : h.low && !goes ? 60 : 0)] : [px, py - 26] } : null;
       if (q.phase !== "cut" && h.u <= 0.3 && falls.every((v) => v.lean >= v.to)) break;
     }
     k.want = null;
@@ -173,7 +173,7 @@ export function cook(K, o) {
       const was = blade2; blade2 += (goal - blade2) * (1 - exp(-dt * 20)); const on = sweeps(q, blade2), far = blade2 - was; made += far; if (made > 26) { made = 0; k.play("ragout-sweep", 0.8); }
       for (const v of falls) { if (v.s.gone || v.s.lies < blade2 + 9) continue; const near = clamp(1 - (v.s.lies - blade2) / 120); if (far > 0.05 && v.s.lies > (v.had ?? v.s.lies) + 0.02) { v.yaw += far * 0.006 * sin(v.s.i * 3.1); v.lean += (1.2 + 0.25 * sin(v.s.i * 1.9) - v.lean) * min(1, far * 0.03); v.up += ((0.004 + 0.012 * ((v.s.i * 0.618) % 1)) * near - v.up) * min(1, far * 0.05); } v.had = v.s.lies; }
       on.forEach((s) => { drops(falls[s.i]); k.buzz(5); }); carried(); scrapes(blade2, 0.0015 * sin(t * 3));
-      const a = k.pixels(tray.localToWorld(at.set(blade2 * M - 0.2, ON, 0.05))), from = [clamp(a[0], 60, k.W - 80 - k.W * 0.38), clamp(a[1] + 10, 70, k.H - 40)]; hint ??= from; k.want = { how: "swipe", kind: "sweep", sec: 1.1, quiet: K.hush, path: [hint, [hint[0] + k.W * 0.36, hint[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : from };
+      const a = k.pixels(tray.localToWorld(at.set(blade2 * M - 0.2, ON, 0.05))), from = [clamp(a[0], 60, k.W - 80 - k.W * 0.38), clamp(a[1] + 10, 70, k.H - 40)]; hint ??= from; k.want = { how: "swipe", kind: "sweep", sec: 1.1, quiet: K.hush(), path: [hint, [hint[0] + k.W * 0.36, hint[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : from };
       if (q.phase === "stew") break;
     }
     k.want = null;
@@ -197,7 +197,7 @@ export function cook(K, o) {
       if ((digs += (had - q.left) * 90) > 1 && (last -= dt) < 0) { digs = 0; last = 0.1; k.play("ragout-dig", 0.7); k.buzz(4); }
       wields(spot, high, { roll: clamp(q.pool.vz * 0.0006, -0.25, 0.25), tip: clamp(-q.pool.vx * 0.0006, -0.25, 0.25) });
       for (const e2 of on) if (e2 === "catches") { k.play("ragout-catch", 0.9); if (!told) { told = true; K.say("Пригорает! Мешайте там, где дым"); } }
-      const c = pale(q), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 22, 56, k.H - 22)]; }; k.want = c ? { how: "swipe", kind: "stir", sec: 1.5, quiet: K.hush, path: [glass(-70, -30), glass(80, 40)], next: glass(...c) } : null;
+      const c = pale(q), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 22, 56, k.H - 22)]; }; k.want = c ? { how: "swipe", kind: "stir", sec: 1.5, quiet: K.hush(told), path: [glass(-70, -30), glass(80, 40)], next: glass(...c) } : null;
       if (q.phase !== "stew") break;
     }
     k.want = null;

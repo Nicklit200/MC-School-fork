@@ -195,8 +195,9 @@ export function kitchen(k, o) {
     tool.lean(lean); c.updateMatrixWorld(true); grab(hand, tool.at(held, w1).applyMatrix4(c.matrixWorld), tool.way(w2).transformDirection(c.matrixWorld), stiff);
   }
   const say = (text) => { if (o.talk) k.line(text); };
-  // What the small hand does: the first times it shows him everything, and later it only comes when he has done nothing for so many seconds: whoever has not cooked for weeks may have forgotten it.
-  const hush = o.talk ? false : 7;
+  // What the small hand does: the first times it shows him everything. Later it only comes when he has done nothing for so many seconds, and sooner when something goes wrong: whoever has not cooked for weeks may have
+  // forgotten it.
+  const hush = (wrong) => (o.talk ? false : wrong ? 1.6 : 5);
 
   // ---------- the end ----------
   // He takes it to his table, and there it stands. dish: see cooking.js, r: what crafts.js says has come of it, skill: how well he has done it. He may go as soon as he likes: it is his already.

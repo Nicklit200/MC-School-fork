@@ -106,7 +106,7 @@ export function cook(K, o) {
       gap = clamp((h.u - BITE) / (1 - BITE)) ** 1.3; cracks(dt); chops(h.u + (h.u < BITE ? 0.02 * sin(t * 2.2) : 0), 80);
       // His other hand holds it until it is in.
       K.lay(k.left, tray.localToWorld(at.set(-BIG * 0.98 - 0.012 - 0.09 * clamp(h.u * 1.6 - 0.7), ON + 0.098, 0.03)), at2.copy(F.u).multiplyScalar(0.66).addScaledVector(UP, -0.18).addScaledVector(F.h, -0.72).normalize(), V().copy(F.u).multiplyScalar(-0.66).addScaledVector(UP, 0.74).addScaledVector(F.h, 0.06), "claw", 20);
-      const x = k.W * 0.62, y = k.H * 0.3; k.want = { how: "swipe", kind: "split", sec: 0.9, quiet: K.hush, path: [[x, y], [x, k.H * 0.82]], next: thumb.down ? [thumb.x, thumb.y + 120] : [x, y] };
+      const x = k.W * 0.62, y = k.H * 0.3; k.want = { how: "swipe", kind: "split", sec: 0.9, quiet: K.hush(), path: [[x, y], [x, k.H * 0.82]], next: thumb.down ? [thumb.x, thumb.y + 120] : [x, y] };
       if (on.includes("splits")) break;
     }
     k.want = null; k.play("soup-split", 0.85); k.jolt(0.55, UP); k.buzz(26); k.halt(0.05); k.line(null); for (const h2 of halves) { h2.free = true; h2.v = 1.5; }
@@ -200,7 +200,7 @@ export function cook(K, o) {
         if (hard > 3 && !told) { told = 1; K.say("Твёрдый. Берите мягкие, они темнее"); }
       }
       wields(spot, high);
-      const to = next(q, spot), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 20, 56, k.H - 22)]; }, show = left(q).find(isSoft), r1 = show && (hypot(show.x, show.z) || 1); k.want = to && t > 0.25 ? { how: "swipe", kind: "press", sec: 1.1, quiet: K.hush, path: show ? [glass(show.x * 0.45, show.z * 0.45), glass((show.x / r1) * 150, (show.z / r1) * 150)] : [glass(0, 0), glass(90, 90)], next: glass(...to) } : null;
+      const to = next(q, spot), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 20, 56, k.H - 22)]; }, show = left(q).find(isSoft), r1 = show && (hypot(show.x, show.z) || 1); k.want = to && t > 0.25 ? { how: "swipe", kind: "press", sec: 1.1, quiet: K.hush(q.lost > 0), path: show ? [glass(show.x * 0.45, show.z * 0.45), glass((show.x / r1) * 150, (show.z / r1) * 150)] : [glass(0, 0), glass(90, 90)], next: glass(...to) } : null;
       if (q.phase !== "crush") break;
     }
     k.want = null; k.play("soup-smooth", 0.9); k.buzz(14); const from = [...spot], h0 = high; let knocks2 = 0;
