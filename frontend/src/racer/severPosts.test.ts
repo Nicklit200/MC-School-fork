@@ -14,9 +14,11 @@ import { KINDS, MOST, announce, arriving, createHappening, find, finish, happens
 // @ts-ignore: plain JS game module
 import * as P from '../../sever/posts.js'
 // @ts-ignore: plain JS game module
-import { CALM, SHOTS, THEN, createRadio } from '../../sever/radio.js'
+import { CALM, EARS, THEN, createRadio } from '../../sever/radio.js'
 // @ts-ignore: plain JS game module
 import { carries } from '../../sever/haul.js'
+// @ts-ignore: plain JS game module
+import * as knock from '../../sever/knock.js'
 // @ts-ignore: plain JS game module
 import { createChart } from '../../sever/mapcard.js'
 // @ts-ignore: plain JS game module
@@ -44,7 +46,7 @@ const set = (s: any, reach: (z: number) => boolean = can) => {
   return { said, heard, radio: createRadio(g) as any }
 }
 // He is at home and nobody wants anything from him for a while.
-const quiet = (radio: any, sec = 20) => { let n = 0; for (let t = 0; t < sec; t += 0.25) if (radio.call(t)) n++; return n }
+const quiet = (radio: any, sec = 30) => { let n = 0; for (let t = 0; t < sec; t += 0.25) if (radio.call(t)) n++; return n }
 // He goes to the one that waits for him and stands in the middle of it.
 function there(s: any) {
   const sign = s.signs.find((q: any) => q.waits), { zone } = P.THREE[sign.no - 1]
@@ -70,13 +72,14 @@ describe('Sever posts: who hears of the first one', () => {
     s.count['zone:9'] = 0
     expect(P.next(s, can)).toBeNull()
   })
-  it('once, with three bursts from far away before the voice, although the set has spoken already and two others are marked', () => {
+  it('once, with bursts from far away before the voice, although the set has spoken already and two others are marked', () => {
     const s = hunter({ signs: [{ spot: 'pine2', kind: 'moto', left: 2, told: 1 }, { spot: 'deep1', kind: 'train', left: 3, told: 1 }] }), { said, heard, radio } = set(s)
-    expect(radio.call(CALM - 0.5)).toBe(false)
+    // Nobody has touched the glass yet, so nobody could hear it: it waits for that, but not for ever.
+    expect(radio.call(CALM + EARS - 0.5)).toBe(false)
     expect(quiet(radio)).toBeGreaterThan(THEN * 3)
-    expect(heard.map((v) => v[0])).toEqual([...SHOTS.map(() => 'fire-far'), 'ether'])
+    expect(heard.map((v) => v[0])).toEqual(['fire-far', 'ether'])
     // It comes from the side on which it lies: to the west, that is left.
-    for (const v of heard.slice(0, 3)) expect(v[3]).toBeLessThan(-0.5)
+    expect(heard[0][3]).toBeLessThan(-0.5)
     expect(said).toEqual([['Кшш... Застава к западу от вас не отвечает.', 'Но стреляет.'], 'В дубраве стреляют. Очередями.'])
     expect(s.signs.map((q: any) => q.kind)).toEqual(['moto', 'train', 'post'])
     expect(s.signs[2]).toMatchObject({ ...P.FIELD, form: 'road' })
@@ -216,6 +219,10 @@ describe('Sever posts: three of them', () => {
     expect(kinds(200).has('post')).toBe(false)
     s.count.posts = 1
     expect(kinds(200).has('post')).toBe(true)
+    // Then the man who should have relieved them can show him another one, and before that he has nothing to show.
+    const rides = { ...s, built: [{ t: 'bike' }, { t: 'moto' }], signs: [], roads: undefined }, shown = Array.from({ length: 20 }, (_, i) => { const q = { ...rides, signs: [], count: { ...s.count, posts: i % 2 } } as any; return knock.thanks(q, 'relief', random(i + 5)).sign?.kind || '' })
+    expect(shown.filter((_, i) => !(i % 2)).join('')).toBe('')
+    for (const t of [knock.GUESTS.relief.says]) expect(t.length).toBeLessThanOrEqual(FITS)
     // Not while one waits for him.
     s.signs = [{ spot: 'oak2', kind: 'post', left: 6, waits: 1, no: 2 }]
     expect(kinds(200).has('post')).toBe(false)

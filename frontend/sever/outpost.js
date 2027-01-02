@@ -11,6 +11,8 @@ import { BOX, PLAN, WHOLE, gun } from "./posts.js";
 
 const P = Math.PI, E = P / 2, { pick, wob, wheel } = kit, { sin, cos, hypot, atan2, max, min, round } = Math;
 const times = (n, draw) => { for (let i = 0; i < n; i++) draw(i, i / max(1, n - 1)); }, both = (draw) => { draw(-1); draw(1); };
+// The first one of his life sees him a little earlier, two steps before the first block: then he has time to get behind it.
+const FAR = { sight: 12 };
 const SAGE = 0x74805a, DEEP = 0x4c5638, LID = 0x5c6844, IRON = 0x2c302a, RUST = 0xa8684a, RED = 0xb4382a, WHITE = 0xe8e4da, SAND = [0xd8bc88, 0xc8aa78, 0xe0c898, 0xbca070], STONE = 0xc8c4ba;
 
 // ---------- what it is made of ----------
@@ -168,7 +170,13 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
   };
   // One of them at his post, and what has fallen from his gun in all that time. r: he looks so far to the side of v.
   let n = 0;
-  const man = (u, v, r = 0) => { if (n >= men) return; const p = at(u, v); const has = gun(w.first && !n, L.r); L.foe("sentry", ...p, { guard: true, keeps: { dir: L.turn(turn(u, r)), ...(w.first && !n ? { first: true } : {}) }, ...(has ? { as: has } : {}) }); n++; L.keep(...p, 0.9); brass(L, ...at(u - 0.1, v + 0.3), 16, 0.7); };
+  const man = (u, v, r = 0) => {
+    if (n >= men) return;
+    const p = at(u, v), first = !!w.first && !n, as = { ...gun(first, L.r), ...(first ? FAR : {}) };
+    L.foe("sentry", ...p, { guard: true, keeps: { dir: L.turn(turn(u, r)), first }, ...(Object.keys(as).length ? { as } : {}) });
+    L.keep(...p, 0.9); brass(L, ...at(u - 0.1, v + 0.3), 16, 0.7);
+    n++;
+  };
   // A plate on two legs, turned a little to where the camera stands, so that it can be read.
   const plate = (u, v, word, to = 0) => { const p = at(u, v), t = turn(u, to), d = atan2(sin(L.front - t), cos(L.front - t)), a = t + max(-0.7, min(0.7, d * 0.7)); L.raw(warning, ...p, a, word); L.box(...p, 0.5, 0.05, a, { h: 1.9, thin: true }); L.keep(...p, 1); };
   // Somebody came along the road, and a row of holes came to meet him.
@@ -180,8 +188,8 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
   // The one that is still open: whoever has dug all of them has nobody left to do it for him.
   const pit = (u, v) => {
     const hw = 0.4, hd = 0.95, p = at(u, v), t = turn(u) - E * k + 0.06, c = cos(t), s = sin(t), on = (x, z) => [p[0] + x * c + z * s, p[1] - x * s + z * c];
-    // Its heap lies on the side that is away from the others, the sheet may be mirrored.
-    const q = (() => { const [x] = [on(1, 0)], y = at(u + 1, v); return (x[0] - p[0]) * (y[0] - p[0]) + (x[1] - p[1]) * (y[1] - p[1]) > 0 ? 1 : -1; })();
+    // Its heap lies on the side that is away from the others.
+    const q = -k;
     L.hole([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, z]) => on(x, z)));
     L.at(...p, t); for (const [x0, z0, x1, z1] of [[-hw, hd, -hw, -hd], [hw, -hd, hw, hd], [-hw, -hd, hw, -hd], [hw, hd, -hw, hd]]) b.face("dirt", 0x7a6450, [[x0, -0.95, z0], [x1, -0.95, z1], [x1, 0.01, z1], [x0, 0.01, z0]], x0 === x1 ? 2 : 0, 1);
     b.face("dirt", 0x3c3026, [[-hw, -0.95, hd], [hw, -0.95, hd], [hw, -0.95, -hd], [-hw, -0.95, -hd]], 0, 2);
@@ -195,13 +203,16 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
   const booth = (u, v, r = 0) => put(u, v, r, (b) => sentrybox(b, k, 43), [0.54, 0.54, 2.05, { tall: true, stuff: "wood" }]);
   // over: to which side its arm points, 1: to that of v.
   const barrier = (u, v, over) => put(u, v, 0, (b) => b.frame(0, 0, 0, 0, over * k > 0 ? P : 0, 0, () => bar(b)), [0.25, 0.25, 1.02, { stuff: "iron" }]);
-  const truck = (u, v, r) => put(u, v, r, lorry, [1.18, 3.15, 2.6, { tall: true, stuff: "iron" }]);
+  // In the dark one of its eyes is still open, and in a tent a lantern burns. x, z: where, in the frame of what has just been drawn.
+  const shine = (x, y, z, hex, power, far, flicker) => { if (L.mood.dark) { const [X, Z] = W.world(x, z); W.lamp(X, y, Z, hex, power, far, flicker); } };
+  const truck = (u, v, r) => { const p = put(u, v, r, lorry, [1.18, 3.15, 2.6, { tall: true, stuff: "iron" }]); if (L.mood.dark) b.mark("glow", 0xffe2a8, -0.9, 5.1, 2.6, 4.6, 0, 0.22, 0.019); shine(-0.8, 0.9, 4, 0xffe2a8, 13, 7, 0.5); return p; };
+  const tent = (u, v) => { put(u, v, E, (b) => barrack(b), [1.56, 2.22, 2.2, { tall: true, thin: true }]); b.frame(0.42, 0.02, 2.55, 0, 0.4, 0, () => W.draw("lantern", b)); shine(0.3, 0.7, 2.8, 0xffb060, 9, 5, 0.3); };
   // The box he has come for.
   const box = (u, v, r, more) => prize(L, "armybox", ...at(u, v), turn(u, r), "Армейский ящик", "army", { ...BOX }, { print: 2, ...(w.no === WHOLE ? { plan: PLAN } : {}), ...more });
   place(L, "post", ...at(1, 0), 5.4); L.stage.r = W.stage.r = 8; if (w.first) L.stage.hush = 21;
   for (const u of [-9, -4, 6, 10]) L.keep(...at(u, 0), 4.6);
   const form = FORMS[w.form] ? w.form : "road";
-  FORMS[form]({ L, W, b, men, back: !!w.back, first: !!w.first, at, turn, put, wall, hide, man, plate, felled, graves, fire, seat, booth, barrier, truck, box });
+  FORMS[form]({ L, W, b, men, back: !!w.back, first: !!w.first, at, turn, put, wall, hide, man, plate, felled, graves, fire, seat, booth, barrier, truck, box, tent });
   // For whoever measures it, and for the tests: where a point of the world lies, along the road and beside it, and what he can hide behind.
   W.post = { covers, k, form, back: !!w.back, q: L.q, m: L.m, at: (u, v) => L.to(...at(u, v)), uv: (X, Z) => { const [x, z] = L.back(X, Z), u = (x - x0) * ux + (z - z0) * uz; return [u, (x - x0) * vx + (z - z0) * vz - bend(u)[0]]; } };
 }
@@ -219,11 +230,11 @@ export const FORMS = {
     fire(2.7, 0.35); if (back || men > 2) hide.boxes(4.6, 2.05, 0.05); else seat(4.15, 1.75, -0.5); if (back) hide.drums(9.2, 2.6, 0.2); booth(2.45, -3.35); truck(7.9, -2.5, P + 0.05); box(5.18, -2.42, 0.04, { lift: 0.76, solid: 0 }); graves(1.4, -6.5);
   },
   // A camp beside the road. Its tents hide whoever goes round behind them, and stop no bullet: that is the long way. On the other side there are things enough.
-  camp({ hide, put, wall, man, men, back, plate, felled, graves, fire, seat, booth, barrier, box }) {
+  camp({ hide, put, wall, man, men, back, tent, plate, felled, graves, fire, seat, booth, barrier, box }) {
     plate(-12.6, -3.6, "halt");
     hide.boxes(-6.7, -0.6, 0.08); hide.bags(-4.4, 1.9, -3.9, 3.9); hide.drums(-1.3, 4.7, 0.2);
     felled(-9.4, 0.9, 0.4, [-5.2, 0.9], { coat: 0x54606a, legs: 0x3a3c48, up: true }); felled(-3, -1.9, 1.9, [-1.2, -1.5], { coat: 0x7a5a3a, legs: 0x34363a });
-    for (const u of [-0.7, 3.9]) put(u, -6.7, E, (b) => barrack(b), [1.56, 2.22, 2.2, { tall: true, thin: true }]);
+    for (const u of [-0.7, 3.9]) tent(u, -6.7);
     put(0, -1.25, 0, stack, [0.85, 0.47, 0.92, { stuff: "wood" }]); wall(1.05, 1.3, 1.1, 3.4, 0.1); barrier(0.02, -2.36, 1);
     man(0.9, -1.3); man(1.9, 2.3); man(6.7, 1.9);
     fire(3.5, 0.4); seat(4.2, -1.5, 0.3); if (back || men > 2) hide.boxes(5.8, 1.9, 0.05); if (back) hide.slab(10.2, 0.2, 0.1); box(3.9, -3.95, 0.1, {}); booth(7.6, -3.2); graves(7.8, -6.5, 2);
