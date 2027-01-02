@@ -1,15 +1,15 @@
 // The rules of the meat over the fire, without a picture. It lies on the iron and browns from below, now and then its own fat sets it on fire, and his
 // thumb pushes it about, turns it over and takes it off. How brown a side is goes from 0, raw, over 1, golden, to 2, black. Nobody is told how far it is:
 // he sees it. Seconds and shares, places on the iron from -1 to 1.
-const { max, min, abs, exp, sign } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v));
+const { max, min, abs, exp } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 // ---------- the fire ----------
 // sec: so long a side needs in the middle of the iron until it is 1. cool, hot: how much slower and faster it goes at both ends.
 export const IRON = { sec: 6.4, cool: 0.62, hot: 1.45 };
 // gold: here a side is right. fair: so far around it that is only a small mistake, and beyond that it is spoilt. coal: here he takes it off himself.
 export const GOLD = [0.86, 1.3], FAIR = [0.6, 1.62], COAL = 2.5, HALF = 0.3;
-// runs: from here on the fat drips. first, next: so long until a drop catches fire. rise: until the flame stands, most: so long it is fed, dies: without
-// meat over it. near, out: how far beside it is still in it. more: so much faster it browns in there.
-export const FLARE = { runs: 0.34, first: [1.1, 2.3], next: [2.6, 4.4], rise: 0.6, most: 2.6, dies: 0.45, near: 0.42, out: 0.8, more: 0.6 };
+// runs: from here on the fat drips. first, next: so long until a drop falls that catches fire. falls: until it has come down and hissed: whoever has seen it is out of there by
+// then. rise: until the flame stands, most: so long it is fed, dies: without meat over it. near, out: how far beside it is still in it. more: so much faster it browns in there.
+export const FLARE = { runs: 0.34, first: [1, 2.2], next: [2.4, 4.2], falls: 0.34, rise: 0.6, most: 2.6, dies: 0.45, near: 0.42, out: 0.8, more: 0.6 };
 // So many seconds in the flame until the soot is a small mistake, and until that side is spoilt.
 export const SOOT = [0.35, 1.2];
 
@@ -20,14 +20,13 @@ export const heatAt = (q, x) => { const u = (x * q.hot + 1) / 2; return u < 0.5 
 // How much of it is in the flame just now.
 export const inFlame = (q) => (q.flare && q.on ? clamp((FLARE.out - abs(q.x - q.flare.x)) / (FLARE.out - FLARE.near)) : 0);
 const among = (q, [a, b]) => a + (b - a) * q.dice();
-// As long as it is in the air only the flame goes on. fell: a drop of fat has just fallen, and there the flame breaks out.
+// As long as it is in the air only the flame goes on. fell: a drop of fat has just fallen, and there the flame will break out.
 export function sear(q, dt) {
   const i = q.down, f = q.flare, over = inFlame(q), heat = heatAt(q, q.x);
   q.t += dt; q.fell = false;
-  if (f) {
-    f.t += dt;
-    f.u = clamp(f.u + (over > 0.25 && f.t < FLARE.most ? dt / FLARE.rise : -dt / FLARE.dies));
-    if (f.u <= 0 && f.t > 0.1) { q.flare = null; q.drip = among(q, FLARE.next); }
+  if (f && (f.t += dt) > FLARE.falls) {
+    f.u = clamp(f.u + (over > 0.25 && f.t < FLARE.falls + FLARE.most ? dt / FLARE.rise : -dt / FLARE.dies));
+    if (f.u <= 0) { q.flare = null; q.drip = among(q, FLARE.next); }
   }
   if (!q.on) return q;
   const burns = f ? over * clamp((f.u - 0.55) / 0.3) : 0;
@@ -99,4 +98,3 @@ export function push(q, h, w, d) {
   if (!ready(q)) q.pull = min(q.pull, OFF * 0.35);
   return q.pull >= OFF;
 }
-void sign;
