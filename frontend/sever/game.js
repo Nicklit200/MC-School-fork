@@ -107,7 +107,7 @@ import { both as twoHanded, garment, hands as grasp, jolt, stand as relax } from
 import { living } from "./folk3d.js";
 import { kitOut, reveal, wields } from "./gearup.js";
 import { createGunplay, shows } from "./gunplay.js";
-import { SETTLE, createLoader, fillOf, magOf, shotsIn } from "./magazine.js";
+import { SETTLE, fillOf, his, magOf, shotsIn } from "./magazine.js";
 import { HANDS, bladeOf, bladePlace, buttons, fights, fitted, front, freeFor, grips, gunOf, gunPlace, handFor, inHands, longGun } from "./inhand.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
@@ -493,7 +493,7 @@ const spit = createSpit(YAW), puffs = createPuffs(scene, sprite([[0, "#ffffffc0"
 const guns = createGunplay({ scene, s, hero: () => hero, play: (...a) => play(...a), puff: (...a) => puffs.add(...a), floor: (x, z) => world.floor(x, z, s.l || 0), fits: fitted });
 let out = false, calmed = 0, ruined = null;
 // What is in the gun in front, and how he loads it by himself. fetch: it has to be in his hands for that.
-const loader = createLoader();
+const loader = his;
 let fetch = false;
 const signs = createSigns(scene), glints = createGlints(scene);
 const den = createDen({ play, burst, puff: puffs.add, host: $("floats"), spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; } });

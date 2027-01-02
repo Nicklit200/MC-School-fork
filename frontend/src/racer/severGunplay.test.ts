@@ -12,6 +12,8 @@ import { specOf } from '../../sever/gunmods.js'
 // @ts-ignore: plain JS game module
 import { bears, wield } from '../../sever/gunhold.js'
 // @ts-ignore: plain JS game module
+import { createGunman } from '../../sever/gunman.js'
+// @ts-ignore: plain JS game module
 import { live } from '../../sever/gunlive.js'
 // @ts-ignore: plain JS game module
 import * as MOVES from '../../sever/gunmoves.js'
@@ -157,6 +159,24 @@ describe('Sever guns: every one of them has a mind of its own', () => {
       // Not out at his back, and not before him in the air.
       expect([k, size, chest.z > -0.1, chest.z < 0.24, chest.y > 0.2 && chest.y < 0.6]).toEqual([k, size, true, true, true])
       dispose(o.r.g)
+    }
+  })
+  it('somebody else can do the same: he shoots, loads when it is empty or when he is told to, and kneels with it', () => {
+    for (const look of ['smg', 'rifle', 'pistol+silencer']) {
+      const k = look.split('+')[0], { mag, fill } = ITEMS[k], r = survivor({ look: LOOK, gear: { body: { k: 'vest', w: 1e9 } } }), man = createGunman(r, look), fx = { flash: vi.fn(), brass: vi.fn(), drop: vi.fn(), shells: vi.fn(), breath: vi.fn() }, play = vi.fn()
+      const run = (sec: number, what: object = {}) => { for (let t = 0; t < sec - 1e-9; t += DT) { pose(r, { idle: t, crouch: (what as any).crouch || 0 }); people.stand(r, t, 0); man.step(DT, { fx, play, ...what }) } r.g.updateMatrixWorld(true) }
+      run(1); expect([man.left, man.loads, man.share, man.able]).toEqual([mag, false, null, true])
+      for (let i = 0; i < mag; i++) { expect(man.shot(0.12)).toBe(true); run(0.12) }
+      expect([man.left, man.able, man.shot(), fx.flash.mock.calls.length, fx.flash.mock.calls[0][2]]).toEqual([0, false, false, mag, look.includes('silencer')])
+      run(0.35); expect([man.loads, man.share! >= 0]).toEqual([true, true]); run(fill * 0.5); expect(man.share).toBeGreaterThan(0.4)
+      // Something disturbs him, and he begins anew. Then it is in.
+      man.breaks(); expect([man.loads, man.left]).toEqual([false, 0]); run(0.35 + fill + 0.1); expect([man.loads, man.left, man.able]).toEqual([false, mag, true])
+      expect([fx.drop.mock.calls.length > 0, play.mock.calls.length > 2]).toEqual([true, true])
+      // Behind something he goes down on one knee, and loads when he is told to, also when something is left in it.
+      man.shot(); man.reload(); expect(man.loads).toBe(true); run(fill + 0.1, { crouch: 1, kneel: 1 }); expect(man.left).toBe(mag); run(0.6, { crouch: 1, kneel: 1, aim: true })
+      const head = new T.Vector3().setFromMatrixPosition(r.head.matrixWorld) as any, end = man.mouth(new T.Vector3())
+      expect([head.y < 1.25, fist(r, 1).distanceTo(on(man.mesh, HOLD[k].grip)) < 0.05, end.z > head.z + 0.3]).toEqual([true, true, true])
+      dispose(r.g)
     }
   })
   it('his feet stand on the ground while he stands with it, one before the other', () => {
@@ -333,7 +353,9 @@ describe('Sever guns: in the yard', () => {
     g.foes.splice(g.foes.indexOf(f), 1)
     // The gun comes into his hands again for it.
     expect(run(3, loads)).not.toBe(null); expect(held()).toBe('pistol'); expect(ring()!).toBeLessThan(0.15)
-    expect(run(2, () => !loads())).not.toBe(null); expect(MAG.shotsIn(s.gear.gun)).toBe(12)
+    // Whoever wants to know how he is doing asks his hands.
+    expect([MAG.his.share !== null, MAG.his.left, MAG.his.empty, MAG.his.rest > 0.5]).toEqual([true, 0, true, true])
+    expect(run(2, () => !loads())).not.toBe(null); expect([MAG.shotsIn(s.gear.gun), MAG.his.left, MAG.his.share, MAG.his.rest]).toEqual([12, 12, null, 0])
   })
   it('an open window breaks it off as well, and while he walks he goes on with it', () => {
     foe(); shoots(12); expect(run(2, loads)).not.toBe(null); run(0.3)
