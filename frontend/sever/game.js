@@ -1966,7 +1966,7 @@ function roast(times) {
 // From the window of the campfire: he roasts it himself, through his own eyes, see crafts.js. What his hands know is there at once. Returns how many there are then, true as soon as he
 // sits at the fire, and false where it has to be done as it was before there was a game for it: nobody sits down there while they are after him.
 function grill(times) {
-  if (s.zone && peril() > 1) { play("full"); say("Здесь пока опасно. Сначала отбейтесь"); return true; }
+  if (s.zone && (peril() > 1 || chased())) { play("full"); say("Здесь пока опасно. Сначала отбейтесь"); return true; }
   if (knowsHow(s, "roast")) return roast(times);
   if (s.wave || hunted(6)) return false;
   if (!pit.fits(s, Math.min(times, pit.most(s)))) { play("full"); say(nowhere()); return true; }
@@ -2298,8 +2298,9 @@ function upwards() {
 }
 const chased = (far = 7) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
 const hunted = (far) => siege.near(far) || chased(far);
-// How near they are to him while he sits at a fire out there: 2 he has to get up, or cannot sit down, 1 one of them is after him and on his way. Whoever has not seen him may come nearer.
-const peril = () => foes.reduce((a, f) => { const d = f.sleep || hidden(f) || f.spec.timid || f.hp <= 0 ? 99 : dist(f); return Math.max(a, d < (f.alert ? 7 : 4.5) ? 2 : f.alert && d < 15 ? 1 : 0); }, 0);
+// How near they are to him while he sits at a fire out there: 2 he has to get up, the fast ones are with him sooner than the slow ones, 1 one of them is after him and on his way, and there is
+// still time. Whoever has not seen him may come nearer.
+const peril = () => foes.reduce((a, f) => { const d = f.sleep || hidden(f) || f.spec.timid || f.hp <= 0 ? 99 : dist(f); return Math.max(a, d < (f.alert ? Math.max(5, 1.3 + f.spec.speed * 1.9) : 4.5) ? 2 : f.alert && d < 15 ? 1 : 0); }, 0);
 function place(t) {
   if (paused || away) return;
   if (s.zone) return fail("Строить можно только дома");

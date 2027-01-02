@@ -211,7 +211,7 @@ describe('Sever: the fire in a camp, in the game', () => {
   it('costs him nothing to leave before it is ready', () => {
     for (const way of ['cross', 'key', 'danger']) {
       go({ meat: 6, log: 2 }, { times: way === 'key' ? 0 : 2 }); const had = has(); sit(6); play(4); expect(g.crafts.on).toBe(true)
-      if (way === 'cross') now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (way === 'key') dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else g.spawn('walker', s.x + 5, s.z, { alert: true })
+      if (way === 'cross') now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (way === 'key') dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else g.spawn('walker', s.x + 4.8, s.z, { alert: true })
       const t = play(2, null, () => !g.crafts.on); expect([way, g.crafts.on, has(), t < 0.5, g.paused, document.body.classList.contains('handmade')]).toEqual([way, false, had, true, false, false])
       // What he had heaped up burns on, but not one piece more can be had of it.
       expect([pit.blaze(s), pit.heat(s)]).toEqual([1, 0])
@@ -234,6 +234,9 @@ describe('Sever: the fire in a camp, in the game', () => {
     // He stands where he stood, nothing is lost, and there is still some air between them.
     expect([g.crafts.on, has(), s.x, s.z, s.hp > 89, g.paused]).toEqual([false, had, at.x, at.z, true, false]); expect(far(f, s)).toBeGreaterThan(3.5)
     for (let i = 0; i < 90; i++) step(1 / 30); expect(far(f, s)).toBeLessThan(3.5)
+    // A slow one leaves him the time to take it off the fire first.
+    go({ meat: 6, log: 2 }, { times: 2 }); sit(6); play(40, good, () => roast()?.q?.turns >= 1); const slow = g.spawn('walker', s.x + 13.5, s.z, { alert: true }); play(40, good, () => now()?.k.log); expect([g.crafts.on, read.has('Сюда кто-то идёт'), has()]).toEqual([true, true, [0, 0, labor.yieldOf(6, 1)]]); expect(far(slow, s)).toBeGreaterThan(5)
+    play(20, null, () => !g.crafts.on); expect(far(slow, s)).toBeGreaterThan(4)
   })
   it('a blow brings him to his feet in the same moment, hunger does not, and who dies there dies as anywhere', async () => {
     go({ meat: 6, log: 2 }, { times: 2 }); const had = has(); sit(6); play(3); g.hurtHero(8); play(0.05, null); expect([g.crafts.on, has(), document.querySelector('#hands')]).toEqual([false, had, null])
