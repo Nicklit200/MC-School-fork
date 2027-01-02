@@ -1966,6 +1966,7 @@ function roast(times) {
 // From the window of the campfire: he roasts it himself, through his own eyes, see crafts.js. What his hands know is there at once. Returns how many there are then, true as soon as he
 // sits at the fire, and false where it has to be done as it was before there was a game for it: nobody sits down there while they are after him.
 function grill(times) {
+  if (s.zone && peril() > 1) { play("full"); say("Здесь пока опасно. Сначала отбейтесь"); return true; }
   if (knowsHow(s, "roast")) return roast(times);
   if (s.wave || hunted(6)) return false;
   if (!pit.fits(s, Math.min(times, pit.most(s)))) { play("full"); say(nowhere()); return true; }
@@ -2297,6 +2298,8 @@ function upwards() {
 }
 const chased = (far = 7) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
 const hunted = (far) => siege.near(far) || chased(far);
+// How near they are to him while he sits at a fire out there: 2 he has to get up, or cannot sit down, 1 one of them is after him and on his way. Whoever has not seen him may come nearer.
+const peril = () => foes.reduce((a, f) => { const d = f.sleep || hidden(f) || f.spec.timid || f.hp <= 0 ? 99 : dist(f); return Math.max(a, d < (f.alert ? 7 : 4.5) ? 2 : f.alert && d < 15 ? 1 : 0); }, 0);
 function place(t) {
   if (paused || away) return;
   if (s.zone) return fail("Строить можно только дома");
@@ -2562,7 +2565,7 @@ const kinds = createKinds(Object.setPrototypeOf({
 // What the radio at home tells of, see radio.js. can: a place he could go to now.
 const radio = createRadio({ s, play, save, speak, say: (who, list, long) => bubble.say(who, list, long), can: (i) => !lockOf(s, i) && !grounded(s, i), after: (ms, fn) => setTimeout(() => { if (!s.zone && !paused) fn(); }, ms) });
 // What has happened in this wood, see events.js.
-const happening = createHappening({ s, get world() { return world; }, get foes() { return foes; }, speak, save, busy: () => bubble.busy || paused || combat > 0 || $("banner").className === "on" });
+const happening = createHappening({ s, get world() { return world; }, get foes() { return foes; }, speak, save, warm: () => pit.thought(s), busy: () => bubble.busy || paused || combat > 0 || $("banner").className === "on" });
 const circuit = createCircuits(Object.setPrototypeOf({
   halo: sprite([[0, "#ffffffc0"], [0.45, "#ffffff70"], [1, "#ffffff00"]]), fail, event, noise, damage, follows: () => errand(s)?.line, hurtAround: (...a) => kinds.hurtAround(...a), later: (ms, fn) => setTimeout(fn, ms), job(j) { way = null; job = j; },
   float: (text, cls, k) => float(s, text, cls, k), get gone() { return paused; }, torch: fireLight, faces: views, window: (id) => panel.open(id), shut: () => !!panel.mode, note: (key, n) => note(s, key, n), say, get busyJob() { return !!job; }, pull: () => Math.hypot(...pull()),
@@ -2623,7 +2626,9 @@ const rigs = createRig({
 const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0 });
 // He smelts, saws, cooks and roasts himself, see crafts.js. An old fire and the masters go on afterwards for as long as he was busy.
 const crafts = createCrafts({
-  R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0, fail, say, nowhere, keep: () => save(),
+  R, scene, s, play, resize, resume() { paused = away || s.hp <= 0; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0, fail, say, nowhere, keep: () => save(),
+  // In a camp he sits among the trees, and everything around him goes on: he only stands where he stood. Hurt, dead, or called away: then he is there again at once.
+  rest: () => (s.zone ? helpers.still() : rest()), peril, lay: (k, n) => dropped.lay([[k, n]]), live(dt) { const had = hurt; update(Math.min(dt, 0.05)); return hurt <= had && !paused && !moment.on && !panel.mode; },
   // Meat over the campfire counts as it did before there was a game for it, the story asks for it.
   made(k, n) { if (k === "roast") { gainXp(3 * n); note(s, k, n); } else { gainXp(taught(k, n)); note(s, "craft:" + k, n); } },
   // Whatever goes wrong with the picture: metal melts and a dish cooks by itself, at the saw he stands as before, and the meat turns on the spit.
@@ -2638,7 +2643,7 @@ const crafts = createCrafts({
     const back = from;
     from = null;
     // He has seen it often enough, and stands in the window again from which he came: one tap makes the next ones.
-    if (back?.tab === t && n && !showOf(s, labor.knack(t, k)) && !s.wave && !panel.mode) return void panel.open(t === "fire" ? t : "craft", { ...back, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : line ? (lost ? '<i class="lost">' + line + "</i>" : line) : readyLine(k, n + top) } });
+    if (back?.tab === t && n && !showOf(s, labor.knack(t, k)) && !s.wave && !panel.mode) return void panel.open(t === "fire" ? t : "craft", { ...back, recipe: k, made: { k, n: n + top, to: [knows(s) ? "chest" : "bag"], line: sure ? knownLine(k) : line ? (lost ? '<i class="lost">' + line + "</i>" : line) : readyLine(k, n + top) } });
     if (sure) say(knownLine(k));
     if (end === "short") fail("Материал кончился");
     else if (n) sigh(t, k, goes);
@@ -3660,7 +3665,9 @@ function stoke() {
     const wood = closest(world.objects.filter((o) => o.t === "stick" || (isTree(o.t) && findTool(s, "axe"))));
     if (wood) return { at: wood, tip: "Для костра нужно бревно" };
   }
-  return s.zone ? null : { at: world.objects.find((o) => o.t === "fire"), tip: "Пожарьте мясо на костре" };
+  // Out there as well, if he has come upon a camp and has on him what it takes.
+  const at = world.objects.find((o) => o.t === "fire");
+  return at && (!s.zone || (happening.mark() && pit.most(s))) ? { at, tip: "Пожарьте мясо на костре" } : null;
 }
 
 // HUD.
@@ -3936,7 +3943,7 @@ function update(dt) {
   if (s.buff && !buffed(s)) { say("Действие закончилось: " + BUFFS[s.buff.k].name.toLowerCase()); s.buff = null; changed(); }
   drain += dt;
   if (drain > 4) { drain = 0; if (!s.food || !s.water) { s.hp -= 2; float(s, "−2", "hurt"); if (s.hp <= 0) return die(s.water ? "голод" : "жажда"); } }
-  const fire = world.objects.find((o) => o.t === "fire"), warm = fire && dist(fire) < 2.6;
+  const fire = !s.zone && world.objects.find((o) => o.t === "fire"), warm = fire && dist(fire) < 2.6;
   // Whoever sits gets well faster than whoever stands about.
   regen += dt * Math.max(combat > 0 ? 0 : sitting.heals, (combat > 0 ? 0 : warm ? 3 : Math.min(s.food, s.water) > skill.sated(s) ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1) * skill.hale(s) * (!s.zone && s.estate?.house > 2 ? 2 : 1));
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
@@ -4068,7 +4075,9 @@ function animate(dt) {
   arrow.visible = !placing && !moment.on && !sitting.on;
   arrow.position.set(s.x + Math.sin(facing) * 0.85, 0.12 + floorY, s.z + Math.cos(facing) * 0.85);
   arrow.rotation.set(-Math.PI / 2, 0, facing + Math.PI);
-  const fire = world.objects.find((o) => o.t === "fire");
+  // In a camp the fire only glows, and burns up when he sits down at it, see campfire.js. It has a lamp of its own there.
+  const hearth = world.objects.find((o) => o.t === "fire"), fire = !s.zone && hearth, high = hearth ? pit.blaze(s) : 0;
+  if (hearth?.lamp) { hearth.high = (hearth.high ?? high) + (high - (hearth.high ?? high)) * Math.min(1, dt * 2); Object.assign(hearth.lamp, { power: 9 + 15 * hearth.high, far: 6 + 3 * hearth.high }); }
   // Under the ground this is his torch. Some places have one of their own: whiter, and it shines ahead.
   const torch = !fire && big?.torch;
   fireLight.color.setHex(torch ? torch.hex : 0xff8a3a);
@@ -4082,19 +4091,19 @@ function animate(dt) {
   // It hangs a little on the side of the camera, or he would be a black shape against his own light.
   else if (dark) { const k = torch ? torch.ahead : 0.7, q = torch ? 0.8 : 0; fireLight.position.set(s.x + Math.sin(facing) * k + q * 0.45, floorY + (torch?.high ?? 2), s.z + Math.cos(facing) * k + q); }
   circuit.show(dt, dark, facing, floorY);
-  if (fire) {
+  if (hearth) {
     // It burns low until there is something to roast.
     glow = Math.max(0, glow - dt);
     blaze += ((glow > 0) - blaze) * Math.min(1, dt * 3);
-    if (spit.g.parent !== fire.g) fire.g.add(spit.g);
+    if (spit.g.parent !== hearth.g) hearth.g.add(spit.g);
     spit.show(glow > 0 ? spitted : 0, 1 - glow / 2.2, 0, glow > 0 ? dt : 0);
   }
   flames.forEach((p, i) => {
-    p.visible = !!fire;
-    if (!fire) return;
+    p.visible = high > 0;
+    if (!p.visible) return;
     const t = (clock * 0.95 + i / 12) % 1, a = i * 2.4, wide = 0.2 + blaze * 0.12;
-    p.position.set(fire.x + Math.cos(a) * wide * (1 - t), 0.25 + t * (0.7 + blaze * 0.65), fire.z + Math.sin(a) * wide * (1 - t));
-    p.scale.setScalar((0.95 - t * 0.75) * (0.72 + blaze * 0.42));
+    p.position.set(hearth.x + Math.cos(a) * wide * (1 - t), 0.25 + t * (0.7 + blaze * 0.65) * high, hearth.z + Math.sin(a) * wide * (1 - t));
+    p.scale.setScalar((0.95 - t * 0.75) * (0.72 + blaze * 0.42) * (0.3 + 0.7 * high));
     p.material.opacity = (1 - t) * 0.75;
   });
   flash.visible = flash.life > 0;

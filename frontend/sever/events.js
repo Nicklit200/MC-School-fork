@@ -141,6 +141,8 @@ export function createHappening(g) {
       if (!stage || (look -= dt) > 0) return;
       look = 0.2;
       if (!told && far(stage) < stage.r + 6.5 && !g.busy()) { told = 1; find(s); g.speak(spy(stage.kind, s.wild.seed)); g.save(); }
+      // The fire of a camp is still warm: once on every trip, when he comes near it, he thinks of his meat.
+      else if (told && stage.kind === "camp" && !s.wild.warm && !s.wild.fire && far(stage) < 5 && !g.busy()) { s.wild.warm = 1; g.speak(g.warm()); }
       // One after the other, and only those he has come near to.
       for (const f of g.foes) if (f.dormant && Math.hypot(f.x - s.x, f.z - s.z) < 4.6) { f.dormant = false; f.rise = 0.6 - Math.random() * 1.4; }
     },

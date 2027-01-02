@@ -416,6 +416,9 @@ export function createWorld(scene, s, arrive) {
     const at = lair(w, spots[0], (x, z, d) => free(x, z, d) && lying.every((q) => Math.hypot(q.x - x, q.z - z) > 9), i);
     if (at) { lying.push(at); add("wreck", at.x, at.z, at.rot, { r: 0.7, fill: w, empty: !!w.got && !w.wait, name: WRECK, seed: 1 + (w.seed % 1e6) }); }
   });
+  // The fire in a camp he comes upon is a real one, see eventprops.js. camp: nobody keeps it burning there, sits: on that side he sits at it.
+  const coals = wild && place.W.hearth;
+  if (coals) add("fire", coals.x, coals.z, coals.rot, { r: 0.5, body: coals.g, camp: true, sits: coals.sits, lamp: coals.lamp });
   if (zone === 3) { const fill = { got: !lies(s, "gastank") }; add("oldmoto", ...scraps[0], 0.9, { piece: "gastank", fill, empty: fill.got, name: "Разбитый мотоцикл" }); }
   // What the car needs lies there until he has it, and so long somebody stands around it.
   for (const q of HEAPS) if (q.zone === zone && !wild) {

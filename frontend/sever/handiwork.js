@@ -33,7 +33,8 @@ const seen = new Set(), kindOf = (w) => w.how + (w.how === "pull" ? " " + w.dir 
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
 
 // g: what the game lends: { R, scene, s, play }, and if it has them: resize, rest, resume, mild (a weak device), threat (somebody is
-// at the gate), world, flow(dt) (what goes on meanwhile). left is told as well and not needed here.
+// at the gate), world, flow(dt) (what goes on meanwhile, true: the world itself). left is told as well and not needed here.
+// script.light(scene): another light than that of the day that goes by in here, see openair.js.
 export function createHandiwork(g) {
   const { s } = g;
   let on = null;
@@ -56,9 +57,10 @@ export function createHandiwork(g) {
     const lent = { rise: U.rise.value.clone(), lift: U.lift.value, mark: U.mark.value.clone(), lure: U.lure.value, air: U.air.value.clone(), focus: U.focus.value.map((v) => v.clone()), wind: U.wind.value };
     undo.push(() => { g.resize?.(); g.resume?.(); });
     undo.push(() => { U.rise.value.copy(lent.rise); U.lift.value = lent.lift; U.mark.value.copy(lent.mark); U.lure.value = lent.lure; U.air.value.copy(lent.air); U.focus.value.forEach((q, i) => q.copy(lent.focus[i])); U.wind.value = lent.wind; });
-    U.rise.value.set(0, 0, 0, 0); U.lift.value = 99; U.mark.value.set(0, 0, 0, 0); U.lure.value = 0;
-    U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
-    const site = script.open ? glade(script.open) : raise(g, id, level, script.room), light = daylight(scene, site, script);
+    // For this picture, and again whenever the world has gone on meanwhile.
+    const own = () => { U.rise.value.set(0, 0, 0, 0); U.lift.value = 99; U.mark.value.set(0, 0, 0, 0); U.lure.value = 0; U.focus.value.forEach((v) => v.set(0, -99, 0, 0)); };
+    own();
+    const site = script.open ? glade(script.open) : raise(g, id, level, script.room), light = script.light?.(scene) || daylight(scene, site, script);
     scene.add(site.root, cam);
     // The ground of the yard is lent as it is, and under the open sky everything that stands on it.
     const lawn = script.open ? [scenery(g.world?.(), script.open)] : borrow(g.world?.()).filter((m) => !script.shift || !m.isInstancedMesh);
@@ -553,9 +555,9 @@ export function createHandiwork(g) {
     if (!over2) paint();
     const now = {
       id, level, k, scene, cam, site, took: performance.now() - start, step, paint, leave, el, eye,
-      frame(dt) { g.flow?.(min(dt, 0.1)); if (over2) return; try { step(min(dt, 0.05)); if (!over2) paint(); } catch (e) { console.error(e); finish(share); } },
+      frame(dt) { const gone = g.flow?.(min(dt, 0.1)); if (over2) return; if (gone) own(); try { step(min(dt, 0.05)); if (!over2) paint(); } catch (e) { console.error(e); finish(share); } },
       get share() { return share; }, get phase() { return phase; }, get want() { return k.want; }, skipped, get clock() { return clock; }, get line() { return told > 0 ? bar.textContent : ""; }, get over() { return over2; }, get quit() { return quit; },
-      pixels,
+      pixels, drop: () => finish(share),
     };
     return now;
   }
@@ -568,6 +570,8 @@ export function createHandiwork(g) {
     frame(dt) { on?.frame(dt); },
     // Somebody is at the gate, or the game wants the picture back: what he has done counts.
     close() { on?.leave(); },
+    // At once, without a last look: he is needed out there in this very moment.
+    drop() { on?.drop(); },
   };
 }
 // The ground and the grass of the yard, as they lie in the game just now.
@@ -584,9 +588,9 @@ function borrow(world) {
 // A place instead of a room: nothing is built there, and nothing stands in his way. at: [x, the height of the ground, z].
 const glade = ({ at: [x, y, z] }) => ({ root: new T.Group(), W: { houses: [], floorAt: () => y }, items: [], lamps: [], holes: [], gaps: [], roofs: [], fires: [], area: [x - 2, z - 2, x + 2, z + 2], st: {} });
 // What stands there in the game just now, as far as he sees it from his place: walls and roofs, trees, benches. Whoever walks about is left out. turn: so he sits there, with his
-// back to it. not: what is drawn anew. far: what is farther away he does not miss, and near: a single thing counts only so far. It is lent, so nothing of it is thrown away.
-const FAR = 14, NEAR = 15.5, BLADES = 1600;
-function scenery(world, { at: [x, , z], turn = 0, not = [] }) {
+// back to it. not: what is drawn anew. far: what is farther away he does not miss, a single thing a little more. It is lent, so nothing of it is thrown away.
+const FAR = 14, MORE = 1.5, BLADES = 1600;
+function scenery(world, { at: [x, , z], turn = 0, not = [], far = FAR }) {
   const out = new T.Group(), root = world?.root, things = new Map((world?.objects || []).filter((o) => o.g).map((o) => [o.g, o])), c = V();
   const lend = (m) => {
     const q = m.material, g = m.geometry;
@@ -594,7 +598,7 @@ function scenery(world, { at: [x, , z], turn = 0, not = [] }) {
     if (!g.boundingSphere) g.computeBoundingSphere();
     const many = m.isInstancedMesh, r = many ? 0 : g.boundingSphere.radius; c.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld);
     const dx = c.x - x, dz = c.z - z, ahead = -(dx * sin(turn) + dz * cos(turn)), aside = abs(dx * cos(turn) - dz * sin(turn));
-    if (!many && (hypot(dx, dz) - r > FAR || aside - r * 1.3 > max(1.6, (ahead + 1.2) * 1.5))) return;
+    if (!many && (hypot(dx, dz) - r > far || aside - r * 1.3 > max(1.6, (ahead + 1.2) * 1.5))) return;
     const o = many ? new T.InstancedMesh(g, q, 1) : new T.Mesh(g, q);
     // Of the grass a part is enough.
     if (many) { o.instanceMatrix = m.instanceMatrix; o.instanceColor = m.instanceColor; o.count = min(m.count, BLADES); }
@@ -602,7 +606,7 @@ function scenery(world, { at: [x, , z], turn = 0, not = [] }) {
     Object.assign(o, { receiveShadow: m.receiveShadow, renderOrder: m.renderOrder, frustumCulled: !many && m.frustumCulled });
     out.add(o);
   };
-  const walk = (o) => { const q = things.get(o); if (!o.visible || (q && (q.rig || not.includes(q.t) || hypot(q.x - x, q.z - z) > NEAR))) return; if (o.isMesh) lend(o); for (const v of o.children) walk(v); };
+  const walk = (o) => { const q = things.get(o); if (!o.visible || (q && (q.rig || not.includes(q.t) || hypot(q.x - x, q.z - z) > far + MORE))) return; if (o.isMesh) lend(o); for (const v of o.children) walk(v); };
   if (root) { root.updateWorldMatrix(true, true); walk(root); }
   return out;
 }

@@ -127,7 +127,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     floor(x0, z0, x1, z1, y, wood = true) { W.floors.push({ box: [x0, z0, x1, z1], y: y + batch.base, wood }); },
     // The nearest lamps share a few real lights, so a place may have as many as it likes.
     // live: it needs current, see grid.js.
-    lamp(x, y, z, hex, power = 18, far = 9, flicker = 0, live = false) { const R = W.roomAt(x, z); if (live) grid2.wire(R); lamps.push({ x, y: y + batch.base, z, hex: new T.Color(hex), power, far, flicker, live, l: W.l, tower: W.level?.tower, R }); },
+    lamp(x, y, z, hex, power = 18, far = 9, flicker = 0, live = false) { const R = W.roomAt(x, z), q = { x, y: y + batch.base, z, hex: new T.Color(hex), power, far, flicker, live, l: W.l, tower: W.level?.tower, R }; if (live) grid2.wire(R); lamps.push(q); return q; },
     // What shines only with current: everything drawn in here is dark until its room has got its light.
     lit(x, z, draw) { const R = W.roomAt(x, z), id = grid2.wire(R, W); batch.on({ room: id }, draw); },
     // A roof on posts: it vanishes when somebody stands below or behind it.
@@ -183,6 +183,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     water: (x, z, shape, y, hex) => water(W, x, z, shape, y, hex),
   };
 
+  W.lamps = lamps;
   W.solids = storeyed(W);
   W.floors = storeyed(W);
   if (draw) { draw(W); batch.build(root, deep); return { root, W }; }
@@ -216,6 +217,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     for (const p of pool) {
       p.k = Math.max(0, Math.min(1, p.k + (p.on ? dt : -dt) * 4));
       const q = p.lamp, f = q?.flicker || 0;
+      // A fire that burns up reaches farther.
+      if (q && p.l.distance !== q.far) p.l.distance = q.far;
       p.l.intensity = q ? p.k * q.power * (q.live ? grid2.stutter(q.R) : 1) * (1 - f / 2 + f * (0.5 * Math.sin(t * 11) + 0.3 * Math.sin(t * 17.3) + 0.2 * Math.sin(t * 5.1))) : 0;
     }
   }

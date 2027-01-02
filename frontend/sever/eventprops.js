@@ -42,12 +42,16 @@ function tent(b, hex, { open = true, down = false, bed = 0x4a6a8a } = {}) {
   });
   for (const [x, z] of [[-w - 0.45, d], [w + 0.45, d], [-w - 0.45, -d], [w + 0.45, -d]]) b.rod("plain", 0xe8e2d0, x, 0.02, z, Math.sign(x) * 0.03, h, Math.sign(z) * d, 0.007, 3).rod("bark", 0xb89c84, x, 0, z, x * 1.02, 0.16, z, 0.02, 4);
 }
-// A ring of stones, black wood, and what still glows in it. hot: flames as well.
-function hearth(L, x, z, hot) {
-  const { b, W } = L;
-  L.at(x, z).mark("soot", 0xffffff, 0, 0, 1.7, 1.7, 0, 0.9, 0.013); times(9, (i) => { const a = i * 0.7; rock(b, sin(a) * 0.44, 0, cos(a) * 0.44, 0.26, 0.2, 0.24, { n: 6, hex: pick([0x9c968e, 0x84807a]), top: 0x8c867e }); });
-  times(5, (i) => b.rod("bark", 0x2e2622, sin(i * 1.26) * 0.32, 0.03, cos(i * 1.26) * 0.32, -sin(i * 1.26) * 0.06, 0.2, 0, 0.04, 5)); times(6, () => b.box("!plain", pick([0xff5a18, 0xd83a10, 0xff8a28]), wob(0.36), 0.03, wob(0.36), 0.1, 0.03, 0.08, 0, wob(2)));
-  if (hot) { L.at(x, z); W.fire(b, 0, 0.12, 0); } else L.glow(x, 0.5, z, 0xff7a30, 9, 6, 0.4);
+// A ring of stones, black wood, and what still glows in it: here he can roast his meat, see campfire.js. All but the soot is a small drawing of its own, for as
+// long as he sits at it a larger one stands in its place. over: to that side he looks when he sits there.
+function hearth(L, x, z, over) {
+  const { W } = L, [X, Z] = L.to(x, z), rot = L.turn(0);
+  L.at(x, z).mark("soot", 0xffffff, 0, 0, 1.7, 1.7, 0, 0.9, 0.013);
+  const g = W.own((b) => {
+    times(9, (i) => { const a = i * 0.7; rock(b, sin(a) * 0.44, 0, cos(a) * 0.44, 0.26, 0.2, 0.24, { n: 6, hex: pick([0x9c968e, 0x84807a]), top: 0x8c867e }); });
+    times(5, (i) => b.rod("bark", 0x2e2622, sin(i * 1.26) * 0.32, 0.03, cos(i * 1.26) * 0.32, -sin(i * 1.26) * 0.06, 0.2, 0, 0.04, 5)); times(6, () => b.box("!plain", pick([0xff5a18, 0xd83a10, 0xff8a28]), wob(0.36), 0.03, wob(0.36), 0.1, 0.03, 0.08, 0, wob(2)));
+  }, X, 0, Z, rot);
+  W.hearth = { x: X, z: Z, rot, g, sits: L.turn(over) + P, lamp: L.glow(x, 0.5, z, 0xff7a30, 9, 6, 0.4) };
   L.round(x, z, 0.5, { h: 0.3 });
 }
 const cartridges = (L, x, z, n = 14, q = 1.4) => times(n, () => L.at(x + wob(q * 2), z + wob(q * 2), rand() * 3).rod("*metal", 0xd0a848, 0, 0.02, 0, 0.07, 0.02, 0, 0.012, 5));
@@ -115,7 +119,7 @@ export const STAGES = {
     const { b } = L, [x, z] = ground(L, 5.6), t = L.r(0, 6), k = ring(w), at = (a, d) => [x + sin(t + a) * d, z + cos(t + a) * d], face = (a) => t + a + P;
     place(L, "camp", x, z, 5.4);
     L.paint.blob(2, ...L.to(x, z), 3, 0.7);
-    hearth(L, x, z, false); L.smoke(x, z, 0.6);
+    hearth(L, x, z, t); L.smoke(x, z, 0.6);
     // The tents look at the fire. One of them has been torn down.
     for (const [a, d, hex, o] of [[0, 3.7, 0xf0a058, {}], [1.2, 4.05, 0x7cc0d0, { bed: 0x9a4a3a }], [-1.14, 3.98, 0xc8d080, { down: true, open: false }]]) { const p = at(a, d); L.at(...p, face(a)); tent(b, hex, o); L.box(...p, 0.95, 1.2, face(a), { h: 1.1 }); }
     // Logs to sit on, a table that is still laid, the washing, a lantern, a board with a letter for whoever comes later.

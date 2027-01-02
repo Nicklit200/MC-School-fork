@@ -60,7 +60,7 @@ function open(sheet, W, paint, w, s, mood = {}) {
     strip([x0, z0, x1, z1], a) { paint.area(2, ...this.rect(x0, z0, x1, z1), a); },
     fence(x0, z0, x1, z1, type, o) { const [a, c] = to(x0, z0), [d, e] = to(x1, z1); W.fence(a, c, d, e, type, o); },
     bush(x, z, o) { if (this.free(x, z, 0.4)) W.bush(...to(x, z), o); },
-    glow(x, y, z, hex, power, far, flicker = 0) { const [X, Z] = to(x, z); W.lamp(X, y, Z, hex, power, far, flicker); },
+    glow(x, y, z, hex, power, far, flicker = 0) { const [X, Z] = to(x, z); return W.lamp(X, y, Z, hex, power, far, flicker); },
     // A lantern on its stick, only when it is dark enough for it.
     lamp(x, z, y = 1.5) {
       if (!wild.mood?.dark) return;

@@ -29,44 +29,45 @@ function sheets(W, n, order, uniforms, vertexShader, fragmentShader, more = {}, 
   return mesh;
 }
 
-// The box of air around the hero that rain and snow fill: what leaves it on one side comes in on the other.
-const BOX = "vec3 size = vec3(30., 11., 26.), at = lot.xyz * size; ";
-function rain(W, much) {
-  sheets(W, Math.round(820 * much), 5, {}, `
+// The box of air around the hero that rain and snow fill: what leaves it on one side comes in on the other. Through his own eyes it is a small one, and whatever falls in it is small as well: q is
+// how small, and nothing hangs right before his eyes.
+const BOX = (q) => "vec3 size = vec3(" + (q ? "8., 2.8, 8." : "30., 11., 26.") + "), at = lot.xyz * size; ", CLEAR = (q) => (q ? "if (v.z > -.5) v.xy += 99.;" : ""), f = (v) => v.toFixed(4);
+function rain(W, much, q = 0, own = {}) {
+  sheets(W, Math.round((q ? 420 : 820) * much), 5, own, `
     void main() {
       vAt = position.xy; vLot = lot;
-      ${BOX}
+      ${BOX(q)}
       at.y = mod(at.y - time * (15. + lot.w * 5.), size.y);
       at.x += (size.y - at.y) * .12;
       at.xz = hero.xz + mod(at.xz - hero.xz, size.xz) - size.xz * .5;
       vec4 v = viewMatrix * vec4(at, 1.), w = viewMatrix * vec4(at + vec3(-.05, .42 + lot.w * .2, 0.), 1.);
       vec2 along = normalize(w.xy - v.xy), aside = vec2(-along.y, along.x);
-      v.xyz = mix(v.xyz, w.xyz, position.y * .5 + .5); v.xy += aside * position.x * .0085;
+      v.xyz = mix(v.xyz, w.xyz, position.y * .5 + .5); v.xy += aside * position.x * ${f(q ? 0.0022 : 0.0085)}; ${CLEAR(q)}
       gl_Position = projectionMatrix * v;
     }`, `
     void main() { gl_FragColor = vec4(vec3(.62, .72, .82), .34 * (1. - abs(vAt.y)) * (1. - vAt.x * vAt.x)); ${END} }`);
   // Where a drop falls a small ring opens, each time somewhere else.
-  sheets(W, Math.round(170 * much), 2, {}, `
+  sheets(W, Math.round(170 * much), 2, own, `
     float hash(float n) { return fract(sin(n) * 43758.5453); }
     void main() {
       float k = time * 1.7 + lot.w * 9., turn = floor(k), u = fract(k);
-      vec2 at = vec2(hash(turn * 1.7 + lot.x * 91.), hash(turn * 2.3 + lot.y * 57.)) * vec2(26., 22.) - vec2(13., 11.) + hero.xz;
+      vec2 at = (vec2(hash(turn * 1.7 + lot.x * 91.), hash(turn * 2.3 + lot.y * 57.)) - .5) * ${q ? "vec2(9.)" : "vec2(26., 22.)"} + hero.xz;
       vAt = position.xy; vLot = vec4(u);
-      gl_Position = projectionMatrix * viewMatrix * vec4(at.x + position.x * (.05 + u * .17), .035, at.y + position.y * (.05 + u * .17), 1.);
+      gl_Position = projectionMatrix * viewMatrix * vec4(at.x + position.x * (.05 + u * .17) * ${f(q ? 0.45 : 1)}, .035, at.y + position.y * (.05 + u * .17) * ${f(q ? 0.45 : 1)}, 1.);
     }`, `
     void main() { float d = length(vAt); gl_FragColor = vec4(vec3(.7, .8, .88), smoothstep(.62, .85, d) * smoothstep(1., .9, d) * (1. - vLot.x) * .5); ${END} }`);
 }
-function snow(W, much) {
-  sheets(W, Math.round(620 * much), 5, {}, `
+function snow(W, much, q = 0, own = {}) {
+  sheets(W, Math.round(620 * much), 5, own, `
     void main() {
       vAt = position.xy; vLot = lot;
-      ${BOX}
+      ${BOX(q)}
       at.y = mod(at.y - time * (.75 + lot.w * .7), size.y);
       at.x += sin(time * (.5 + lot.w) + lot.x * 40.) * .55 + time * .35;
       at.z += cos(time * (.4 + lot.w * .7) + lot.z * 40.) * .4;
       at.xz = hero.xz + mod(at.xz - hero.xz, size.xz) - size.xz * .5;
       vec4 v = viewMatrix * vec4(at, 1.);
-      v.xy += position.xy * (.024 + lot.w * .034);
+      v.xy += position.xy * (.024 + lot.w * .034) * ${f(q ? 0.3 : 1)}; ${CLEAR(q)}
       gl_Position = projectionMatrix * v;
     }`, `
     void main() { float d = length(vAt); gl_FragColor = vec4(vec3(.93, .96, 1.), smoothstep(1., .35, d) * .92); ${END} }`);
@@ -141,4 +142,11 @@ export function weather(W, plan) {
   if (s) snow(W, s);
   if (m) fog(W, m, plan.sky.haze ?? 0x8fa4a6);
   if (fires.length) smoke(W, fires.slice(0, 8));
+}
+// The same rain or snow for a picture seen through his own eyes, see openair.js: around [x, z], where he sits.
+export function near(sky, x, z) {
+  const W = { root: new T.Group(), junk: [] }, own = { hero: { value: new T.Vector4(x, 0, z, 0) } };
+  if (sky.rain) rain(W, sky.rain, 1, own);
+  if (sky.snow) snow(W, sky.snow, 1, own);
+  return { g: W.root, dispose() { for (const q of W.junk) q.material.dispose(); } };
 }
