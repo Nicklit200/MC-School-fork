@@ -50,6 +50,20 @@ describe('Sever: an honest save', () => {
     for (const s of [...SAVES, inv.fresh(), ...named]) expect(text(honest(copy(s)))).toBe(text(s))
   })
 
+  it('what stands in the table there is taken in every form in which the game writes it down', () => {
+    const thing = { k: 'axe', n: 1, w: 31 }, work = { k: 'plank', n: 4, done: 1, t: 12.5, all: 40, own: 1, took: { log: 2 } }, more = {
+      raid: 'horde', wave: 2, hordes: 3, risen: true, won: true, steady: false, due: 1, dueAt: 'bor', bound: null, sheath: 'machete', watched: 'pistol', riding: 'bike', track: 'wheels',
+      buff: { k: 'swift', from: 'stew', until: 1234.5 }, pin: { id: 'craft:axe', so: 2 }, follow: { k: 'mechanic', hp: 100, left: 5, met: 0, go: 0, x: 1.5, z: -4, again: 1, wave: 0, his: 0, from: 12 },
+      // He has left the bicycle somewhere in the yard: the game writes a one for that.
+      built: [{ t: 'bike', x: 2, z: 9, rot: 1, loose: 1, from: [1, 2, 0.5], store: [thing, null] }, { t: 'moto', x: 4, z: 1, rot: 0, loose: true }, { t: 'furnace', x: 1, z: 1, rot: 0, k: null, mine: work, out: [null, thing] }],
+      folk: { mechanic: { x: 1, z: 2, t: 30.5, raw: 1 } }, cast: { cab: 'mechanic' }, roads: { bor: { v: 2, of: 14, dead: ['bor:1:2'], been: true, open: true } }, spots: { truck: [1.5, 2, 0] }, mended: ['wall:1'],
+      orders: { carpenter: { at: 3, jobs: [{ k: 'plank', n: 4, done: 1, now: work }], ready: [thing], made: { plank: 3 } } }, fire: { t: 'fire', heat: 2, in: [null], out: [] }, stove: { t: 'stove', mine: work }, home: { t: 'house', grade: 1, mod: 'house' },
+      knock: { trip: 3, zone: 1, was: '', list: [{ id: 'd1', what: 'man', lock: 'plank', seed: 4, who: 'mechanic' }], bag: ['x'], met: [] }, wild: { zone: 1, spot: 'pine1', seed: 812.5, ground: 'moss', sky: 'dusk', event: null, dry: 1, past: [], last: ['moss/dusk'], trips: 2 },
+      rests: { '1:b2': [thing, null] }, taken: { '1:t3': -1e9 }, dead: ['1:4', 7], stays: { bike: { log: 2 } }, fallen: null, news: { moved: ['Егор ушёл из кабины.'], estate: [['log', 4]], skills: true },
+    }, s = { ...inv.fresh(), ...more }
+    expect(text(honest(copy(s)))).toBe(text(s))
+  })
+
   it('the backpack he has lost comes through as it lies there', () => {
     const at = { zone: 1, spot: 'bor', seed: 812.5, x: 12.25, z: -30.5, l: 0, out: 1 }, back = { k: 'bigpack', n: 1 }, list = [{ k: 'axe', n: 1, w: 31 }, { k: 'log', n: 14 }, null]
     for (const fallen of [{ at, back, list }, { at: { road: 'bor', m: 410.5, x: -2.25, spot: 'bor' }, back: null, list, got: 1 }]) {

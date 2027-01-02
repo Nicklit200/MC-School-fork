@@ -20,7 +20,8 @@ const num = (lo = -1e13, hi = 1e13) => (v) => (typeof v === "number" ? Math.min(
 // Of things a number that was written down as a text has always counted as well.
 const amount = (hi) => (v) => num(0, hi)(typeof v === "string" && /^\s*-?\d{1,15}(\.\d+)?\s*$/.test(v) ? +v : v);
 const whole = (lo, hi) => (v) => (typeof v === "number" ? Math.floor(Math.min(hi, Math.max(lo, v))) : undefined);
-const flag = (v) => (typeof v === "boolean" ? v : undefined);
+// Yes or no. Here and there the game writes a one for a yes.
+const flag = (v) => (typeof v === "boolean" ? v : undefined), yes = (v) => (v === 0 || v === 1 ? v : flag(v));
 const words = (most) => (v) => (typeof v === "string" ? v.replace(SIGNS, "").slice(0, most) : undefined);
 // The name of his hero is the one text he types himself. It stays as he has typed it, with its apostrophe and its pirate flag, because whoever
 // shows it writes it as a text. Only what hides or turns round other words goes, and for the two signs of a tag stand two that look the same.
@@ -96,7 +97,7 @@ const SHAPE = {
   bag: things, chest: things, truck: things, gift: things, closet: things, gear: each(or(nothing, thing)),
   // Where it stands may be nonsense, what lies in it is not lost with that.
   built: list(somewhere({
-    t: id, x: spot, z: spot, rot: num(-100, 100), hp: num(0, 1e6), grade: whole(0, 9), i: num(0, 999), k: or(nothing, id), crop: id, mod: id, at: num(), grown: num(), feed: num(), egg: num(), eggs: num(), wait: num(), left: num(), car: num(), loose: flag,
+    t: id, x: spot, z: spot, rot: num(-100, 100), hp: num(0, 1e6), grade: whole(0, 9), i: num(0, 999), k: or(nothing, id), crop: id, mod: id, at: num(), grown: num(), feed: num(), egg: num(), eggs: num(), wait: num(), left: num(), car: num(), loose: yes,
     store: things, in: things, out: things, line: things, ready: things, jobs: list(work), made: count, mine: work, from: list(num()),
   }), { most: 1000 }),
   taken: count, rests: each(things), dead: list(or(id, num(), nothing)), count, base: count, hands: count, keep: count, estate: count, took: count, stays: each(count),
@@ -112,7 +113,7 @@ const SHAPE = {
   wild: shaped({ zone: num(), seed: num(), trips: num(), dry: num(), seen: num(), ground: id, sky: id, spot: id, event: or(nothing, id), last: list(id), past: list(id) }),
   roads: each(shaped({ v: num(), of: num(), dead: list(id), been: flag, open: flag })),
   // The backpack he has lost, and what is in it, see fallen.js.
-  fallen: shaped({ at: shaped({ road: id, m: num(), x: num(), zone: whole(0, 99), spot: id, seed: num(), z: num(), l: whole(-9, 99), out: num() }), back: or(nothing, thing), list: things, got: num() }, { must: ["at"] }),
+  fallen: or(nothing, shaped({ at: shaped({ road: id, m: num(), x: num(), zone: whole(0, 99), spot: id, seed: num(), z: num(), l: whole(-9, 99), out: num() }), back: or(nothing, thing), list: things, got: num() }, { must: ["at"] })),
   // What he is told once, see news() in game.js: texts of the game, and what came back to the storehouse.
   news: shaped({ moved: list(words(LONG)), estate: list((v) => (Array.isArray(v) && id(v[0]) !== undefined && Number.isFinite(v[1]) ? [v[0], v[1]] : undefined)) }),
   // The name of this game, and in which pages it was played, see cloud.js.
