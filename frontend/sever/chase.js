@@ -1,21 +1,21 @@
 // The ride through the fog, on the bicycle and on the motorcycle. On foot he slips through a crowd. Here they stand one by one, never two at a time,
 // and whoever hears the chain or the engine runs straight at him, throws himself at the handlebar and pulls until he tips over. What he does about it: he
-// shoots them as long as they stand, he swerves away before one gets to him, and whoever has got hold of him he leads so close past something that
-// stands in his way that he is torn off. Most of that stands in the middle of the way, every second or two: a wreck, crates, a rock, now and then one on
-// each side with the way between them. He has to get around it anyway: whoever rides straight into it is dead. There is no blow, and nothing to hammer on: his
+// swerves away before one gets to him, and whoever has got hold of him he leads so close past something that stands in his way that he is torn off. Both his
+// hands are on the handlebar all the time: no gun, no bandage. Most of what stands there stands in the middle of the way, every three seconds or so: a wreck,
+// crates, a rock, now and then one on each side with the way between them. He has to get around it anyway: whoever rides straight into it is dead. There is no blow, and nothing to hammer on: his
 // thumbs only steer. Nobody is very strong, so there is time for it. But whoever lets them pull for long is tipped over, and who gets to him while he lies
 // there has him: his knife, or it is over.
 // Rules without a picture: chaseview.js draws them, runner.js reads his thumbs, roads.js hands every step of such a ride over to stepChase().
 import { THINGS, widthAt } from "./crowd.js";
-import { ROADS, RUN, blast, canShoot, drop, fall, gap, gripped, ram, say, seize } from "./roads.js";
+import { ROADS, RUN, drop, fall, gap, gripped, ram, say, seize } from "./roads.js";
 import { BREAKS, break8 } from "./ramming.js";
 import { grabs } from "./wayside.js";
 
 const { abs, min, max, sign, hypot, round, floor, sqrt, sin, cos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, smooth = (t) => t * t * (3 - 2 * t);
 
 // Metres and seconds, on top of RIDE and MOTO in roads.js.
-// side: so far he can go to each side: the way is narrower than the field is for his feet, so everything flies past him. range: from here on he can
-// shoot. start, span, tail, quiet: before the first group, from one to the next, after the last one, and the last metres, where nobody is any more.
+// side: so far he can go to each side: the way is narrower than the field is for his feet, so everything flies past him.
+// start, span, tail, quiet: before the first group, from one to the next, after the last one, and the last metres, where nobody is any more.
 // ear: so far the first of them hears him when he comes straight at them, aside: every metre to the side counts as so many: whoever keeps to the
 // other side of the way wakes fewer. turn: so long one of them needs until he runs, meet: so fast he comes at him then, wide: to a spot so far beside him.
 // dash: from so near he throws himself at the handlebar, dodge: whoever is farther to the side by then is missed.
@@ -26,16 +26,16 @@ const { abs, min, max, sign, hypot, round, floor, sqrt, sin, cos } = Math, clamp
 // beat: from one who comes beside him to the next, in the first group and in the last. gates: from one of the things in his way to the next, posts: the same
 // along the edges.
 export const BICYCLE = {
-  side: 7.8, appear: 56, clear: 37, range: 50, lay: 96, strafe: 9, ease: 0.5, brake: 0.45, gear: 2.2, drag: 0.5,
+  side: 7.8, appear: 56, clear: 37, lay: 96, strafe: 9, ease: 0.5, brake: 0.45, gear: 2.2, drag: 0.5,
   start: 60, span: 46, tail: 40, quiet: 60, ear: 42, aside: 3, turn: 0.3, meet: 5.4, wide: 1.5, dash: 8, dodge: 4.3,
   along: 1.15, claw: 0, fall: 22,
-  pull: 0.08, over: 0.09, drift: 1, scrape: 1.9, near: 4, legs: 9, breath: [3.5, 5.5], beat: [3, 2], more: 0, gates: [17, 24], posts: [44, 66],
+  pull: 0.08, over: 0.09, drift: 1, scrape: 1.9, near: 4, legs: 9, breath: [3.5, 5.5], beat: [3, 2], more: 0, gates: [29, 41], posts: [76, 114],
 };
 export const MOTORCYCLE = {
-  side: 8.4, range: 66, strafe: 9.5, ease: 0.6, brake: 0.5,
+  side: 8.4, strafe: 9.5, ease: 0.6, brake: 0.5,
   start: 86, span: 74, tail: 58, quiet: 60, ear: 64, aside: 3.3, turn: 0.25, meet: 6.6, wide: 1.9, dash: 11.5, dodge: 4.7,
   along: 1, claw: 0, fall: 25,
-  pull: 0.1, over: 0.1, drift: 1.2, scrape: 2.1, near: 6, legs: 15, breath: [3, 4.5], beat: [2.5, 1.7], more: 1, gates: [26, 36], posts: [54, 80],
+  pull: 0.1, over: 0.1, drift: 1.2, scrape: 2.1, near: 6, legs: 15, breath: [3, 4.5], beat: [2.5, 1.7], more: 1, gates: [44, 62], posts: [92, 138],
 };
 // He lies there for so long before he can get up with a tap, and not longer than this in any case. up: then nobody touches him for a moment.
 // Whoever gets to him before that has him. bend: so long it takes until one who is there already bends down to him, arm: so near he has to be, run: so
@@ -48,7 +48,7 @@ export const LEAP = { sign: 0.85, air: 0.55, hit: 1.05 };
 // where he is by then, beside him and before him.
 const ALONG = [{ at: 0.52, x: 1.34, z: 1.3 }, { at: 0.86, x: 1.12, z: 1.4 }, { at: 1, x: 0.88, z: 1.2 }];
 // Whoever hangs there bites as well: the first time after so long, then every so often, and every time it costs so much more.
-export const GNAW = { first: 2.6, every: 1.8, bite: 3, more: 2, most: 11 };
+export const GNAW = { first: 3.8, every: 2, bite: 3, more: 2, most: 11 };
 // On the seat behind him: so many quick turns to the other side shake him off, each of them within so long. bite: what he takes, every so often.
 export const SEAT = { turns: 3, within: 1, bite: 6, every: 1.3, first: 1.1 };
 // The very first ride of all is gentle: the first ones need longer until they have hold of him, and they leave him time. pull: so much weaker they are.
@@ -65,18 +65,18 @@ const huge = (f) => f.look === "heavy";
 export const HOLD = 0.13;
 
 // ---------- before he sets out ----------
-// The numbers of such a ride. hung: what hangs on the motorcycle: with the searchlight he hits them from farther away.
+// The numbers of such a ride. hung: what hangs on the motorcycle.
 export function ridden(feel, hung) {
   if (!feel.engine) return { ...feel, ...BICYCLE, chase: true };
-  const far = feel.appear + 6, more = hung?.lamp ? 1.22 : 1;
-  return { ...feel, ...MOTORCYCLE, strafe: MOTORCYCLE.strafe * (hung?.spikes ? 1.3 : 1), ease: MOTORCYCLE.ease * (hung?.spikes ? 0.75 : 1), drag: feel.drag || 0.55, appear: far, clear: feel.clear + 4, lay: far + 40, range: round(MOTORCYCLE.range * more), chase: true };
+  const far = feel.appear + 6;
+  return { ...feel, ...MOTORCYCLE, strafe: MOTORCYCLE.strafe * (hung?.spikes ? 1.3 : 1), ease: MOTORCYCLE.ease * (hung?.spikes ? 0.75 : 1), drag: feel.drag || 0.55, appear: far, clear: feel.clear + 4, lay: far + 40, chase: true };
 }
 // Everybody and everything on the way is known from the start: the same for the same seed. gentle: the first ride ever.
 export function beginChase(run, road, feel, gentle = false) {
-  const { rnd } = run, L = road.length, W = feel.side, moto = feel.engine, jump = moto || (road.wild || []).includes("leaper"), burst = !moto && (road.wild || []).includes("bloater"), hard = road.hard || 0;
+  const { rnd } = run, L = road.length, W = feel.side, moto = feel.engine, jump = moto || (road.wild || []).includes("leaper"), hard = road.hard || 0;
   const pick = (l) => l[floor(rnd() * l.length)], order = ORDER[road.id] || ["side", "side", "block"], quick = QUICK[road.id] || ["sprinter", "sprinter", "runner"];
   const c = {
-    gentle, waves: [], sights: [], next: 0, wave: -1, tilt: 0, lean: 0, one: 0, gap: 0, over: false,
+    gentle, waves: [], sights: [], next: 0, wave: -1, tilt: 0, lean: 0, gap: 0, over: false,
     // Who is on each of his sides, -1 and 1: who runs along there, and who hangs on the handlebar.
     beside: { "-1": null, 1: null }, hang: { "-1": null, 1: null },
     seat: null, stats: { came: 0, grips: 0, falls: 0, torn: 0, off: 0, spent: 0 },
@@ -84,7 +84,7 @@ export function beginChase(run, road, feel, gentle = false) {
   const first = feel.start, last = L - feel.quiet - feel.tail, n = max(2, floor((last - first) / (feel.span * (gentle ? 1.5 : 1)) + 0.02) + 1), shift = floor(rnd() * order.length);
   let side = rnd() < 0.5 ? -1 : 1;
   const put = (look, x, z, wave, more = {}) => {
-    const big = look === "heavy" || look === "bloater";
+    const big = look === "heavy";
     run.foes.push({
       look, do: "stand", x: clamp(x, 0.6 - W, W - 0.6), z, side: rnd() < 0.5 ? -1 : 1, vx: 0, vz: 0, state: "hidden", hit: false, aim: null, t: 0, r: feel.touch + (big ? 0.14 : 0), v: 0, wake: 0, deaf: rnd() < 0.5, turn: rnd() * 6.3,
       closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0,
@@ -100,8 +100,6 @@ export function beginChase(run, road, feel, gentle = false) {
     if (kind === "jump") put("leaper", side * (5 + rnd() * 1.6), at, i, { do: "perch", side });
     else if (kind === "block") put("heavy", (rnd() - 0.5) * 2, at, i, { slow: true, deaf: true });
     else put(pick(quick), side * (2.2 + rnd() * 1.8), at, i);
-    // Somebody full of gas stands right beside one of them now and then: one shot, and both of them lie there.
-    if (burst && i && !gentle && kind === "side" && rnd() < 0.15) put("bloater", side * 3.6, at + 2.4, i, { slow: true, deaf: true });
     // Between two of them he can breathe for a moment, and there is something to see.
     if (i < n - 1 && i % 2 === 0) c.sights.push({ at: at + (last - first) / (n - 1) * 0.72, k: (SIGHTS[road.id] || ["crows"])[(i + shift) % (SIGHTS[road.id]?.length || 1)], side: -side, n: i });
     // Mostly from the other side than the one before.
@@ -253,11 +251,11 @@ function behave(run, tell, f, v, feel, dt) {
       // He never runs: he waits until the hero comes by, and then he reaches out.
       if (f.slow) {
         const left = (dz - 0.7) / max(3, v);
-        if (f.look !== "bloater" && left > 0.1 && left < 1.2 && abs(dx) < 2.2 && abs(dx) > f.r && !c.beside[s] && !c.hang[s] && run.mercy <= 0) reach(run, tell, f, s, left);
+        if (left > 0.1 && left < 1.2 && abs(dx) < 2.2 && abs(dx) > f.r && !c.beside[s] && !c.hang[s] && run.mercy <= 0) reach(run, tell, f, s, left);
         return;
       }
       if (!w || dz < -6) return;
-      // The first of them hears him, or a shot. His cry wakes the others, one after the other, whoever is not too far from him.
+      // The first of them hears him. His cry wakes the others, one after the other, whoever is not too far from him.
       const heard = w.cried === null ? d < feel.ear * (f.lead ? 1 : 0.92) : run.t > w.cried + 0.15 + f.lag * 0.55 && d < feel.ear * 1.12;
       if (!heard && !(run.t > f.roused)) return;
       const first = w.cried === null;
@@ -389,12 +387,12 @@ function direct(run, v, feel, dt) {
   c.turn = best;
   c.due = 4;
   c.was = best.side;
-  c.gap = w.beat * (run.cure ? 0.75 : 1) * (0.85 + run.rnd() * 0.3);
+  c.gap = w.beat * (0.85 + run.rnd() * 0.3);
 }
 
 // ---------- one step of the clock ----------
 // input as in stepRun(), and tap: a finger has come down, wherever: he gets up with it.
-export function stepChase(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0, long = 0, boost = false, tap = false } = {}, dt = RUN.step) {
+export function stepChase(run, { dir = 0, stab = false, boost = false, tap = false } = {}, dt = RUN.step) {
   const out = [], road = ROADS[run.road], { feel, chase: c, trim: fire } = run, tell = (t, f, more) => { say(run, out, t, f); if (more) Object.assign(out.at(-1), more); };
   if (run.state !== "run") return out;
   run.t += dt;
@@ -411,9 +409,6 @@ export function stepChase(run, { dir = 0, shoot = null, armed = 0, stab = false,
     }
   }
   const hot = fire?.boost > 0;
-  // Who has got hold of him has torn the bandage off as well. It is still his.
-  if (run.cure && (run.off || c.hang[-1] || c.hang[1] || c.seat || run.hp < run.cure.was)) { run.cure = null; tell("torn"); }
-  if (run.cure) run.cure.was = run.hp;
   if (run.off) {
     if (!run.held) run.off.t += dt;
     run.vx = 0;
@@ -434,24 +429,17 @@ export function stepChase(run, { dir = 0, shoot = null, armed = 0, stab = false,
     tell("mount");
     return out;
   }
-  run.wait -= dt;
   run.mercy -= dt;
-  run.balm -= dt;
-  c.one = max(0, c.one - dt);
   run.slow = max(0, run.slow - dt);
-  if (heal && run.hp < run.max && run.balm <= 0 && !run.cure && !c.hang[-1] && !c.hang[1]) { run.cure = { t: 0, long, hp: heal, was: run.hp }; if (long) tell("cure"); }
-  if (run.cure && shoot && armed > 0) run.cure = null;
-  if (run.cure && (run.cure.t += dt) >= run.cure.long) { run.hp = min(run.max, run.hp + run.cure.hp); run.balm = RUN.salve; run.cure = null; tell("heal"); }
-  if (shoot && armed > 0 && run.wait <= 1e-9) shot(run, out, tell, shoot);
   if (spent(run, tell)) return out;
   // ---------- where he goes ----------
   const m0 = run.m, x0 = run.x, one = c.hang[-1] || c.hang[1], both = c.hang[-1] && c.hang[1];
   c.lean = one && !both ? dir : 0;
-  // With one hand at the gun, or with somebody who pulls, he gets to the side more slowly.
-  const most = feel.strafe * run.quick * run.smooth * (c.one > 0 ? 0.72 : 1), want = dir * most * (run.slow > 0 ? feel.drag : run.cure ? RUN.duck : one ? 0.75 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, W = widthAt(road, m0, feel.side);
+  // With somebody who pulls he gets to the side more slowly.
+  const most = feel.strafe * run.quick * run.smooth, want = dir * most * (run.slow > 0 ? feel.drag : one ? 0.75 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, W = widthAt(road, m0, feel.side);
   run.vx += clamp(want - run.vx, -push, push);
   run.x += (run.vx + c.tilt * feel.drift) * dt;
-  const load = (c.hang[-1] ? 0.86 : 1) * (c.hang[1] ? 0.86 : 1), goal = hot ? break8.FAST : (run.slow > 0 ? feel.drag : 1) * (run.cure && !run.nimble ? RUN.tend : 1) * load;
+  const load = (c.hang[-1] ? 0.86 : 1) * (c.hang[1] ? 0.86 : 1), goal = hot ? break8.FAST : (run.slow > 0 ? feel.drag : 1) * load;
   run.pace += (goal - run.pace) * min(1, dt * (goal < run.pace - 0.02 ? 6 : feel.gear * (hot ? 2.4 : 1)));
   const v = feel.speed * run.smooth * run.pace;
   run.m += v * dt;
@@ -472,24 +460,8 @@ export function stepChase(run, { dir = 0, shoot = null, armed = 0, stab = false,
   if (run.m >= road.length) { run.m = road.length; run.state = "done"; tell("done"); }
   return out;
 }
-// Somebody has burst beside him, and that was the last of his health.
+// That was the last of his health.
 function spent(run, tell) { if (run.hp <= 0 && run.state === "run") { run.state = "lost"; tell("lost"); } return run.state !== "run"; }
-// A shot takes the one he aims at, and everybody hears it: the rest of them wake sooner. Whoever stands still cannot be missed. A big one needs two.
-function shot(run, out, tell, id) {
-  const c = run.chase, f = run.near.find((o) => o.id === id);
-  if (!f || !canShoot(run, f)) return;
-  const still = f.do === "stand" || f.do === "perch", luck = run.luck() * 100, hit = still || !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / run.feel.appear);
-  run.wait = run.rate;
-  run.last = run.t;
-  run.shots++;
-  c.one = 0.55;
-  const dead = hit && --f.hp <= 0;
-  if (dead) { if (c.beside[f.side] === f) c.beside[f.side] = null; drop(run, f); f.vx = f.vz = 0; }
-  tell(hit ? "shot" : "miss", f, { dead });
-  if (dead && f.look === "bloater") blast(run, out, f);
-  const w = c.waves[f.wave];
-  for (const o of run.near) if (o.state !== "down" && o.do === "stand" && !o.slow && hypot(o.x - f.x, o.z - f.z) < run.noisy) { o.roused = min(o.roused ?? 1e9, run.t + 0.2 + o.lag * 0.6); if (w && w.cried === null) w.cried = run.t + 0.2; }
-}
 // Everything that stands or lies in his way, and what it is good for.
 function beside(run, out, tell, feel, m0, x0, dt) {
   const c = run.chase;
@@ -573,7 +545,6 @@ function meet(run, out, tell, f, feel) {
   if (c.beside[f.side] === f) c.beside[f.side] = null;
   if (c.turn === f) c.turn = null;
   if (feel.engine) { const was = out.length, off = ram(run, out, f, feel); for (const e of out.slice(was)) if (e.t === "ram") e.small = !huge(f); if (off) lost(run); return off || run.state !== "run"; }
-  if (f.look === "bloater" && run.mercy <= 0) { drop(run, f); blast(run, out, f); run.slow = feel.stumble; return run.state !== "run"; }
   if (huge(f) && run.mercy <= 0) { lost(run); fall(run, out, f, feel, 1); return true; }
   if (run.mercy > 0 || c.hang[s]) { away(run, f, s, 0.8); tell("bump", f, { side: s }); return false; }
   run.slow = max(run.slow, 0.3);

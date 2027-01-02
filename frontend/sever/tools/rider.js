@@ -1,16 +1,16 @@
 // A rider made of rules, for the tests and for measuring how hard a ride is: how long he needs from seeing to doing, how well he judges how near he
 // passes something, how often he does not think of it. He knows nothing that is not in the picture, see robot.js for his brother on foot.
 import { dice, widthAt } from "../crowd.js";
-import { ROADS, canShoot } from "../roads.js";
+import { ROADS } from "../roads.js";
 
 const { min, max, abs, sign } = Math, DEADLY = 60;
 // react: seconds from seeing to doing, err: so many metres he is off, skip: so often he does not think of leading somebody against something, calm:
 // how well he keeps away from a group. slow: somebody who plays it for the first time. wild: he only steers to and fro. sleepy: he does nothing.
 export const RIDERS = { good: { react: 0.26, err: 0.12, skip: 0.03, calm: 1 }, normal: { react: 0.4, err: 0.3, skip: 0.17, calm: 0.45 }, slow: { react: 0.6, err: 0.5, skip: 0.35, calm: 0.3 }, wild: { wild: true }, sleepy: { asleep: true } };
 
-export function rider({ react = 0.4, err = 0.3, skip = 0.17, calm = 0.5, asleep = false, wild = false, seed = 1, shoots = false, wrecks = true }) {
+export function rider({ react = 0.4, err = 0.3, skip = 0.17, calm = 0.5, asleep = false, wild = false, seed = 1, wrecks = true }) {
   const rnd = dice(seed * 37 + 11), bell = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.73, plans = [], off = new Map();
-  let goal = 0, next = 0, fire = null, aimAt = 0, turnAt = 0, turn = 1;
+  let goal = 0, next = 0, turnAt = 0, turn = 1;
   // So far he is off with this one, or null: he does not think of it.
   const judge = (o) => { if (!off.has(o)) off.set(o, rnd() < skip ? null : bell() * err); return off.get(o); };
   // Every spot across the way, and what it would cost him to be there.
@@ -45,8 +45,8 @@ export function rider({ react = 0.4, err = 0.3, skip = 0.17, calm = 0.5, asleep 
     }
     return best;
   }
-  return (run, armed = 0) => {
-    const c = run.chase, road = ROADS[run.road], { feel } = run, out = { dir: 0, armed, tap: false };
+  return (run) => {
+    const c = run.chase, road = ROADS[run.road], { feel } = run, out = { dir: 0, tap: false };
     if (asleep) return out;
     // One of them has got to him while he lies there: his knife, if he has one.
     if (run.held) return { ...out, stab: run.held.t > react };
@@ -61,10 +61,6 @@ export function rider({ react = 0.4, err = 0.3, skip = 0.17, calm = 0.5, asleep 
     out.dir = abs(d - slide) < 0.3 ? 0 : sign(d - slide);
     // Somebody sits behind him: left, right, left.
     if (c.seat && c.seat.t > react) { if (run.t > turnAt) { turnAt = run.t + 0.2 + react * 0.3 + rnd() * 0.1; turn = -turn; } out.dir = turn; }
-    if (shoots && armed > 0 && run.wait <= 0 && run.t > aimAt) {
-      const f = run.near.filter((o) => canShoot(run, o) && abs(o.x - run.x) < (o.z - run.m) * 1.1).sort((a, b) => a.z - b.z)[0];
-      if (f) { if (fire === f) { out.shoot = f.id; aimAt = run.t + react * 0.6; fire = null; } else { fire = f; aimAt = run.t + react * 0.5; } }
-    }
     // Fire behind him: for whoever hangs there.
     const kit = run.trim;
     if (kit?.kit.turbo && !kit.cool && (c.hang[-1] || c.hang[1])) out.boost = true;

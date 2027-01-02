@@ -414,7 +414,7 @@ describe('Sever from the garage to the road', () => {
     }
   }, 60000)
 
-  it('has its button in the fog beside the gun, only when the bottle hangs there, and it burns', async () => {
+  it('has its button in the fog, the only one there, only when the bottle hangs there, and it burns', async () => {
     const start = async (kit: object) => { s.built[1].kit = kit; g.changed(); s.riding = 'moto'; g.travel(4); await until(() => g.runner?.run.state === 'run'); g.runner.frame(0) }, fire = () => document.querySelector('#run .boost') as HTMLElement
     await start({ ram: 1 })
     expect([g.runner.run.trim.kit, fire().hidden, document.querySelector('#run')!.className, text('#run .tip')]).toEqual([{ ram: 1 }, true, 'riding outer', expect.stringMatching(/^Таран/)])
@@ -425,7 +425,7 @@ describe('Sever from the garage to the road', () => {
     // Nobody and nothing in his way.
     run.near.length = 0
     Object.assign(run, { next: Infinity, things: [] })
-    expect([fire().hidden, (document.querySelector('#run .fire') as HTMLElement).hidden, fire().classList.contains('on')]).toEqual([false, false, true])
+    expect([fire().hidden, (document.querySelector('#run .fire') as HTMLElement).hidden, fire().classList.contains('on')]).toEqual([false, true, true])
     g.runner.act('boost')
     for (let i = 0; i < 12; i++) g.runner.frame(1 / 30)
     expect([run.trim.boost > 2, fire().classList.contains('burns'), run.pace > 1]).toEqual([true, true, true])
