@@ -108,7 +108,7 @@ export function cook(K, o) {
       const x = k.W * 0.62, y = k.H * 0.3; k.want = { how: "swipe", kind: "split", sec: 0.9, quiet: !o.talk, path: [[x, y], [x, k.H * 0.82]], next: thumb.down ? [thumb.x, thumb.y + 120] : [x, y] };
       if (on.includes("splits")) break;
     }
-    k.want = null; k.play("soup-split"); k.jolt(0.55, UP); k.buzz(26); k.halt(0.05); k.line(null); for (const h2 of halves) { h2.free = true; h2.v = 1.5; }
+    k.want = null; k.play("soup-split", 0.85); k.jolt(0.55, UP); k.buzz(26); k.halt(0.05); k.line(null); for (const h2 of halves) { h2.free = true; h2.v = 1.5; }
     for (let i = 0; i < 3; i++) K.spit(tray.localToWorld(at.set(0, ON + 0.05 + i * 0.03, rnd(-0.05, 0.05))), 7, 1.1, [1, 0.62, 0.16]); loose.forEach((n) => { n.t = 0; n.p.set(rnd(-0.01, 0.01), ON + rnd(0.05, 0.11), rnd(-0.04, 0.04)); n.v.set(rnd(-0.5, 0.5), rnd(0.4, 1.25), rnd(-0.1, 0.6)); n.w = rnd(6, 20); });
     k.rest(9); let t2 = 0; yield* over(o.talk ? 0.95 : 0.7, () => { t2 += k.dt; cracks(k.dt); chops(1, 40); });
   }
@@ -168,9 +168,11 @@ export function cook(K, o) {
       const on = crushes(q, dt, in2 || (q.spoon && !lifts) ? goal : null); if (q.spoon) { stirred = max(stirred, clamp(hypot(q.pool.vx, q.pool.vz) / 700)); spot[0] += (q.spoon.x - spot[0]) * (1 - exp(-dt * 40)); spot[1] += (q.spoon.z - spot[1]) * (1 - exp(-dt * 40)); } else { const r = hypot(...goal), w = r > WALL - 15 ? (WALL - 15) / r : 1, e = 1 - exp(-dt * 26); spot[0] += (goal[0] * w - spot[0]) * e; spot[1] += (goal[1] * w - spot[1]) * e; }
       for (const [e, c, n] of on) {
         if (e === "bursts") { k.play("soup-squash", 0.95, n); k.buzz(12); k.jolt(0.09, UP); soup.ring(c.x, c.z, 5); g.localToWorld(at.set(c.x * M, deep + 0.012, c.z * M)); K.spit(at, 9, 0.9, [1, 0.56, 0.1]); K.steam.add(at2.copy(at).addScaledVector(UP, 0.02), rnd(0.08, 0.12), rnd(0.25, 0.4), 0, rnd(0.8, 1.2)); told = max(told, 1); }
-        else if (e === "knocks") { k.play("soup-knock", 0.7); k.buzz(4); if (++hard === 2 && !told) { told = 1; K.say("Твёрдый. Берите мягкие, они темнее"); } }
+        else if (e === "knocks") { k.play("soup-knock", 0.7); k.buzz(4); hard++; } else if (e === "slips") hard += 2;
         else if (e === "falls") { k.play("soup-falls", 0.8); if (told < 2) { told = 2; K.say("Развалился: давите, пока целые"); } }
         else if (e === "softens") soup.dome(c.x, c.z, 9, 0.4);
+        // His spoon brushes past a hard one now and then. Whoever presses them again and again has to be told.
+        if (hard > 3 && !told) { told = 1; K.say("Твёрдый. Берите мягкие, они темнее"); }
       }
       wields(spot, high);
       const to = next(q, spot), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 20, 56, k.H - 22)]; }, show = left(q).find(isSoft), r1 = show && (hypot(show.x, show.z) || 1); k.want = to && t > 0.25 ? { how: "swipe", kind: "crush", sec: 1.1, quiet: !o.talk, path: show ? [glass(show.x * 0.45, show.z * 0.45), glass((show.x / r1) * 150, (show.z / r1) * 150)] : [glass(0, 0), glass(90, 90)], next: glass(...to) } : null;

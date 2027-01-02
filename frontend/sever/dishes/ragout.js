@@ -2,9 +2,9 @@
 // whoever cuts in a quick beat gets fine slices, and whoever waits gets lumps. All of it is swept into the pot. There lies what has roasted at the bottom: where his spoon goes it comes up and runs through
 // the pale broth in brown streaks, until all of it is brown; where he never goes it catches. Lengths in millimetres; on the board from the left end of what lies there, in the pot from its middle, x to the
 // right, z to him.
-import { CELL, N, SQUARES, carries, drifts, pot, stir } from "./swirl.js";
+import { AX, AZ, CELL, N, NUM, SQUARES, carries, drifts, pot, stir } from "./swirl.js";
 export const ready = true;
-const { max, min, hypot, exp, round } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), TAU = Math.PI * 2;
+const { max, min, hypot, exp, round, sqrt } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), TAU = Math.PI * 2;
 
 // ---------- the numbers ----------
 // LONG: as long as what he cuts, and so much of it is left for a trained hand. LEAST: no slice is thinner, MOST: here the knife waits for him, CREEP: so far it goes in a second, and slower from EASY on.
@@ -81,11 +81,11 @@ export function stews(q, dt, spoon) {
   if (q.phase === "stew" && q.on) {
     // A spoon that stands still turns on its place, and scrapes there as well.
     const reach = FOND.digs * (1 + 0.55 * (1 - q.brief)), dig = spoon && was, l2 = far * far, goes = max(min(far, 40), 48 * dt); let left = 0, sum = 0, coal = 0, catches = false;
-    for (const [n, x, z] of SQUARES) {
-      age[n] += dt;
+    for (let i = 0; i < NUM.length; i++) {
+      const n = NUM[i], x = AX[i], z = AZ[i]; age[n] += dt;
       if (dig) {
         // Everything its way has touched, however quick it is.
-        const u = l2 > 0.01 ? clamp(((x - x0) * (pool.x - x0) + (z - z0) * (pool.z - z0)) / l2) : 1, d = hypot(x - x0 - (pool.x - x0) * u, z - z0 - (pool.z - z0) * u);
+        const u = l2 > 0.01 ? clamp(((x - x0) * (pool.x - x0) + (z - z0) * (pool.z - z0)) / l2) : 1, dx = x - x0 - (pool.x - x0) * u, dz = z - z0 - (pool.z - z0) * u, d = sqrt(dx * dx + dz * dz);
         if (d < reach) { const w = 1 - (d / reach) ** 2, up = f[n] * (1 - exp((-goes / FOND.scrapes) * w)); f[n] -= up; b[n] += up * 1.12; if (c[n]) { const v = c[n] * 0.9 * w * min(1, goes / 20); c[n] -= v; soot[n] += v; } if (w > 0.25) age[n] = min(age[n], 0); }
       }
       // What lies there for too long catches, and then it is coal.
@@ -97,7 +97,7 @@ export function stews(q, dt, spoon) {
     q.left = left / q.all; q.brown = clamp(sum / SQUARES.length); q.burnt = (q.coal || 0) / SQUARES.length; q.chars = coal / SQUARES.length;
     if (catches && !q.told) { q.told = true; on.push("catches"); }
     if (q.chars > 0.7) { q.phase = "gone"; on.push("gone"); } else if (q.left < FOND.left) { q.phase = "ready"; on.push("ready"); }
-  } else { const e = exp(-dt * 4); for (const [n] of SQUARES) f[n] *= e; carries(pool, b, dt, 3); }
+  } else { const e = exp(-dt * 4); for (let i = 0; i < NUM.length; i++) f[NUM[i]] *= e; carries(pool, b, dt, 3); }
   drifts(pool, q.swims, dt, 7 - 3 * q.brown);
   return on;
 }

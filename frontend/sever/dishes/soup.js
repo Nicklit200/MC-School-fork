@@ -1,7 +1,7 @@
 // The rules of the pumpkin soup, without a picture. One strong pull, and the knife splits the pumpkin. Then its cubes swim in the pot and get soft, one sooner, the next one later. What his spoon meets it
 // pushes before it to the wall, and there it is squeezed: a hard one withstands him, a soft one gives way and colours all that is around it. Whatever is left in there for too long falls apart by itself, and
 // that leaves brown threads. Lengths in millimetres, from the middle of the pot, x to the right, z to him.
-import { N, SQUARES, WALL, carries, pot, runs, stir } from "./swirl.js";
+import { AX, AZ, N, NUM, SQUARES, WALL, carries, pot, runs, stir } from "./swirl.js";
 export const ready = true;
 const { max, min, hypot, exp, round, PI } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), TAU = PI * 2;
 
@@ -51,7 +51,7 @@ export const left = (q) => q.cubes.filter((c) => c.in && !c.gone);
 // It gives way, and its colour runs out of it: to both sides along the wall, where there is room.
 function bursts(q, c, on, by = false) {
   if (c.gone) return; c.gone = true; c.lost = by; const list = []; let sum = 0;
-  for (const [n, x, z] of SQUARES) { const d = (x - c.x) ** 2 + (z - c.z) ** 2; if (d > 4200) continue; const v = exp(-d / 900); list.push(n, v); sum += v; }
+  for (let i = 0; i < NUM.length; i++) { const d = (AX[i] - c.x) ** 2 + (AZ[i] - c.z) ** 2; if (d > 4200) continue; const v = exp(-d / 900); list.push(NUM[i], v); sum += v; }
   const all = (SQUARES.length / q.cubes.length) * (by ? 0.7 : 1.04); q.ran += all; for (let i = 0; i < list.length; i += 2) { q.b[list[i]] += (all * list[i + 1]) / sum; if (by) q.s[list[i]] += (150 * list[i + 1]) / sum; }
   if (by) q.lost++; else { q.crushed++; q.row++; q.rested = 0; }
   const r = hypot(c.x, c.z) || 1, nx = c.x / r, nz = c.z / r; for (const s of [-1, 1]) q.pool.wakes.push({ x: c.x - nx * 14 - nz * s * 24, z: c.z - nz * 14 + nx * s * 24, vx: (-nz * s * 0.9 - nx * 0.5) * 330, vz: (nx * s * 0.9 - nz * 0.5) * 330 });
@@ -84,7 +84,7 @@ export function crushes(q, dt, goal) {
   for (const c of live) if (!c.gone) { const r = hypot(c.x, c.z), o = r - (WALL - c.r * (1 - 0.5 * c.press)); if (o > 0) { c.x -= (c.x / r) * o; c.z -= (c.z / r) * o; } }
   // ---------- how soft they get ----------
   if (q.phase === "crush" && q.on) for (const c of live) { if (c.gone) continue; const k = c.done; c.done += k < 1 ? dt / c.takes : dt / (SOFT.holds * (q.soft ? 1.6 : 1)); if (k < 1 && c.done >= 1) { c.done = 1; on.push(["softens", c]); } if (c.done >= 2) bursts(q, c, on, true); }
-  carries(pool, q.b, dt, q.phase === "smooth" ? 9 : 1.4); { let sum = 0; for (const [n] of SQUARES) sum += q.b[n] = min(2.4, q.b[n]); if (sum > q.ran) { const k = q.ran / sum; for (const [n] of SQUARES) q.b[n] *= k; } } if (q.lost) carries(pool, q.s, dt, 0.4);
+  carries(pool, q.b, dt, q.phase === "smooth" ? 9 : 1.4); { const { b } = q; let sum = 0; for (let i = 0; i < NUM.length; i++) { const n = NUM[i]; if (b[n] > 2.4) b[n] = 2.4; sum += b[n]; } if (sum > q.ran) { const k = q.ran / sum; for (let i = 0; i < NUM.length; i++) b[NUM[i]] *= k; } } if (q.lost) carries(pool, q.s, dt, 0.4);
   q.brown = (q.crushed + q.lost) / cubes.length;
   if (q.phase === "crush" && !left(q).length) { q.phase = "smooth"; on.push(["smooth"]); }
   return on;

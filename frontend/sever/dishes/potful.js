@@ -3,7 +3,7 @@
 import * as T from "three";
 import { POT } from "../cookware.js";
 import { SPLINE, dye, net } from "../gloss.js";
-import { HALF, N, SQUARES, WALL, at } from "./swirl.js";
+import { HALF, N, NUM, WALL, at } from "./swirl.js";
 
 const P = Math.PI, { sin, cos, max, min, exp, hypot, floor, sqrt } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 // As wide as it is in the pot. The net lies over all of it, and the one in the bowl is smaller: so many squares, and how large it is.
@@ -52,7 +52,7 @@ export function brew(mat, { deep = POT.deep } = {}) {
       for (const r of rings) { const far = r.t * 260, k = r.high * exp(-r.t * 4.5); around(r.x, r.z, far + 30, (n, x, z) => { const d = hypot(x, z); H[n] += k * (exp(-(((d - far) / 11) ** 2)) - 0.9 * exp(-(d * d) / 900) * exp(-r.t * 9)); }); }
       // The spoon pushes a wave before it, and leaves a furrow that closes the slower the thicker it is.
       if (spoon) around(spoon.x, spoon.z, 58, (n, x, z) => { const d2 = x * x + z * z, v = hypot(spoon.vx, spoon.vz) + 1, front = (x * spoon.vx + z * spoon.vz) / v; H[n] += (3.4 * clamp(front / 30, -1, 1) * clamp(v / 420) - 2.6 * thick) * exp(-d2 / 760); }); for (const w of wakes) { const v = clamp((Math.abs(w.vx) + Math.abs(w.vz)) / 260); around(w.x, w.z, 40, (n, x, z) => { H[n] -= 2.2 * v * thick * exp(-(x * x + z * z) / 420); }); }
-      for (const [n] of SQUARES) map.put(n, color ? color(n) : 0, soot ? soot(n) : 0, cream ? cream(n) : 0, swell + H[n]);
+      for (let i = 0; i < NUM.length; i++) { const n = NUM[i]; map.put(n, color ? color(n) : 0, soot ? soot(n) : 0, cream ? cream(n) : 0, swell + H[n]); }
       // Outside of the wall it goes on as it is at the wall: the picture is soft there.
       for (const [n, from] of EDGE) map.put(n, color ? color(from) : 0, soot ? soot(from) : 0, cream ? cream(from) : 0, swell + H[from]);
       map.done();
