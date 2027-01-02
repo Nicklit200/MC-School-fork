@@ -99,8 +99,11 @@ describe('Sever: the fire in a camp, by the rules', () => {
 
 describe('Sever: the fire in a camp, on the map', () => {
   const build = (wild: any) => { const s = Object.assign(inv.fresh(), { zone: wild.zone, trips: 3, wild }) as any; return { s, w: createWorld(new Group(), s, true) as any } }
-  it('is there in every kind of wood and mine, on flat ground, with the tents before him and nothing in between', () => {
+  // A breath between two of them: a minute without one, and the runner takes this file for dead.
+  const breath = () => new Promise((r) => setTimeout(r, 0))
+  it('is there in every kind of wood and mine, on flat ground, with the tents before him and nothing in between', async () => {
     for (const zone of ZONES) for (const [i, ground] of Object.keys(LANDS[zone].grounds).entries()) for (const seed of [i * 977 + zone, i * 104729 + 7]) {
+      await breath()
       const { w } = build(camp(zone, seed, ground)), id = [zone, ground, seed].join(' '), all = w.objects.filter((o: any) => o.t === 'fire'), [o] = all, { W } = w.place
       expect([id, all.length, o.camp, far(o, W.stage) < 0.01]).toEqual([id, 1, true, true])
       // It is drawn by itself, and stands where it stops somebody.
