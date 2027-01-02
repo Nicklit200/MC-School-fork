@@ -93,8 +93,9 @@ export function cook(K, o) {
       // It rolls over its round back: so far aside as it has turned.
       const a = h.a; h.g.position.set(h.s * (0.006 * gap + BIG * 0.86 * a * (h.free ? 1 : 0.2)), ON + BIG * (FLAT * 0.9 + (0.86 - FLAT * 0.9) * sin(min(a, 1.2)) - 0.05 * a), 0.004 * h.s); h.g.rotation.set(0, h.free ? 0.16 * h.s * a : 0, -h.s * a);
     }
-    nests.forEach((n, i) => { n.h.g.updateMatrix(); seeds.put(i, at.copy(n.p).applyMatrix4(n.h.g.matrix), q0.copy(n.h.g.quaternion).multiply(n.r)); });
-    loose.forEach((n, i) => { if (n.t < 0) return; n.t += dt; if (n.p.y > ON + 0.002 || n.v.y > 0) { n.v.y -= 5.5 * dt; n.p.addScaledVector(n.v, dt); n.r += n.w * dt; } else { n.p.y = ON + 0.002; n.v.set(0, 0, 0); } seeds.put(26 + i, n.p, q0.copy(EU(n.v.lengthSq() ? n.r : 0.1, i * 1.9, n.v.lengthSq() ? n.r * 0.7 : 0.1))); });
+    nests.forEach((n, i) => { if (n.h.cut) return seeds.put(i, at.set(0, 0, 0), q0, 0); n.h.g.updateMatrix(); seeds.put(i, at.copy(n.p).applyMatrix4(n.h.g.matrix), q0.copy(n.h.g.quaternion).multiply(n.r)); });
+    // A seed comes down on the board, or beside it on the table.
+    loose.forEach((n, i) => { if (n.t < 0) return; n.t += dt; const low = (abs(n.p.x) < BOARD.w / 2 && abs(n.p.z) < BOARD.d / 2 ? ON : 0) + 0.002; if (n.p.y > low || n.v.y > 0) { n.v.y -= 5.5 * dt; n.p.addScaledVector(n.v, dt); n.r += n.w * dt; } if (n.p.y <= low && n.v.y <= 0) { n.p.y = low; n.v.set(0, 0, 0); } seeds.put(26 + i, n.p, q0.copy(EU(n.v.lengthSq() ? n.r : 0.1, i * 1.9, n.v.lengthSq() ? n.r * 0.7 : 0.1))); });
   }
   const view = K.look(TABLE.a - 0.01, 0.0, [0.03, 0.37, 0.355], [0.006, 0.062, 0.0]);
   function* knocks() {
@@ -110,17 +111,35 @@ export function cook(K, o) {
     }
     k.want = null; k.play("soup-split", 0.85); k.jolt(0.55, UP); k.buzz(26); k.halt(0.05); k.line(null); for (const h2 of halves) { h2.free = true; h2.v = 1.5; }
     for (let i = 0; i < 3; i++) K.spit(tray.localToWorld(at.set(0, ON + 0.05 + i * 0.03, rnd(-0.05, 0.05))), 7, 1.1, [1, 0.62, 0.16]); loose.forEach((n) => { n.t = 0; n.p.set(rnd(-0.01, 0.01), ON + rnd(0.05, 0.11), rnd(-0.04, 0.04)); n.v.set(rnd(-0.5, 0.5), rnd(0.4, 1.25), rnd(-0.1, 0.6)); n.w = rnd(6, 20); });
-    k.rest(9); let t2 = 0; yield* over(o.talk ? 0.95 : 0.7, () => { t2 += k.dt; cracks(k.dt); chops(1, 40); });
+    k.rest(9); yield* over(o.talk ? 0.72 : 0.5, () => { cracks(k.dt); chops(1, 40); });
+  }
+
+  // ---------- and then into cubes ----------
+  const TILT = 0.5, edge = K.at(a0 - 0.108 - 0.2 * cos(TILT), STAND + POT.high + 0.014 + 0.2 * sin(TILT), 0), lay = q.cubes.map((c, i) => ({ x: 0.13 - 0.046 * Math.floor(i / 4) - 0.006 * (i % 3), z: ((i % 4) - 1.5) * 0.047 + 0.006 * sin(i * 5), t: -0.16 - 0.055 * Math.floor(i / 4) - 0.022 * (i % 4), c, from: null })), HALF2 = CUBE.half * M;
+  // The rest his hands do alone: quick cuts from the left to the right, and what was a half jumps apart into cubes. hop: where each of them comes from, and how high it flies.
+  const CUTS = [-0.155, -0.115, -0.075, 0.075, 0.115, 0.155], hop = lay.map((l, i) => { const h = halves[i < lay.length / 2 ? 0 : 1]; return { h, x: h.s * 0.112 + rnd(-0.05, 0.05), z: rnd(-0.055, 0.055), t: -rnd(0, 0.05), up: rnd(0.04, 0.085), turn: rnd(-2.4, 2.4) }; }), lies2 = (i, x, y, z, a = 0, b = 0, s = HALF2) => dry.put(i, at.set(x, y, z), q0.copy(EU(a, lay[i].c.yaw * 0.16, b)), s);
+  function* dices() {
+    const all = o.brief > 0.6 ? CUTS : [CUTS[0], CUTS[1], CUTS[4], CUTS[5]], beat = o.talk ? 0.105 : 0.09; let done = 0, t = 0; dry.m.visible = true; lay.forEach((l, i) => dry.tell("kind", i, [(i * 0.37) % 1, 0, 0, 2]));
+    yield* over(all.length * beat + 0.3, () => {
+      const { dt } = k; t += dt; const n = min(all.length - 1, Math.floor(t / beat)), f = clamp(t / beat - n), was = n ? all[n - 1] : 0, x = was + (all[n] - was) * ease(clamp(f / 0.62)), high = 0.075 * sin(P * clamp(f / 0.94)), a = -0.42 * (high / 0.075);
+      q0.copy(EU(a, 0.1, 0)); heel.set(0, EDGE, 0.1).applyQuaternion(q0); blade.position.copy(tray.localToWorld(at.set(x + heel.x, ON + 0.0005 + high + heel.y, heel.z + 0.004))); blade.quaternion.copy(tray.quaternion).multiply(q0); grips(90);
+      while (done < all.length && t > (done + 0.94) * beat) {
+        const to = all[done], h = halves[to > 0 ? 0 : 1]; k.play("ragout-chop", 0.85, 0.5 + 2.6 * to); k.buzz(7); k.jolt(0.07, UP); K.spit(tray.localToWorld(at.set(to, ON + 0.04, 0)), 6, 0.9, [1, 0.62, 0.16]); done++;
+        // The cut through the middle of it: now it is cubes.
+        if (!h.cut && abs(to) > 0.1 && (h.s > 0 || done > 1)) { h.cut = true; h.g.visible = false; }
+      }
+      cracks(dt); hop.forEach((v, i) => { if (!v.h.cut) return; v.t += dt; const w = clamp(v.t / 0.26), e = 1 - (1 - w) ** 2, l = lay[i]; lies2(i, v.x + (l.x - v.x) * e, ON + HALF2 + 0.03 * (1 - e) + 4 * v.up * w * (1 - w), v.z + (l.z - v.z) * e, v.turn * (1 - e), v.turn * 0.7 * (1 - e), HALF2 * min(1, 0.5 + 1.2 * w)); if (w >= 1 && !v.heard) { v.heard = true; if (i % 3 === 0) k.play("ragout-fall", 0.5); } });
+    });
   }
 
   // ---------- its cubes come into the pot ----------
-  const TILT = 0.5, edge = K.at(a0 - 0.108 - 0.2 * cos(TILT), STAND + POT.high + 0.014 + 0.2 * sin(TILT), 0), flatly = new T.Quaternion().copy(F.q).multiply(EU(0, 0, -0.1)), steep = new T.Quaternion().copy(F.q).multiply(EU(0, 0, -TILT)), lay = q.cubes.map((c, i) => ({ x: 0.13 - 0.046 * Math.floor(i / 4) - 0.006 * (i % 3), z: ((i % 4) - 1.5) * 0.047 + 0.006 * sin(i * 5), t: -0.16 - 0.055 * Math.floor(i / 4) - 0.022 * (i % 4), c, from: null })), HALF2 = CUBE.half * M;
   const carried = () => { tray.updateMatrixWorld(true); K.grab(k.left, tray.localToWorld(at.set(-BOARD.w / 2 - 0.045, ON * 0.5, 0)), at2.copy(F.u).multiplyScalar(0.94).addScaledVector(UP, 0.1).addScaledVector(F.h, -0.3).normalize(), 44); };
   function* pours() {
-    stage = "pour"; for (const h of halves) h.g.visible = false; seeds.m.visible = blade.visible = false; dry.m.visible = cubes.m.visible = true; k.stand(K.view.pot.p, K.view.pot.at, 4.2); k.rest(10); k.play("hand-lift", 0.6); const far = V().copy(edge).addScaledVector(F.u, -0.36).addScaledVector(F.h, 0.1).addScaledVector(UP, 0.05);
-    lay.forEach((l, i) => dry.tell("kind", i, [(i * 0.37) % 1, 0, 0, 2]));
+    stage = "pour"; cubes.m.visible = true; k.stand(K.view.pot.p, K.view.pot.at, 4.2); k.play("hand-lift", 0.6); const from = tray.position.clone(), knife0 = blade.position.clone(), stay = loose.map((n) => tray.localToWorld(n.p.clone())), turned = new T.Quaternion();
     yield* over(1.15, (u, t) => {
-      const come = ease(clamp(t / 0.34)), go = ease(clamp((t - 0.86) / 0.28)); tray.position.lerpVectors(far, edge, come).addScaledVector(F.u, -0.4 * go).addScaledVector(F.h, 0.14 * go); tray.quaternion.slerpQuaternions(flatly, steep, ease(clamp((t - 0.2) / 0.3)) * (1 - 0.6 * go)); carried();
+      const come = ease(clamp(t / 0.36)), go = ease(clamp((t - 0.88) / 0.27)), tilt = (0.1 * come + (TILT - 0.1) * ease(clamp((t - 0.22) / 0.3))) * (1 - 0.6 * go); tray.position.lerpVectors(from, edge, come).addScaledVector(UP, 0.07 * sin(P * come)).addScaledVector(F.u, -0.4 * go).addScaledVector(F.h, 0.14 * go); tray.quaternion.copy(F.q).multiply(EU(0, 0, -tilt)); carried();
+      // The knife goes aside with his hand. A seed that lies beside the board stays where it is.
+      if (t < 0.3) { const w = ease(t / 0.3); blade.position.copy(knife0).addScaledVector(F.u, 0.1 * w).addScaledVector(F.h, 0.34 * w).addScaledVector(UP, 0.05 * w); grips(60); } else if (blade.visible) { blade.visible = false; k.rest(10); carried(); } loose.forEach((n, i) => { if (n.p.y < ON && n.t >= 0) seeds.put(26 + i, tray.worldToLocal(at.copy(stay[i])), turned.copy(tray.quaternion).invert().multiply(F.q).multiply(EU(0.1, i * 1.9, 0.1))); });
       for (const [i, l] of lay.entries()) {
         const s = t - 0.3 + l.t; if (l.c.in) continue; const d = s > 0 ? 2.6 * s * s : 0, x = l.x + d; if (x < BOARD.w / 2 + 0.004) { dry.put(i, at.set(x, ON + HALF2, l.z), q0.copy(EU(0, l.c.yaw * 0.16, 0)), HALF2); continue; }
         dry.hide(i); falls(q, l.c); const v = l.c; v.fly = 0; v.from = g.worldToLocal(tray.localToWorld(at.set(x, ON + HALF2, l.z)).clone()); v.up = 0;
@@ -198,6 +217,7 @@ export function cook(K, o) {
     *own() {
       k.swap = "both"; gap = 0; cracks(0); chops(0);
       yield* knocks();
+      yield* dices();
       yield* pours();
       yield* presses();
       q.on = false; return worth(q);
