@@ -42,7 +42,7 @@ const fruit = () => dye("slice", {
   uni: { glaze: 0, soft: 0, boil: 0 }, vertex: "attribute float seed; attribute float toast; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT;", place: "vL = position; vO = normal; vS = seed; vT = toast;",
   head: "uniform float glaze, soft, boil; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT; float wet = 0.; " + LAMP,
   paint: `
-    vec2 q = vec2(vL.x / ${(MOON.l * M).toFixed(4)}, (vL.z + .001) / ${(MOON.w * M).toFixed(4)}), p = vL.xz / .17; float r = length(q), skin = smoothstep(.945, .985, r) * step(.1, q.y); vec4 G = texture2D(hills, p * 1.3 + vS * 7.3), H = texture2D(hills, p * 3.7 + vS * 3.1), F = texture2D(hills, vec2(atan(q.x, q.y + .3) * .5 + vS, r * .3));
+    vec2 q = vec2(vL.x / ${(MOON.l * M).toFixed(4)}, (vL.z + .001) / ${(MOON.w * M).toFixed(4)}), p = vL.xz / .17; float r = length(q), skin = max(smoothstep(.95, .985, r), step(abs(vO.y), .6) * step(.84, r)) * step(.004, q.y); vec4 G = texture2D(hills, p * 1.3 + vS * 7.3), H = texture2D(hills, p * 3.7 + vS * 3.1), F = texture2D(hills, vec2(atan(q.x, q.y + .3) * .5 + vS, r * .3));
     vec3 c = mix(${lin(0xfff3cb)}, ${lin(0xf0d890)}, clamp(.1 + .35 * G.r + .5 * (F.b - .35), 0., 1.)); c = mix(c, ${lin(0xe2dd90)}, smoothstep(.8, .94, r) * .5); c = mix(c, ${lin(0xdcc07c)}, smoothstep(.3, .1, length(q - vec2(0., .06))) * .55);
     // Cooked: clear as honey.
     c = mix(c, mix(${lin(0xf7c95e)}, ${lin(0xe29a32)}, clamp(.2 + .6 * G.r + .4 * (F.b - .4), 0., 1.)), soft * .9);
@@ -127,7 +127,9 @@ export function cook(K, o) {
   const NONE = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MANY; i++) slices.setMatrixAt(i, NONE);
   const back2 = blaze(1); back2.at[0].copy(K.at(0, 0.312, -0.2)); K.put(back2.m); back2.m.visible = false;
   k.drops.push(() => { for (const m of paints) back(m); back2.m.dispose(); slices.dispose(); });
-  k.glows.push({ p: K.at(0.12, 0.7, DEEP + 0.3), far: 1.5, hex: 0xffe4bc, get u() { return L.face > 0.01 ? 1 : 0; }, get power() { return L.face; } });
+  k.glows.push({ p: K.at(0.07, 0.6, DEEP - 0.03), far: 1.2, hex: 0xffe8c8, get u() { return L.face > 0.01 ? 1 : 0; }, get power() { return L.face; } });
+  // The light of the oven comes from its back, where the fire is, and a little from the room.
+  const glow = k.glows.find((v) => v.hex === 0xff7a30); glow?.p.copy(K.at(0, 0.47, -0.2));
   const at = V(), to = V(), to2 = V();
   // A place on the iron, as a point of the world: x and z in millimetres from its middle. local: the other way round.
   const point = (x, z, y = 0, v = V()) => v.set(x * M, IRONED + y, z * M).applyQuaternion(K.F.q).add(serving.position), local = (p) => { at.copy(p).sub(serving.position); return [at.dot(K.F.u) * 1000, at.dot(K.F.h) * 1000]; };
@@ -155,7 +157,7 @@ export function cook(K, o) {
     const { outer, inner, rose } = FAN, f = (v) => sin(v * 12.9 + 4) * 0.5;
     if (i < outer) return { w: a0 + (way * i * TAU) / outer, r: FAN.far[0] + 1.6 * f(i), y: 5.4, lean: -0.17 * way, nod: 0.03, s: 1 + 0.05 * f(i + 9), t: -1, u: 0 };
     if (i < outer + inner) { const j = i - outer; return { w: a0 + 0.3 + (way * j * TAU) / inner, r: FAN.far[1] + 1.5 * f(i), y: 7.6, lean: -0.2 * way, nod: -0.17, s: 0.93 + 0.05 * f(i + 9), t: -1, u: 0 }; }
-    const j = i - outer - inner; return { w: a0 + 0.7 + (way * j * TAU) / rose, r: FAN.far[2], y: 11, lean: -0.34 * way, nod: -0.42, s: 0.72, t: -1, u: 0 };
+    const j = i - outer - inner; if (j > rose - 4) return { w: a0 + 0.2 + (way * j * TAU) / 3, r: 1.5, y: 14, lean: -0.4 * way, nod: -0.72, s: 0.44, t: -1, u: 0 }; return { w: a0 + 0.7 + (way * j * TAU) / (rose - 3), r: FAN.far[2], y: 11, lean: -0.34 * way, nod: -0.42, s: 0.72, t: -1, u: 0 };
   }
   // u: how far it has fallen. In the oven it gets soft and sinks.
   function put(i) { const v = slots[i], up = (1 - v.u) ** 2, soft = q.oven ? q.oven.rise : 0; slices.setMatrixAt(i, X.compose(pos.set(sin(v.w) * v.r * M, (v.y * (1 - 0.12 * soft) + 46 * up) * M, cos(v.w) * v.r * M), Q.setFromEuler(E2.set(v.nod - 0.5 * up, v.w + 0.5 * up, v.lean * (1 - 0.15 * soft), "YXZ")), size.set(v.s * (1 - 0.06 * soft), v.s * (1 - 0.18 * soft), v.s * (1 - 0.05 * soft)))); }
@@ -176,7 +178,7 @@ export function cook(K, o) {
     const ov = q.oven; if (!ov) return;
     const hot = ov.on ? 1 : 0.5, b = ov.b.reduce((a, v) => a + v, 0) / PARTS; pie.rotation.y = -ov.a;
     for (let i = 0; i < MANY; i++) { toast[i] = brownAt(slots[i].w) * (i < FAN.outer ? 1 : i < FAN.outer + FAN.inner ? 0.82 : 0.95); put(i); } cut.attributes.toast.needsUpdate = slices.instanceMatrix.needsUpdate = true;
-    const u = apple.userData.uni; u.soft.value = clamp(b * 1.15 + 0.15 * ov.rise); u.boil.value = ov.on ? clamp(ov.rise * 1.4 - 0.5) * 0.9 : u.boil.value * exp(-dt * 2); u.glaze.value = max(u.glaze.value, 0.5 * clamp(b)); dough.userData.uni.glaze.value = max(dough.userData.uni.glaze.value, 0.4 * clamp(b)); lay();
+    const u = apple.userData.uni; u.soft.value = clamp(b * 1.15 + 0.15 * ov.rise); u.boil.value = ov.on ? clamp(ov.rise * 1.4 - 0.5) * 0.9 : u.boil.value * exp(-dt * 2); u.glaze.value = max(u.glaze.value, 0.5 * clamp(b)); dusted.userData.uni.thick.value = 1 - 0.55 * clamp(b); dough.userData.uni.glaze.value = max(dough.userData.uni.glaze.value, 0.4 * clamp(b)); lay();
     if ((puff -= dt) < 0) { puff = 0.11; const a = rnd(0, 7), r = sqrt(Math.random()) * 110; K.steam.add(point(cos(a) * r, sin(a) * r, 0.03), rnd(0.07, 0.12), (0.1 + 0.26 * ov.rise + 0.5 * ov.dark) * hot * S.fog, clamp(ov.dark * 1.3), rnd(0.8, 1.2)); }
     if (ov.on) { voice("oven", 0.8, 0.4 + 0.2 * sin(t * 1.7), 1); voice("fry", 0.16 + 0.2 * clamp(ov.rise * 1.5 - 0.5), 0.35, 0); if ((crack -= dt) < 0) { crack = rnd(0.5, 1.3) / (1 + b); k.play("hand-crackle", 0.3); } back2.set(0, 0.78 + 0.08 * sin(t * 9) + 0.06 * sin(t * 15.3), [0.1, 0.17, 0.22], 0.1); }
   });
@@ -247,17 +249,17 @@ export function cook(K, o) {
   const HOLDS = { bend: [[0.42, 0.5, 0.3], [0.38, 0.48, 0.3], [0.42, 0.52, 0.32], [0.54, 0.64, 0.4]], fan: 0.12, thumb: [[-0.42, -0.78, -0.46], [-0.08, -0.72, -0.69], [0.06, -0.3, -0.95]] };
 
   // ---------- into the oven ----------
-  const HOT = { c: 0.095, y: RACK + 0.002 }, BEFORE = DEEP + 0.3, look = { p: K.at(0.0, 0.705, DEEP + 0.215), at: K.at(0, 0.38, 0.075) }, both = (stiff = 50, side = K.F.u, front = K.F.h) => { for (const h of k.hands) K.holds(h, serving.position, IRON * M + 0.006, h.side, stiff, side, front, 0.02); };
+  const HELD = 0.2, HOT = { c: 0.095, y: RACK + 0.002 }, BEFORE = DEEP + 0.28, SHOVE = { p: K.at(0, 0.93, DEEP + 0.56), at: K.at(0, 0.4, 0.3) }, look = { p: K.at(0.0, 0.705, DEEP + 0.215), at: K.at(0, 0.38, 0.075) }, both = (stiff = 50, side = K.F.u, front = K.F.h) => { for (const h of k.hands) K.holds(h, serving.position, HELD, h.side, stiff, side, front, 0.02); };
   function* carries() {
-    const from = V().copy(serving.position), mid = K.at(-0.42, TOP + 0.13, 0.4), end = K.at(0, HOT.y + 0.05, BEFORE), a = V(), b = V(), e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), e1 = K.at(0, 0.98, DEEP + 0.56), a1 = K.at(0, 0.42, 0.14); let open = false;
+    const from = V().copy(serving.position), mid = K.at(-0.52, TOP + 0.08, 0.8), end = K.at(0, HOT.y + 0.05, BEFORE), a = V(), b = V(), e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), e1 = SHOVE.p, a1 = SHOVE.at; let open = false;
     back2.m.visible = true; cloth.visible = true;
     yield* over(0.95, (u) => {
-      const w = ease(u); serving.position.copy(a.lerpVectors(from, mid, w)).lerp(b.lerpVectors(mid, end, w), w); k.stand(a.lerpVectors(e0, e1, w).addScaledVector(UP, 0.05 * sin(u * P)), b.lerpVectors(a0, a1, ease(min(1, u * 1.15))), 60); both(60);
-      if (!open && u > 0.3) { open = true; k.play("pie-door", 1); } K.oven.open = ease(clamp((u - 0.3) / 0.34)) * (1 + 0.04 * sin(clamp((u - 0.6) / 0.4) * 9) * (1 - u)); K.oven.heat = ease(clamp((u - 0.3) / 0.5)); L.face = 0.55 * ease(clamp((u - 0.4) / 0.6));
+      const w = ease(u); serving.position.copy(a.lerpVectors(from, mid, w)).lerp(b.lerpVectors(mid, end, w), w).addScaledVector(UP, 0.1 * sin(min(1, u * 1.5) * P)); k.stand(a.lerpVectors(e0, e1, w).addScaledVector(UP, 0.05 * sin(u * P)), b.lerpVectors(a0, a1, ease(min(1, u * 1.15))), 60); both(60);
+      if (!open && u > 0.3) { open = true; k.play("pie-door", 1); } K.oven.open = ease(clamp((u - 0.3) / 0.34)) * (1 + 0.04 * sin(clamp((u - 0.6) / 0.4) * 9) * (1 - u)); K.oven.heat = ease(clamp((u - 0.3) / 0.5)); L.face = 0.1 * ease(clamp((u - 0.4) / 0.6));
     });
   }
   function* pushes() {
-    const { thumb } = k; let t = 0, u = 0, top = 0; K.say("В печь: толкните от себя"); k.stand(K.at(0, 0.86, DEEP + 0.42), K.at(0, 0.4, 0.1), 5);
+    const { thumb } = k; let t = 0, u = 0, top = 0; K.say("В печь: толкните от себя"); k.stand(SHOVE.p, SHOVE.at, 5);
     for (;;) {
       const dt = yield; t += dt; if (thumb.hit || !thumb.down) top = thumb.y + u * 84; const want = thumb.down ? clamp((top - thumb.y) / 84) : 0; u += clamp(want - u, -dt * 3, dt * 7); serving.position.copy(K.at(0, HOT.y + 0.05 * (1 - ease(min(1, u * 2.4))), BEFORE - (BEFORE - HOT.c) * 0.45 * u)); both(44);
       const a = k.safe(serving.position, 0, -100); k.want = { how: "pull", kind: "in", at: a, dir: [0, -1], long: 96, free: t > 0.12, quiet: !o.talk };
@@ -284,7 +286,7 @@ export function cook(K, o) {
     }
     k.want = null; ov.on = false; ov.v = 0; if (told) k.line(null);
     // The hook takes it along.
-    const z0 = HOT.c; k.play("pie-slides", 0.9); yield* over(0.3, (u) => { const w = ease(u); serving.position.copy(K.at(0, HOT.y + 0.03 * w, z0 + (BEFORE - z0) * w)); L.face = 0.55 + 0.3 * w; tip.copy(point(0, IRON + 2, 0.006)); pokes(tip, hand, way); });
+    const z0 = HOT.c; k.play("pie-slides", 0.9); const a0 = ov.a, a1 = Math.round(a0 / P) * P; yield* over(0.34, (u) => { const w = ease(u); ov.a = a0 + (a1 - a0) * w; serving.position.copy(K.at(0, HOT.y + 0.03 * w, z0 + (BEFORE - z0) * w)); tip.copy(point(0, IRON + 2, 0.006)); pokes(tip, hand, way); });
     hook.visible = false; k.rest(12); k.play("pie-crackles", 0.9);
   }
   function pokes(tip, hand, way) { const a = (tip.x - serving.position.x) * K.F.u.x + (tip.z - serving.position.z) * K.F.u.z; hand.copy(K.at(0.13 + a * 0.55, 0.64, DEEP + 0.33)); way.subVectors(hand, tip).normalize(); hook.position.copy(tip); hook.quaternion.setFromUnitVectors(UP, way); K.grab(k.right, to.copy(tip).addScaledVector(way, ROD - 0.05), way, 44); }
@@ -296,10 +298,10 @@ export function cook(K, o) {
     // Out of the heat, close before his eyes.
     *plate() {
       const from = V().copy(serving.position), goal = K.at(0, 0.66, DEEP + 0.42), q0 = serving.quaternion.clone(), q1 = K.F.q.clone().multiply(EU(0.3, 0, 0)); k.stand(K.at(0, 1.0, DEEP + 0.7), K.at(0, 0.62, DEEP + 0.36), 5);
-      yield* over(0.5, (u) => { const w = ease(u); serving.position.lerpVectors(from, goal, w); serving.quaternion.slerpQuaternions(q0, q1, w); both(40); K.oven.heat = 1 - 0.6 * w; L.face = 0.85; });
+      yield* over(0.5, (u) => { const w = ease(u); serving.position.lerpVectors(from, goal, w); serving.quaternion.slerpQuaternions(q0, q1, w); both(40); K.oven.heat = 1 - 0.6 * w; L.face = 0.1 * (1 - w); });
       L.face = 0;
     },
-    g: serving, r: IRON * M, edge: 0.02, high: 0.05,
+    g: serving, r: HELD, edge: 0.02, high: 0.05,
   };
 }
 void [GOLDEN, palest, span, apart, wob, EU];

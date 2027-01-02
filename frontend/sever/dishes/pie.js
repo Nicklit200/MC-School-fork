@@ -81,7 +81,7 @@ export function rounds(q, u) { const { x, z } = q; q.was ??= { x: x.slice(), z: 
 
 // ---------- the fan ----------
 // Slices of apple: so many in the outer ring, in the inner one and in the middle, and so far from the middle they lie. FOLD: there the rim of the dough curls over.
-export const FAN = { outer: 22, inner: 14, rose: 6, far: [85, 49, 13] }, FOLD = 121;
+export const FAN = { outer: 22, inner: 14, rose: 9, far: [85, 49, 13] }, FOLD = 121;
 // at: the angle under his thumb, as atan2(x, z) tells it, or nothing. a0: there he has begun, way: and so he goes around, done: so far he is, from 0 to a whole turn.
 export const fans = (q) => (q.fan = { a0: null, way: 0, done: 0, laid: 0, ready: false });
 export function lays(q, dt, at = null) {
