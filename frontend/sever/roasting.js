@@ -10,7 +10,7 @@ import { carry, clamp, ease, out, over, pull, span } from "./deeds.js";
 import { apart, rand } from "./dice.js";
 import { EU, frame, mesh } from "./layers.js";
 import { V, around } from "./palms.js";
-import { COAL, GOLD, OFF, begin, calls, fault, gone, grip, hold, inside, push, raw, sear, turn, way, worth } from "./sear.js";
+import { COAL, GOLD, OFF, begin, calls, fault, gone, grip, heatAt, hold, inside, push, raw, sear, turn, way, worth } from "./sear.js";
 import { CUT, HIGH, LONG, PITCH, grains, mix, piece, loaf, pool, steak, wipe } from "./steak.js";
 import { flames, motes } from "./worksite.js";
 
@@ -206,14 +206,15 @@ export function roasting(k, o) {
     for (let i = 0; i < LICKS.length; i++) { const g = tongues[TONGUES + i], [x, c, h] = LICKS[i]; if (f) { g.g.position.copy(F.at(W(f.x) + x, G - 0.13, c)); spot.copy(F.at(W(f.x), G + 0.16, 0.2)); } g.set(S.flare * h * (0.84 + 0.16 * sin(t * 12 + i * 2.1)), t * 1.9 + i * 4); }
     if (Math.random() < dt * (3 + 34 * S.gust)) k.ember(F.at(hot * rnd(-0.05, 0.34), 0.3, rnd(-0.3, -0.12)), 1);
     if (q) {
-      const v = q.a[q.down], wet = lies ? 1 : 0;
-      meat.show(q, t); fry += (wet * clamp(0.35 + v * 0.7) * (v < GOLD[1] + 0.3 ? 1 : 0.5) - fry) * (1 - exp(-dt * 6)); uni.fry.value = fry; steam.u.thin.value += ((lies || S.calm > 1 ? 1 : 0.25) - steam.u.thin.value) * (1 - exp(-dt * 11));
+      // Where the iron is hotter it hisses louder and more fat jumps: he hears and sees it as soon as he pushes it there.
+      const v = q.a[q.down], wet = lies ? 1 : 0, heat = heatAt(q, q.x);
+      meat.show(q, t); fry += (wet * clamp(0.35 + v * 0.7) * (0.5 + 0.5 * heat) * (v < GOLD[1] + 0.3 ? 1 : 0.5) - fry) * (1 - exp(-dt * 6)); uni.fry.value = min(1, fry); steam.u.thin.value += ((lies || S.calm > 1 ? 1 : 0.25) - steam.u.thin.value) * (1 - exp(-dt * 11));
       // White and thick as long as it is wet, thin when it is golden, dark when it burns.
       const thick = lies ? max(0.62 * (1 - span(v, 0.35, 1)), 0.1, 1.15 * span(v, GOLD[1] - 0.05, 1.75)) : 0.16 * S.calm, dark = max(span(v, GOLD[1] - 0.08, 1.7), 0.7 * clamp(q.soot[q.down]));
       sizzle += (thick - sizzle) * (1 - exp(-dt * 3)); smoke += (dark - smoke) * (1 - exp(-dt * 2));
       // It comes out from under its edge, and the thicker it is the faster.
       if ((puff -= dt * (1 + 2.2 * S.flash)) < 0 && sizzle > 0.02) { puff = 0.07; const [a, c] = RIM[floor(Math.random() * 8)]; steam.add(at.copy(on(a, 0, 0)).addScaledVector(F.h, min(c, 0.03) * K * 0.9).addScaledVector(UP, lies ? 0.02 : 0.04), 0.13 + 0.06 * smoke + 0.06 * S.flash, min(0.8 + 0.5 * smoke, sizzle * (1.5 + 0.7 * smoke)), smoke, 1 + 0.5 * S.flash + 0.25 * smoke); }
-      if (lies && Math.random() < dt * (10 + 26 * fry)) { const [a, c] = RIM[floor(Math.random() * 8)]; spit(on(a * 1.1, -0.026, c * 1.15), 1, 0.7 + 0.5 * fry); }
+      if (lies && Math.random() < dt * (10 + 26 * fry) * heat) { const [a, c] = RIM[floor(Math.random() * 8)]; spit(on(a * 1.1, -0.026, c * 1.15), 1, 0.7 + 0.5 * fry); }
       voice("fry", fry * (0.5 + 0.35 * wet) + 0.3 * S.flash + 0.2 * S.flare, clamp(0.25 + 0.55 * v), 0);
     }
     voice("fire", 0.2 + 0.5 * S.flare + 0.3 * S.gust, 0.35 + 0.4 * S.flare, 0);
