@@ -1487,7 +1487,7 @@ function fire() {
   out = true; calmed = 0;
   recoil = 1;
   shake = Math.max(shake, guns.jolt(g.k));
-  guns.shot(g, gunCd, last);
+  guns.shot(gunCd, last);
   play(it.sound || (it.spread ? "blast" : "shot"));
   hold(g);
   if (!hero.fine) { flash.position.set(s.x + Math.sin(facing), 1.32 + floorY, s.z + Math.cos(facing)); flash.scale.setScalar(it.spread ? 1.5 : 1); flash.life = it.quiet ? 0 : it.auto ? 0.04 : 0.06; }
@@ -2580,7 +2580,7 @@ const helpers = {
   s, scene, bubble, play, float, burst, banner, say, speak, kill, noise, slide, unstick, foot, spawn, ambush, dist, hidden, isBoss, isBig, tracer, save, changed, gainXp, project, item, dispose, den: () => den,
   get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get hero() { return hero; }, get cam() { return cam; }, get camAt() { return camAt; },
   get combat() { return combat; }, set combat(v) { combat = v; }, get facing() { return facing; }, set facing(a) { facing = a; }, shake: (v) => (shake = Math.max(shake, v)),
-  get corpses() { return corpses; }, get motor() { return power.motor; }, host: floats, muzzle, spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long),
+  get corpses() { return corpses; }, get motor() { return power.motor; }, host: floats, muzzle, fx: guns.fx, spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long),
   // For a scene: the hero puts down whatever he was doing, and stands.
   still() { cars.leave(); saddle.leave(); rest(); getUp(); paused = false; swing = gunAt = 0; hold(inHand()); },
   stance(more) { pose(hero, { phase, move: (hero.move = 0), idle: clock, ...more }); if (hero.fine) relax(hero, clock, (hero.calm = 0)); power.brace(hero, held?.k, held?.m, STILL); hero.g.position.set(s.x, floorY, s.z); hero.g.rotation.y = facing; },

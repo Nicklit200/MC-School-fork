@@ -2,7 +2,10 @@
 // seen and heard of it. The first moment (moment.js) and the way out (ally.js) both use it.
 import { fitted, sizeOf } from "./inhand.js";
 import { item, pose } from "./models.js";
-import { FOLK } from "./data.js";
+import { FOLK, ITEMS } from "./data.js";
+import { wield } from "./gunhold.js";
+import { live } from "./gunlive.js";
+import { createMoves, smokes } from "./gunmoves.js";
 import { lance, rest, second } from "./folk3d.js";
 import { brace, spin } from "./saw.js";
 import { hush, more, throttle } from "./sound.js";
@@ -29,17 +32,37 @@ export const BLOOD = [0x6b1010, 0x861a14, 0x450a0a], SPARK = [0xffd060, 0xff9030
 // Puts it into his hand. Returns the line of his weapon, with everything that changes while he uses it.
 export function arm(m) {
   if (m.tool) return m.tool;
-  const a = armsOf(m.k), mesh = fitted(item(a.k).mesh(m.hold), a.k);
-  mesh.rotation.x = a.way === "gun" ? P : P / 2 - 0.25;
+  const a = armsOf(m.k), gun = a.way === "gun", mesh = fitted(gun ? live(a.k) : item(a.k).mesh(m.hold), a.k);
+  mesh.rotation.x = gun ? P : P / 2 - 0.25;
   // up: how ready he is, from 0 to 1, kick: the recoil, on: what his motor does, look: how saw.js wants to hold it.
-  return (m.tool = { ...a, mesh, up: 0, kick: 0, on: "off", t: 0, far: 0, smoke: 0, look: { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 } });
+  // A gun has its own mind, see gunmoves.js. left: so many shots are in it, load: so long he has been loading it, quiet: since his last one.
+  const moves = gun ? createMoves() : null;
+  if (gun) { m.hold.add(mesh); moves.take(a.k, mesh.scale.x); }
+  return (m.tool = { ...a, mesh, moves, left: gun ? ITEMS[a.k].mag : 0, load: null, quiet: 0, flash: false, g: null, up: 0, kick: 0, on: "off", t: 0, far: 0, smoke: 0, look: { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 } });
 }
 
 // ---------- how he holds it ----------
 // So far along it is his other hand.
 const GRIP = { sledge: 0.24, wrench: 0.16, crowbar: 0.2 };
-// k: from low before his belly, to the shoulder.
-function level(r, mesh, k, kick, size) {
+// He stands with his gun like the hero, and loads it like him: when it is empty, and when nobody has been near for a while. Until it is in again he is not ready.
+function shoulder(m, a, dt, near, crouch) {
+  const { moves, mesh, g } = a, { mag, fill } = ITEMS[a.k];
+  a.quiet += dt;
+  if (a.load === null ? a.left < mag && a.quiet > (a.left ? 2.2 : 0.3) : (a.load += dt) >= fill) { if (a.load === null) a.load = 0; else { a.load = null; a.left = mag; } }
+  moves.load(a.load === null ? null : a.load / fill);
+  if (a.load !== null) a.up = Math.min(a.up, 0.6);
+  moves.step(dt, { aim: near && a.load === null, near: near || a.load !== null, move: m.move, phase: m.phase, crouch, empty: !a.left, still: !!g?.s?.steady });
+  wield(m.rig, moves, mesh, { standing: Math.max(0, 1 - m.move * 5), crouch, calm: near || a.load !== null ? 0 : ease(1 - a.up * 3 - m.move * 8) });
+  // What comes out of it. The yard has the things for that.
+  if (g?.fx) {
+    if (a.flash) g.fx.flash(mesh, a.k);
+    for (const e of moves.heard) if (e === "brass") g.fx.brass(mesh, a.k); else if (e === "out") g.fx.drop(mesh.userData.live.part.mag); else g.play(e, 0.4);
+    g.fx.breath(mesh, smokes(moves), dt);
+  }
+  a.flash = false; moves.heard.length = 0;
+}
+// The old figure of balls and tubes. k: from low before his belly, to the shoulder.
+function level(r, k, kick) {
   const lean = r.torso.rotation.x * (1 - 0.6 * k), [left, right] = r.arms;
   r.torso.rotation.set(lean, mix(0.22, 0, k), 0);
   right.up.rotation.set(mix(-0.36, -1.42 - lean - kick * 0.35, k), 0, mix(0.12, -0.06, k));
@@ -47,11 +70,6 @@ function level(r, mesh, k, kick, size) {
   left.up.rotation.set(mix(-0.74, -1.25 - lean - kick * 0.35, k), 0, mix(0.42, 0.62, k));
   left.low.rotation.set(mix(-0.86, -0.3, k), 0, 0);
   r.head.rotation.x = -lean * 0.55;
-  if (r.fists) {
-    // From across his belly to his shoulder: that side goes back, the other hand carries it in front, and he looks along it.
-    r.torso.rotation.y = mix(0.18, 0.66, k); r.head.rotation.y = -0.6 * k;
-    lance(r, mesh, [mix(0.17, 0.12, k), mix(1.04, 1.36, k), mix(0.22, 0.3, k) - kick * 0.045], [mix(-0.6, -0.02, k), mix(-0.36, 0, k), mix(0.7, 1, k)], 0.26 * size);
-  }
   return 1;
 }
 // k: from the shoulder, where he carries it, to both hands. u: how far the blow is, from 0 to 1: up behind his head, down
@@ -101,8 +119,9 @@ export function bear(m, dt, { ready = false, act = 0, crouch = 0 } = {}) {
   // Nobody is near and he does not walk: he stands at ease, as the hero does.
   rest(r, m.idle, act ? 0 : 1 - a.up * 3 - m.move * 8 - crouch * 4, { taken: true });
   r.hips.position.z = 0;
+  if (a.moves && r.fists) return shoulder(m, a, dt, ready || act > 0, crouch);
   // Both his hands are on it as soon as he needs them: k, how much of the other one.
-  const k = a.way === "gun" ? level(r, a.mesh, ease(a.up), a.kick, sizeOf(a.k)) : a.way === "cleave" ? heave(r, ease(a.up), act) : a.way === "thrust" ? thrust(r, a.mesh, ease(a.up), act) : 1;
+  const k = a.way === "gun" ? level(r, ease(a.up), a.kick) : a.way === "cleave" ? heave(r, ease(a.up), act) : a.way === "thrust" ? thrust(r, a.mesh, ease(a.up), act) : 1;
   r.fists?.(true, k > 0.5);
   if (a.way === "cleave") second(r, a.mesh, (GRIP[a.k] ?? 0.2) * sizeOf(a.k), k);
   if (a.way !== "saw") return;
@@ -143,8 +162,9 @@ export function motor(m, g, dt, want, loud = 1, mine = false) {
 export function shoot(m, g, x, z) {
   const a = arm(m);
   a.kick = 1;
+  if (a.moves) { a.left = Math.max(0, a.left - 1); a.quiet = 0; a.g = g; a.flash = true; a.moves.shot(0.14, !a.left); }
   g.play("burst");
-  g.muzzle(m, m.dir);
+  if (!a.moves || !g.fx || !m.rig.fists) g.muzzle(m, m.dir);
   g.tracer(x, z, m, m.dir);
 }
 

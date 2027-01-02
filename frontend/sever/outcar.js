@@ -10,8 +10,11 @@ import { SLOTS } from "./boarders.js";
 import { createFollow } from "./follow.js";
 import { hold } from "./grasp.js";
 import { SCARS } from "./grom.js";
+import { createGunfx } from "./gunfx.js";
+import { live as gunOf } from "./gunlive.js";
+import { bare, specOf } from "./gunmods.js";
+import { C as AT, HOLD, createMoves } from "./gunmoves.js";
 import { fitted } from "./inhand.js";
-import { item } from "./models.js";
 import { grip } from "./people3d.js";
 import { createPlume } from "./plume.js";
 import { break8 } from "./ramming.js";
@@ -247,43 +250,64 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
     he.torso.rotation.set(-0.1 + nod, turn * 0.12 + to * 0.35, lean);
     he.head.rotation.set(0.06 - nod * 0.6, -turn * 0.3 + to * 0.8, -lean * 0.7);
     if (!he.fine) return;
-    for (const i of HANDS) { const a = (i ? 0.1 : P - 0.1) + turn * 0.9, c = cos(a) * 0.18, s = sin(a) * 0.18; held[0] = c; held[1] = WHEEL[1] + s * 0.93 - he.g.position.y; held[2] = WHEEL[2] + s * 0.37 - he.g.position.z; along[0] = -sin(a); along[1] = cos(a) * 0.93; along[2] = cos(a) * 0.37; grip(he, i, held, along); }
+    for (const i of HANDS) { const a = (i ? 0.1 : P - 0.1) + turn * 0.9, c = cos(a) * 0.18, s = sin(a) * 0.18; held[0] = c; held[1] = WHEEL[1] + s * 0.93 - he.g.position.y; held[2] = WHEEL[2] + s * 0.37 - he.g.position.z; along[0] = -sin(a); along[1] = cos(a) * 0.93; along[2] = cos(a) * 0.37; if (helps && i !== last) { const q = ease(helps); held[0] = mix(held[0], -0.03, q); held[1] = mix(held[1], LAP.y - 0.1 - he.g.position.y, q); held[2] = mix(held[2], 0.42, q); along[0] *= 1 - q; along[1] = mix(along[1], 1, q); } grip(he, i, held, along); }
     if (aims[0] || aims[1]) for (const i of HANDS) if (aims[i]) points(i);
   }
   // ---------- he shoots at who hangs on it ----------
   const part = (name) => body.children.find((m) => m.name === name);
   // One hand stays at the wheel. With the other one he aims out of his own window, or past the empty seat through the one over there: 0 is his right hand, 1 his left one.
   const fist = new T.Group(), muzzle = new T.Object3D(), aims = [0, 0], chest = [new T.Vector3(-1.1, 1.05, 0), new T.Vector3(1.1, 1.05, 0)], DOWN = new T.Vector3(0, -1, 0), FROM = new T.Vector3(), TO = new T.Vector3(), Q = new T.Quaternion(), HAND = new T.Quaternion();
-  let mark = null, kick = 0, flare = 0, last = 1;
+  // mind: every gun kicks and is loaded here as it is in the yard, see gunmoves.js. inside: how far his arm has come in to load it, helps: how far his other hand has left the wheel for that.
+  const mind = createMoves(), fx = gun && figure ? createGunfx(body, { size: 1.3, order: 7, glow: false }) : null, LAP = new T.Vector3(SEAT[0] + 0.03, 1.0, SEAT[2] + 0.37), IN = new T.Vector3(), UP8 = new T.Vector3(), SIDE8 = new T.Vector3(), TURN = new T.Matrix4();
+  let mark = null, flare = 0, last = 1, fires = false, inside = 0, helps = 0;
   fist.position.set(0, -0.03, 0.03); fist.visible = false; fist.add(muzzle);
   const open = (s) => { const { index } = part("glass").geometry, [from, n] = u.windows[s]; if (index.getX(from + 1) === index.getX(from)) return false; for (let i = from; i < from + n; i++) index.setX(i, 0); index.needsUpdate = true; return true; };
-  const barrels = {}, arms = (k) => { for (const [v, { q, end }] of Object.entries(barrels)) { q.visible = v === k; if (v === k) muzzle.position.set(0, end, 0.02); } };
+  const barrels = {}, arms = (k) => { for (const [v, { q, at }] of Object.entries(barrels)) { q.visible = v === k; if (v === k) { muzzle.position.copy(at); mind.take(bare(k), q.scale.x); } } };
   if (gun && he) {
-    for (const k of guns) if (!barrels[k]) { const q = fitted(item(k).mesh(fist), k); q.rotation.x = P; barrels[k] = { q, end: -new T.Box3().setFromObject(q, true).max.y }; }
+    for (const k of guns) if (!barrels[k]) {
+      const q = fitted(gunOf(k), k), h = HOLD[bare(k)], u = q.scale.x, end = q.userData.live.mouth;
+      q.rotation.x = P; q.position.set(0, h.grip[0] * u, h.grip[1] * u); fist.add(q);
+      barrels[k] = { q, at: new T.Vector3(end.x * u, (h.grip[0] - end.y) * u, (h.grip[1] - end.z) * u) };
+    }
     fist.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
     arms(gun);
     open(1);
   }
-  function aimed(dt, busy) {
-    kick = max(0, kick - dt * 6);
-    const s = gun && mark && !busy ? -mark.side : 0;
-    if (s) { const i = s > 0 ? 1 : 0; chest[i].set(s * 1.1, 1.08, SLOTS[mark.slot] - 0.05); if (i !== last || !fist.parent) { last = i; he?.arms[i].hand.add(fist); } }
+  // loads: what is in the gun and how far he is with it, see magazine.js. He loads it in his lap: his arm comes in, and for a moment nobody holds the wheel.
+  function aimed(dt, busy, loads) {
+    const share = gun ? loads?.share ?? null : null, works = share !== null && share < 0.87;
+    mind.load(share); mind.step(dt, { aim: !!mark, near: true, still: steady, empty: !!loads?.empty }); fx?.step(dt);
+    inside += ((works ? 1 : 0) - inside) * min(1, dt * (works ? 10 : 14)); if (inside < 0.01) inside = 0;
+    helps += ((works && share > 0.22 && share < 0.78 ? 1 : 0) - helps) * min(1, dt * 11); if (helps < 0.01) helps = 0;
+    const s = !gun || busy ? 0 : mark ? -mark.side : share !== null ? (last ? 1 : -1) : 0;
+    if (s) { const i = s > 0 ? 1 : 0; if (mark) chest[i].set(s * 1.1, 1.08, SLOTS[mark.slot] - 0.05); if (i !== last || !fist.parent) { last = i; he?.arms[i].hand.add(fist); } }
     for (const i of HANDS) { const want = s && (i ? 1 : -1) === s ? 1 : 0; aims[i] += (want - aims[i]) * min(1, dt * (want ? 12 : 7)); if (aims[i] < 0.01) aims[i] = 0; }
     fist.visible = aims[last] > 0.4;
+    for (const e of mind.heard) if (e !== "brass" && e !== "out") play(e, 0.7);
+    mind.heard.length = 0;
   }
-  // The arm goes out to him, and the gun looks at his chest.
+  // The arm goes out to him, and the gun looks at his chest. Each of them throws it back and up in its own way.
   function points(i) {
-    const arm = he.arms[i], k = aims[i], to = chest[i];
+    const arm = he.arms[i], k = aims[i], to = chest[i], back = -mind.kicks[AT.z] * 1.1, up = mind.kicks[AT.pitch], long = !!HOLD[mind.k]?.butt;
     he.torso.updateMatrixWorld(true);
     body.localToWorld(TO.copy(to)); arm.up.getWorldPosition(FROM);
     // His own window is right beside him: there the hand is outside of it.
-    if (i) body.localToWorld(A.set(0.96 - kick * 0.05, 1.09 + kick * 0.05, clamp(to.z * 0.3, -0.32, 0.2))); else A.copy(TO).sub(FROM).setLength(0.56 - kick * 0.06).add(FROM).addScaledVector(DOWN, -0.05 - kick * 0.05);
+    if (i) body.localToWorld(A.set(0.96 - back, 1.09 + up * 0.08, clamp(to.z * 0.3, -0.32, 0.2))); else A.copy(TO).sub(FROM).setLength(0.56 - back).add(FROM).addScaledVector(DOWN, -0.05 - up * 0.08);
+    if (inside) A.lerp(body.localToWorld(IN.copy(LAP)), inside);
     hold(arm, A, B.set(0, -1, 0), k);
     arm.up.updateMatrixWorld(true);
     arm.hand.getWorldPosition(B);
     arm.low.getWorldQuaternion(Q).invert();
-    arm.hand.quaternion.slerp(HAND.setFromUnitVectors(DOWN, TO.sub(B).normalize().applyQuaternion(Q)), k);
+    TO.sub(B).normalize(); TO.y += up * 0.6;
+    // In his lap a short one looks up, a long one lies across to the empty seat.
+    if (inside) TO.lerp(IN.set(long ? -0.95 : -0.3, long ? 0.34 : 0.85, long ? 0.2 : 0.42).transformDirection(body.matrixWorld), inside);
+    TO.normalize();
+    // Its grip hangs down, wherever it looks.
+    UP8.set(0, 1, 0).addScaledVector(TO, -TO.y).normalize(); TO.negate(); SIDE8.crossVectors(TO, UP8);
+    arm.hand.quaternion.slerp(HAND.setFromRotationMatrix(TURN.makeBasis(SIDE8, TO, UP8)).premultiply(Q), k);
     fist.updateWorldMatrix(true, true);
+    const { q } = barrels[gun] || {};
+    if (q) { q.userData.live.set(mind.parts); if (fires) { fires = false; fx?.flash(q, bare(gun), !!specOf(gun)?.quiet); } }
   }
 
   // ---------- what the road has done to it ----------
@@ -423,10 +447,11 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
     splat, fly,
     // f: whoever he could hit right now, or nobody.
     aim(f) { mark = f?.board === "on" ? f : null; },
-    // It goes off. to: where its flash is, hit: it was no miss.
-    shot(f, to, hit) {
+    // It goes off. to: where its flash is, hit: it was no miss. gap: so many seconds until the next one, done: that was the last one in it.
+    shot(f, to, hit, gap = 0.4, done = false) {
       const i = f.side < 0 ? 1 : 0, s = i ? 1 : -1;
-      kick = flare = 1; last = i; aims[i] = max(aims[i], 0.8);
+      mind.shot(gap, done); fires = true; inside = 0;
+      flare = gun && specOf(gun)?.quiet ? 0 : 1; if (i !== last) he?.arms[i].hand.add(fist); last = i; aims[i] = max(aims[i], 0.8);
       chest[i].set(s * 1.1, 1.08, SLOTS[f.slot] - 0.05);
       mouth(to);
       // The one over there is still up, the first time.
@@ -440,8 +465,10 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
     },
     // from: where a bullet starts, to: where it goes. Both go on with the car.
     muzzle(from, to) { mouth(from); if (to) body.localToWorld(to.copy(chest[last])); },
-    disarm() { gun = null; },
+    disarm() { gun = null; mind.take(""); },
     arm(k) { gun = k; arms(k); },
+    // How his hands are with it, for whoever wants to know.
+    get mind() { return mind; }, get inside() { return inside; },
     // The gun in his hand while he aims, and where he aims at, for the light of a laser.
     barrel: () => (fist.visible && aims[last] > 0.85 ? barrels[gun]?.q : null),
     boil() { dead = 0; shake = 1.6; dive[1] += 1.2; hoodV = -7; for (let i = 0; i < 14; i++) steam(1); },
@@ -507,7 +534,7 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
       vapour = out ? ease((dead - break8.OUT * 0.5) / (break8.OUT * 0.42)) : 0;
       // Its bonnet rattles, and a lid that does not close any more flaps.
       ajarV += (-(ajar0 - ajar * (0.07 + abs(rough) * 4)) * 130 - ajarV * 7 + heave[1] * 3 * ajar) * dt; ajar0 = max(0, ajar0 + ajarV * dt); lid.rotation.x = ajar0;
-      aimed(dt, out || ends !== null);
+      aimed(dt, out || ends !== null, run.loads);
       if (he) drives(-turnBy * 2.2, clamp(tip[0] * 1.6 - sway * 0.1, -0.3, 0.3), clamp(dive[0] * 1.5, -0.12, 0.3));
 
       // ---------- its lamps ----------
@@ -554,6 +581,6 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
       for (const s of BOTH) if (s < 0 || !blind) for (let x = 0.47; x < 0.8; x += 0.23) { at(s * x, 0.65, 2.5); plume.shine(A.x, A.y, A.z, 0.34, 0xffd890, 0.55 * clamp(4.2 - dead) * (sin(dead * 41) > -0.6 ? 1 : 0.3)); }
       plume.done();
     },
-    clear() { plume.clear(); pieces.clear(); tracks.clear(); junk.forEach((t) => t.dispose()); },
+    clear() { fx?.clear(); plume.clear(); pieces.clear(); tracks.clear(); junk.forEach((t) => t.dispose()); },
   };
 }

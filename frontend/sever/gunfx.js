@@ -99,7 +99,7 @@ export function createGunfx(at, { floor = null, size = 1, puff = null, order = 5
     brass(mesh, k) { const h = HOLD[k]; if (!h?.port) return; if (k === "minigun") { if (random() < 0.5) return; jump(mesh, h.port, { up: 0.6, out: 1, behind: 0.2 }); } else jump(mesh, h.port, k === "pistol" ? { long: 0.045, thick: 0.014 } : k === "smg" ? { long: 0.055, thick: 0.013, out: 1.9 } : { long: 0.085, thick: 0.015, out: 1.7 }); },
     shells(mesh) { for (const side of [0.02, 0.08]) jump(mesh, [0.12, -0.12], { long: 0.1, thick: 0.03, hex: 0xc8352b, behind: 2.6, out: 0.15, up: 2.4, side }); },
     // The empty magazine falls: the same drawing once more, as long as it lies there.
-    drop(part, mesh) {
+    drop(part) {
       if (!part) return;
       const old = fallen.length > 2 ? fallen.shift() : null;
       old?.g.removeFromParent();
@@ -112,7 +112,6 @@ export function createGunfx(at, { floor = null, size = 1, puff = null, order = 5
       // It turns around its own middle.
       const q = { g: new T.Group(), v: new T.Vector3(wob(0.5), -0.6, wob(0.5)), w: new T.Vector3(wob(7), wob(7), wob(7)), t: 3.4, low: 0.03 };
       q.g.position.copy(mid); g.position.sub(mid); q.g.add(g); at.add(q.g); fallen.push(q);
-      void mesh;
     },
     // A moment after the last shot it breathes out. on: whether it does.
     breath(mesh, on, dt) {

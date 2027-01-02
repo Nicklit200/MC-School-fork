@@ -6,7 +6,7 @@ import { item, rand, reseed, dispose, soil, survivor } from "./models.js";
 import { bare, specOf } from "./gunmods.js";
 import { sizeOf } from "./inhand.js";
 import { createBeam } from "./gunbeam.js";
-import { createEyes } from "./guneyes.js";
+import { GLOVE, createEyes } from "./guneyes.js";
 import { RUN, feelOf } from "./roads.js";
 import { createMob } from "./mob.js";
 import { FRONT, createOutcar } from "./outcar.js";
@@ -126,13 +126,15 @@ function ground(root, length, look = {}) {
 
 // A gloved hand with a sleeve, looking away from the player. The left one, mirrored it is the right one. knife: what he has in it. What he does with a gun is in guneyes.js.
 function hand(knife = "") {
-  const b = new Batch(), leather = 0x7a5642, seam = 0x523628, cloth = 0x6a7458;
+  const b = new Batch(), k = ["plain", GLOVE.skin];
   b.at(0, 0);
-  b.rod("fabric", cloth, 0.03, -0.2, 0.5, 0, -0.015, 0.105, 0.088, 12, 0.066).ring("fabric", 0x565f48, 0, -0.012, 0.1, 0.066, 0.012, 0.35, 0, 0, 14, 6);
-  b.rod("plain", leather, 0, -0.012, 0.115, 0, 0.004, 0.03, 0.05, 12, 0.044).box("plain", seam, 0, -0.03, 0.058, 0.098, 0.05, 0.022).ball("*metal", 0xb8a878, -0.034, 0.03, 0.058, 0.009, 0.009, 0.009, 7, 5);
-  b.soft("plain", leather, 0, -0.048, -0.03, 0.108, 0.094, 0.098, 0.026);
-  for (let i = 0; i < 4; i++) { const x = -0.039 + i * 0.026, k = [0.94, 1, 0.97, 0.88][i]; b.soft("plain", leather, x, 0.006, -0.082, 0.0255, 0.046 * k, 0.052, 0.011, -0.12).soft("plain", leather, x, -0.04, -0.088, 0.0245, 0.05 * k, 0.034, 0.01).box("plain", seam, x, 0.028, -0.052, 0.021, 0.006, 0.03); }
-  b.soft("plain", leather, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
+  b.rod("fabric", GLOVE.cloth, 0.03, -0.2, 0.5, 0, -0.015, 0.105, 0.088, 14, 0.066).rod("fabric", GLOVE.cuff, 0, -0.0165, 0.118, 0, -0.011, 0.1, 0.07, 16, 0.069);
+  b.rod(...k, 0, -0.012, 0.115, 0, 0.004, 0.03, 0.05, 14, 0.044).rod("plain", GLOVE.guard, 0, -0.0065, 0.083, 0, -0.0025, 0.062, 0.0515, 18, 0.05).soft("plain", GLOVE.seam, -0.012, 0.0465, 0.07, 0.03, 0.008, 0.019, 0.003, 0.2);
+  b.soft(...k, 0, -0.048, -0.03, 0.108, 0.094, 0.098, 0.026).soft("plain", GLOVE.seam, -0.002, 0.0005, -0.022, 0.07, 0.008, 0.044, 0.004);
+  // A hard guard over his knuckles, and one on each finger.
+  b.soft("plain", GLOVE.guard, 0, 0.0035, -0.056, 0.104, 0.016, 0.022, 0.006);
+  for (let i = 0; i < 4; i++) { const x = -0.039 + i * 0.026, u = [0.94, 1, 0.97, 0.88][i]; b.soft(...k, x, 0.006, -0.082, 0.0255, 0.046 * u, 0.052, 0.011, -0.12).soft("plain", GLOVE.palm, x, -0.04, -0.088, 0.0245, 0.05 * u, 0.034, 0.01).soft("plain", GLOVE.guard, x, 0.029 * u, -0.086, 0.0165, 0.008, 0.022, 0.003, -0.12); }
+  b.soft(...k, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
   const g = b.mesh(), all = new T.Group();
   all.add(g);
   if (knife) { const i = item(knife).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.7 * sizeOf(knife)); a.position.set(0, 0.052, -0.05); all.add(a); }
@@ -224,9 +226,9 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
   scene.add(streak);
   // From the muzzle to where it goes.
   function fly() { streak.position.copy(A).lerp(END, 0.5); streak.scale.z = A.distanceTo(END); streak.lookAt(END); }
-  function bullet(f, hit, run) {
+  function bullet(f, hit, run, last = false) {
     // A miss goes past him, on the side of the gun, and into the road behind.
-    if (out?.shot) out.shot(f, A, hit); else if (!eyes?.mouth(A)) A.set(cam.position.x + 0.17, EYE - 0.17, -run.m - 0.95);
+    if (out?.shot) out.shot(f, A, hit, run.rate, last); else if (!eyes?.mouth(A)) A.set(cam.position.x + 0.17, EYE - 0.17, -run.m - 0.95);
     if (hit) B.set(f.x, 1.2, -f.z); else B.set(f.x + (A.x < f.x ? -0.9 : 0.9), 0.05, -f.z - 2.6);
     END.copy(B);
     fly();
@@ -428,7 +430,7 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     scene, cam, faces, meet, move, ride,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
     // last: nothing is left in it.
-    shot(run, f, hit, last = false) { if (!out) eyes?.shot(run.rate, last, quiet); bullet(f, hit, run); },
+    shot(run, f, hit, last = false) { if (!out) eyes?.shot(run.rate, last, quiet); bullet(f, hit, run, last); },
     // jams: it has only jammed: he hits it, looks at it and puts it away. The others are gone at once.
     disarm(jams = false) { gun = null; if (jams && !out) { ruined = 0; eyes?.jam(); } else eyes?.arm(""); out?.disarm?.(); },
     // Another gun comes to the front, in so many seconds.

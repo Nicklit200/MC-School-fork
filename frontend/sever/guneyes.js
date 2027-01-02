@@ -16,21 +16,22 @@ const near = (k) => (k === "minigun" ? 0.7 : HOLD[k].butt ? 0.84 : 0.74);
 
 // ---------- where he has it ----------
 // Seen from his eyes, x to the right, y up, z ahead. run: nobody is near, aim: he has somebody before him. at: the middle of his fist, to: [aside, up, tipped over] as in gunmoves.js. free: his other hand
-// swings with his steps. step: how much it goes along with them: to the side, up and down, and how far it turns.
+// swings with his steps. step: how much it goes along with them: to the side, up and down, and how far it turns. work: where it goes while he loads it, so that he sees what he does, and how much
+// of its nodding is left, see WORK.
 const EYES = {
-  pistol: { run: { at: [0.17, -0.19, 0.44], to: [-0.1, -0.12, 0.04], free: 1 }, aim: { at: [0.095, -0.158, 0.5], to: [-0.035, 0.02, 0] }, step: [0.01, 0.014, 0.05] },
-  zipgun: { run: { at: [0.22, -0.2, 0.52], to: [-0.12, 0.22, 0.25], free: 1 }, aim: { at: [0.16, -0.15, 0.6], to: [-0.06, 0.05, 0.2] }, step: [0.016, 0.018, 0.1] },
+  pistol: { run: { at: [0.17, -0.19, 0.44], to: [-0.1, -0.12, 0.04], free: 1 }, aim: { at: [0.095, -0.158, 0.5], to: [-0.035, 0.02, 0] }, step: [0.01, 0.014, 0.05], work: [-0.045, 0.085, 0, 0.62] },
+  zipgun: { run: { at: [0.22, -0.2, 0.52], to: [-0.12, 0.22, 0.25], free: 1 }, aim: { at: [0.16, -0.15, 0.6], to: [-0.06, 0.05, 0.2] }, step: [0.016, 0.018, 0.1], work: [-0.05, 0.06, 0, 0.6] },
   smg: { run: { at: [0.16, -0.2, 0.34], to: [-0.5, -0.12, -0.16] }, aim: { at: [0.115, -0.165, 0.36], to: [-0.05, 0.015, 0] }, step: [0.018, 0.016, 0.07] },
   shotgun: { run: { at: [0.17, -0.24, 0.32], to: [-0.42, 0.18, 0.1] }, aim: { at: [0.13, -0.19, 0.36], to: [-0.06, 0.02, 0] }, step: [0.024, 0.022, 0.08] },
   rifle: { run: { at: [0.18, -0.25, 0.32], to: [-0.62, 0.42, 0.12] }, aim: { at: [0.105, -0.175, 0.35], to: [-0.04, 0.01, 0] }, step: [0.02, 0.018, 0.06] },
   carbine: { run: { at: [0.17, -0.22, 0.34], to: [-0.3, 0.36, 0.06] }, aim: { at: [0.11, -0.17, 0.37], to: [-0.045, 0.012, 0] }, step: [0.016, 0.016, 0.05] },
-  crossbow: { run: { at: [0.15, -0.23, 0.33], to: [-0.3, -0.34, 0.14] }, aim: { at: [0.105, -0.185, 0.38], to: [-0.045, 0.01, 0] }, step: [0.018, 0.02, 0.07] },
+  crossbow: { run: { at: [0.15, -0.23, 0.33], to: [-0.3, -0.34, 0.14] }, aim: { at: [0.105, -0.185, 0.38], to: [-0.045, 0.01, 0] }, step: [0.018, 0.02, 0.07], work: [-0.03, 0.13, 0.05, 0.2] },
   minigun: { run: { at: [0.2, -0.36, 0.2], to: [-0.2, -0.12, 0] }, aim: { at: [0.18, -0.33, 0.22], to: [-0.06, 0.02, 0] }, step: [0.03, 0.03, 0.06] },
 };
 // Where his other hand finds something on him: below the edge of the picture. And where both elbows are.
 const ON = { belt: [-0.19, -0.35, 0.36], chest: [-0.1, -0.33, 0.33], quiver: [-0.33, -0.3, 0.22] }, ELBOW = [[0.34, -0.42, -0.06], [-0.36, -0.42, -0.06]];
 // How much of what the figure does is to be seen from so near: places, the turns of his work, the turn of a kick.
-const WORK = [0.55, 0.82], UP = 0.3, BACK = 1.15;
+const WORK = [0.55, 0.82], SEES = [-0.02, 0.035, 0, 0.6], UP = 0.3, BACK = 1.15;
 
 // ---------- two gloves ----------
 // What both have: the sleeve, its hem, the strap around the wrist. From here (the wrist) to there (the elbow).
@@ -166,7 +167,8 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
       let x = mix(run.at[0], aim.at[0], up) * wide + beat * r.step[0] * go + sway * 0.016, y = mix(run.at[1], aim.at[1], up) - (1 - fall) * r.step[1] * go * 1.6 + sin(m.t * 1.7) * 0.0015, z = mix(run.at[2], aim.at[2], up) - (1 - fall) * 0.006 * go;
       let yaw = mix(run.to[0], aim.to[0], up) + beat * 0.03 * go + sway * 0.05 - turned * (1 - busy), pitch = mix(run.to[1], aim.to[1], up) + sin(step * 2 + 0.5) * r.step[2] * 0.3 * go, roll = mix(run.to[2], aim.to[2], up) - beat * r.step[2] * go - sway * 0.06;
       // What his hands do he does where he can see it: a little higher, and nearer to the middle.
-      x += w[C.x] * WORK[0] - busy * (long ? 0.02 : 0.045); y += w[C.y] * WORK[0] + busy * (long ? 0.035 : 0.085); z += w[C.z] * WORK[0] * (long ? 1 : 0.5); yaw += w[C.yaw] * WORK[1]; pitch += w[C.pitch] * WORK[1] * (long ? 0.6 : 0.62); roll += w[C.roll] * WORK[1];
+const [dx, dy, dz, nods] = r.work || SEES;
+      x += w[C.x] * WORK[0] + busy * dx; y += w[C.y] * WORK[0] + busy * dy; z += w[C.z] * WORK[0] * (long ? 1 : 0.5) + busy * dz; yaw += w[C.yaw] * WORK[1]; pitch += w[C.pitch] * WORK[1] * nods; roll += w[C.roll] * WORK[1];
       x += kc[C.x] * 0.5; y += kc[C.y] * 0.5 + m.rise.x * (long ? 0.02 : 0.035); z += kc[C.z] * BACK; yaw += kc[C.yaw] * 0.5; pitch += kc[C.pitch] * (long ? UP : UP * 1.25); roll += kc[C.roll];
       // ---------- the change of guns ----------
       const gone = swap < 0.4 ? ease(swap / 0.4) : 0, come = swap >= 0.4 && swap < 1 ? 1 - ease((swap - 0.4) / 0.6) : 0;
@@ -215,7 +217,7 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
       }
       // ---------- what comes out of it ----------
       if (shown) { fx.flash(s.mesh, s.k, shown === "quiet"); shown = false; }
-      for (const q of m.heard) { const part = s.mesh.userData.live.part; if (q === "brass") fx.brass(s.mesh, s.k); else if (q === "out") { if (s.k === "shotgun") fx.shells(s.mesh); else fx.drop(part.mag, s.mesh); } else play(q, 0.75); }
+      for (const q of m.heard) { const part = s.mesh.userData.live.part; if (q === "brass") fx.brass(s.mesh, s.k); else if (q === "out") { if (s.k === "shotgun") fx.shells(s.mesh); else fx.drop(part.mag); } else play(q, 0.75); }
       m.heard.length = 0;
       fx.breath(s.mesh, smokes(m) && !specOf(s.look)?.quiet, dt);
     },

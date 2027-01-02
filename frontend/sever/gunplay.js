@@ -26,7 +26,8 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
   const m = createMoves(), sling = createSling(), fx = createGunfx(scene, { floor, size: 1.35, puff });
   // Every gun he has with him is built once and stays ready: in the middle of a fight there is no time for it.
   const ready = new Map();
-  let now = null, plan = null, side = 1, shown = false, seen = 0;
+  // fires: it has just gone off, and its flash is still to come, now that one knows where the gun is. tick: how long this picture is.
+  let now = null, plan = null, fires = false, tick = 0;
   const awayOf = (h) => hero().kit?.list.find((o) => o.slot === h?.p || (h?.p === "" && o.k === h?.k))?.away || null;
   const isLive = (mesh) => !!mesh?.userData.live;
   function mesh(look) {
@@ -57,8 +58,8 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     fresh() { sling.finish(); now = null; plan = null; m.take(""); },
     // So long he needs until this gun can go off. at: the place on him it is in.
     quick(p) { const d = hero().kit?.list.find((o) => o.slot === p)?.away?.userData; return hero().fine && d?.place ? (DRAW[d.place] || 0.3) * (1 - hasty(s)) : 0; },
-    // It goes off. g: the gun, gap: until it can go off again, last: nothing is left in it.
-    shot(g, gap, last = false) { m.shot(gap, last); side = -side; shown = true; seen = 0; },
+    // It goes off. gap: until it can go off again, last: nothing is left in it.
+    shot(gap, last = false) { m.shot(gap, last); fires = true; },
     // share: how far he is with loading, see magazine.js. ready(): this gun is in his hands, and nothing is on its way any more.
     load(share) { m.load(share); },
     ready: (look) => now?.look === look && !sling.busy,
@@ -71,7 +72,7 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     // Where his gun ends, in the world. Nothing when it is not in his hand.
     mouth(to) { const g = now?.m; if (!isLive(g) || !g.parent || !g.visible) return null; g.updateWorldMatrix(true, false); return g.localToWorld(to.copy(g.userData.live.mouth)); },
     // In every frame before his figure is posed. o: see step() in gunmoves.js.
-    step(dt, o) { m.step(dt, { ...o, still: !!s.steady }); sling.step(dt); fx.step(dt); },
+    step(dt, o) { tick = dt; m.step(dt, { ...o, still: !!s.steady }); sling.step(dt); fx.step(dt); },
     // After everything else has moved him. free: his hands have nothing else to do than to hold it. Returns whether they do.
     pose({ free, standing, crouch, calm, busy }) {
       const r = hero(), g = now?.m, gun = isLive(g);
@@ -81,10 +82,10 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
       wield(r, m, g, { draw: sling.draw, standing, crouch, calm, busy, kneel: 1 });
       sling.show(r, true);
       // What came out of it in this moment.
-      if (shown) { shown = false; fx.flash(g, now.k, !!specOf(now.look)?.quiet); }
-      for (const e of m.heard) { const part = g.userData.live.part; if (e === "brass") fx.brass(g, now.k); else if (e === "out") { if (now.k === "shotgun") fx.shells(g); else fx.drop(part.mag, g); } else play(e, 0.75, WEIGHT[now.k]); }
+      if (fires) { fires = false; fx.flash(g, now.k, !!specOf(now.look)?.quiet); }
+      for (const e of m.heard) { const part = g.userData.live.part; if (e === "brass") fx.brass(g, now.k); else if (e === "out") { if (now.k === "shotgun") fx.shells(g); else fx.drop(part.mag); } else play(e, 0.75, WEIGHT[now.k]); }
       m.heard.length = 0;
-      fx.breath(g, smokes(m) && !specOf(now.look)?.quiet, (seen = 1 / 60));
+      fx.breath(g, smokes(m) && !specOf(now.look)?.quiet, tick);
       return true;
     },
   };
