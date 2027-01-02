@@ -3,6 +3,7 @@
 // others: chaseview.js, the camera: follow.js, what flies up from under his wheels: spray.js, the road around it: fog.js.
 import * as T from "three";
 import { createFollow } from "./follow.js";
+import { ITEMS } from "./data.js";
 import { reveal } from "./gearup.js";
 import { hold } from "./grasp.js";
 import { coarsely, dispose, item } from "./models.js";
@@ -20,16 +21,16 @@ const BEND = { bike: 0.4, moto: 0.52 }, LEANS = 0.74;
 const A = new T.Vector3(), B = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), DOWN = new T.Vector3(0, -1, 0), FAR = new T.Vector3();
 
 // figure: makes the hero in his own clothes, with his weapons on him. grade: the box of the bicycle, kit: what hangs on the motorcycle, gun: what he shoots
-// with, steel: his knife, soft: the picture of a puff. dirt: the colour of the way, wet: how deep its ruts are.
-export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun = null, steel = "knife", dirt = 0xd2bf9c, wet = 1, steady = false, mild = false }) {
+// with, guns: all he may take for that on this ride, steel: his knife, soft: the picture of a puff. dirt: the colour of the way, wet: how deep its ruts are.
+export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun = null, guns = gun ? [gun] : [], steel = "knife", dirt = 0xd2bf9c, wet = 1, steady = false, mild = false }) {
   const moto = by === "moto", eye = createFollow(by, steady), all = new T.Group(), m = coarsely(() => mount(moto ? "moto" : "bike", grade, kit)), r = figure(), bits = createBits(scene), puffs = createPuffs(scene, soft, mild ? 40 : 72);
   m.stand?.removeFromParent();
   r.fists?.(true, true);
   r.g.rotation.order = m.g.rotation.order = "YXZ";
   all.add(m.g, r.g);
-  // All of it is a handful of meshes, with everything that hangs on him. Only the gun comes and goes.
-  reveal(r, "", false);
-  weld([m.g, ...(r.kit?.list || []).filter((o) => o.away?.visible && o.slot !== "gun").map((o) => o.away)], [m.body, m.bar, m.fore, m.rear, m.crank, r.hips, r.torso, ...r.legs.map((l) => l.up)].filter(Boolean), all);
+  // All of it is a handful of meshes, with everything that hangs on him. Only his guns come and go.
+  reveal(r, "");
+  weld([m.g, ...(r.kit?.list || []).filter((o) => o.away?.visible && ITEMS[o.k].slot !== "gun").map((o) => o.away)], [m.body, m.bar, m.fore, m.rear, m.crank, r.hips, r.torso, ...r.legs.map((l) => l.up)].filter(Boolean), all);
   all.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
   all.rotation.order = "YXZ";
   scene.add(all);
@@ -49,7 +50,11 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
   const fist = new T.Group(), muzzle = new T.Object3D(), flash = new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xffd890, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
   fist.position.set(0, -0.03, 0.03); fist.visible = false;
   r.arms[0].hand.add(fist);
-  if (gun) { const q = item(gun).mesh(fist); q.rotation.x = P; muzzle.position.set(0, -new T.Box3().setFromObject(q, true).max.y, 0.02); fist.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; }); }
+  const barrels = {};
+  for (const k of guns) if (!barrels[k]) { const q = item(k).mesh(fist); q.rotation.x = P; barrels[k] = { q, end: -new T.Box3().setFromObject(q, true).max.y }; q.visible = false; q.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; }); }
+  // The one in front lies in his hand, the others hang on him.
+  const arms = (k) => { for (const [v, { q, end }] of Object.entries(barrels)) { q.visible = v === k; if (v === k) muzzle.position.set(0, end, 0.02); } };
+  arms(gun);
   fist.add(muzzle);
   flash.scale.setScalar(0.9); flash.visible = false; flash.renderOrder = 7;
   scene.add(flash);
@@ -156,7 +161,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     aim += (want - aim) * min(1, dt * (want ? 13 : 7));
     if (aim < 0.01) aim = 0;
     const now = aim > 0.4 ? gun : "";
-    if (now !== drawn) { drawn = now; fist.visible = !!now; reveal(r, now, false); }
+    if (now !== drawn) { drawn = now; fist.visible = !!now; reveal(r, now); }
     if (!aim) return;
     all.updateMatrixWorld(true);
     const arm = r.arms[0], at = mark || null;
@@ -214,6 +219,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     shot(f, out) { kick = 1; mark = f; aim = max(aim, 0.75); return this.muzzle(out); },
     muzzle(out) { return muzzle.getWorldPosition(out); },
     disarm() { gun = null; },
+    arm(k) { gun = k; arms(k); aim = min(aim, 0.3); drawn = null; },
     // The plough throws somebody aside: a jolt, and dirt flies. big: one of the heavy ones.
     ram(big) { swing += (random() < 0.5 ? -1 : 1) * (big ? 1.6 : 0.7); for (let i = 0; i < (big ? 12 : 6); i++) { const q = (random() - 0.5) * 2; puffs.add(all.position.x + q * 0.5, 0.2 + random() * 0.5, all.position.z - 1.3, q * 3, 0.8 + random() * 1.4, -3 - random() * 3, 0.45, 2.4, dirt, 0.55, 0.6); bits.add(all.position.x + q * 0.4, 0.2, all.position.z - 1.3, q * 5, 1.5 + random() * 2.5, -6 - random() * 6, 0.04 + random() * 0.05, random() < 0.5 ? 0x5a4630 : 0xb08a48, 0.7); } },
     // He has run into something: over a low thing he hops, a high one stops him.
@@ -229,7 +235,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
       all.position.set(x, 0, z);
       if (tumble.on) {
         // He has let go of everything, and lies there with it.
-        if (aim || tend || fist.visible) { aim = tend = 0; drawn = null; fist.visible = roll.visible = strip.visible = false; reveal(r, "", false); }
+        if (aim || tend || fist.visible) { aim = tend = 0; drawn = null; fist.visible = roll.visible = strip.visible = false; reveal(r, ""); }
         yaw = mix(yaw, 0, min(1, dt * 9)); turn = mix(turn, 0.5, min(1, dt * 4)); lean = swing = look = haste = hop = 0;
         all.rotation.set(0, P - yaw, 0);
         far += tumble.move(run, dt, clock) * dt;

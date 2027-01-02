@@ -143,7 +143,7 @@ describe('Sever: dying in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     delete s.due; delete s.dueAt
-    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, base: {}, buff: null, risen: false, track: 'main', folk: {}, follow: null, riding: '', roads: {}, skills: {}, chest: Array(15).fill(null), places: {} })
+    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, base: {}, buff: null, risen: false, track: 'main', folk: {}, follow: null, riding: '', roads: {}, skills: { hands: 1 }, chest: Array(15).fill(null), places: {} })
     s.built.length = 0
     Object.assign(s.cycle, { out: false, tank: 0 })
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })

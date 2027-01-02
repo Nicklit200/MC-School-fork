@@ -176,9 +176,9 @@ const RISES = { lift: 1.3, drag: 1.5 }, SMOKES = { lift: 1, drag: 1.1 }, FIRE = 
 // ---------- all of it ----------
 // What its wheels throw up, on the lane and beside it. SPRAY: what water does in the air, RUBBER: what burns when they stand or spin on tarmac.
 const SOIL = [0xb4aea0, 0x9c8c62], SPRAY = { lift: -5.5, drag: 1.1 }, RUBBER = 0xa9acad;
-// figure: makes the hero in his own clothes. gun: what he shoots with. look: how the car looks, see shape() in grom.js, kit: what hangs on it. edge: where the
+// figure: makes the hero in his own clothes. gun: what he shoots with, guns: all he may take for that on this ride. look: how the car looks, see shape() in grom.js, kit: what hangs on it. edge: where the
 // lane ends, tar: it is one of tarmac, wet(x, m): how much water stands at that spot of it. mild: a weak device.
-export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady = false, mild = false, play = () => {}, edge = 3.4, tar = false, wet = () => 0 }) {
+export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look = {}, kit = {}, steady = false, mild = false, play = () => {}, edge = 3.4, tar = false, wet = () => 0 }) {
   const all = new T.Group(), root = car({ ...look, flat: false, crack: false, dent: false, drop: false, gone: false, door: 0, ride: true }), u = root.userData, { body } = u, eye = createFollow("grom", steady), junk = [], own = (t) => (junk.push(t), t), calm = steady ? 0.35 : 1;
   const plume = createPlume({ most: mild ? 90 : 150 }), pieces = createPieces(mild ? 40 : 64), ground = createGround(!!kit.rack, own), tracks = createTracks(), lid = u.lids[0].j, hood = u.hood.j, door = u.door.j;
   all.add(root, ground.all, tracks.mesh, pieces.mesh, plume.mesh);
@@ -256,7 +256,13 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
   let mark = null, kick = 0, flare = 0, last = 1;
   fist.position.set(0, -0.03, 0.03); fist.visible = false; fist.add(muzzle);
   const open = (s) => { const { index } = part("glass").geometry, [from, n] = u.windows[s]; if (index.getX(from + 1) === index.getX(from)) return false; for (let i = from; i < from + n; i++) index.setX(i, 0); index.needsUpdate = true; return true; };
-  if (gun && he) { const q = item(gun).mesh(fist); q.rotation.x = P; muzzle.position.set(0, -new T.Box3().setFromObject(q, true).max.y, 0.02); fist.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } }); open(1); }
+  const barrels = {}, arms = (k) => { for (const [v, { q, end }] of Object.entries(barrels)) { q.visible = v === k; if (v === k) muzzle.position.set(0, end, 0.02); } };
+  if (gun && he) {
+    for (const k of guns) if (!barrels[k]) { const q = item(k).mesh(fist); q.rotation.x = P; barrels[k] = { q, end: -new T.Box3().setFromObject(q, true).max.y }; }
+    fist.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
+    arms(gun);
+    open(1);
+  }
   function aimed(dt, busy) {
     kick = max(0, kick - dt * 6);
     const s = gun && mark && !busy ? -mark.side : 0;
@@ -434,6 +440,7 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
     // from: where a bullet starts, to: where it goes. Both go on with the car.
     muzzle(from, to) { mouth(from); if (to) body.localToWorld(to.copy(chest[last])); },
     disarm() { gun = null; },
+    arm(k) { gun = k; arms(k); },
     boil() { dead = 0; shake = 1.6; dive[1] += 1.2; hoodV = -7; for (let i = 0; i < 14; i++) steam(1); },
     get revs() { return revs; }, get fog() { return vapour; },
     // Nothing of it depends on how large the picture is.

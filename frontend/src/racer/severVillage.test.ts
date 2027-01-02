@@ -102,9 +102,16 @@ describe('Sever people', () => {
       const [t, w] = p.own, slot = ITEMS[t].slot, s = game(), other = slot === 'gun' ? 'pistol' : 'machete'
       expect(handOver(s, t, w), k).toContain(ITEMS[t].name)
       expect(s.gear[slot], k).toMatchObject({ k: t, w })
-      const q = game(), before = (q.gear[slot] = inv.make(other))
+      // One of his hands is free: then he has both of them at hand.
+      const q = game()
+      q.gear[slot] = inv.make(other)
       handOver(q, t, w)
-      expect([q.gear[slot].k, q.bag.filter((o: any) => o?.k === other).length, before.k], k).toEqual([t, 1, other])
+      expect([q.gear.weapon?.k, q.gear.gun?.k].sort(), k).toEqual([other, t].sort())
+      // With both of them full it takes the place of its own kind.
+      const r = game()
+      Object.assign(r.gear, { weapon: inv.make('machete'), gun: inv.make('pistol') })
+      handOver(r, t, w)
+      expect([r.gear[slot].k, r.bag.filter((o: any) => o?.k === other).length], k).toEqual([t, 1])
     }
   })
 })

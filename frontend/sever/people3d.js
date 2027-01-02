@@ -467,7 +467,7 @@ function settle(r) {
   if (r.turned) { r.hold.quaternion.identity(); r.turned = false; }
   if (r.slid) { r.slid.position.set(0, 0, 0); r.slid = null; }
 }
-// At ease: a tool lies on his shoulder and leans back, the end of a spear stands on the ground.
+// At ease: a tool lies on his shoulder and leans back, the end of a spear stands on the ground, a pistol he holds beside his shoulder with its muzzle up.
 function carry(r, tool, k) {
   const m = r.hold.children.at(-1);
   inward(r);
@@ -477,6 +477,12 @@ function carry(r, tool, k) {
     // So far his hand has gone up along the shaft.
     if (m) { m.position.set(0, -0.99 * k, 0).applyQuaternion(m.quaternion); r.slid = m; }
     return;
+  }
+  if (SHORT.includes(tool)) {
+    spot.set(0.25, 0.3, 0.2); aim.set(0.16, 1, 0.1).normalize(); pole.set(-0.8, 0, 0.6).addScaledVector(aim, -pole.dot(aim)).normalize(); line.copy(pole).negate();
+    clasp(r, 1, spot, line, k);
+    aim.set(0.16, 1, 0.1).normalize(); pole.copy(line).negate();
+    return point(r, lie.setFromRotationMatrix(basis.makeBasis(third.crossVectors(aim, pole), aim, pole)), k);
   }
   spot.set(0.21, 0.34, 0.19); line.set(0.04, tool === "sabre" ? 0.5 : 0.62, -0.78).normalize();
   clasp(r, 1, spot, line, k);
@@ -493,11 +499,11 @@ export function grip(r, i, at, along, k = 1) { inward(r); clasp(r, i, place(r, s
 const BOTH = { axe: 0.19, pick: 0.19, titanpick: 0.2, sledge: 0.21, bat: 0.1, nailbat: 0.1, crowbar: 0.2, spear: 0.4, fork: 0.42 }, SHORT = ["pistol", "zipgun"];
 export const both = (tool) => tool in BOTH;
 // tool: what is in his left hand, other: what is in the other one. act, left: how far a blow is with the one or the other, as in pose(). gun: how much he aims, more than 1 when it has just gone off. rides,
-// drives, pushes: what his hands lie on. pries: the clock while he breaks something open. power: a tool with a motor, its grips are found in
+// port: a long gun he only carries, with both hands before his chest. drives, pushes: what his hands lie on. pries: the clock while he breaks something open. power: a tool with a motor, its grips are found in
 // saw.js.
-export function hands(r, { tool = "", other = "", act = 0, left = 0, gun = 0, pries = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
+export function hands(r, { tool = "", other = "", act = 0, left = 0, gun = 0, port = false, pries = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
   const holds = !!tool, two = (act > 0 || pries) && both(tool) && !other;
-  r.fists(!pushes && (holds || rides || drives || act > 0), !pushes && (rides || drives || !!other || left > 0 || (holds && (power || two || gun > 0))));
+  r.fists(!pushes && (holds || rides || drives || act > 0), !pushes && (rides || drives || !!other || left > 0 || (holds && (power || two || gun > 0 || port))));
   if (rides) return;
   if (drives) { for (const i of [0, 1]) wring(r, i, across.set(i ? -0.5 : 0.5, 0.8, 0.2).normalize()); return; }
   if (pushes) return flat(r);
@@ -544,6 +550,15 @@ export function hands(r, { tool = "", other = "", act = 0, left = 0, gun = 0, pr
     clasp(r, 1, spot, line);
     // Below the barrel his palm looks up.
     clasp(r, 0, ahead, short ? line : line.set(0, 0, 1).applyQuaternion(trunk));
+    point(r, lie, 1);
+  } else if (port && holds) {
+    // The muzzle to the side of his other hand and a little down, that one under the barrel. Crouched it comes down with him.
+    inward(r);
+    aim.set(0.8, -0.3, 0.52).normalize(); pole.set(0, -1, 0).addScaledVector(aim, aim.y).normalize();
+    spot.set(-0.02, 1.13 + r.hips.position.y - 0.92, 0.27); ahead.copy(spot).addScaledVector(aim, 0.2).add(off.set(0, -0.02, 0.02));
+    lie.setFromRotationMatrix(basis.makeBasis(third.crossVectors(aim, pole), aim, pole)); line.copy(aim);
+    nearer(r);
+    clasp(r, 1, spot, line); clasp(r, 0, ahead, line);
     point(r, lie, 1);
   }
 }

@@ -261,8 +261,9 @@ export const BUFFS = {
 };
 // Clothes and armour: what the wardrobe in the house takes.
 export const WEARS = ["head", "body", "legs", "feet", "back"];
+// The places on him. Both hands and the one beside them take anything he can use, see inhand.js.
 export const SLOTS = {
-  weapon: "Первая рука", gun: "Огнестрел", knife: "Нож", back: "Рюкзак", quick: "Вторая рука",
+  weapon: "Первая рука", gun: "Вторая рука", quick: "Под рукой", knife: "Нож", back: "Рюкзак",
   head: "Голова", body: "Тело", legs: "Ноги", feet: "Обувь",
 };
 
@@ -510,7 +511,7 @@ export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].
 export const makesAt = (k, t) => !!(RECIPES[k] || BUILDS[k]) && (madeAt(k) === t || (!!t && RECIPES[k]?.also === t));
 // How far the burglar has to be trained.
 export const HEAVY = 3, SAFES = 5;
-// Nine skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
+// Ten skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
 // two, and one comes with every level: for all of it that is not enough, he has to know what he wants. first: what the very first rank
 // brings, he has to feel it at once, step: what every one after that adds. note: the one thing it promises. marks: what comes on top at a
 // rank. What all of that does in the game, and the numbers of its page: skills.js.
@@ -522,6 +523,8 @@ export const SKILLS = {
   legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.02, note: "Быстрее бег, быстрее крадётесь", marks: { 5: "Бьёте и стреляете на ходу", 10: "Бегуны не слышат ваших шагов" } },
   // Without the first rank of it he cannot do it at all, so that one is the whole roll, and what every next one adds makes it longer.
   roll: { name: "Кувырок", art: "roll", first: 1, step: 0.06, note: "Уходите кувырком из-под удара", marks: { 1: "Дважды быстро «Пригнуться»", 5: "Кувырок вдвое дешевле", 10: "После кувырка рывок" } },
+  // The same here: the first rank is the third place, and what every next one adds makes his hands quicker.
+  hands: { name: "Ловкие руки", art: "hands", first: 1, step: 0.06, note: "Третье место под рукой, и руки быстрее", marks: { 1: "Открыто третье место", 5: "Бинты из рюкзака под рукой", 10: "Перевязка не замедляет бег" } },
   shoot: { name: "Стрелок", art: "pistol", first: 0.12, step: 0.035, note: "Меньше тратите выстрелов, чаще попадаете", marks: { 5: "Стрельба на 25% быстрее", 10: "Первый выстрел точный" } },
   stamina: { name: "Выносливость", art: "water", first: 0.15, step: 0.05, note: "Меньше тратите еды и воды", marks: { 5: "Раны заживают и натощак", 10: "Ещё один ряд в рюкзаке" } },
   melee: { name: "Сила", art: "machete", first: 0.1, step: 0.03, note: "Бьёте сильнее и чаще", marks: { 5: "Удар может оглушить", 10: "Каждый 4-й удар мощный" } },

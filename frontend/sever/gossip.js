@@ -5,6 +5,7 @@
 import { FORT } from "./data.js";
 import { built, current, fortHp, levelOf, maxHp } from "./inventory.js";
 import { room, used } from "./stock.js";
+import { gunOf } from "./inhand.js";
 import { line } from "./people.js";
 import { beds, coopOf, ripe, starving } from "./field.js";
 import { victories } from "./siege.js";
@@ -19,7 +20,7 @@ export function mood(s, news = "", homes = []) {
   return {
     news, full: !!s.count["open:chest"] && n >= all * 0.9, empty: !!s.count["open:chest"] && n <= Math.max(3, all * 0.2),
     hungry: s.food < 40, thirsty: s.water < 40, hurt: s.hp < maxHp(s) * 0.6, strong: s.home.grade > 0, chainsaw: made("chainsaw"), minigun: made("minigun"), mine: !!built(s, "mine"), titan: made("titanbar"),
-    walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: victories(s) > 0, bare: !s.gear.gun, few: !!s.gear.gun && s.gear.gun.w < 8,
+    walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: victories(s) > 0, bare: !gunOf(s), few: gunOf(s)?.w < 8,
     garage: !!built(s, "garage"), lift: levelOf(s, "garage") > 1, bike: !!built(s, "bike"), moto: !!built(s, "moto"), trunk: !!built(s, "bike")?.grade,
     beds: beds(s).length, green: beds(s).some((b) => b.crop), ripe: beds(s).some(ripe), flat: beds(s).some((b) => b.flat), hens: !!coopOf(s), starving: starving(s), pot: !!built(s, "pot"), grows: (k) => beds(s).some((b) => b.crop === k),
     town: !!s.town, barn: !!built(s, "barn"), smeltery: !!built(s, "smeltery"), smithy: !!built(s, "smithy"), sawmill: !!built(s, "sawmill"),

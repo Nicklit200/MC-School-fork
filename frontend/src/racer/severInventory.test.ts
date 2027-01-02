@@ -228,11 +228,11 @@ describe('Sever inventory', () => {
     expect([11, 12, 13, 15].map(at)).toEqual(['cut:rock', 'zone:1', 'kill:deer', 'craft:spear'])
   })
 
-  it('takes only what he holds on the road: gun, knife and medicine have a place of their own', () => {
+  it('takes only what he holds on the road: the knife has a place of its own, gun and medicine lie in his hands', () => {
     const s = inv.fresh()
     s.bag[0] = inv.make('pistol'); s.bag[2] = inv.make('knife'); s.bag[3] = { k: 'med', n: 2 }
     for (const i of [0, 2, 3]) expect(inv.equip(s, s.bag, i)).toBe(true)
-    expect([s.gear.gun.k, s.gear.gun.w, s.gear.knife.k, s.gear.quick.k]).toEqual(['pistol', ITEMS.pistol.wear, 'knife', 'med'])
+    expect([s.gear.gun.k, s.gear.gun.w, s.gear.knife.k, s.gear.weapon.k, s.gear.quick]).toEqual(['pistol', ITEMS.pistol.wear, 'knife', 'med', null])
     // One knife is enough, also when it hangs on the belt.
     expect(inv.hasOne(s, 'knife')).toBe(true)
     // A game from before the belt gets one.
@@ -294,9 +294,9 @@ describe('Sever inventory', () => {
     }
   })
 
-  it('gives one point per level: five cheap ranks, five dear ones, and nobody gets all nine skills', () => {
+  it('gives one point per level: five cheap ranks, five dear ones, and nobody gets all ten skills', () => {
     const s = inv.fresh(), all = Object.keys(SKILLS)
-    expect(all).toEqual(['gather', 'smith', 'legs', 'roll', 'shoot', 'stamina', 'melee', 'health', 'lock'])
+    expect(all).toEqual(['gather', 'smith', 'legs', 'roll', 'hands', 'shoot', 'stamina', 'melee', 'health', 'lock'])
     expect([inv.level(s).l, inv.points(s), inv.maxHp(s)]).toEqual([1, 1, 100])
     // Nothing has to be learnt before something else.
     for (const k of all) expect(inv.canLearn(s, k), k).toBe(true)
@@ -317,7 +317,7 @@ describe('Sever inventory', () => {
     // One point is not enough for a dear rank.
     s.skills = Object.fromEntries(all.map((k) => [k, 5]))
     s.xp = 0
-    for (let l = 1; l < 46; l++) s.xp += inv.needOf(l)
+    for (let l = 1; l < 51; l++) s.xp += inv.needOf(l)
     expect([inv.points(s), all.some((k) => inv.canLearn(s, k))]).toEqual([1, false])
   })
 

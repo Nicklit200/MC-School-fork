@@ -455,7 +455,7 @@ export function stepChase(run, { dir = 0, shoot = null, armed = 0, stab = false,
   const most = feel.strafe * run.quick * run.smooth * (c.one > 0 ? 0.72 : 1), want = dir * most * (run.slow > 0 ? feel.drag : run.cure ? RUN.duck : one ? 0.75 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, W = widthAt(road, m0, feel.side);
   run.vx += clamp(want - run.vx, -push, push);
   run.x += (run.vx + c.tilt * feel.drift) * dt;
-  const load = (c.hang[-1] ? 0.86 : 1) * (c.hang[1] ? 0.86 : 1), goal = hot ? break8.FAST : (run.slow > 0 ? feel.drag : 1) * (run.cure ? RUN.tend : 1) * load;
+  const load = (c.hang[-1] ? 0.86 : 1) * (c.hang[1] ? 0.86 : 1), goal = hot ? break8.FAST : (run.slow > 0 ? feel.drag : 1) * (run.cure && !run.nimble ? RUN.tend : 1) * load;
   run.pace += (goal - run.pace) * min(1, dt * (goal < run.pace - 0.02 ? 6 : feel.gear * (hot ? 2.4 : 1)));
   const v = feel.speed * run.smooth * run.pace;
   run.m += v * dt;

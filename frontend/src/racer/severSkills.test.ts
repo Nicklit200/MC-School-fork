@@ -49,7 +49,7 @@ vi.mock('three', async (load) => {
 })
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
-const ALL = ['gather', 'smith', 'legs', 'roll', 'shoot', 'stamina', 'melee', 'health', 'lock'], DT = 1 / 60
+const ALL = ['gather', 'smith', 'legs', 'roll', 'hands', 'shoot', 'stamina', 'melee', 'health', 'lock'], DT = 1 / 60
 let g: any, s: any
 const $ = (q: string) => document.querySelector(q) as any, op = (k: string) => $('[data-op="' + k + '"]')
 const press = (code: string, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { code })), free = (...codes: string[]) => codes.forEach((k) => press(k, 'keyup'))
@@ -372,10 +372,10 @@ describe('Sever skills: the game does what their page says', () => {
 })
 
 describe('Sever skills: their page', () => {
-  it('shows all nine at once, each with its place among them, and two lines for the chosen one', () => {
+  it('shows all ten at once, each with its place among them, and two lines for the chosen one', () => {
     s.xp = 5000
     g.panel.open('skills')
-    expect([...document.querySelectorAll('.nine .skill')].map((e: any) => e.dataset.op.slice(6))).toEqual(ALL)
+    expect([...document.querySelectorAll('.each .skill')].map((e: any) => e.dataset.op.slice(6))).toEqual(ALL)
     for (const k of ALL) {
       op('skill:' + k).click()
       const { name, marks } = SKILLS[k], text = $('.about').textContent
@@ -406,7 +406,7 @@ describe('Sever skills: their page', () => {
   })
 
   it('the very first point can be felt: it brings more than twice as much as any later one', () => {
-    const least: Record<string, number> = { gather: 20, smith: 15, legs: 8, roll: 2.8, shoot: 12, stamina: 15, melee: 10, health: 10, lock: 20 }
+    const least: Record<string, number> = { gather: 20, smith: 15, legs: 8, roll: 2.8, hands: 9, shoot: 12, stamina: 15, melee: 10, health: 10, lock: 20 }
     for (const k of ALL) {
       const first = page((know(k, 0), k)), second = page((know(k, 1), k)), base = k === 'health' ? 100 : 0
       expect(second.now[0] - base, k).toBe(least[k])
@@ -424,7 +424,7 @@ describe('Sever skills: their page', () => {
     try {
       only({})
       expect(tip()).toEqual(['gather', 1, 'Совет: с него легко начать'])
-      const does: [string, object, object?][] = [['gather', { 'cut:tree': 90, 'get:stone': 80 }], ['smith', { 'craft:plank': 60, 'craft:ingot': 40 }], ['legs', {}, { trips: 30 }], ['roll', { struck: 40 }], ['shoot', { shot: 80 }], ['stamina', { dry: 9 }], ['melee', {}, { kills: 90 }], ['health', { heal: 25 }], ['lock', { pry: 6, barred: 3 }]]
+      const does: [string, object, object?][] = [['gather', { 'cut:tree': 90, 'get:stone': 80 }], ['smith', { 'craft:plank': 60, 'craft:ingot': 40 }], ['legs', {}, { trips: 30 }], ['roll', { struck: 40 }], ['hands', { third: 3, swap: 12 }], ['shoot', { shot: 80 }], ['stamina', { dry: 9 }], ['melee', {}, { kills: 90 }], ['health', { heal: 25 }], ['lock', { pry: 6, barred: 3 }]]
       for (const [k, c, more] of does) {
         only({ 'cut:tree': 10, shot: 5, 'craft:plank': 8, ...c }, more)
         // The page opens at it, and says why.
