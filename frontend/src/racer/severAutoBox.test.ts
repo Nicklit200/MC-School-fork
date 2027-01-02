@@ -119,14 +119,15 @@ describe('Sever what goes into the box of what he rides', () => {
 describe('Sever the way to the box of what he rides', () => {
   type At = { x: number; z: number; l?: number }
   // stairs: the lower storey, where their foot is and where their top. leads: does a way go from one to the other on their storey? held: where he
-  // never gets to. full: what stands on them.
-  function paper(at: At, { stairs = [], leads = () => true, held = () => false, full = () => false, cut = () => false, shuns = () => false }: { stairs?: [number, number, number, number, number][]; leads?: (a: At, b: At) => boolean; held?: (p: At) => boolean; full?: (x: number, z: number, l: number) => boolean; cut?: (p: At) => boolean; shuns?: () => boolean }) {
+  // never gets to. full: what stands on them. lift: its two ends.
+  function paper(at: At, { stairs = [], leads = () => true, held = () => false, full = () => false, cut = () => false, shuns = () => false, lift = [] }: { stairs?: [number, number, number, number, number][]; leads?: (a: At, b: At) => boolean; held?: (p: At) => boolean; full?: (x: number, z: number, l: number) => boolean; cut?: (p: At) => boolean; shuns?: () => boolean; lift?: (At & { deed: object })[] }) {
     const s = Object.assign(inv.fresh(), { zone: 5, took: {} }, at) as any, box = Array(3).fill(null) as Thing[], told: string[] = [], walks: number[][] = []
     s.cycle.out = 'moto'
     s.bag[0] = one('iron', 5)
     let way: any = null, job: any = null
     const ferry = createFerry({
       s, cars: {}, saddle: { trunk: () => ({ x: 0, z: 19, list: box, stand: [{ x: 0, z: 20 }, { x: 1, z: 19 }] }) }, changed() {}, play: (k: string) => told.push(k), say: (k: string) => told.push(k), shuns, stop(k: string) { told.push(k); ferry.end() },
+      lift: () => { const i = lift.findIndex((o) => o.l === (s.l || 0)); return i < 0 ? null : [lift[i], lift[1 - i]] }, use(o: At) { told.push('lift'); const { x, z, l } = lift.find((q) => q !== o)!; job = { done: () => Object.assign(s, { x, z, l }) } },
       wayTo: (p: At) => (leads(s, p) ? [p] : []), walkTo: (_: At, o: any) => { way = { o } }, get way() { return way }, set job(j: any) { job = j }, set facing(_: number) {},
       world: { edge: 30, between: (p: At) => (cut(p) ? { t: 'wall' } : null), blocked: (x: number, z: number, _r: number, _w: string, l: number) => full(x, z, l), ends: (f: any, l: number) => { const low = { x: f.x0, z: f.z0, l: f.a }, top = { x: f.x1, z: f.z1, l: f.b }; return l === f.a ? [low, top] : [top, low] }, place: { parted: () => false, stairs: stairs.map(([a, x0, z0, x1, z1]) => ({ a, b: a + 1, x0, z0, x1, z1 })) } },
     })
@@ -154,6 +155,17 @@ describe('Sever the way to the box of what he rides', () => {
     q.run()
     expect(q.walks).toEqual([[12, 0, 2], [12, 4, 1], [12, 8, 1], [12, 12, 0], [0, 20, 0], [12, 12, 0], [12, 8, 1], [12, 4, 1], [12, 0, 2]])
     expect([q.told, names(q.box), q.s.bag.some(Boolean)]).toEqual([GONE, ['iron5'], false])
+  })
+
+  it('takes the lift where one runs to the ground, and comes back with it', () => {
+    // From the third floor down there, and the door before the stairs is shut.
+    const lift = [{ x: 5, z: 5, l: -3, deed: {} }, { x: 9, z: 9, l: 0, deed: {} }], stairs: [number, number, number, number, number][] = [[-3, 1, 8, 1, 3]], q = paper({ x: 1, z: 1, l: -3 }, { stairs, lift })
+    q.run()
+    expect([q.walks, q.told, q.s.l, names(q.box)]).toEqual([[[5, 5, -3], [0, 20, 0], [9, 9, 0]], [GONE[0], 'lift', ...GONE.slice(1), 'lift'], -3, ['iron5']])
+    // On the floor above it does not stop, and where it is out of his reach he takes the stairs.
+    const other = paper({ x: 1, z: 2, l: -3 }, { stairs: [...stairs, [-2, 1, 3, 1, 8], [-1, 1, 8, 1, 3]], lift, leads: (_, b) => b.x !== 5 })
+    other.run()
+    expect([other.told.includes('lift'), other.walks]).toEqual([false, [[1, 8, -3], [1, 3, -2], [1, 8, -1], [1, 3, 0], [0, 20, 0], [1, 3, 0], [1, 8, -1], [1, 3, -2], [1, 8, -3]]])
   })
 
   it('takes other stairs when something stands on the nearest ones, and those if there are no others', () => {
@@ -544,6 +556,33 @@ describe('Sever automatic mode with what he has come on near by', () => {
     expect(run(120, () => { doors(); if (log.at(-1) !== (s.l || 0)) log.push(s.l || 0); return rest() < had })).not.toBeNull()
     expect([g.auto, log, names(box('moto'))]).toEqual([true, [-2, -1, 0, -1, -2], TEN.map((k) => k + 4).sort()])
     g.setAuto(false)
+  })
+
+  it('takes the lift of the bunker when he has come down with it: on a later trip the doors with the readers are shut again', async () => {
+    await stage('moto', [])
+    await go(0)
+    const flags = ['once:power7', 'once:deep7', 'once:bluecard', 'once:redcard']
+    for (const k of flags) s.count[k] = 1
+    await go(7, 'moto')
+    s.bag.fill(null)
+    ;[...HOME(), ...TEN.map((k) => one(k, 2))].forEach((o, i) => { s.bag[i] = o })
+    const [hoist] = g.circuit.deeds.filter((o: any) => o.k === 'hoist'), had = all('moto'), { place } = g.world, log: string[] = []
+    Object.assign(s, { x: hoist.x, z: hoist.z, l: hoist.l, hp: 100 })
+    const rest = () => place.finds.filter((f: any) => f.l === -3 && !f.empty).length
+    for (let i = 0; i < 20; i++) { g.update(DT); g.animate(DT); empty() }
+    const before = rest()
+    g.setAuto(true)
+    // While he rides the picture is dark for a moment, and the clock of the game stands still.
+    for (let i = 0; i < 3600 && g.auto && !(box('moto').some(Boolean) && rest() < before); i++) {
+      g.update(DT); g.animate(DT); empty()
+      if (log.at(-1) !== String(s.l)) log.push(String(s.l))
+      if (g.paused) await new Promise((r) => setTimeout(r, 30))
+    }
+    expect([g.auto, warned(), log, names(box('moto')), rest() < before]).toEqual([true, [], ['-3', '0', '-3'], TEN.map((k) => k + 2).sort(), true])
+    expect(place.doors.filter((d: any) => d.lock).every((d: any) => !d.free)).toBe(true)
+    for (const k of Object.keys(had)) expect([k, all('moto')[k] >= had[k]]).toEqual([k, true])
+    g.setAuto(false)
+    for (const k of flags) delete s.count[k]
   })
 
   it('stops as ever when what he has come on has no box', async () => {

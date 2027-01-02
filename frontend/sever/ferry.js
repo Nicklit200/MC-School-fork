@@ -60,7 +60,7 @@ const NEAR = 1;
 export function createFerry(g) {
   const { s } = g, level = () => s.l || 0, kind = () => (s.zone && came(s)) || "", box = () => { const k = kind(); return k === "grom" ? g.cars.trunk() : k ? g.saddle.trunk(k) : null; };
   // now: "out" on his way to the box, "home" on his way back from there. to: the end of this stretch of the way. back: the flights of stairs he has
-  // come over, each with the end on his side and the one he came down to. Over them he goes back to where he was.
+  // come over, or the lift, each with the end on his side and the one he came down to. Over them he goes back to where he was.
   let now = "", to = null, back = [];
   function end() { now = ""; to = null; back = []; return false; }
   // Is this beside him, or at the end of a way of his, and no wall between?
@@ -81,8 +81,11 @@ export function createFerry(g) {
     for (let t = 0; t <= 1; t += 0.05) for (const l of [a, b]) if ((l === a ? t < 0.6 : t > 0.4) && g.world.blocked(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.24, "hero", l)) return false;
     return true;
   }
-  // The stairs towards the ground that he can get to, with their two ends: free ones if there are any. In a town every house has its own.
+  // The stairs towards the ground that he can get to, with their two ends: free ones if there are any. In a town every house has its own. Before them
+  // the lift, where one runs: whoever has come with it has doors before the stairs that are still shut.
   function stairs(b) {
+    const lift = g.lift();
+    if (lift && !lift[1].l && leads(lift[0])) return lift;
     const l = level(), n = l - sign(l), all = g.world.place.stairs.filter((f) => min(f.a, f.b) === min(l, n) && max(f.a, f.b) === max(l, n));
     const list = all.map((f) => { const [q, p] = g.world.ends(f, l); return { ends: [q, p], far: gap(q, s) + gap(p, b) + (clear(f) ? 0 : 1e3) }; });
     return list.sort((p, q) => p.far - q.far).find(({ ends: [q] }) => leads(q))?.ends;
@@ -102,7 +105,8 @@ export function createFerry(g) {
     // First to the near end of these very stairs, then over them: the game itself only knows which ones are the nearest.
     const f = l ? stairs(b) : null, over = !!f && beside(f[0]), q = l ? f?.[+over] : stand(b);
     if (over) back = [...back.filter(([p]) => p.l !== l), f];
-    if (!q || !walk(q, l ? rest : lay)) g.stop("Рюкзак полон, к " + WORDS[kind()].to + " не пройти");
+    if (over && f[0].deed) g.use(f[0]);
+    else if (!q || !walk(q, l ? rest : lay)) g.stop("Рюкзак полон, к " + WORDS[kind()].to + " не пройти");
     return true;
   }
   // He stands at it: the lid goes up, and a moment later everything lies in it.
@@ -125,7 +129,8 @@ export function createFerry(g) {
   function climb() {
     const l = level();
     while (back.at(-1)?.[0].l === l) back.pop();
-    const f = back.at(-1), over = !!f && beside(f[1]);
+    const f = back.at(-1), over = f?.[1].l === l && beside(f[1]);
+    if (over && f[1].deed) { g.use(f[1]); return true; }
     return (f?.[1].l === l && walk(f[+!over], rest)) || end();
   }
   return {

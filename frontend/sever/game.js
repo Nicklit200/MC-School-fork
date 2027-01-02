@@ -2814,7 +2814,7 @@ const wary = createWary({
 });
 // With a full backpack he goes to what he has come on and puts there what he has.
 const ferry = createFerry({
-  s, saddle, cars, play, say, changed, walkTo, wayTo, shuns: (o) => wary.shuns(o), stop(text) { setAuto(false); fail(text); },
+  s, saddle, cars, play, say, changed, walkTo, wayTo, use, lift: () => circuit.lift(), shuns: (o) => wary.shuns(o), stop(text) { setAuto(false); fail(text); },
   get world() { return world; }, get way() { return way; }, set job(j) { job = j; }, set facing(a) { facing = a; },
 });
 // Is there room in such a backpack for what this gives him? more: for all of it, or what finds no place is lost. What lies in something he has not
