@@ -24,6 +24,10 @@ describe('Sever: the porridge, the rules', () => {
     for (const seed of [5, 77, 901]) { const round = stirs({ seed, leads: false }), middle = stirs({ seed, leads: false, wide: 35 }); expect(round.times('bursts')).toBeLessThan(middle.times('bursts')); expect([round.skill >= 0, middle.skill < 0]).toEqual([true, true]) }
     const left = stirs({ rests: 4.2, most: 90 }); expect(left.q.burnt).toBeGreaterThan(R.BURNT[1]); expect(left.skill).toBeLessThan(0); expect(left.t).toBeLessThan(60)
   })
+  it('shows in every bowl what has caught, also when no spoon has scraped it up: nothing for a good hand, crumbs for a small mistake, and nearly all of it when he has left it alone', () => {
+    const good = stirs(), some = stirs({ rests: 99, leads: false }), much = stirs({ leads: false, wide: 35 }), left = stirs({ rests: 4.2, most: 90 }), list = [good, some, much, left].map((v) => R.brown(v.q)); expect(list[0]).toBe(0); expect(list[1]).toBeGreaterThan(0.04)
+    for (let i = 1; i < 4; i++) expect(list[i]).toBeGreaterThan(list[i - 1]! * 1.8); expect(R.gone(left.q)).toBe(true); expect(list[3]).toBeGreaterThan(0.6)
+  })
   it('leaves him time for every bubble: more than a second from the first sign until it bursts', () => {
     const q = R.begin({ dice: die(5) }), born = new Map<any, number>(), ages: number[] = []; for (let t = 0, a = 0; t < 14; t += 1 / 60) { a += 0.13; R.stir(q, 1 / 60, [Math.cos(a) * 30, Math.sin(a) * 30]); for (const o of q.domes) { if (!born.has(o)) born.set(o, t); if (o.u > 1 && !o.hit && !o.told) { o.told = true; ages.push(t - born.get(o)!) } } }
     expect(ages.length).toBeGreaterThan(2); expect(Math.min(...ages)).toBeGreaterThan(1.2)

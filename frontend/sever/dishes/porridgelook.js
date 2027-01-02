@@ -11,7 +11,7 @@ import { EU, mesh } from "../layers.js";
 import { V } from "../palms.js";
 import { more } from "../sound.js";
 import { DIPPER, JAR, LAMP, LIES, amber, dipper, gives, jar, thread, through } from "./honeylook.js";
-import { CATCH, CELL, CORN, GRAIN, IN, INSIDE, M as FINE, N, SIZE, SWEET, WIDE, WIDTH, begin, carried, fill, gone, leads, on2, spiral, stir, sweetens, worth } from "./porridge.js";
+import { CATCH, CELL, CORN, GRAIN, IN, INSIDE, M as FINE, N, SIZE, SWEET, WIDE, WIDTH, begin, brown, carried, fill, gone, leads, on2, spiral, stir, sweetens, worth } from "./porridge.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, floor, sqrt } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
 // How far the porridge goes in the pot, and how many bubbles may swell in it at once.
@@ -297,7 +297,7 @@ export function cook(K, o) {
       yield* stirs();
       yield* stands();
       yield* heaps();
-      sweet.dirt.value = clamp([...IN].reduce((a, n) => a + q.f[n], 0) / IN.length * 1.3);
+      sweet.dirt.value = clamp(brown(q) * 1.3);
       yield* honeys();
       return worth(q);
     },

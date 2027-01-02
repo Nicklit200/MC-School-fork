@@ -320,7 +320,7 @@ export function cook(K, o) {
       // It is not ready: it only comes a little way, and goes back.
       if (pulled && !tugs) { tugs = true; L.tug = 1; k.play("pie-scrapes", 1); } else if (!pulled) tugs = false; L.tug *= exp(-dt * 7); serving.position.copy(K.at(0, HOT.y, HOT.c + 0.03 * L.tug * (1 - L.tug) * 4));
     }
-    k.want = null; ov.on = false; ov.v = 0; if (told) k.line(null);
+    k.want = null; ov.on = false; ov.v = 0; k.line(null);
     // The hook takes it along.
     const z0 = HOT.c; k.play("pie-slides", 0.9); const a0 = ov.a, a1 = Math.round(a0 / P) * P; yield* over(0.34, (u) => { const w = ease(u); ov.a = a0 + (a1 - a0) * w; serving.position.copy(K.at(0, HOT.y + 0.03 * w, z0 + (BEFORE - z0) * w)); tip.copy(point(0, IRON + 2, 0.006)); pokes(tip, hand, way); });
     hook.visible = false; k.rest(12); k.play("pie-crackles", 0.9);

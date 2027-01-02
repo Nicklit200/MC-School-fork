@@ -123,7 +123,7 @@ export function stir(q, dt, to = null) {
     // Where his spoon goes, and where all of it runs, nothing lies still.
     const e = s.in ? ((X[n] - s.x) ** 2 + (Z[n] - s.z) ** 2) / CATCH.reach ** 2 : 9, fresh = (e < 4 ? 26 * exp(-e * e) * clamp(s.fast / 120) : 0) + clamp((hypot(q.u[n], q.v[n]) - 50) / 220) * 2.4 * (1 - thick * 0.6);
     q.s[n] = max(0, q.s[n] + dt * (q.heat[n] * hot - fresh * q.s[n]));
-    // What has caught comes up in brown crumbs as soon as he scrapes over it.
+    // What has caught comes up in brown crumbs as soon as he scrapes over it; some of it a bubble that bursts has brought up already.
     if (b[n] > 0.02 && e < 1) { const v = min(b[n], dt * 2.2 * clamp(s.fast / 200)); b[n] -= v * 0.6; f[n] += v * 1.6; }
   }
   // ---------- what swells there ----------
@@ -137,12 +137,14 @@ export function stir(q, dt, to = null) {
     const was = o.u; o.u += dt / (CATCH.swells * (q.soft ? 1.3 : 1));
     // He drives through it, and it sinks with a sigh.
     if (s.in && s.fast > 60 && hypot(o.x - s.x, o.z - s.z) < o.r * (0.45 + 0.45 * o.u) + 14) { o.w = o.u; o.u = 2; o.hit = true; on.push("sighs"); for (const n of IN) if (hypot(X[n] - o.x, Z[n] - o.z) < 44) q.s[n] *= 0.15; continue; }
-    if (was <= 1 && o.u > 1) { o.u = 2; on.push("bursts"); q.burst = o; const r = o.r * 0.8 + 8; q.burnt += CATCH.scorch; for (const n of IN) { const l = hypot(X[n] - o.x, Z[n] - o.z); if (l < r) b[n] = min(1, b[n] + 0.9 * (1 - (l / r) ** 2)); if (l < 48) q.s[n] *= 0.35; } }
+    if (was <= 1 && o.u > 1) { o.u = 2; on.push("bursts"); q.burst = o; const r = o.r * 0.8 + 8; q.burnt += CATCH.scorch; for (const n of IN) { const l = hypot(X[n] - o.x, Z[n] - o.z); if (l < r) { const v = 1 - (l / r) ** 2; b[n] = min(1, b[n] + 0.75 * v); f[n] += 0.5 * v; } if (l < 48) q.s[n] *= 0.35; } }
   }
   q.domes = q.domes.filter((o) => !(o.gone > 0.7));
   if (!q.ready && q.thick >= 1) { q.ready = true; on.push("ready"); }
   return on;
 }
+// So much brown there is in every bowl: what swims in it, and most of what still lies at the bottom, for the ladle goes down there.
+export const brown = (q) => { let v = 0; for (const n of IN) v += q.f[n] + 1.6 * q.b[n]; return v / IN.length; };
 // Nobody can leave it there until nothing of it is yellow any more.
 export const gone = (q) => q.burnt > 0.9;
 // Where a good hand has its spoon now: round and round, not far from the wall, and through whatever swells. a: how far round it is.
