@@ -1,6 +1,6 @@
 // The weapons, cut into the parts he puts them together from. On the table he pulls these parts into place one by one, and what
-// he carries afterwards is the same drawing in one piece: item() in models.js takes it from here. All of them are toys of our
-// own, simple shapes with a friendly name, and nothing about them is a real one.
+// he carries afterwards is the same drawing in one piece: item() in models.js takes it from here. Each of them is drawn in a file of its own with the brush of
+// gunforge.js, here is the list of all of them, and the other brush, for everything he makes at his tables that is no weapon.
 // As everywhere the muzzle looks along +y and the grip along +z, x goes across. So a side view is drawn like on paper: [along
 // the barrel, down to the grip].
 import * as T from "three";
@@ -23,8 +23,8 @@ import { CARBINE } from "./guncarbine.js";
 import { ZIPGUN } from "./gunzip.js";
 import { MINIGUN } from "./gunmini.js";
 
-const P = Math.PI, { sin, cos, max, min, abs, hypot, sign } = Math;
-const STEEL = 0x434e55, PALE = 0x7e8d95, BRIGHT = 0xb9c5ca, DARK = 0x161b1e, BLACK = 0x2a2f33, BRASS = 0xcf9a45, RED = 0xb83a2c, WALNUT = 0x7d5a3c, OAK = 0x8a6240, BEECH = 0xa27850, RAW = 0xb58a5a, TAPE = 0x2f6fb0, GREEN = 0x4f6339, ROPE = 0xeadfc4;
+const P = Math.PI, { sin, cos, max, min, abs, hypot } = Math;
+const DARK = 0x161b1e, BRASS = 0xcf9a45;
 
 // ---------- shapes ----------
 const area = (l) => l.reduce((a, [x, y], i) => a + x * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * y, 0) / 2;
@@ -137,30 +137,11 @@ function tools(k, own, top, bent) {
 // The string of the crossbow from tip to tip, see guncrossbow.js.
 export { BEND, CORD, NOCK, ROOT, TIP, cord } from "./guncrossbow.js";
 
-// ---------- the parts ----------
-// from: where a part comes in from, before it glides into its place. act: what it does as soon as it is in, see tabletop.js.
-// sound: what it is made of. lie: how it lies on the cloth before that: "flat" on its round face, "belly" as in the hand.
-const ring = (y, z, r, w = 0.36) => Array.from({ length: 12 }, (_, i) => [y + cos((i / 6) * P) * r, z + sin((i / 6) * P) * r, r * w]);
-const box = (a, b, c, d, r = 0) => [[a, b, r], [c, b, r], [c, d, r], [a, d, r]];
-
-const GUNS = {
-  // ---------------------------------------------------------------- a stick, a tube, some tape and a bolt
-  zipgun: ZIPGUN,
-  // ---------------------------------------------------------------- small and quick
-  pistol: PISTOL,
-  // ---------------------------------------------------------------- two barrels that break open
-  shotgun: SHOTGUN,
-  // ---------------------------------------------------------------- the long one
-  rifle: RIFLE,
-  // ---------------------------------------------------------------- quiet
-  crossbow: CROSSBOW,
-  // ---------------------------------------------------------------- fires as long as he holds it
-  smg: SMG,
-  // ---------------------------------------------------------------- hardly a sound: nobody can make it, so it is not in table.js
-  carbine: CARBINE,
-  // ---------------------------------------------------------------- six barrels
-  minigun: MINIGUN,
-};
+// ---------- all of them ----------
+// What a part says about itself: from: where it comes in from, before it glides into its place. act: what it does as soon as it is in, see tabletop.js. sound: what it is made of.
+// lie: how it lies on the cloth before that: "flat" on its round face, "belly" as in the hand. inside: nobody sees it any more when the weapon is whole. Nobody makes the carbine, so it is
+// not in table.js, and its parts say nothing about a table.
+const GUNS = { zipgun: ZIPGUN, pistol: PISTOL, shotgun: SHOTGUN, rifle: RIFLE, crossbow: CROSSBOW, smg: SMG, carbine: CARBINE, minigun: MINIGUN };
 
 // ---------- what the others take from here ----------
 // What is drawn in one piece from the parts of the table when he holds it or sees its picture: weapons, and tools that say so.

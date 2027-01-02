@@ -2,9 +2,9 @@
 // A small scope stands on the lock, and beside the fore-end three more arrows with orange feathers wait in a quiver. It lies on its belly, so most of it is drawn from above: [along, across],
 // and x says how deep below the paper it is. Drawn with the brush of gunforge.js, in our own measure: where the string and the tips of the bow are, others know as well, see cord().
 import { TONE } from "./gunmetal.js";
-import { band, disc, flowing, loft, plate, shaft, slots, within } from "./gunforge.js";
+import { band, disc, flowing, loft, plate, shaft, within } from "./gunforge.js";
 
-const { PI: P, abs, cos, max, min, sin } = Math;
+const { PI: P, abs, cos, max, sin } = Math;
 // The string from tip to tip: how far it is drawn, from 0 to 1. The tips give way with it.
 export const TIP = [0.388, 0.314], ROOT = [0.452, 0], BEND = 0.21, NOCK = 0.17, CORD = 0.0046;
 export function cord(drawn, bow = drawn) {

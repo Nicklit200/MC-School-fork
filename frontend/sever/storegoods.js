@@ -10,7 +10,7 @@ import { drawsOf, isArm } from "./gunparts.js";
 import { fewer, gunwords } from "./gunforge.js";
 import { aged, isStuff } from "./gunmetal.js";
 import { read } from "./gunmods.js";
-import { CURIOS, DECOR } from "./curios.js";
+import { DECOR } from "./curios.js";
 import { loose } from "./finds.js";
 import { item } from "./models.js";
 import { garment } from "./people3d.js";
@@ -355,8 +355,8 @@ const seed = (k, i) => 11 + ORDER.indexOf(k) * 97 + i * 13;
 export function draw(b, k, i, p, look = k) {
   apart(seed(k, i), () => {
     rand(); rand();
-    const lies = single(k) && ["along", "flat", "lying"].includes(p.form) && isArm(k), { a = 0, z = 0, pegs = [] } = lies ? reachOf(look, p.form === "flat") : {};
-    // A gun lies in the middle of its place whatever is on it, and if that is too long for it, it is drawn a little smaller.
+    const lies = single(k) && (p.form === "along" || p.form === "flat" || (p.form === "lying" && isArm(k))), { a = 0, z = 0, pegs = [] } = lies ? reachOf(look, p.form === "flat") : {};
+    // It lies in the middle of its place, a gun whatever is on it, and if that is too long for the place, it is drawn a little smaller.
     const large = largeOf(k, p) * (p.room ? min(1, p.room / ((z - a) * largeOf(k, p) || 1)) : 1);
     b.at(p.x, p.z, p.turn, p.y, large);
     // Folded, one on the other. Also when his pictures could not be loaded.

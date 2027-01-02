@@ -15,6 +15,10 @@ import { fresh, make, restore } from '../../sever/inventory.js'
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { baked, draw, shows } from '../../sever/storegoods.js'
+// @ts-ignore: plain JS game module
+import { arm } from '../../sever/gunparts.js'
+// @ts-ignore: plain JS game module
+import { sizeOf } from '../../sever/inhand.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -180,6 +184,26 @@ describe('How the storehouse looks', () => {
     expect([shows(0, 1, 0), shows(0, 0, 1), shows(1, 0, 0), shows(0, -1, 0), shows(0, 0, -1), shows(-1, 0, 0)]).toEqual([true, true, true, false, false, false])
     const places = createPlaces(4)
     for (const k of ALL.filter((v) => !['head', 'body', 'legs', 'feet', 'back'].includes(ITEMS[v].slot))) { const o = baked((b: any) => draw(b, k, 0, places.of(k, 0))); expect(o.idx.length, k).toBeGreaterThan(6); expect([...o.idx].every((i: number) => i < o.n), k).toBe(true) }
+  })
+
+  it('hangs a gun as large as it is in his hand, in the middle of its place whatever is on it, and on two pegs', () => {
+    const long = (look: string) => { const b = new T.Box3().setFromObject(arm(look).mesh().levels[0].object, true); return b.max.y - b.min.y }, reach = (k: string, p: any, look?: string) => { const o = baked((b: any) => draw(b, k, 0, p, look), true); let a = 1e9, z = -1e9, back = 1e9; for (let i = 0; i < o.n; i++) { a = Math.min(a, o.pos[i * 3]); z = Math.max(z, o.pos[i * 3]); back = Math.min(back, o.pos[i * 3 + 2]) } return [a, z, back] }
+    for (const level of [2, 3, 4]) {
+      const places = createPlaces(level)
+      for (const k of ['rifle', 'shotgun', 'smg', 'pistol', 'zipgun', 'carbine', 'minigun', 'crossbow']) {
+        const p = places.of(k, 0), [a, z, back] = reach(k, p), all = long(k) * sizeOf(k), room = Math.min(all, p.room)
+        expect(['along', 'flat'].includes(p.form), level + k).toBe(true)
+        expect(Math.abs((a + z) / 2 - p.x), level + k + ' in the middle').toBeLessThan(0.02)
+        // On the narrow wall of the first storehouse the longest ones are a little smaller.
+        expect(Math.abs(z - a - room), level + k + ' ' + (z - a) + ' instead of ' + room).toBeLessThan(0.045)
+        expect(room, level + k).toBeGreaterThan(all * 0.84)
+        // The pegs come out of the wall.
+        expect(p.z - back, level + k).toBeGreaterThan(0.095)
+      }
+      // A blade lies as well as they do.
+      { const p = places.of('sabre', 0), [a, z] = reach('sabre', p); expect([Math.abs((a + z) / 2 - p.x) < 0.02, z - a < p.room + 0.02, z - a > 0.98 * sizeOf('sabre')], level + ' sabre').toEqual([true, true, true]) }
+      for (const [k, look] of [['rifle', 'rifle+silencer+laser+bigmag'], ['shotgun', 'shotgun+longbarrel'], ['pistol', 'pistol+silencer+bigmag']]) { const p = places.of(k, 0), [a, z] = reach(k, p, look); expect([Math.abs((a + z) / 2 - p.x) < 0.02, z - a < p.room + 0.02], level + look).toEqual([true, true]) }
+    }
   })
 
   it('stands in for the wardrobe: what hung there hangs here, as worn as it was, also when it is full', () => {

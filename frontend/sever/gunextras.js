@@ -54,16 +54,17 @@ function longbarrel(o, k) {
   // Two barrels are held together by a band.
   if (SEATS[k].muzzle.length > 1) {
     const [y, z, r] = SEATS[k].muzzle[0], both = (d, grow) => girdle(SEATS[k].muzzle.map(([, , , x]) => Array.from({ length: 12 }, (_, i) => [x + Math.cos((i / 6) * Math.PI) * r * 0.74, y + d, z + Math.sin((i / 6) * Math.PI) * r * 0.74])), grow);
-    o.hull("steel", TONE.graphite, [[0.088, 0.001], [0.0895, 0.0032], [0.1065, 0.0032], [0.108, 0.001]].map(([d, g]) => both(d, g)), { wrap: true, bevel: 0.0006, crease: 0.5 });
+    o.hull("steel", TONE.graphite, [[0.088, 0.0006], [0.0888, 0.0026], [0.0896, 0.0032], [0.1064, 0.0032], [0.1072, 0.0026], [0.108, 0.0006]].map(([d, g]) => both(d, g)), { wrap: true, loop: true, crease: 0.5 });
   }
 }
-// A gun that has no rail of its own gets one: a short piece of steel, and two bands that hold it to wood and barrel, each with a screw at its side.
+// A gun that has no rail of its own gets one: a short piece of steel, and two bands that hold it to wood and barrel, each with a screw at its side. One looks through them as long as the
+// thing lies by itself.
 function mount(o, k) {
   const { rail: [y, z], around } = SEATS[k];
   if (!around) return;
   o.rail("steel", TONE.black, y + 0.003, y + 0.112, z - 0.0117, { under: true, wide: 0.0285, high: 0.0117, pitch: 0.0182 });
   for (const a of [y + 0.0065, y + 0.0965]) {
-    o.hull("steel", TONE.graphite, [[0, 0.0004], [0.001, 0.0022], [0.011, 0.0022], [0.012, 0.0004]].map(([d, g]) => around(a + d, g)), { wrap: true, bevel: 0.0005, crease: 0.5 });
+    o.hull("steel", TONE.graphite, [[0, 0.0003], [0.0005, 0.0017], [0.0012, 0.0022], [0.0108, 0.0022], [0.0115, 0.0017], [0.012, 0.0003]].map(([d, g]) => around(a + d, g)), { wrap: true, loop: true, crease: 0.5 });
     const ring = around(a + 0.006, 0.002), [x, , low] = ring.reduce((p, q) => (q[0] < p[0] ? q : p));
     o.slab("steel", TONE.black, plate(a - 0.0006, low - 0.009, a + 0.0126, low + 0.007, 0.002), 0.0062, { x: x - 0.0016, bevel: 0.0014 }).bolt(a + 0.006, low - 0.001, 0.0044, 0.0062, { x: x - 0.0016, side: -1, turn: a * 90, high: 0.0012 });
   }

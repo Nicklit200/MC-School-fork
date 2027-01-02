@@ -4,7 +4,7 @@
 import { TONE, ruler } from "./gunmetal.js";
 import { band, flowing, girdle, loft, shaft, slots, wound } from "./gunforge.js";
 
-const { PI: P, abs, cos, max, min, sin } = Math;
+const { PI: P, cos, max, min, sin } = Math;
 export const { M, Y, Z, mm } = ruler(0.001305, 0, -0.014);
 export const LONG = 766, MOUTH = 12.4;
 const AXIS = Z(0), STEEL = 0x24292e, WOOD = 0x28180f, CLOTH = 0x8d8672, GLASS = -50;

@@ -1,7 +1,7 @@
 // What he nails together with his own hands on the first evening: a piece of water pipe, a piece of a fence, a bolt, three nails and blue tape. It fires once, and nobody knows whether it will do so
 // again. It is meant to look like that: cut with a knife, burnt, wound with a rag, and still one takes it seriously. Drawn with the brush of gunforge.js, in millimetres: forward from
 // where his hand is, down from the middle of the pipe.
-import { TONE, ruler } from "./gunmetal.js";
+import { ruler } from "./gunmetal.js";
 import { band, flowing, girdle, hexagon, shaft, wound } from "./gunforge.js";
 
 const { PI: P, abs, cos, max, min, sign, sin } = Math;

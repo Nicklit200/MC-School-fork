@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// What weapons are made of and how they are drawn: gunmetal.js, gunforge.js, gunpistol.js, gunsmg.js, gunextras.js. One material for all of them, dark steel instead of grey bricks, nothing that could
-// not be cut, a second drawing with few corners for far away, and a pistol that has the measures of the one it is meant to be. Whoever draws another weapon puts its name into DRAWN.
+// What weapons are made of and how they are drawn: gunmetal.js, gunforge.js, one file for each weapon (gunpistol.js, gunshotgun.js ...), gunextras.js. One material for all of them, dark steel instead of grey bricks, nothing that could
+// not be cut, a second drawing with few corners for far away, and a pistol that has the measures of the one it is meant to be. Whoever draws another weapon puts its name into ALL.
 import { describe, expect, it, vi } from 'vitest'
 vi.hoisted(() => {
   const ctx: any = new Proxy({}, { get: (o: any, k) => k === 'measureText' ? (t: string) => ({ width: t.length * 9 }) : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'createImageData' || k === 'getImageData' ? (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k in o ? o[k] : () => {}, set: (o: any, k, v) => { o[k] = v; return true } })
@@ -12,7 +12,13 @@ import * as T from 'three'
 // @ts-ignore: plain JS game module
 import { arm, pieces, partsOf } from '../../sever/gunparts.js'
 // @ts-ignore: plain JS game module
-import { MISFITS, forge, ruler, weld, within } from '../../sever/gunforge.js'
+import { MISFITS, band, fewer, flowing, forge, girdle, loft, ruler, shaft, skin, weld, within } from '../../sever/gunforge.js'
+// @ts-ignore: plain JS game module
+import { HOLD } from '../../sever/gunmoves.js'
+// @ts-ignore: plain JS game module
+import { PARTS } from '../../sever/table.js'
+// @ts-ignore: plain JS game module
+import { sizeOf } from '../../sever/inhand.js'
 // @ts-ignore: plain JS game module
 import { RELIEF, STUFF, TONE, aged, grains, gunmetal } from '../../sever/gunmetal.js'
 // @ts-ignore: plain JS game module
@@ -110,6 +116,45 @@ describe('Sever: the brush for weapons', () => {
   })
 })
 
+describe('Sever: what is carved, sewn and wound', () => {
+  const near = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]))
+  // Every corner looks away from the line that goes through the middle of the thing.
+  const outwards = (g: any, mid: (p: number[]) => number[]) => { const { position: p, normal: n } = g.attributes; let bad = 0; for (let i = 0; i < p.count; i++) { const at = [p.getX(i), p.getY(i), p.getZ(i)], m = mid(at); if (Math.abs(n.getY(i)) < 0.7 && (at[0] - m[0]) * n.getX(i) + (at[2] - m[2]) * n.getZ(i) < -1e-6) bad++ } return bad }
+  const STOCK = [[0, 0, 0.06, 0.02, 2.6], [0.1, 0.01, 0.07, 0.018, 2.4], [0.3, 0.02, 0.16, 0.022, 3]]
+  it('lays a skin over rings that is closed and looks outwards, whichever way they have been told', () => {
+    const rings = loft(STOCK, 16).rings(0, 0.3, 8)
+    for (const list of [rings, [...rings].reverse(), rings.map((r: number[][]) => [...r].reverse())]) {
+      const g = skin(list), at = loft(STOCK, 16)
+      expect(outwards(g, ([, y]) => { const [a, b] = at.at(y); return [0, y, (a + b) / 2] })).toBe(0)
+      // Both ends are closed: as much of it looks forward as back.
+      const { position: p, normal: n } = g.attributes; let sum = 0
+      for (let i = 0; i < p.count; i += 3) { const [a, b, c] = [0, 1, 2].map((j) => [p.getX(i + j), p.getY(i + j), p.getZ(i + j)]), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]); sum += u[2] * w[0] - u[0] * w[2]; void n }
+      expect(Math.abs(sum)).toBeLessThan(1e-6)
+    }
+  })
+  it('lets a stock flow from cut to cut without ever swinging farther than they are', () => {
+    const l = loft(STOCK, 16)
+    for (let i = 0; i <= 60; i++) { const y = (0.3 * i) / 60, j = y < 0.1 ? 0 : 1, at = l.at(y); for (const c of [0, 1, 2]) { const [a, b] = [STOCK[j][c + 1], STOCK[j + 1][c + 1]]; expect(at[c]).toBeGreaterThan(Math.min(a, b) - 1e-9); expect(at[c]).toBeLessThan(Math.max(a, b) + 1e-9) } }
+    // It begins below, and a thicker one lies around a thinner one.
+    const [inner, outer] = [l.ring(0.2), l.ring(0.2, 0.01)]
+    expect(inner[0][2]).toBeGreaterThan(Math.max(...inner.slice(3, 13).map((q: number[]) => q[2])))
+    for (const [i, q] of inner.entries()) expect(Math.hypot(outer[i][0], outer[i][2] - 0.07)).toBeGreaterThan(Math.hypot(q[0], q[2] - 0.07))
+  })
+  it('pulls a band tight around whatever lies in it, and has fewer ribs for far away', () => {
+    const shape = [[-0.03, 0, 0], [0.03, 0, 0.01], [0, 0, -0.05], [0.01, 0, -0.02]], ring = girdle([shape], 0.004, 40)
+    for (const [x, , z] of shape) { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (ring[i][2] > z !== ring[j][2] > z && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][2])) / (ring[j][2] - ring[i][2]) + ring[i][0]) inside = !inside; expect(inside, x + ' ' + z).toBe(true) }
+    for (const q of ring) expect(Math.min(...shape.map((v) => near(v, q)))).toBeLessThan(0.05)
+    const rings = loft(STOCK, 24).rings(0, 0.3, 30), few = fewer(rings, 8)
+    expect([few[0].length, few.length < 14, near(few[0][0], rings[0][0]), near(few.at(-1)[0], rings.at(-1)[0])]).toEqual([8, true, 0, 0])
+  })
+  it('leads something round along any line, and a strap along a soft one', () => {
+    for (const to of [[0, 1, 0], [1, 0, 0], [0, 0, 1], [0.3, -0.5, 0.8]]) for (const [i, { pts }] of shaft([0, 0, 0], to, [[0.01, 0], [0.02, 0.1]], 9).entries()) { const l = Math.hypot(...to); for (const q of pts) { const d = (q[0] * to[0] + q[1] * to[1] + q[2] * to[2]) / l; expect(d).toBeCloseTo(i * 0.1, 9); expect(Math.sqrt(Math.max(0, near(q, [0, 0, 0]) ** 2 - d * d))).toBeCloseTo(0.01 + i * 0.01, 9) } }
+    const line = flowing([[0, 0, 0], [0, 0.1, 0.05], [0, 0.2, 0]], 5)
+    expect([line.length, near(line[5], [0, 0.1, 0.05]) < 1e-9, near(line[10], [0, 0.2, 0]) < 1e-9]).toEqual([11, true, true])
+    for (const [i, ring] of band(line, 0.02, 0.002).entries()) { expect(Math.max(...ring.map((q: number[]) => q[0])) - Math.min(...ring.map((q: number[]) => q[0]))).toBeCloseTo(0.02, 9); for (const q of ring) expect(near(q, line[i])).toBeLessThan(0.0102) }
+  })
+})
+
 describe('Sever: near and far', () => {
   it('has few corners as soon as it is far away, and not too many near by', () => {
     for (const k of ALL) {
@@ -184,6 +229,35 @@ describe('Sever: the pistol', () => {
     const spy: any = new Proxy({}, { get: (_, w) => (...a: any[]) => { if (w === 'stamp') words.push(a[0]); return spy } })
     for (const id of partsOf('pistol')) (pieces as any) && import('../../sever/gunparts.js' as any).then((m: any) => m.partOf('pistol', id).draw(spy))
     return Promise.resolve().then(() => new Promise((r) => setTimeout(r, 20))).then(() => { expect(words.length).toBeGreaterThan(0); for (const w of words) expect(['СЕВЕР', '9-12', 'ТИХО']).toContain(w) })
+  })
+})
+
+describe('Sever: his other weapons', () => {
+  it('carry nobody\'s name: only words of our own are stamped on them', async () => {
+    const words = new Set<string>(), spy: any = new Proxy({}, { get: (_, w) => (w === 'then' ? undefined : (...a: any[]) => { if (w === 'stamp') words.add(a[0]); return spy }) }), { partOf } = await import('../../sever/gunparts.js' as string)
+    for (const k of ALL) for (const id of partsOf(k)) partOf(k, id).draw(spy)
+    expect([...words].sort()).toEqual(['30', '9-12', 'БЕРЛОГА 12', 'ДОМОЙ', 'ЛЕНТА 500', 'МОЛОТИЛКА', 'НЕ ТРЯСТИ', 'РУБЕЖ 2208', 'СЕВЕР', 'СТУЖА 7', 'ТЕТЕРЕВ', 'ШЕПОТ'])
+  })
+  it('have the length that fits him, and the quiet carbine, which nobody can make, has a bolt and a magazine as well', () => {
+    // Metres, from one end to the other, at the size they have on him.
+    for (const [k, a, b] of [['shotgun', 0.95, 1.08], ['rifle', 1.05, 1.2], ['crossbow', 0.8, 0.95], ['carbine', 0.95, 1.1], ['zipgun', 0.4, 0.5], ['minigun', 1.05, 1.2]] as [string, number, number][]) { const l = new T.Box3().setFromObject(arm(k).mesh().levels[0].object, true).getSize(new T.Vector3()).y * sizeOf(k); expect([l > a, l < b], k + ' ' + l).toEqual([true, true]) }
+    expect([PARTS.carbine, ['bolt', 'mag'].every((id) => partsOf('carbine').includes(id))]).toEqual([undefined, true])
+  })
+  it('have their grips, magazines, bolts and mouths where his hands look for them', () => {
+    for (const k of ALL) {
+      const { geometry } = arm(k).mesh().levels[0].object.children[0], p = geometry.attributes.position, box = new T.Box3().setFromBufferAttribute(p), h = HOLD[k]
+      // How near the steel comes to such a place: a palm is not thicker than that.
+      for (const [name, far] of [['grip', 0.045], ['fore', 0.05], ['mag', 0.06], ['bolt', 0.05], ['mid', 0.05], ['breech', 0.07], ['rear', 0.05]] as [string, number][]) {
+        if (!h[name]) continue
+        const [y, z, x] = h[name]; let d = 9
+        for (let i = 0; i < p.count; i++) d = Math.min(d, Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z))
+        // Within a part one may be far from every corner of it: then it is enough to be inside of it.
+        if (d >= far) { let lo = 9, hi = -9; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < 0.05) { lo = Math.min(lo, p.getZ(i)); hi = Math.max(hi, p.getZ(i)) } if (z > lo && z < hi && name === 'grip') d = 0 }
+        expect(d, k + ' ' + name).toBeLessThan(far)
+      }
+      if (h.butt) expect(Math.abs(h.butt[0] - box.min.y), k + ' butt').toBeLessThan(0.02)
+      if (k !== 'crossbow') expect(Math.abs(h.mouth[0] - box.max.y), k + ' mouth').toBeLessThan(0.008)
+    }
   })
 })
 
