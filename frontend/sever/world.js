@@ -352,7 +352,7 @@ export function createWorld(scene, s, arrive) {
     // Its walls stand already, so it stops nobody itself.
     for (const q of place.W.marks || []) { const o = add(q.t, q.x, q.z, q.door.turn, { body: new T.Group(), ...q }); Object.assign(o, { r: 0, hw: 0, hd: 0 }); delete o.turned; }
     // At the gate of the farm a post points to the wheat.
-    if (zone === SPOT.cab.zone) { const [x, z] = [0.05, 21.4]; add("ear", x, z, Math.atan2(z - LANE.z, LANE.from - x), { r: 0.15, leads: "cab" }); }
+    if (zone === SPOT.cab.zone) { const [x, z] = [0.25, 21.3]; add("ear", x, z, Math.atan2(z - LANE.z, LANE.from - x), { r: 0.15, leads: "cab" }); }
     // What he came on waits where he came in, with everything that lies in its box.
     const ride = waiting(s);
     if (ride && ride.t !== "truck") add(ride.t, place.start[0] + (place.bike?.[0] ?? 2), place.start[1] + (place.bike?.[1] ?? 0.6), 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name });

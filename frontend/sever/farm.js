@@ -167,7 +167,7 @@ export const farm = {
         // Bedroom.
         p("bed", 5.48, 1.18, 0, { hex: 0xf0d8c8, high: 1.2 }); p("nightstand", 8.64, 2.47, -E, { loot: 0 }); p("nightstand", 6.49, 0.42, 0); p("wardrobe", 8.57, 3.38, -E, { top: true }); p("dresser", 8.29, 0.43, 0); p("mirror", 4.6, 3.1, E, { hex: 0x7a5236 }); p("rug", 7.3, 2.6, 0, { w: 1.6, d: 1.1, hex: 0xe8c8c0 }); p("picture", 5.48, 0, 0, { art: "still", w: 0.7, y: 1.62 });
         // Bathroom.
-        p("bath", 9.95, 0.5, 0, { curtain: 0xa8ccd0 }); p("toilet", 9.42, 2.07, E); p("basin", 9.34, 2.55, E); p("mirror", 9, 2.55, E); p("washer", 11.54, 0.45, 0); p("mat", 10.2, 1.4, 0, { w: 0.9, d: 0.55, hex: 0x8ab8c0 }); p("bucket", 11.01, 0.36, 0); p("shelf", 9, 2, E, { w: 0.8, y: 1.52, goods: "medicine" });
+        p("bath", 9.95, 0.5, 0, { curtain: 0xa8ccd0 }); p("toilet", 9.42, 2.07, E); p("basin", 9.34, 2.55, E); p("mirror", 9, 2.55, E); p("washer", 11.54, 0.45, 0); p("mat", 10.2, 1.4, 0, { w: 0.9, d: 0.55, hex: 0x8ab8c0 }); p("bucket", 11.01, 0.68, 0); p("shelf", 9, 2, E, { w: 0.8, y: 1.52, goods: "medicine" });
         // A lamp over the way down from the yard.
         p("hanglamp", 12, 5.1, E, { y: 1.9 }); W.lamp(-16 + 12.6, 1.9, -14 + 5.4, 0xffb868, 10, 6);
         f("farmer", 9.6, 5.6); f("farmer", 2.2, 6.1); f("citizen", 7.6, 3.4); f("farmer", 2.5, 2.2);
@@ -184,7 +184,7 @@ export const farm = {
         inside(p, f) {
           // Under the roof.
           p("chimney", 9, 4.5, 0); p("wardrobe", 5.81, 0.46, 0, { hex: 0x6a4a34, top: true }); p("suitcase", 7.2, 0.4, 0.15); p("suitcase", 7.95, 0.42, -0.3, { hex: 0x4a5a68, loot: 0 }); p("dresser", 9.2, 0.42, 0, { hex: 0x7a5a44, mirror: true, loot: 0 }); p("boxes", 10.4, 0.48, 0.1, { loot: 0 }); p("boxes", 11.4, 0.67, -0.7, { n: 2, loot: 0 });
-          p("rocker", 5.85, 4.69, 1.2); p("tv", 5.4, 5.6, E, { loot: 0 }); p("crates", 5.56, 8.6, 0.1, { loot: 0 }); p("bike", 7.9, 8.92, E, { solid: 1, hex: 0x9a5a48 }); p("boxes", 9.21, 8.92, P, { loot: 0 }); p("barrel", 11.63, 8.87, 0, { hex: 0x6a7a80 }); p("lantern", 8.35, 4.9, 0, { lift: FLOOR }); p("web", 5.1, 0, 0, { y: 1.5 }); p("web", 11.88, 0, 0, { flip: true, y: 1.5 });
+          p("rocker", 5.85, 4.69, 1.2); p("tv", 5.4, 5.6, E, { loot: 0 }); p("crates", 5.56, 8.6, 0.1, { loot: 0 }); p("bike", 7.7, 8.92, E, { solid: 1, hex: 0x9a5a48 }); p("boxes", 9.01, 8.92, P, { loot: 0 }); p("barrel", 6.46, 8.94, 0, { hex: 0x6a7a80 }); p("lantern", 8.35, 4.9, 0, { lift: FLOOR }); p("web", 5.1, 0, 0, { y: 1.5 }); p("web", 11.88, 0, 0, { flip: true, y: 1.5 });
           // Grandfather nailed up his study.
           p("desk", 1.66, 0.6, 0, { hex: 0x7a4e34, pc: 0, lamp: true }); p("office", 1.61, 1.35, P, { hex: 0x5a3a2c }); p("safe", 0.56, 0.5, 0); p("lockers", 4.4, 0.37, 0, { n: 2, w: 0.84, hex: 0x5a4636, loot: "police", title: "Ружейный шкаф", once: "hunter", sure: { shotgun: 1 } }); p("bookshelf", 0.32, 3.81, E, { w: 1.5 });
           p("rug", 2.4, 2.9, 0, { w: 2, d: 1.5 }); p("armchair", 2.11, 4, 2.4, { hex: 0x6a4434 }); p("picture", 2.3, 0, 0, { art: "lake", w: 0.7, y: 1.55 });
@@ -222,7 +222,7 @@ export const farm = {
     // On the porch and around the house.
     put("rocker", -9.9, -3.98, 0.25); put("barrel", -4.6, -4.08, 0, { hex: 0x6a8a90 }); put("pumpkins", -5.43, -4.07, 0); put("milkcan", -10.61, -4.22); put("boots", -7.7, -3.85, 0.3);
     for (const [x, n] of [[-15.4, 7], [-12.9, 5]]) W.batch.at(x + 1, -4.05).on({ vary: 0.15 }, () => { for (let i = 0; i < n * 3; i++) b.plant("bloom", pick([0xe88aa0, 0xf4ecd8, 0xe8c050, 0xc87ac0]), wob(2.6), wob(0.5), 0.52, 0.48, rand() * 3, 2, 0.3); });
-    W.hedge(-16.3, -3.31, -12.06, -3.31, { h: 0.55, w: 0.4 }); W.bush(-3.4, -12.8, { k: 1.2, flowers: 0xe8a0b0 }); W.bush(-3.3, -10.9, { flowers: 0xf0e0e8 }); W.bush(-16.9, -8, { k: 1.1 });
+    W.hedge(-16.3, -3.31, -12.1, -3.31, { h: 0.55, w: 0.4 }); W.bush(-3.4, -12.8, { k: 1.2, flowers: 0xe8a0b0 }); W.bush(-3.3, -10.9, { flowers: 0xf0e0e8 }); W.bush(-16.9, -8, { k: 1.1 });
     put("laundry", -11.5, -17.4, 0.06); put("woodpile", -16.59, -11.6, -E); put("stump", -18.2, -9.6, 0, { axe: true }); put("chips", -18, -9.2); put("doghouse", -0.6, -5.1, 0.35); put("hatch", -3.15, -7.15, 0, { lift: 0 }); W.floor(-4, -8.9, -1.45, -5.24, 0.09, false); put("bench", -5.6, -15.43, P);
     put("well", 4.94, -6.09, 0.2); put("bucket", 5.7, -5.4, 0, { full: 0x54747c });
 
@@ -242,7 +242,7 @@ export const farm = {
       inside(p, f) {
         for (const z of [6.92, 9.76]) p("stall", 1.75, z, E, { l: 3.2, w: 0.12, d: 3.2 });
         for (const z of [7.8, 10.6]) { p("strawbed", 1.7, z, 0); p("trough", 0.47, z, E, { hay: z < 9 }); p("stallgate", 3.35, z - 1.4, 0); }
-        p("cow", 1.83, 7.45, 1.63); p("milkcan", 0.42, 11.6, 0); p("milkcan", 0.31, 5.14, 0); p("milkcan", 0.31, 4.05, 0); p("stool", 2.17, 10.13, 0); p("bucket", 2.35, 9.8, 0, { full: 0xf4f0e4 }); p("trough", 0.43, 6.08, E);
+        p("cow", 1.79, 7.45, 1.63); p("milkcan", 0.42, 11.6, 0); p("milkcan", 0.31, 5.14, 0); p("milkcan", 0.31, 4.05, 0); p("stool", 2.17, 10.13, 0); p("bucket", 2.35, 9.8, 0, { full: 0xf4f0e4 }); p("trough", 0.43, 6.08, E);
         p("wagon", 8.1, 8.71, 0.12, { load: "pumpkins" }); p("bale", 6.7, 5.23, 0, { two: true }); p("bale", 7.9, 5.32, 0.1); p("workbench", 10.88, 6.6, -E); p("haypile", 10.12, 10.95, 0); p("crates", 4.05, 11.44, 0.1); p("sacks", 7.72, 11.51, 0.1, { loot: 0 }); p("tools", 9.12, 3.89, 0);
         p("hanglamp", 4.9, 3.6, 0, { y: 2 }); p("hanglamp", 11.4, 7.9, -E, { y: 2 }); p("web", 11.3, 3.6, 0, { flip: true });
         // Tack room.
@@ -318,7 +318,7 @@ export const farm = {
         f("farmer", 4.35, 6.4);
         // Two paths between three beds: the outer ones stand right at the glass.
         for (const x of [0.74, 5.66]) p("bed2", x, 3.94, 0, { w: 1.2, d: 7.6, crop: "tomato" });
-        p("bed2", 3.2, 4.85, 0, { w: 1.3, d: 6, crop: "herbs" }); p("potting", 5.82, 10.05, -E); p("pots", 0.63, 10.44, 0); p("can", 2.2, 9.3, 0.6); p("bucket", 3.86, 0.55, 0); p("hose", 3.9, 8.8, 0); p("applebox", 1.48, 10.62, 0.2, { title: "Ящик с овощами", loot: "sack" }); p("crates", 3.2, 0.5, 0, { n: 1, d: 0.7 });
+        p("bed2", 3.2, 4.85, 0, { w: 1.3, d: 6, crop: "herbs" }); p("potting", 5.82, 10.05, -E); p("pots", 0.63, 10.44, 0); p("can", 2.2, 9.3, 0.6); p("bucket", 3.86, 0.3, 0); p("hose", 3.9, 8.8, 0); p("applebox", 1.48, 10.62, 0.2, { title: "Ящик с овощами", loot: "sack" }); p("crates", 3.2, 0.5, 0, { n: 1, d: 0.7 });
       },
     });
 
@@ -387,7 +387,7 @@ export const farm = {
     // ---------- the road ----------
     for (const [x1, z1, x2, z2] of [[4.38, 29.4, 4.38, 14], [-0.58, 29.4, -0.58, 22.2], [4.38, 11.4, 4.38, 7.6], [12.6, -2.9, 19.4, -2.4]]) fence(x1, z1, x2, z2, "ranch");
     // Whoever comes from the road finds his first pistol here.
-    put("crates", 5.2, 26.1, -0.35, { title: "Ящик у ворот", once: "gate", sure: { pistol: 1 } }); put("lantern", 4.5, 25.6, 0);
+    put("crates", 5.13, 26.1, -0.35, { title: "Ящик у ворот", once: "gate", sure: { pistol: 1 } }); put("lantern", 4.5, 25.6, 0);
     put("mailbox", -0.4, 27.6, E); put("arch", 1.9, 24.4, 0); for (const [x, z] of [[-2.05, 25], [-3.4, 5.2], [5.78, 11.62], [15, 9.8]]) put("pole", x, z, x > 0 ? E : 0.2, { lamp: x < -3 });
 
     // ---------- who is left, and what grows at the edges ----------
