@@ -145,10 +145,16 @@ describe('Sever seats in the game', () => {
     Object.assign(s, { folk: Object.fromEntries(ALL.map((k) => [k, { x: 0, z: 9, t: 1e6 }])), town: { at: 1 }, step: 99 })
     Object.assign(s.estate, { house: 3, kitchen: 2, workshop: 2, store: 2, fence: 2 })
     E.sync(s)
+    // The figure he really sees, with the pictures of the game.
+    // @ts-ignore: plain JS game module
+    const people = await import('../../sever/people3d.js'), file = (f: string) => readFileSync(resolve(process.cwd(), 'sever', f)), b = file('people.bin')
+    people.take(JSON.parse(file('people.json').toString()), b.buffer.slice(b.byteOffset, b.byteOffset + b.length), {})
     g.travel(0)
     await vi.waitFor(() => expect(g.paused).toBe(false), { timeout: 20000 })
     if (g.panel.mode) g.panel.close(true)
+    g.changed(true)
     run(0.5)
+    expect(!!g.hero().fine).toBe(true)
   })
   beforeEach(() => {
     if (g.panel.mode) g.panel.close(true)
@@ -221,6 +227,33 @@ describe('Sever seats in the game', () => {
       }
     }
     expect(bad).toEqual([])
+  })
+  it('nobody leans back with a backpack on: it stands beside him as long as he sits, and is on his back again when he goes', () => {
+    has({ back: m('pack') })
+    const packs = () => g.hero().g.parent.children.filter((o: any) => o.userData.k === 'pack'), mine = () => g.hero().fine.geometry.index.count
+    run(0.2)
+    const full = mine()
+    for (const [kind, off] of [['chair', true], ['sofa', true], ['fire', false]] as [string, boolean][]) {
+      for (const q of seats(kind).slice(0, 4)) {
+        seated(q)
+        const list = packs()
+        expect(list.length, shown(q)).toBe(off ? 1 : 0)
+        expect([!!g.sitting.pack, mine() < full], shown(q)).toEqual([off, off])
+        if (off) {
+          const [p] = list, d = far(p.position, q)
+          expect([d > 0.3, d < 0.9, Math.abs(p.position.y - g.hero().g.position.y) < 0.01, g.world.blocked(p.position.x, p.position.z, 0.1, 'hero', q.l)], shown(q)).toEqual([true, true, true, false])
+        }
+        use()
+        expect(run(1, () => !g.sitting.on), shown(q)).not.toBeNull()
+        run(0.1)
+        expect([packs().length, mine()], shown(q)).toEqual([0, full])
+      }
+    }
+    // Neither does it stay behind when he is somewhere else all at once.
+    seated(seats('chair')[0])
+    g.sitting.drop()
+    run(0.1)
+    expect([packs().length, mine()]).toEqual([0, full])
   })
   it('sitting he gets well faster than standing about, on his own sofa best of all, but not in the middle of a fight', () => {
     const won = (q?: any) => { if (q) seated(q); else { g.sitting.drop(); Object.assign(s, { x: 1.4, z: 7.5, l: 0 }) } s.hp = 40; Object.assign(s, { food: 100, water: 100 }); run(8); return (s.hp - 40) / 8 }

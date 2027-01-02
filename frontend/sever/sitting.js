@@ -1,7 +1,10 @@
 // He sits down: on a chair at the table, on the sofa, on the log by the fire. The hand shows a chair, he goes there by himself, turns round
 // and sits down softly, and the first touch of the stick brings him to his feet again. Where one can sit and what it is good for: seats.js.
 // sit() is how anybody sits there, for those at home who come and sit down beside him as well, see life.js.
-import { grip } from "./people3d.js";
+import * as T from "three";
+import { picture } from "./bunk.js";
+import { drawPack } from "./flare.js";
+import { garment, grip } from "./people3d.js";
 import { CALM, TASTE, restOf, spots } from "./seats.js";
 
 const { abs, acos, asin, atan2, cos, exp, floor, hypot, max, min, sign, sin, sqrt, PI: P } = Math;
@@ -64,6 +67,19 @@ export function sit(r, q, t, k, seed = 0) {
 // ---------- the hero ----------
 // How long it takes him to sit down and to get up, and how much nearer the camera comes.
 const DOWN = 0.62, UP = 0.24, NEAR = 0.84, REACH = 1.2;
+// Nobody leans back with a backpack on. Where he puts it down, as he sees it: beside him, before that side of the seat, or behind it.
+const BESIDE = [[0.47, 0.14], [-0.47, 0.14], [0.42, 0.6], [-0.42, 0.6], [0.47, 0.32], [-0.47, 0.32], [0.22, -0.56], [-0.22, -0.56]], packs = new Map();
+// The one he wears, as it stands on the floor and looks along +z: its bottom at the height of the ground.
+function packOf(k) {
+  if (packs.has(k)) return packs.get(k);
+  const m = garment(k)?.children[0], g = new T.Group();
+  if (!m) return picture((b) => drawPack(b, k), 3);
+  const q = new T.Box3().setFromBufferAttribute(m.geometry.attributes.position);
+  m.geometry.translate(-(q.min.x + q.max.x) / 2, -q.min.y, -(q.min.z + q.max.z) / 2);
+  m.rotation.y = P; m.castShadow = m.receiveShadow = true;
+  packs.set(k, g.add(m));
+  return g;
+}
 // g: what the game lends him. walk(p): he goes there by himself, way(): whether he is still on it, taken(q): somebody else sits there.
 export function createSitting(g) {
   const { s } = g;
@@ -93,6 +109,27 @@ export function createSitting(g) {
     const list = spots(q, fits, open), to = lead && ((p) => (p.x - q.x) * lead.x + (p.z - q.z) * lead.z);
     return to ? list.sort((a, b) => to(b) - b.cost * 0.4 - to(a) + a.cost * 0.4)[0] || on.from : list.sort((a, b) => far(a, on.from) - far(b, on.from))[0] || on.from;
   }
+  // k: how far he is down. His backpack goes with him from his back to its place on the floor, and back again.
+  let pack = null;
+  function unload(r, k) {
+    const own = s.gear?.back?.k, at = on && on.way !== "go" && own && r.unload ? on.pack : null;
+    if (!at || k < 0.4) { if (pack) pack = void pack.removeFromParent(); return void r.unload?.(false); }
+    if (!pack || pack.userData.k !== own) { pack?.removeFromParent(); pack = packOf(own); pack.userData.k = own; }
+    if (pack.parent !== r.g.parent) r.g.parent?.add(pack);
+    r.unload(true);
+    const u = ease((k - 0.4) / 0.6), { q } = on, y = r.g.position.y;
+    pack.position.set(mix(s.x - sin(q.dir) * 0.24, at.x, u), y + mix(0.86, 0, u), mix(s.z - cos(q.dir) * 0.24, at.z, u));
+    pack.rotation.set(-0.1 * u, q.dir + at.turn * u + P * (1 - u), at.lean * u, "YXZ");
+  }
+  // The first of these places where nothing stands and nobody has his feet.
+  function besides(q) {
+    const c = cos(q.dir), n = sin(q.dir), feet = places().filter((v) => v !== q && v.l === q.l && far(v, q) < 1.3 && g.taken(v)).map((v) => ({ x: v.x + sin(v.dir) * 0.5, z: v.z + cos(v.dir) * 0.5 }));
+    for (const [u, v] of BESIDE) {
+      const p = { x: q.x + u * c + v * n, z: q.z + v * c - u * n };
+      if (!g.world.blocked(p.x, p.z, 0.13, "hero", q.l) && open(p, q) && !feet.some((f) => far(f, p) < 0.4)) return { ...p, turn: sign(u) * 0.35, lean: sign(u) * 0.09 };
+    }
+    return null;
+  }
   function start(q) {
     const p = from(q);
     if (!p) return;
@@ -100,7 +137,7 @@ export function createSitting(g) {
     if (far(p, s) > 0.16) g.walk(p); else settle();
   }
   function settle() {
-    Object.assign(on, { way: "down", t: 0, x: s.x, z: s.z, dir: g.facing });
+    Object.assign(on, { way: "down", t: 0, x: s.x, z: s.z, dir: g.facing, pack: on.q.back ? besides(on.q) : null });
     g.ready();
     g.play("rustle", 0.5);
   }
@@ -114,7 +151,7 @@ export function createSitting(g) {
   return {
     nearest, rise, sit: start,
     // He sits, or is about to: his hands are free, his weapon hangs on him.
-    get on() { return !!on && on.way !== "go"; }, get sits() { return on?.way === "sit"; }, get goes() { return on?.way === "go"; }, get seat() { return on && on.way !== "go" ? on.q : null; },
+    get on() { return !!on && on.way !== "go"; }, get sits() { return on?.way === "sit"; }, get goes() { return on?.way === "go"; }, get seat() { return on && on.way !== "go" ? on.q : null; }, get pack() { return on?.way === "sit" ? on.pack : null; },
     get zoom() { return zoom; }, get since() { return on?.way === "sit" ? on.t : 0; },
     // So much health in every second, so much more of what he eats at a table, and how much less he needs meanwhile.
     get heals() { return on?.way === "sit" ? restOf(on.q, home()) : 0; }, get taste() { return on?.way === "sit" && on.q.top ? TASTE : 1; }, get need() { return on?.way === "sit" ? CALM : 1; },
@@ -151,10 +188,11 @@ export function createSitting(g) {
     },
     // After his usual pose: how far he is down, and what he does there.
     posture(r) {
-      if (!on || on.way === "go") return;
+      if (!on || on.way === "go") return unload(r, 0);
       const k = on.way === "sit" ? 1 : on.way === "down" ? ease((on.t / DOWN - 0.3) / 0.7) : on.deep * (1 - ease(on.t / on.long));
       // On the way down he bends forward, as one does.
       sit(r, on.q, on.way === "sit" ? on.t : 0, k, on.seed);
+      unload(r, k);
       if (on.way !== "sit") r.torso.rotation.x += sin(k * P) * 0.28;
     },
     // At a table it tastes better: he says so once.

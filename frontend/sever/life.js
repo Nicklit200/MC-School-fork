@@ -256,7 +256,7 @@ export function createLife(g) {
       api.tell((k) => (k === p.k ? text : null), 6, () => (p.said = true));
     }
     if (!sat || alarm || council || sat.q.l || mates.length > 1 || sat.since < (mates.length ? 24 : 6)) return;
-    const seats = (g.world.place?.W.seats || []).filter((q) => q !== sat.q && !q.l && far(q, sat.q) > 0.4 && together(q, sat.q) && !seated(q)).sort((a, b) => far(a, sat.q) - far(b, sat.q)).slice(0, 5);
+    const seats = (g.world.place?.W.seats || []).filter((q) => q !== sat.q && !q.l && far(q, sat.q) > 0.4 && together(q, sat.q) && !seated(q)).map((q) => [q, far(q, sat.q) + (sat.pack && far({ x: q.x + Math.sin(q.dir) * 0.5, z: q.z + Math.cos(q.dir) * 0.5 }, sat.pack) < 0.4 ? 0.8 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, 5).map(([q]) => q);
     if (!seats.length) return;
     const who = list.filter((p) => !guest(p) && !p.inside && !p.out && !p.seat && !p.aside && !busy(p.k) && p.at?.id !== "company" && !["table", "meal", "hide"].includes(p.at?.id) && !talk?.who.includes(p) && far(p.o, s) < 24).sort((a, b) => far(a.o, s) - far(b.o, s)).slice(0, 2);
     for (const p of who) for (const q of seats) {

@@ -2535,7 +2535,7 @@ const sitting = createSitting({
   get world() { return world; }, get facing() { return facing; }, set facing(a) { facing = a; },
 });
 const life = createLife({
-  sat: () => (sitting.sits ? { q: sitting.seat, since: sitting.since } : null),
+  sat: () => (sitting.sits ? { q: sitting.seat, since: sitting.since, pack: sitting.pack } : null),
   s, scene, play, burst, get world() { return world; }, get foes() { return foes; }, clock: () => clock, called: () => bubble.speaker || way?.o, usable: actionable, take: (o) => plots.take(o),
   site: () => scaffold,
   // The dead are in the yard: whoever does not fight hides. Behind a whole fence they go on with their work.
