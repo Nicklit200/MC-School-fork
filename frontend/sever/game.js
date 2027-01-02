@@ -3771,7 +3771,8 @@ function hud() {
   ails = !!helps && s.hp < m * 0.6;
   $("dock").querySelector('[data-k="pack"]').classList.toggle("heals", ails);
   if (ails && !s.count["once:heals"] && !paused && !bubble.busy) { s.count["once:heals"] = 1; speak("Надо перевязаться. " + ITEMS[helps[0][helps[1]].k].name + (helps[0] === s.bag ? " в рюкзаке." : " на складе.")); }
-  if (!s.count["once:two"] && !paused && [wields, isGun].some((fine) => inHands(s).filter((o) => fine(o.k)).length > 1)) { s.count["once:two"] = 1; speak("Две руки лучше одной."); }
+  // Whoever has just given it to him has the first word.
+  if (!s.count["once:two"] && !paused && !bubble.busy && !later.length && [wields, isGun].some((fine) => inHands(s).filter((o) => fine(o.k)).length > 1)) { s.count["once:two"] = 1; speak("Две руки лучше одной."); }
   const g = s.gear[on.fire];
   if (g || clock - ruin?.at > 1.5) ruin = null;
   $("fire").hidden = !g && !ruin;
