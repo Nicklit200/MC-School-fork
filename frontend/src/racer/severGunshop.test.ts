@@ -244,24 +244,67 @@ describe('Sever: he works on his guns', () => {
   it('wipes a jammed one clean, and only then it has cost him anything', () => {
     s.gear.gun = gun('pistol', 0, 'laser')
     g.gunshop.open('pistol')
-    expect([$('#gunshop .care').hidden, $('#gunshop .care').classList.contains('jam'), $('#gunshop .care button').textContent]).toEqual([false, true, 'Починить'])
+    expect([$('#gunshop .care').hidden, $('#gunshop .care').classList.contains('jam'), $('#gunshop .care .go').textContent]).toEqual([false, true, 'Починить'])
     expect(Math.max(...t().lanes)).toBeLessThan(0.2)
-    ;($('#gunshop .care button') as HTMLButtonElement).click()
+    ;($('#gunshop .care .go') as HTMLButtonElement).click()
     expect([t().phase, t().told, has('cloth')]).toEqual(['care', 'Протрите ствол тряпкой', 9])
     const n = wipe()
     expect(n).toBeGreaterThan(20)
     expect(n).toBeLessThan(150)
     expect([t().phase, s.gear.gun, has('cloth'), has('spring')]).toEqual(['free', gun('pistol', 400, 'laser'), 8, 8])
     expect([t().told, $('#gunshop .care').hidden, Math.min(...t().lanes)]).toEqual(['Пистолет как новый', true, 1])
-    // Without what it takes the button does nothing.
-    g.gunshop.close()
+  })
+
+  it('says of a jammed one that it is jammed, and with too little for mending it says what is missing and leads to where that is made', () => {
     s.gear.gun = gun('pistol', 0)
-    for (const o of s.chest) if (o?.k === 'spring') o.n = 0
-    s.chest = s.chest.map((o: any) => (o?.n ? o : null))
+    s.gear.quick = gun('smg', 300)
+    s.built.push({ t: 'furnace', x: 9, z: 6, rot: 0, grade: 0 })
+    const none = (k: string) => { s.chest = s.chest.map((o: any) => (o?.k === k ? null : o)) }
+    none('spring')
     g.gunshop.open('pistol')
-    expect(($('#gunshop .care button') as HTMLButtonElement).disabled).toBe(true)
-    t().care()
-    expect(t().phase).toBe('free')
+    expect([$('#gunshop h1').textContent, !!$('#gunshop header em.jam'), document.querySelectorAll('#gunshop .rack i.jam').length]).toEqual(['Пистолетзаклинило', true, 1])
+    const go = () => $('#gunshop .care .go') as HTMLButtonElement, more = () => $('#gunshop .line button') as HTMLButtonElement
+    // It does not call him, and it is not dead either: a tap tells him what is missing.
+    expect([go().classList.contains('off'), go().disabled]).toEqual([true, false])
+    go().click()
+    expect([t().phase, t().told, more().hidden, has('cloth'), s.gear.gun.w]).toEqual(['free', 'Не хватает: пружина', false, 9, 0])
+    // The picture of a thing says what it is.
+    ;($('#gunshop .care .need[data-r="need:cloth"]') as HTMLButtonElement).click()
+    expect([t().told, more().hidden]).toEqual(['Ткань', true])
+    ;($('#gunshop .care .need.no') as HTMLButtonElement).click()
+    more().click()
+    expect([g.gunshop.on, g.panel.mode, $('.plan h2')?.textContent]).toEqual([false, 'craft', 'Пружина'])
+    g.panel.close(true)
+    // What is made by hand has its page as well.
+    s.chest[20] = { k: 'spring', n: 3 }
+    none('cloth')
+    g.gunshop.open('pistol')
+    go().click()
+    expect(t().told).toBe('Не хватает: ткань')
+    more().click()
+    expect([g.panel.mode, $('.plan h2')?.textContent]).toEqual(['craft', 'Ткань'])
+  })
+
+  it('leads the rag along the barrel, and not through the air below it', () => {
+    for (const k of ['pistol', 'smg', 'rifle', 'shotgun']) {
+      s.gear.gun = gun(k, 0)
+      g.gunshop.open(k)
+      run(1)
+      const [[, a], [, b]] = t().barrel() as At[], [, mouth] = t().place(FITS[k].includes('silencer') ? 'silencer' : 'longbarrel') as At
+      expect(Math.abs((a + b) / 2 - mouth), k).toBeLessThan(6)
+      g.gunshop.close()
+    }
+  })
+
+  it('gives the part to the hand that wants it while the thumb of the other one rests on the glass', () => {
+    g.gunshop.open('pistol')
+    finger('pointerdown', [90, 300], 8)
+    lead('silencer')
+    expect(['fasten', 'seat', 'free']).toContain(t().phase)
+    run(1)
+    expect(t().phase).toBe('fasten')
+    finger('pointerup', [90, 300], 8)
+    expect(t().phase).toBe('fasten')
   })
 
   it('turns under his finger all the way round, runs on a little, and a tap on another one changes the gun', () => {

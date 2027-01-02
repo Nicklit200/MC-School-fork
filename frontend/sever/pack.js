@@ -60,7 +60,7 @@ export function goods(s, cls, on = "") {
   for (const where of ["chest", ...Object.keys(BOXES).filter((k) => k !== on)])
     listOf(s, where)?.forEach((o, i) => {
       if (!o || classOf(o.k) !== cls) return;
-      const kind = (isBox(where) ? where + " " : "") + o.k + (high(o.k) > 1 ? "" : " " + o.w), twins = out.filter((v) => v.kind === kind);
+      const kind = (isBox(where) ? where + " " : "") + looks(o) + (high(o.k) > 1 ? "" : " " + o.w), twins = out.filter((v) => v.kind === kind);
       if (high(o.k) > 1 && twins.length) twins[0].n += o.n; else out.push({ id: kind + (high(o.k) > 1 ? "" : " #" + twins.length), kind, where, i, ...o });
     });
   return sorted(s, out);

@@ -189,8 +189,10 @@ export function produce(s, k, times = 1, w) {
   let hand = false;
   const batch = (lots) => attempt(s, () => {
     for (const [i, c] of Object.entries(r.cost)) take(s, i, c * lots);
-    // The first knife goes to his belt and the first gun into his hand, there they are ready for the road.
-    if ((slot === "knife" || slot === "gun") && !s.gear[slot]) { s.gear[slot] = { ...make(k), ...(w ? { w } : {}) }; return (hand = true); }
+    // The first knife goes to his belt and the first gun into his hand, there they are ready for the road. One that has jammed makes room
+    // for it, and lies among his things until he has mended it.
+    const own = slot === "knife" || slot === "gun", old = own && s.gear[slot];
+    if (own && (!old || (jammed(old) && !bring(s, old.k, old.n, ownOf(old))))) { s.gear[slot] = { ...make(k), ...(w ? { w } : {}) }; return (hand = true); }
     let rest = bring(s, k, lots * (r.n || 1), w);
     // What heals finds a place on him, when his pockets are full and he has nothing of it at hand.
     if (rest && ITEMS[k].quick && !s.gear.quick && rest <= ITEMS[k].max) { s.gear.quick = { k, n: rest }; rest = 0; hand = true; }

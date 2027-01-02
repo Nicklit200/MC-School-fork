@@ -16,7 +16,9 @@ import * as DATA from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { giveBack, grab, stash, worth } from '../../sever/pack.js'
+import { giveBack, goods, grab, stash, worth } from '../../sever/pack.js'
+// @ts-ignore: plain JS game module
+import { fill, remember } from '../../sever/finds.js'
 // @ts-ignore: plain JS game module
 import { lineOf } from '../../sever/wear.js'
 // @ts-ignore: plain JS game module
@@ -153,6 +155,30 @@ describe('Sever: a gun carries what is put on it', () => {
     expect(list.map((o) => [o.n, (o.mods || []).join()]).sort()).toEqual([[1, ''], [1, 'laser'], [1, 'silencer']])
   })
 
+  it('is another thing than one of the same age with something else on it, so nothing changes places under his finger', () => {
+    const s = home(), all = [gun('pistol', 200, 'bigmag'), gun('pistol', 200), gun('pistol', 200, 'silencer')]
+    all.forEach((o, i) => { s.chest[i] = o })
+    const ids = goods(s, 'arms').map((o: any) => o.id), mine = (l: string[], look: string) => l.find((id) => id.startsWith(look + ' '))
+    expect(new Set(goods(s, 'arms').map((o: any) => o.kind)).size).toBe(3)
+    // One of them goes, and the other two are called what they were called.
+    s.chest[0] = null
+    const left = goods(s, 'arms').map((o: any) => o.id)
+    for (const look of ['pistol', 'pistol+silencer']) expect(mine(left, look), look).toBe(mine(ids, look))
+  })
+
+  it('may lie on a shelf far from home, also over a new start of the page', () => {
+    const spots = Array.from({ length: 4 }, () => [0, 0, 0, 1, 1, 1]), list = [gun('smg', 700, 'silencer', 'laser'), gun('pistol', 0, 'bigmag'), gun('rifle', 0), { k: 'bolts', n: 3 }]
+    const s = home(), shelf = () => ({ id: 'box', spots, kind: {}, o: {}, at: new Map(), list: null as any, order: [0, 1, 2, 3] })
+    s.zone = 3
+    s.places = {}
+    const W = (state: any) => ({ state, zone: 3, finds: [] }), f = shelf()
+    f.list = list.map((o) => ({ ...o }))
+    f.list.forEach((o: any, i: number) => f.at.set(o, i))
+    remember(W(s), f, true)
+    const again = inv.restore(JSON.stringify(s), null)
+    expect(fill(W(again), shelf()).filter(Boolean)).toEqual(list)
+  })
+
   it('is worth what it can do: the better one is taken for the road', () => {
     const s = home()
     expect(worth(s, gun('pistol', 200, 'laser'))).toBeGreaterThan(worth(s, gun('pistol', 200)))
@@ -219,6 +245,27 @@ describe('Sever: a gun that is used up', () => {
     expect(guns.spareGun(s)).toBe(-1)
     s.bag[2] = gun('zipgun', 4)
     expect(guns.spareGun(s)).toBe(2)
+  })
+
+  it('makes room for a new one that he has made, and lies among his things until he mends it', () => {
+    const s = home(), cost = (n = 1) => { for (const [k, v] of Object.entries(RECIPES.pistol.cost)) lay(s, k, (v as number) * n) }
+    s.count['open:chest'] = 1
+    s.gear.gun = gun('pistol', 0, 'silencer')
+    cost(2)
+    expect(stock.produce(s, 'pistol', 1, 400)).toEqual({ n: 1, hand: true })
+    expect(s.gear.gun).toEqual(gun('pistol', 400))
+    expect(s.chest.filter((o: any) => o?.k === 'pistol')).toEqual([gun('pistol', 0, 'silencer')])
+    expect(work.gunAt(work.pick(s, 'pistol'))).toEqual(gun('pistol', 0, 'silencer'))
+    // One that shoots keeps its place.
+    expect(stock.produce(s, 'pistol', 1, 400)).toEqual({ n: 1, hand: false })
+    expect(s.gear.gun).toEqual(gun('pistol', 400))
+    // Out there the jammed one goes into his backpack, and with a full one he keeps it in his hand and nothing is lost.
+    const t = home()
+    t.zone = 1
+    t.gear.gun = gun('smg', 0, 'laser')
+    Object.entries(RECIPES.zipgun.cost).forEach(([k, n], i) => { t.bag[i] = { k, n } })
+    expect(stock.produce(t, 'zipgun', 1)).toEqual({ n: 1, hand: true })
+    expect([t.gear.gun.k, t.bag.filter((o: any) => o?.k === 'smg')]).toEqual(['zipgun', [gun('smg', 0, 'laser')]])
   })
 
   it('is as good as new after he has wiped it, for much less than a new one', () => {
@@ -422,17 +469,29 @@ describe('Sever: it is seen on the gun', () => {
 })
 
 describe('Sever: what he feels of it on the road', () => {
-  const drive = (o: any, seed: number) => {
+  const far = [0.1, 0.4, 0.7, 1], sum = (s: any, look: string) => far.reduce((a, v) => a + guns.roadSure(s, look, v), 0)
+  it('hits surer there with a laser, a longer barrel and a second grip, and a silencer costs him something', () => {
     const s = home()
-    const spec = mods.specOf(o), run = startRun(s, ROADS.bor, false, seed, { aim: (far: number, moving: boolean, calm: boolean) => guns.sureOf(s, o, far, moving, calm), rate: guns.rateOf(s, o), punch: spec.dmg, noisy: spec.quiet ? 5 : 13 })
-    const bot = robot({ ...KINDS.good, seed, shoots: true })
-    let shots = 99, hit = 0, all = 0
-    while (run.state === 'run') { for (const e of stepRun(run, bot(run, shots))) if (e.t === 'shot' || e.t === 'miss') { shots--; all++; hit += +(e.t === 'shot') } run.hp = 100 }
-    return { hit, all }
-  }
-  it('the number of shots stays what it is there, whatever is on the gun', () => {
-    const { all } = drive(gun('pistol', 400, 'laser'), 5)
-    expect(all).toBeGreaterThanOrEqual(0)
+    for (const k of ['smg', 'rifle']) {
+      const plain = sum(s, k)
+      for (const id of ['laser', 'longbarrel', 'foregrip']) expect(sum(s, k + '+' + id), k + ' ' + id).toBeGreaterThan(plain)
+      expect(sum(s, k + '+silencer'), k).toBeLessThan(plain)
+      // Without anything it is what it always was.
+      for (const v of far) expect(guns.roadSure(s, k, v)).toBe(guns.sureOf(s, k, v))
+    }
+    for (const k of LASTING) for (const id of FITS[k]) for (const v of far) expect(guns.roadSure(s, k + '+' + id, v)).toBeLessThanOrEqual(guns.MOST)
+  })
+  it('drives the same way and hits more often with more on the gun', () => {
+    const drive = (o: any, seed: number) => {
+      const s = home(), spec = mods.specOf(o), run = startRun(s, ROADS.bor, false, seed, { aim: (v: number) => guns.roadSure(s, mods.looks(o), v), rate: guns.rateOf(s, o, 0.35), punch: spec.dmg, noisy: spec.quiet ? 5 : 13, hp: 100, max: 100 }), bot = robot({ ...KINDS.good, seed, shoots: true })
+      let shots = 99, hit = 0
+      for (let i = 0; i < 20000 && run.state === 'run'; i++) { for (const e of stepRun(run, bot(run, shots))) if (e.t === 'shot' || e.t === 'miss') { shots--; hit += +(e.t === 'shot') } run.hp = 100 }
+      return [hit, 99 - shots]
+    }
+    let plain = [0, 0], better = [0, 0]
+    for (let seed = 1; seed < 9; seed++) { plain = plain.map((v, i) => v + drive(gun('pistol', 400), seed)[i]); better = better.map((v, i) => v + drive(gun('pistol', 400, 'laser'), seed)[i]) }
+    expect(plain[1]).toBeGreaterThan(20)
+    expect(better[0] / better[1]).toBeGreaterThan(plain[0] / plain[1])
   })
 })
 

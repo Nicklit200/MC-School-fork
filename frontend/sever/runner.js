@@ -22,13 +22,13 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 
 // hp, max, armor, rise, quick: the hero as he is. retry: he may start again at once, for trying a road.
 // balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. gun: its key with what is on it, see gunmods.js, or null, beam: it has a
-// laser. shots(): how often it still fires, few: below that
+// laser, jams: after its last shot it has only jammed, and is not gone. shots(): how often it still fires, few: below that
 // the number turns red, aim, rate and calm: see startRun, sound: how it fires. knife: how often his knife cuts him free, steel: which one it is. onShot and onStab take a shot and
 // one of these away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. hung: what hangs on the motorcycle. car: how that one is, { hp, kit, look }, onDent(hp)
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
-export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, jams = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
   const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, punch, calm, noisy: (quiet ? 5 : 13) + (beam ? HEARD : 0), car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
@@ -241,7 +241,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       play(sound);
       setTimeout(() => play(e.t === "hit8" ? "attack" : hit ? "die" : "miss", 1, undefined, pan * 0.5), hit ? 90 : 50);
       if (!hit) miss(f);
-      if (!armed()) { dry = true; view.disarm(); setTimeout(() => play("snap"), 160); say(names.broke + ". Уклоняйтесь", 2.6); }
+      if (!armed()) { dry = true; view.disarm(); setTimeout(() => play(jams ? "jam" : "snap"), 160); say(names.broke + ". Уклоняйтесь", 2.6); if (jams) { $(".fire").classList.add("jammed"); $(".fire").insertAdjacentHTML("beforeend", '<i class="jam">' + glyph("craft") + "</i>"); } }
     }
     else if (e.t === "cure") { wound = 0; play("bandage"); }
     // Nothing is used up before it is on.

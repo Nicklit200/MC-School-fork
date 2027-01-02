@@ -19,6 +19,7 @@
 #gunshop header em i { position: absolute; inset: 0 auto 0 0; background: #7fc8a0; transition: width 0.5s, background 0.3s; }
 #gunshop header em.worn i { background: #e8b23c; }
 #gunshop header em.bad i { background: #e0563c; }
+#gunshop h1 small { margin-left: 0.5em; font-size: 0.74em; color: #ff8a68; }
 #gunshop .shut { position: absolute; z-index: 2; top: calc(var(--st) + 4px); right: max(calc(var(--sr) - 12px), 6px); width: 46px; height: 46px; border-radius: 50%; color: #f3e6cd; filter: drop-shadow(0 1px 3px #000c); }
 #gunshop .shut svg { width: 22px; height: 22px; }
 #gunshop .shut::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #140c0780; z-index: -1; }
@@ -33,6 +34,8 @@
 #gunshop .rack button > em i { display: block; height: 100%; background: #7fc8a0; }
 #gunshop .rack button > em.worn i { background: #e8b23c; }
 #gunshop .rack button > em.bad i { background: #e0563c; }
+#gunshop .rack i.jam { position: absolute; z-index: 1; left: 3px; top: 3px; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #b8452c; }
+#gunshop .rack i.jam svg { width: 11px; height: 11px; }
 
 /* What fits on it. He takes it from here with his finger. */
 #gunshop .parts { position: absolute; left: 50%; bottom: calc(var(--sb) * 0.6 + 7px); transform: translateX(-50%); display: flex; gap: 7px; }
@@ -59,15 +62,17 @@
 /* Mending: what it takes, in pictures. */
 #gunshop .care { position: absolute; right: max(calc(var(--sr) - 4px), 10px); bottom: calc(var(--sb) * 0.6 + 7px); display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
 #gunshop .care .cost { display: flex; justify-content: center; gap: 4px; }
-#gunshop .care .cost i.need { position: relative; width: 34px; height: 34px; background: #140c07b8; border: 1px solid #ffe9c640; }
+#gunshop .care .cost .need { position: relative; width: 36px; height: 36px; padding: 0; background: #140c07b8; border: 1px solid #ffe9c640; }
+#gunshop .care .cost .need::after { content: ""; position: absolute; inset: -7px -2px -3px; }
 #gunshop .care .cost .art { width: 100%; height: 100%; }
 #gunshop .care .cost b { position: absolute; right: 2px; bottom: 0; font-size: 12px; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-#gunshop .care .cost .no { border-color: #e0563c; }
+#gunshop .care .cost .no { border-color: #ff6a4c; background: #4a160cd0; }
+#gunshop .care .cost .no .art { filter: brightness(0.5) saturate(0.4); }
 #gunshop .care .cost .no b { color: #ff9a80; }
-#gunshop .care button { min-width: 96px; height: 42px; padding: 0 12px; font-size: 15px; font-weight: 500; color: #fff3dc; background: #140c07c4; border: 1px solid #57c7b8; }
-#gunshop .care.jam button { color: #22160a; background: linear-gradient(#ffd76a, #e0a63a); border-color: #ffe9b0; }
-#gunshop .care button:disabled { filter: grayscale(0.7) brightness(0.62); }
-#gunshop .care.jam button { animation: gunjam 1.5s ease-in-out infinite; }
+#gunshop .care .go { min-width: 96px; height: 42px; padding: 0 12px; font-size: 15px; font-weight: 500; color: #fff3dc; background: #140c07c4; border: 1px solid #57c7b8; }
+#gunshop .care.jam .go { color: #22160a; background: linear-gradient(#ffd76a, #e0a63a); border-color: #ffe9b0; animation: gunjam 1.5s ease-in-out infinite; }
+/* Something is missing for it: it waits, and a tap says what. */
+#gunshop .care .go.off { color: #b3a68f; background: #140c07c4; border-color: #ffe9c640; animation: none; }
 @keyframes gunjam { 50% { box-shadow: 0 0 0 3px #ffd76a55, 0 0 18px #ffc24a99; } }
 
 /* One line over it, and the small things that show his hand what to do. */
@@ -98,7 +103,7 @@
 .window .plan .yours button { flex: none; height: 44px; min-width: 7.6em; padding: 0 1em; }
 /* One that has jammed, wherever its picture is: soot on it, the whole line red and broken, a small sign that it waits for his hands. */
 .cell em.jam { height: 5px; }
-.cell em.jam i, #gunshop em.jam i { background: repeating-linear-gradient(115deg, #ff5a3c 0 5px, #7a1f12 5px 9px); }
+.cell em.jam i, #gunshop header em.jam i, #gunshop .rack button > em.jam i { background: repeating-linear-gradient(115deg, #ff5a3c 0 5px, #7a1f12 5px 9px); }
 .cell:has(em.jam) .art { filter: brightness(0.62) sepia(0.35); }
 .cell i.jam { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #b8452c; }
 .cell i.jam svg { width: 12px; height: 12px; }
@@ -106,3 +111,8 @@
 #fire i.jam svg, #off i.jam svg, #hit i.jam svg { width: 64%; height: 64%; }
 #fire.spent:has(i.jam) { opacity: 1; }
 i.jam + .art { filter: brightness(0.6) sepia(0.3); }
+#run .fire i.jam { position: absolute; right: -4%; top: -4%; width: 36%; height: 36%; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #b8452c; }
+#run .fire i.jam svg { width: 62%; height: 62%; }
+#run .fire.jammed { opacity: 0.9; border-color: #e0563c; box-shadow: none; }
+#run .fire.jammed > :first-child { filter: brightness(0.55) sepia(0.3); }
+#run .fire.jammed b i { width: 100% !important; background: repeating-linear-gradient(115deg, #ff5a3c 0 5px, #7a1f12 5px 9px); }
