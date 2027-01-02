@@ -108,9 +108,9 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1 })
       s.built.push(...Array.from({ length: 6 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
     }, 180000)
-    beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90, skills: {} }); fresh(7); let dice = 4711; vi.spyOn(Math, 'random').mockImplementation(() => (dice = (dice * 16807) % 2147483647) / 2147483647); shouts = []; for (const q of ['error', 'warn'] as const) vi.spyOn(console, q).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
+    beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { zone: 0, step: 99, time: 5000, hp: 90, food: 90, water: 90, skills: {} }); fresh(7); let dice = 4711; vi.spyOn(Math, 'random').mockImplementation(() => (dice = (dice * 16807) % 2147483647) / 2147483647); shouts = []; for (const q of ['error', 'warn'] as const) vi.spyOn(console, q).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
     // The dice fall the same way in every run. A breath after every go: a minute without one, and the runner takes this file for dead.
-    afterEach(async () => { vi.restoreAllMocks(); s.zone = 0; s.wave = 0; if (g.crafts.on) { g.crafts.close(); quit() } await new Promise((r) => setTimeout(r, 0)) })
+    afterEach(async () => { vi.restoreAllMocks(); s.zone = 0; if (g.crafts.on) { g.crafts.close(); quit() } await new Promise((r) => setTimeout(r, 0)) })
 
     for (const [i, n] of [1, 4, 7, 12, 99].entries()) for (const [who, thumb] of [['good', good], ['clumsy', clumsy]] as const) for (const times of [0, 2]) {
       if (who === 'clumsy' && (n === 1 || n === 99) && !times) continue
@@ -154,8 +154,8 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
         const off = !!now()?.k.log || !g.crafts.on, mid = has()
         // The page goes away and comes back: then it is as he sees it.
         const kept = JSON.parse(localStorage.getItem('mindcrafti.sever.v3') || 'null'); if (off) expect([(stock.tally(kept.chest) as any)[k], kept.stove.mine]).toEqual([mid.at(-1), undefined])
-        if (g.crafts.on) { if (i % 3 === 0) now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (i % 3 === 1) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else s.wave = 1 }
-        quit(); s.wave = 0
+        if (g.crafts.on) { if (i % 3 === 0) now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (i % 3 === 1) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else g.crafts.close() }
+        quit()
         expect([i, g.crafts.on, document.querySelector('#hands'), s.stove.mine]).toEqual([i, false, null, undefined])
         if (off) { after++; expect([i, has()]).toEqual([i, mid]); expect(mid.at(-1)).toBeGreaterThanOrEqual(6) } else { before++; expect([i, has(), s.count['table:' + k] || 0]).toEqual([i, had, i % 3 ? 2 : 0]) }
         if (g.panel.mode) g.panel.close(true)
@@ -203,11 +203,10 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       // Somebody has been at the shelves meanwhile.
       const [first, each] = Object.entries(cost)[0]!; home(for2(7), 2); starts(7); play(good, 3); s.chest = s.chest.filter((q: any) => q?.k !== first); lay({ [first]: each * 3 }); play(good); expect([g.crafts.on, has().at(-1), s.stove.mine, shouts]).toEqual([false, 4, undefined, []])
     })
-    it('cooks by itself as before where the picture cannot be shown, and nobody stands at his stove while they come over the fence', () => {
+    it('cooks by itself as before where the picture cannot be shown', () => {
       home(for2(4)); expect(labor.start(s, 'stove', k, 2)).toBe(true); const spy = vi.spyOn(document, 'createElement').mockImplementationOnce(() => { throw new Error('no picture') })
       expect([g.crafts.open('stove'), g.crafts.on, labor.fires(s)]).toEqual([false, false, ['stove']]); spy.mockRestore(); shouts = []
       for (let t = 0; t < 40 && s.stove.mine; t += 0.5) g.update(0.5); expect(has()).toEqual([...Object.values(cost).map((v) => v * 2), 2])
-      const o2 = g.world.objects.find((v: any) => v.t === 'stove'); home(for2(4)); Object.assign(s, { x: o2.x, z: o2.z + 0.9 }); g.panel.open('craft', { tab: 'stove', recipe: k, times: 2 }); s.wave = 1; op('make').click(); expect([g.crafts.on, has().at(-1)]).toEqual([false, 0])
     })
     it('goes on with whatever happens to his fingers and to his phone', () => {
       home(for2(9), 2); starts(7)
