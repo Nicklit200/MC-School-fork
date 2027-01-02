@@ -3,7 +3,7 @@
 // lies on top of it and stays, only the shelves below it change with the tabs. First the rules without a screen, so that tests can cover
 // them, then the window.
 import { ITEMS, RAGS, WEARS } from "./data.js";
-import { ownOf, withOwn } from "./gunmods.js";
+import { jammed, looks, ownOf, withOwn } from "./gunmods.js";
 import { KIN, POCKETS, findTool, leftOf, packSize, pass, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
 import { arrange, attempt, boxes, forgot, room, stow, used } from "./stock.js";
 import { isGun, shots, sureOf } from "./guns.js";
@@ -201,9 +201,9 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
   let cls = ALL, anew = false, box = "", glow = "", said = "", moved = [], fresh = [], last = null, seen = {}, rolled = 0, slid = 0, house = false;
   // Whose box stands on the right.
   const on = () => (house ? "" : box || trip().on || ""), mine = (side) => (box ? side === box : side === "gear" || side === "bag" || (side === on() && isBox(side)));
-  const label = (o) => ITEMS[o.k].name + (o.n > 1 ? ", " + o.n : "") + (isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? ", цело на " + share(o) + "%" : "");
+  const label = (o) => ITEMS[o.k].name + (o.n > 1 ? ", " + o.n : "") + (jammed(o) ? ", заклинило" : isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? ", цело на " + share(o) + "%" : "");
   // A cell as it is everywhere. more: what else is to be seen of it, pale: what stands in an empty one, u: a small sign in its corner.
-  const cell = (ref, o, { more = "", pale = "", u = "" } = {}) => '<button class="cell' + (o ? "" : " none") + (house && chosen()?.join(":") === ref ? " chosen" : "") + more + (fresh.includes(ref) ? " pop" : "") + '" data-slot="' + ref + '" aria-label="' + (o ? label(o) : "Пусто") + '">' + (o ? art(o.k) + (high(o.k) > 1 || o.n > 1 ? "<b>" + o.n + "</b>" : "") + lineOf(o) + (u && "<u>" + u + "</u>") : pale && '<span class="ghost">' + glyph(pale) + "</span>") + "</button>";
+  const cell = (ref, o, { more = "", pale = "", u = "" } = {}) => '<button class="cell' + (o ? "" : " none") + (house && chosen()?.join(":") === ref ? " chosen" : "") + more + (fresh.includes(ref) ? " pop" : "") + '" data-slot="' + ref + '" aria-label="' + (o ? label(o) : "Пусто") + '">' + (o ? art(looks(o)) + (high(o.k) > 1 || o.n > 1 ? "<b>" + o.n + "</b>" : "") + lineOf(o) + (u && "<u>" + u + "</u>") : pale && '<span class="ghost">' + glyph(pale) + "</span>") + "</button>";
 
   // ---------- on the left ----------
   const sign = (c, name, icon, off, task) => '<button data-op="kit:class:' + c + '" aria-label="' + name + '" aria-pressed="' + (c === cls) + '"' + (c === cls ? ' class="on"' : "") + (off ? " disabled" : "") + ">" + glyph(icon) + (task ? '<i class="task"></i>' : "") + "</button>";

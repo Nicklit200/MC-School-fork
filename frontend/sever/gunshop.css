@@ -8,6 +8,9 @@
 .tuning #toast { bottom: auto; top: max(8px, var(--st)); }
 .tuning #note#note { --right: calc(max(var(--sr) - 12px, 6px) - var(--sr) + 23px - var(--k) * 16); --low: calc(100% - var(--k) * 32 - 60px); }
 #gunshop.holds { cursor: grabbing; }
+/* While both his hands are busy there is nothing to choose. */
+#gunshop .rack, #gunshop .parts { transition: opacity 0.25s; }
+#gunshop[data-phase="care"] :is(.rack, .parts), #gunshop[data-phase="fasten"] :is(.rack, .care) { opacity: 0.22; pointer-events: none; }
 
 /* What it is called, and how much of it is left. */
 #gunshop header { position: absolute; left: calc(max(10px, var(--sl)) + 2px); top: calc(var(--st) + 7px); pointer-events: none; text-shadow: 0 1px 5px #000; }
@@ -67,9 +70,12 @@
 @keyframes gunjam { 50% { box-shadow: 0 0 0 3px #ffd76a55, 0 0 18px #ffc24a99; } }
 
 /* One line over it, and the small things that show his hand what to do. */
-#gunshop .line { position: absolute; left: 50%; top: calc(var(--st) + 5px); transform: translate(-50%, -14px); margin: 0; padding: 3px 14px 4px; max-width: 72vw; background: #150d08d9; border-bottom: 2px solid #e8b23c; font-size: 15px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.16s, transform 0.16s; pointer-events: none; }
+#gunshop .line { position: absolute; left: 50%; top: calc(var(--st) + 5px); transform: translate(-50%, -14px); margin: 0; display: flex; align-items: center; gap: 12px; height: auto; overflow: visible; border-radius: 0; padding: 3px 14px 4px; max-width: 72vw; background: #150d08d9; border-bottom: 2px solid #e8b23c; font-size: 15px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.16s, transform 0.16s; pointer-events: none; }
 #gunshop .line.on { opacity: 1; transform: translate(-50%, 0); }
-#gunshop .line.warn { border-color: #ff8a5a; }
+#gunshop .line button { height: 34px; margin: 3px -9px 3px 0; padding: 0 14px; background: #846412; border: 1px solid #e8b23c; color: #ffe39a; font-size: 14px; pointer-events: auto; position: relative; }
+#gunshop .line button[hidden] { display: none; }
+#gunshop .line button::after { content: ""; position: absolute; inset: -8px; }
+#gunshop .line:not(.on) button { pointer-events: none; }
 #gunshop .ring, #gunshop .finger { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
 #gunshop .ring svg { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; overflow: visible; }
 #gunshop .ring circle { fill: none; stroke: #ffe3a433; stroke-width: 5; }
@@ -78,3 +84,20 @@
 #gunshop .finger svg { position: absolute; left: -13px; top: -4px; width: 46px; height: 57px; fill: #fff8ea; stroke: #3a2414; stroke-width: 2.2; stroke-linejoin: round; filter: drop-shadow(0 3px 5px #000a); }
 #gunshop .out { position: absolute; inset: 0; background: #0d0906; opacity: 0; pointer-events: none; transition: opacity 0.16s; }
 @media (max-width: 760px) { #gunshop .parts { gap: 5px; } #gunshop .part { width: calc(var(--c) * 1.26); } #gunshop .part span { font-size: 11px; } }
+
+/* ---------- in the windows ---------- */
+/* His own guns over everything that can be made at this bench, and the row on the page of one he has already. */
+.card[data-op="recipe:bigmag"] span { font-size: 0.86em; hyphens: manual; }
+.card.yours u { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; background: #b8452c; }
+.card.yours u svg { width: 14px; height: 14px; }
+.window .plan .yours { flex: none; display: flex; align-items: center; gap: 0.6em; height: 44px; margin: 4px 0; padding: 0 0 0 4px; background: linear-gradient(90deg, #14403a90, #14403a30); border-left: 3px solid var(--teal); }
+.window .plan .yours.jam { background: linear-gradient(90deg, #5a1e1290, #5a1e1230); border-color: #e0563c; }
+.window .plan .yours .art { flex: none; width: 42px; height: 42px; }
+.window .plan .yours span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.window .plan .yours button { flex: none; height: 44px; min-width: 7.6em; padding: 0 1em; }
+/* One that has jammed, wherever its picture is: soot on it, the whole line red and broken, a small sign that it waits for his hands. */
+.cell em.jam { height: 5px; }
+.cell em.jam i, #gunshop em.jam i { background: repeating-linear-gradient(115deg, #ff5a3c 0 5px, #7a1f12 5px 9px); }
+.cell:has(em.jam) .art { filter: brightness(0.62) sepia(0.35); }
+.cell i.jam { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #b8452c; }
+.cell i.jam svg { width: 12px; height: 12px; }

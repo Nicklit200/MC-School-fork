@@ -77,6 +77,7 @@ import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
 import { createGunshop } from "./gunshop.js";
+import { waiting } from "./gunwork.js";
 import { counted, did, has as tabled, knownLine, mastered as knowsHow, readyLine, shotsFor, showOf, wearFor } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
@@ -1849,10 +1850,10 @@ function use(o, own) {
   else if (o.t === "field" || o.t === "coop") { const busy = plots.use(o); if (busy) job = busy; }
   else if (o.t === "radio") signal();
   else if (o.t === "siren") siren();
-  else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: RECIPES[aim.k]?.at === "gunbench" ? aim.k : raises(o.t) ? "up" : "pistol" });
+  else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: waiting(s) || (RECIPES[aim.k]?.at === "gunbench" ? aim.k : raises(o.t) ? "up" : "pistol") });
   // The bench in the garage. What he has not got yet comes first: the box, the second bay, the motorcycle.
   else if (o.t === "garage") panel.open("craft", { tab: "garage", recipe: aim.k && (RECIPES[aim.k] || BUILDS[aim.k]) && madeAt(aim.k) === "garage" ? aim.k : raises(o.t) ? "up" : built(s, "bike") && !hasTrunk(s) ? "trunk" : "moto" });
-  else if (works.isHall(o.t)) panel.open("craft", { tab: o.t, ...(begun ? { recipe: begun } : works.placeOf(aim.k) === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : aim.k && BUILDS[aim.k] && madeAt(aim.k) === "bench" && o.t === "smithy" ? { recipe: aim.k } : {}) });
+  else if (works.isHall(o.t)) panel.open("craft", { tab: o.t, ...(o.t === "smithy" && waiting(s) ? { recipe: waiting(s) } : begun ? { recipe: begun } : works.placeOf(aim.k) === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : aim.k && BUILDS[aim.k] && madeAt(aim.k) === "bench" && o.t === "smithy" ? { recipe: aim.k } : {}) });
   // The furnace and the saw. What the story asks for is chosen already, and as much of it.
   else if (o.t === "carbay") panel.open("craft", { tab: "carbay", recipe: "grom" });
   else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, ...(begun ? { recipe: begun } : RECIPES[aim.k]?.at === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : { recipe: o.t === "saw" ? "plank" : "ingot" }) });
@@ -2699,7 +2700,7 @@ function sigh(t, k, goes) {
 }
 
 const panel = createPanel({
-  get table() { return table; }, get gunshop() { return gunshop; }, rig: (k) => rigs.open(k),
+  get table() { return table; }, get gunshop() { return gunshop; }, tune: (k, id) => gunshop.open(k || null, id), rig: (k) => rigs.open(k),
   views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),

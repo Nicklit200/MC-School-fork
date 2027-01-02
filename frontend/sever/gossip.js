@@ -3,7 +3,8 @@
 // engines as if they were people, Галина bossy and warm: she talks to people as if they were her chickens. They say "ты". Nothing here may depend on
 // whether the hero is a man or a woman.
 import { FORT } from "./data.js";
-import { built, current, fortHp, levelOf, maxHp } from "./inventory.js";
+import { built, current, fortHp, leftOf, levelOf, maxHp } from "./inventory.js";
+import { has, jammed } from "./gunmods.js";
 import { room, used } from "./stock.js";
 import { line } from "./people.js";
 import { beds, coopOf, ripe, starving } from "./field.js";
@@ -18,7 +19,7 @@ export function mood(s, news = "", homes = []) {
   return {
     news, full: !!s.count["open:chest"] && n >= all * 0.9, empty: !!s.count["open:chest"] && n <= Math.max(3, all * 0.2),
     hungry: s.food < 40, thirsty: s.water < 40, hurt: s.hp < maxHp(s) * 0.6, strong: s.home.grade > 0, chainsaw: made("chainsaw"), minigun: made("minigun"), mine: !!built(s, "mine"), titan: made("titanbar"),
-    walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: s.hordes > 0, siren: !!built(s, "siren"), bare: !s.gear.gun, few: !!s.gear.gun && s.gear.gun.w < 8,
+    walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: s.hordes > 0, siren: !!built(s, "siren"), bare: !s.gear.gun, few: !!s.gear.gun && !jammed(s.gear.gun) && leftOf(s.gear.gun) < 0.1, jam: jammed(s.gear.gun), put: (id) => has(s.gear.gun, id),
     garage: !!built(s, "garage"), lift: levelOf(s, "garage") > 1, bike: !!built(s, "bike"), moto: !!built(s, "moto"), trunk: !!built(s, "bike")?.grade,
     beds: beds(s).length, green: beds(s).some((b) => b.crop), ripe: beds(s).some(ripe), flat: beds(s).some((b) => b.flat), hens: !!coopOf(s), starving: starving(s), pot: !!built(s, "pot"), grows: (k) => beds(s).some((b) => b.crop === k),
     town: !!s.town, barn: !!built(s, "barn"), smeltery: !!built(s, "smeltery"), smithy: !!built(s, "smithy"), sawmill: !!built(s, "sawmill"),
@@ -177,7 +178,11 @@ export const TALKS = [
   talk((q) => q.thirsty, [S, "Колодец рядом. Пей, пока вода есть."]),
   talk((q) => q.hurt, [S, "Перевяжись. Кровь они за версту чуют."]),
   talk((q) => q.bare, [S, "Без ствола за ворота? Смело. И глупо."]),
-  talk((q) => q.few, [S, "Ствол на исходе. Готовь замену."]),
+  talk((q) => q.few, [S, "Ствол на исходе. Неси на верстак."]),
+  talk((q) => q.jam, [S, "Заклинило? Тряпку в руки и на верстак."]),
+  talk((q) => q.put("silencer"), [S, "Глушитель, значит. Вежливый выстрел."]),
+  talk((q) => q.put("laser"), [S, "Красной точке верь. Рукам тоже."]),
+  talk((q) => q.put("bigmag"), [S, "Большой магазин. Большая ответственность."]),
   talk((q) => q.cracked, [S, "Почини стену. Орда щели любит."]),
   talk((q) => q.full, [S, "Склад забит. Ещё полку ставь."]),
   talk((q) => q.empty, [S, "Полки голые. Стыдно в гости звать."]),

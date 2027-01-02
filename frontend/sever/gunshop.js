@@ -8,13 +8,12 @@ import { ITEMS } from "./data.js";
 import { glyph } from "./icons.js";
 import { Kit, item } from "./models.js";
 import { count, leftOf } from "./inventory.js";
-import { added, bodyOf, brush, pieces } from "./gunparts.js";
+import { added, bodyOf, pieces } from "./gunparts.js";
 import { INSTEAD, SEATS, WAY, spotOf } from "./gunextras.js";
 import { FITS, MODS, has, inPlace, jammed, looks, modsOf, wantsCare } from "./gunmods.js";
-import { atBench, canCare, care, careOf, gunAt, guns, knowsCare, knowsFit, mount, pick, unmount } from "./gunwork.js";
+import { atBench, canCare, care, careOf, gunAt, guns, knowsCare, knowsFit, mount, pick, pickFor, unmount } from "./gunwork.js";
 import { createBeam } from "./gunbeam.js";
 import { desk, glows } from "./desk.js";
-import { TOOLS } from "./tabletools.js";
 import { FINGER } from "./gestures.js";
 import { rareOf } from "./rarity.js";
 import { toneOf } from "./wear.js";
@@ -30,17 +29,35 @@ const SHORT = { silencer: "Глушитель", longbarrel: "Ствол", laser:
 const KNOWN = "hint:gunfit";
 const TURN = '<svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="36"/><circle cx="44" cy="44" r="36" stroke-dasharray="0 999"/><path d="M76 22l10 17-19-1Z"/></svg>';
 
+// An old towel: the fold he holds it by, a red border, and black spots of oil from all the others he has wiped with it.
+const SPOTS = [[-0.045, 0.024, 0.021], [0.038, -0.034, 0.026], [0.012, 0.046, 0.014], [-0.03, -0.045, 0.016], [0.06, 0.03, 0.012], [-0.005, -0.004, 0.012]];
+function towel() {
+  const sheet = new T.PlaneGeometry(0.2, 0.155, 18, 14), p = sheet.attributes.position, kit = new Kit(), root = new T.Group();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), r = hypot(x / 0.1, y / 0.0775);
+    p.setXYZ(i, x * (1 + 0.09 * sin(y * 46 + 1)) + 0.006 * sin(y * 90), y * (1 + 0.11 * sin(x * 38 - 0.6)) - 0.012 * (x / 0.1) ** 2, 0.03 * exp(-r * r * 1.5) + 0.0065 * sin(x * 74 + 1.4 * sin(y * 42)) * (0.5 + 0.5 * r) + 0.004 * sin(y * 82 + x * 25) - 0.006 * r);
+  }
+  sheet.computeVertexNormals();
+  kit.add("cloth", sheet, 0xcfc6ae).mesh(root);
+  root.traverse((m) => {
+    if (!m.isMesh) return;
+    const q = m.geometry.attributes.position, c = m.geometry.attributes.color;
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), side = abs(x); let k = 1; for (const [a, b, r] of SPOTS) k = min(k, 0.16 + 0.84 * soft(span(hypot(x - a, y - b), r * 0.5, r * 1.25))); const red = (side > 0.062 && side < 0.076) || side > 0.083 ? [0.9, 0.24, 0.16] : [1, 1, 1]; c.setXYZ(i, c.getX(i) * k * red[0], c.getY(i) * k * red[1], c.getZ(i) * k * red[2]); }
+  });
+  return root;
+}
+
 // g: what the game lends: { R, scene, s, play, say, save, changed, resize, mild, panel, rest, resume, gainXp, art(k), workshop(k): the page of its recipe }.
 export function createGunshop(g) {
   const { s } = g;
   let on = null;
-  // k: which gun he means, or none. It opens at his own bench and nowhere else. care: he wants to mend it at once.
-  function open(k = null, mends = false) {
-    const at = atBench(s) ? pick(s, k) : null;
+  // k: which gun he means, or none. It opens at his own bench and nowhere else. id: a part that he wants to put on, then a gun without it.
+  function open(k = null, id = null) {
+    const at = !atBench(s) ? null : (id && pickFor(s, id)) || pick(s, k);
     if (on || !at) return false;
     if (!g.panel().mode) g.rest();
     try { on = show(at); } catch (e) { console.error(e); on = null; document.body.classList.remove("tuning"); g.resize(); g.resume(); return false; }
-    if (mends) on.care();
+    if (id) on.show(id);
     return true;
   }
 
@@ -151,20 +168,20 @@ export function createGunshop(g) {
     function soot() {
       for (const m of paint) {
         const c = m.geometry.attributes.color, p = m.geometry.attributes.position, clean = m.userData.clean, n = c.itemSize;
-        for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = (1 - lanes[laneOf(y)]) * (0.6 + 0.4 * die(Math.floor(y * 60), Math.floor(p.getZ(i) * 60))), j = i * n; c.array[j] = clean[j] * (1 - 0.72 * d) + 0.016 * d; c.array[j + 1] = clean[j + 1] * (1 - 0.76 * d) + 0.011 * d; c.array[j + 2] = clean[j + 2] * (1 - 0.82 * d) + 0.007 * d; }
+        for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = (1 - lanes[laneOf(y)]) * (0.6 + 0.4 * die(Math.floor(y * 60), Math.floor(p.getZ(i) * 60))), j = i * n; c.array[j] = clean[j] * (1 - 0.8 * d) + 0.02 * d; c.array[j + 1] = clean[j + 1] * (1 - 0.85 * d) + 0.013 * d; c.array[j + 2] = clean[j + 2] * (1 - 0.9 * d) + 0.007 * d; }
         c.needsUpdate = true;
       }
     }
 
     // ---------- cards and words ----------
-    const lineOf = (q) => { const u = leftOf(q); return '<em class="' + toneOf(u) + '"><i style="width:' + max(jammed(q) ? 100 : 3, round(u * 100)) + '%"></i></em>'; };
+    const toneAt = (q) => toneOf(leftOf(q)) + (jammed(q) ? " jam" : ""), lineOf = (q) => { const u = leftOf(q); return '<em class="' + toneAt(q) + '"><i style="width:' + max(jammed(q) ? 100 : 3, round(u * 100)) + '%"></i></em>'; };
     // How a part is just now: on the gun, among his things, or nowhere.
     const stateOf = (id) => (has(o, id) ? "on" : count(s, id) > 0 ? "" : "none");
     let list = [];
     function draw() {
       const it = ITEMS[o.k], u = leftOf(o), em = $("header em");
       $("h1").textContent = it.name;
-      em.className = toneOf(u); em.firstChild.style.width = (jammed(o) ? 100 : max(3, round(u * 100))) + "%";
+      em.className = toneAt(o); em.firstChild.style.width = (jammed(o) ? 100 : max(3, round(u * 100))) + "%";
       const mine = guns(s), rack = $(".rack"), down = rack.scrollTop;
       list = mine;
       rack.hidden = mine.length < 2;
@@ -313,11 +330,9 @@ export function createGunshop(g) {
       if (!canCare(s, o) || phase !== "free") return;
       phase = "care";
       front(6);
-      const kit = new Kit(), body = new T.Group();
-      TOOLS.rag.draw(brush(kit));
-      kit.mesh(body);
+      const body = towel();
       rag = { root: body, x: px(-120), y: py(60), pid: null, near: false, last: 0, said: 0, turn: 0 };
-      body.scale.setScalar(clamp(330 / S, 0.7, 1.15));
+      body.scale.setScalar(clamp(370 / S, 0.8, 1.35));
       scene.add(body);
       g.play("desk-cloth");
       line("Протрите ствол тряпкой", 1e9);
@@ -328,15 +343,16 @@ export function createGunshop(g) {
       const p = under(rag.x, rag.y - (rag.pid !== null && rag.touch ? 14 : 0), V()).addScaledVector(back, 44 / S), w = 1 - exp(-dt * 20), q = rag.root, was = q.position.x;
       q.position.lerp(p, rag.near ? w : 1);
       rag.near = true;
-      q.quaternion.copy(cam.quaternion).multiply(q1.setFromAxisAngle(v.set(0, 0, 1), 0.3 + 0.16 * sin(q.position.x * 9))).multiply(q2.setFromRotationMatrix(FACE));
+      q.quaternion.copy(cam.quaternion).multiply(q1.setFromAxisAngle(v.set(0, 0, 1), 0.3 + 0.2 * sin(q.position.x * 9)));
       if (rag.pid === null) return;
-      const local = gun.worldToLocal(v.copy(q.position).addScaledVector(back, -44 / S)), far = abs(q.position.x - was), wide = 0.085, on2 = local.z > box.min.z - 0.12 && local.z < box.max.z + 0.12;
+      const local = gun.worldToLocal(v.copy(q.position).addScaledVector(back, -44 / S)), far = abs(q.position.x - was), wide = (box.max.y - box.min.y) * 0.13, on2 = local.z > box.min.z - 0.12 && local.z < box.max.z + 0.12;
       if (!on2 || far < 0.0004) return;
       let all = 0, any = false;
       for (let i = 0; i < LANES; i++) { const y = box.min.y + ((i + 0.5) / LANES) * (box.max.y - box.min.y), d = abs(y - local.y); if (d < wide && lanes[i] < 1) { lanes[i] = min(1, lanes[i] + (far / (wide * 2)) * (knowsCare(s) ? 1.5 : 0.75) * (1.2 - d / wide)); any = true; } all += lanes[i]; }
       if (any) soot();
       if ((rag.last += far) - rag.said > 0.12) { rag.said = rag.last; g.play("gun-rag", 0.8, all / LANES); buzz(4); push(Math.sign(q.position.x - was) * 7, 0); if (Math.random() < 0.5) sparks(q.position, 1, 0xfff4dc, 0.3); }
-      if (all / LANES > 0.985) clean();
+      // Nobody has to look for the last speck at either end.
+      if (all / LANES > 0.93) clean();
     }
     function clean() {
       const next = care(s, at), cloth = rag.root;
@@ -421,7 +437,6 @@ export function createGunshop(g) {
     addEventListener("blur", away);
 
     // ---------- the picture fits the screen ----------
-    const FACE = new T.Matrix4().makeBasis(V(0, 0, -1), V(1, 0, 0), V(0, -1, 0));
     function fit() {
       const css = getComputedStyle(document.documentElement), pad = (name) => parseFloat(css.getPropertyValue(name)) || 0;
       W = innerWidth; H = innerHeight;
@@ -498,6 +513,7 @@ export function createGunshop(g) {
       ringEl.hidden = phase !== "fasten" || work.slam;
       if (!ringEl.hidden) { const [a, b] = placeOf(work.q.id), c = ringEl.querySelectorAll("circle")[1]; ringEl.style.transform = "translate(" + a.toFixed(1) + "px," + b.toFixed(1) + "px) scale(" + f.toFixed(3) + ")"; c.setAttribute("stroke-dasharray", (226 * work.q.u).toFixed(1) + " 999"); ringEl.querySelector("path").style.transform = "rotate(" + ((clock * 150) % 360).toFixed(0) + "deg)"; ringEl.querySelector("path").style.transformOrigin = "44px 44px"; }
       hint(dt);
+      if (el.dataset.phase !== phase) el.dataset.phase = phase;
       if (told < 1e8 && told > -1) { told -= dt; if (told <= 0) { bar.className = "line"; wants = ""; $(".line button").hidden = true; told = -2; } }
       quake = max(0, quake - dt * 5.5);
     }
@@ -558,7 +574,7 @@ export function createGunshop(g) {
     paint2();
     g.play("desk-rise", 0.7);
     return {
-      scene, cam, el, frame(dt) { step(min(dt, 0.1)); if (!over) paint2(); }, step, shut, care: begin,
+      scene, cam, el, frame(dt) { step(min(dt, 0.1)); if (!over) paint2(); }, step, shut, care: begin, show: touched,
       get phase() { return phase; }, get at() { return at; }, get gun() { return o; }, get told() { return told > 0 ? $(".line span").textContent : ""; }, get held() { return hand?.id || ""; }, get turn() { return { ...turn }; }, get fitted() { return [...fitted.keys()]; }, get lanes() { return lanes; }, get wide() { return S; },
       // For a robot: where on the glass a part belongs, where its card is, where the barrel begins and ends, and what stands there.
       place: placeOf, card: cardAt, barrel: () => [worldOf([box.min.y, mid.z]), worldOf([box.max.y, mid.z])].map(glass), box, group: gun,
