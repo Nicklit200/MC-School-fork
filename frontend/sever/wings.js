@@ -233,7 +233,7 @@ const PARTS = {
         const [bx, bz, bt] = AT.bench[1], [gx, gz, gt] = AT.gunbench;
         put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); put("toolbox", -6.6, -8.67, 0); if (l < 3) put("crates", -5.24, -4.55, 0.04);
       }
-      if (l > 2) { put("partscase", -4.3, -7.5, -E); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.42, -4.46, 0);
+      if (l > 2) { put("partscase", -4.24, -7.5, -E); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.42, -4.46, 0);
       if (l > 3) put("target", -9.1, -8.4, 0);
       lamp(c, -7.4, -6.2, 2.05, 18, 9); if (l > 2) lamp(c, -5.5, -9.6, 2.05, 12, 6);
     });
@@ -446,8 +446,10 @@ function shed(c, id, o, more) {
     b.at(cx, cz).box(o.floor[0], o.floor[1], 0, 0, 0, w, 0.06, d).shade(w, d, 0.4);
     W.floor(x0, z0, x1, z1, 0.06, o.floor[0] === "wood");
     const y1 = o.y + o.rise, high = (x, z) => { const u = { s: (z1 - z) / d, n: (z - z0) / d, e: (x1 - x) / w, w: (x - x0) / w }[o.low]; return o.y + o.rise * u; };
-    // The one in the middle of the smeltery stands at the front of the workshop: beside it nobody gets caught.
-    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1], ...(w > d ? [[0.5, 0], [0.5, 1]] : [[0, 0.5], [1, 0.5]])]) { const x = x0 + 0.12 + (w - 0.24) * i, z = id === "smeltery" && i && j === 0.5 ? WINGS.workshop[3] - 0.08 : z0 + 0.12 + (d - 0.24) * j; b.at(x, z).box("wood", 0xd8b890, 0, 0, 0, 0.17, high(x, z) - 0.05, 0.17, 0, 0, 0).box("rock", 0xb0a8a0, 0, 0, 0, 0.32, 0.14, 0.32); W.solids.push({ x, z, hw: 0.1, hd: 0.1, turn: 0 }); }
+    // The one in the middle of the smeltery stands at the front of the workshop: beside it nobody gets caught. Where a door is cut into the
+    // back right at the corner its frame carries the roof, and no post stands in it.
+    const framed = (x, j) => !j && [o.gap].flat().some((v) => v && v.dir === "h" && Math.abs(v.at - x) < v.w / 2 + 0.1);
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1], ...(w > d ? [[0.5, 0], [0.5, 1]] : [[0, 0.5], [1, 0.5]])]) { const x = x0 + 0.12 + (w - 0.24) * i, z = id === "smeltery" && i && j === 0.5 ? WINGS.workshop[3] - 0.08 : z0 + 0.12 + (d - 0.24) * j; if (framed(x, j)) continue; b.at(x, z).box("wood", 0xd8b890, 0, 0, 0, 0.17, high(x, z) - 0.05, 0.17, 0, 0, 0).box("rock", 0xb0a8a0, 0, 0, 0, 0.32, 0.14, 0.32); W.solids.push({ x, z, hw: 0.1, hd: 0.1, turn: 0 }); }
     for (const at of [o.back, o.side]) {
       const flat = at === "n" || at === "s", long = flat ? w : d, z = at === "n" ? z0 + 0.06 : at === "s" ? z1 - 0.06 : cz, x = at === "w" ? x0 + 0.06 : at === "e" ? x1 - 0.06 : cx, n = Math.round(long / 0.27), wall = o.wall;
       // gap: here one goes through to the neighbour, the boards leave room for it. [from, to] along the wall, in pieces.
