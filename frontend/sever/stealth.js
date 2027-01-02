@@ -30,7 +30,7 @@ export function eyes(f, o, low) {
 // from: in the first places nobody stands in a ring in which everybody sees what happens behind the back of the other.
 export const KNOT = 4.5;
 export function muster(list, from, dice = random) {
-  const free = list.filter((f) => !f.spec.animal && !f.alert && !f.gaze && !f.lured && !f.siege && !f.post), seen = new Set();
+  const free = list.filter((f) => !f.spec.animal && !f.alert && !f.gaze && !f.lured && !f.siege && !f.post && !f.keeps), seen = new Set();
   for (const f of free) {
     if (seen.has(f)) continue;
     const knot = [f];

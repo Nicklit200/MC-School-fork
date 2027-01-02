@@ -3,6 +3,7 @@
 // on the map. The other half he runs into. Rules and words without a screen; what it looks like is drawn by eventprops.js.
 import { SPOTS, spotOf } from "./atlas.js";
 import { LIE } from "./wheels.js";
+import { been, down, opened } from "./posts.js";
 
 // How far out a place lies: 1 his feet get him there, 2 the bicycle, 3 the motorcycle. Everything here grows with it.
 export const ringOf = (zone) => ({ 1: 1, 2: 1, 9: 2, 10: 2, 11: 3 })[zone] || 1;
@@ -10,7 +11,7 @@ const wood = (zone) => ![2, 10].includes(zone);
 // name, icon, hint: what stands on the map, see icons.js. zones: where it can happen, often: how likely there. line: what the
 // voice on the radio says, one of them, % is the direction as he sees it from home. spy: what the hero says when he sees it.
 // ground: the ground it needs, else any will do. worth: how good its best box is when it comes to blueprints, see prints.js.
-// guard: who keeps watch over it, by ring.
+// guard: who keeps watch over it, by ring. only: for whom it happens at all.
 export const KINDS = {
   moto: {
     name: "Разбитый мотоцикл", icon: "moto", hint: "Кто-то разбился на мотоцикле", often: { 1: 3, 2: 1.5, 9: 2, 11: 1 }, worth: 0,
@@ -47,7 +48,8 @@ export const KINDS = {
     name: "Застава", icon: "post", hint: "Кто-то до сих пор держит пост", often: { 1: 1, 9: 3, 11: 3 }, worth: 2, ground: () => "road",
     line: ["Застава % от вас не отвечает. Но стреляет.", "Не ходите по дороге % от вас. Там пост. Мёртвый."],
     spy: ["Застава. И часовой на посту.", "Он мёртв. А пост так и не сдал."],
-    // They stand where outpost.js has put them.
+    // They stand where outpost.js has put them. The first one he hears of on the radio, see posts.js: only then there are others.
+    only: (s) => been(s) > 0,
     guard: { 1: ["sentry", "sentry"], 2: ["sentry", "sentry"], 3: ["sentry", "sentry", "sentry"] },
   },
   trailer: {
@@ -74,7 +76,7 @@ export function happens(s, zone, old, dice = Math.random) {
   // In the first oak wood he comes into a motorcycle hangs in a tree, with everything that belongs to it.
   const last = (old.past || []).at(-1);
   if (LIE.frame.zone === zone && !s.count?.["zone:" + zone] && last !== "moto" && !s.built?.some((b) => b.t === "moto") && !(s.signs || []).some((q) => q.kind === "moto")) return "moto";
-  const chance = (old.dry || 0) >= PATIENCE ? 1 : LUCK, fits = (n) => Object.entries(KINDS).filter(([k, v]) => v.often[zone] && !(old.past || []).slice(-n).includes(k) && !(s.signs || []).some((q) => q.kind === k)), two = fits(2), list = two.length ? two : fits(1);
+  const chance = (old.dry || 0) >= PATIENCE ? 1 : LUCK, fits = (n) => Object.entries(KINDS).filter(([k, v]) => v.often[zone] && (!v.only || v.only(s)) && !(old.past || []).slice(-n).includes(k) && !(s.signs || []).some((q) => q.kind === k)), two = fits(2), list = two.length ? two : fits(1);
   if (dice() >= chance || !list.length) return null;
   let v = dice() * list.reduce((a, [, k]) => a + k.often[zone], 0);
   return (list.find(([, k]) => (v -= k.often[zone]) < 0) || list[0])[0];
@@ -83,12 +85,14 @@ export function happens(s, zone, old, dice = Math.random) {
 // ---------- the marks on the map ----------
 // s.signs: [{ spot, kind, left, told, seen, seed }]. left: for so many trips it is still there. told: the radio said so, seen: he
 // has stood before it. seed: which wood it is, as soon as he has been there: until it is gone he comes back into the same one.
+// waits: it is there until he has been there and has done what he came for, and is one more than the two others, see posts.js.
 export const MOST = 2, STAY = [2, 3], AGAIN = 2;
+export const passing = (s) => (s.signs || []).filter((q) => !q.waits);
 export const signsOn = (s, spot) => (s.signs || []).filter((q) => q.spot === spot && q.left > 0);
 // He comes to a place: time goes by for all of them. spot: null at home, there it stands still. Returns what waits for him here.
 export function arriving(s, spot) {
   const list = (s.signs || []).filter((q) => q.left > 0), here = spot && list.find((q) => q.spot === spot);
-  if (spot) for (const q of list) q.left--;
+  if (spot) for (const q of list) if (!q.waits) q.left--;
   // The one he has come for is there for this trip, also when it is the last one.
   s.signs = list.filter((q) => q.left > 0 || q === here);
   return here || null;
@@ -100,20 +104,21 @@ export function find(s) {
   w.seen = 1;
   const old = signs.find((q) => q.seed === w.seed);
   if (old) { old.seen = 1; return old; }
-  if (signs.length >= MOST) signs.splice(signs.findIndex((q) => q.seen) < 0 ? 0 : signs.findIndex((q) => q.seen), 1);
-  const sign = { spot: w.spot, kind: w.event, left: AGAIN, told: 0, seen: 1, seed: w.seed, ground: w.ground, sky: w.sky };
+  const others = passing(s);
+  if (others.length >= MOST) signs.splice(signs.indexOf(others.find((q) => q.seen) || others[0]), 1);
+  const sign = { spot: w.spot, kind: w.event, left: AGAIN, told: 0, seen: 1, seed: w.seed, ground: w.ground, sky: w.sky, ...(w.form ? { form: w.form, back: w.back } : {}) };
   signs.push(sign);
   return sign;
 }
-// There is nothing left for him there.
-export function finish(s) { const w = s.wild; s.signs = (s.signs || []).filter((q) => q.seed !== w?.seed || !w); }
+// There is nothing left for him there. What waits for him goes on waiting: he has emptied the box behind their backs, and they still stand.
+export function finish(s) { const w = s.wild; s.signs = (s.signs || []).filter((q) => q.seed !== w?.seed || !w || q.waits); }
 // The radio tells of something. can: whether he could get to this place of the map now. Better things happen farther out, so
 // the farthest places he can get to come up a little more often. Returns the new mark, or nothing.
 export function announce(s, can, dice = Math.random) {
   const signs = (s.signs ??= []);
-  if (signs.length >= MOST) return null;
+  if (passing(s).length >= MOST) return null;
   const free = SPOTS.filter((p) => can(p.zone) && !signs.some((q) => q.spot === p.id) && p.id !== s.wild?.spot), list = [];
-  for (const p of free) for (const [k, v] of Object.entries(KINDS)) if (v.often[p.zone] && k !== s.wild?.past?.at(-1) && !signs.some((q) => q.kind === k)) list.push([p.id, k, v.often[p.zone] * (0.7 + ringOf(p.zone) * 0.3)]);
+  for (const p of free) for (const [k, v] of Object.entries(KINDS)) if (v.often[p.zone] && (!v.only || v.only(s)) && k !== s.wild?.past?.at(-1) && !signs.some((q) => q.kind === k)) list.push([p.id, k, v.often[p.zone] * (0.7 + ringOf(p.zone) * 0.3)]);
   if (!list.length) return null;
   let v = dice() * list.reduce((a, q) => a + q[2], 0);
   const [spot, kind] = list.find((q) => (v -= q[2]) < 0) || list[0], sign = { spot, kind, left: STAY[Math.floor(dice() * STAY.length)], told: 1 };
@@ -138,15 +143,27 @@ export const leftOf = ({ left }) => (left > 1 ? "ещё " + left + " вылаз�
 export function createHappening(g) {
   const { s } = g;
   let stage = null, told = 0, look = 0;
-  const far = (o) => Math.hypot(o.x - s.x, o.z - s.z);
+  const far = (o) => Math.hypot(o.x - s.x, o.z - s.z), box = () => g.world.place.finds.find((f) => f.o.prize), men = () => g.foes.filter((f) => f.keeps && f.hp > 0);
+  // A post: when the last one of them lies it has been taken, and then he wants to see what is in the box.
+  function held() {
+    if (!men().length && down(s)) g.save();
+    if (box()?.seen && opened(s)) g.save();
+  }
   return {
     enter() { stage = g.world.place?.W.stage || null; told = s.wild?.seen ? 1 : 0; look = 0; },
     // The mark on the small map: from 25 m on, or from the start when the radio has told him.
     mark: () => (stage && (s.wild?.told || s.wild?.seen || far(stage) < 25 + stage.r) ? stage : null),
     get stage() { return stage; },
+    // Where the golden mark leads at a post: to the nearest one who still stands, else to the box.
+    goal(zone) {
+      if (s.zone !== zone || stage?.kind !== "post" || (!s.wild.no && !s.wild.down)) return { zone: s.zone === zone ? 0 : zone };
+      const list = men().sort((a, b) => far(a) - far(b)), f = box();
+      return list.length ? { at: far(list[0]) < 14 ? list[0] : { x: stage.x, z: stage.z, l: 0, high: 2 } } : f && !f.empty ? { at: f } : { zone: 0 };
+    },
     tick(dt) {
       if (!stage || (look -= dt) > 0) return;
       look = 0.2;
+      if (stage.kind === "post") held();
       if (!told && far(stage) < stage.r + 6.5 && !g.busy()) { told = 1; find(s); g.speak(spy(stage.kind, s.wild.seed)); g.save(); }
       // The fire of a camp is still warm: once on every trip, when he comes near it, he thinks of his meat.
       else if (told && stage.kind === "camp" && g.warm && !s.wild.warm && !s.wild.fire && far(stage) < 5 && !g.busy()) { s.wild.warm = 1; g.speak(g.warm()); }

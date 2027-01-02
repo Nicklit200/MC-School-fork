@@ -92,7 +92,7 @@ const HAPPENS = { moto: [1, 9, 11], camp: [1, 9, 11], plane: [1, 9, 11], train: 
 // The points of the map he can get to where it could be. Nothing where he is now, and nothing that lies there already.
 function rooms(s, kinds) {
   const signs = s.signs || [];
-  if (signs.length >= MARKS) return [];
+  if (signs.filter((q) => !q.waits).length >= MARKS) return [];
   const can = (z) => !lockOf(s, z) && (!farOf(z) || FLEET.some((k) => RANGE[k] >= farOf(z) && owns(s, k)));
   return kinds.filter((k) => !signs.some((q) => q.kind === k)).flatMap((kind) => SPOTS.filter((p) => HAPPENS[kind].includes(p.zone) && can(p.zone) && p.id !== s.wild?.spot && !signs.some((q) => q.spot === p.id)).map((p) => ({ spot: p.id, kind })));
 }

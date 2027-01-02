@@ -7,6 +7,7 @@
 import { rand } from "./dice.js";
 import { kit } from "./props.js";
 import { warning } from "./roadside/bunker.js";
+import { BOX, PLAN, WHOLE, gun } from "./posts.js";
 
 const P = Math.PI, E = P / 2, { pick, wob, wheel } = kit, { sin, cos, hypot, atan2, max, min, round } = Math;
 const times = (n, draw) => { for (let i = 0; i < n; i++) draw(i, i / max(1, n - 1)); }, both = (draw) => { draw(-1); draw(1); };
@@ -167,7 +168,7 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
   };
   // One of them at his post, and what has fallen from his gun in all that time. r: he looks so far to the side of v.
   let n = 0;
-  const man = (u, v, r = 0) => { if (n >= men) return; const p = at(u, v); L.foe("sentry", ...p, { guard: true, keeps: { dir: L.turn(turn(u, r)), ...(w.first && !n ? { first: true } : {}) } }); n++; L.keep(...p, 0.9); brass(L, ...at(u - 0.1, v + 0.3), 16, 0.7); };
+  const man = (u, v, r = 0) => { if (n >= men) return; const p = at(u, v); const has = gun(w.first && !n, L.r); L.foe("sentry", ...p, { guard: true, keeps: { dir: L.turn(turn(u, r)), ...(w.first && !n ? { first: true } : {}) }, ...(has ? { as: has } : {}) }); n++; L.keep(...p, 0.9); brass(L, ...at(u - 0.1, v + 0.3), 16, 0.7); };
   // A plate on two legs, turned a little to where the camera stands, so that it can be read.
   const plate = (u, v, word, to = 0) => { const p = at(u, v), t = turn(u, to), d = atan2(sin(L.front - t), cos(L.front - t)), a = t + max(-0.7, min(0.7, d * 0.7)); L.raw(warning, ...p, a, word); L.box(...p, 0.5, 0.05, a, { h: 1.9, thin: true }); L.keep(...p, 1); };
   // Somebody came along the road, and a row of holes came to meet him.
@@ -196,11 +197,11 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
   const barrier = (u, v, over) => put(u, v, 0, (b) => b.frame(0, 0, 0, 0, over * k > 0 ? P : 0, 0, () => bar(b)), [0.25, 0.25, 1.02, { stuff: "iron" }]);
   const truck = (u, v, r) => put(u, v, r, lorry, [1.18, 3.15, 2.6, { tall: true, stuff: "iron" }]);
   // The box he has come for.
-  const box = (u, v, r, more) => prize(L, "armybox", ...at(u, v), turn(u, r), "Армейский ящик", "army", { tube: 1, receiver: 1, powder: 3 }, { print: 2, ...more });
+  const box = (u, v, r, more) => prize(L, "armybox", ...at(u, v), turn(u, r), "Армейский ящик", "army", { ...BOX }, { print: 2, ...(w.no === WHOLE ? { plan: PLAN } : {}), ...more });
   place(L, "post", ...at(1, 0), 5.4); L.stage.r = W.stage.r = 8; if (w.first) L.stage.hush = 21;
   for (const u of [-9, -4, 6, 10]) L.keep(...at(u, 0), 4.6);
   const form = FORMS[w.form] ? w.form : "road";
-  FORMS[form]({ L, W, b, back: !!w.back, first: !!w.first, at, turn, put, wall, hide, man, plate, felled, graves, fire, seat, booth, barrier, truck, box });
+  FORMS[form]({ L, W, b, men, back: !!w.back, first: !!w.first, at, turn, put, wall, hide, man, plate, felled, graves, fire, seat, booth, barrier, truck, box });
   // For whoever measures it, and for the tests: where a point of the world lies, along the road and beside it, and what he can hide behind.
   W.post = { covers, k, form, back: !!w.back, q: L.q, m: L.m, at: (u, v) => L.to(...at(u, v)), uv: (X, Z) => { const [x, z] = L.back(X, Z), u = (x - x0) * ux + (z - z0) * uz; return [u, (x - x0) * vx + (z - z0) * vz - bend(u)[0]]; } };
 }
@@ -208,33 +209,33 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
 // ---------- three ways it can look ----------
 export const FORMS = {
   // Bags across the road with a gap in the middle. He has a block to begin with, then a block and boxes on the one side, close together, or the bags on the other one.
-  road({ hide, wall, man, plate, felled, graves, fire, seat, booth, barrier, truck, box, first }) {
+  road({ hide, wall, man, men, back, plate, felled, graves, fire, seat, booth, barrier, truck, box, first }) {
     plate(-12.6, -3.6, "halt");
     hide.slab(-6.6, 0.2, 0.06); hide.slab(-4.3, -3.5, -0.33, 1.8); hide.boxes(-1.9, -4.6, -0.5); hide.bags(-4.55, 2.2, -3.85, 4.2);
     felled(-9.9, 1.3, 0.5, [-5, 1.3], { coat: 0x7a4a44, legs: 0x3a3c48, up: true }); felled(-3.2, 0.3, 2.3, [-1.1, 1.5], { coat: 0x54606a, legs: 0x4a4038 }); felled(-2, -1.9, 4, null, { coat: 0x6a5a3a, legs: 0x34363a, up: true });
     wall(-0.05, -2.8, 0, -0.6, -0.15); wall(0, 0.6, 0.05, 2.8, 0.2); barrier(0.02, 3.06, -1);
     // The second one guards the other end of it, until he hears that he is the last.
-    man(0.8, -1.55); if (first) man(9.6, 0.5, P); else { man(0.8, 1.65); man(5.3, 1.9); }
-    fire(2.7, 0.35); seat(4.15, 1.75, -0.5); booth(2.45, -3.35); truck(7.9, -2.5, P + 0.05); box(5.18, -2.42, 0.04, { lift: 0.76, solid: 0 }); graves(1.4, -6.5);
+    man(0.8, -1.55); if (first) man(9.6, 0.5, P); else { man(0.8, 1.65); man(5.5, 2); }
+    fire(2.7, 0.35); if (back || men > 2) hide.boxes(4.6, 2.05, 0.05); else seat(4.15, 1.75, -0.5); if (back) hide.drums(9.2, 2.6, 0.2); booth(2.45, -3.35); truck(7.9, -2.5, P + 0.05); box(5.18, -2.42, 0.04, { lift: 0.76, solid: 0 }); graves(1.4, -6.5);
   },
   // A camp beside the road. Its tents hide whoever goes round behind them, and stop no bullet: that is the long way. On the other side there are things enough.
-  camp({ hide, put, wall, man, plate, felled, graves, fire, seat, booth, barrier, box }) {
+  camp({ hide, put, wall, man, men, back, plate, felled, graves, fire, seat, booth, barrier, box }) {
     plate(-12.6, -3.6, "halt");
     hide.boxes(-6.7, -0.6, 0.08); hide.bags(-4.4, 1.9, -3.9, 3.9); hide.drums(-1.3, 4.7, 0.2);
     felled(-9.4, 0.9, 0.4, [-5.2, 0.9], { coat: 0x54606a, legs: 0x3a3c48, up: true }); felled(-3, -1.9, 1.9, [-1.2, -1.5], { coat: 0x7a5a3a, legs: 0x34363a });
     for (const u of [-0.7, 3.9]) put(u, -6.7, E, (b) => barrack(b), [1.56, 2.22, 2.2, { tall: true, thin: true }]);
     put(0, -1.25, 0, stack, [0.85, 0.47, 0.92, { stuff: "wood" }]); wall(1.05, 1.3, 1.1, 3.4, 0.1); barrier(0.02, -2.36, 1);
-    man(0.9, -1.3); man(1.9, 2.3); man(6.2, 1.2);
-    fire(3.5, 0.4); seat(4.2, -1.5, 0.3); box(3.9, -3.95, 0.1, {}); booth(7.6, -3.2); graves(7.8, -6.5, 2);
+    man(0.9, -1.3); man(1.9, 2.3); man(6.7, 1.9);
+    fire(3.5, 0.4); seat(4.2, -1.5, 0.3); if (back || men > 2) hide.boxes(5.8, 1.9, 0.05); if (back) hide.slab(10.2, 0.2, 0.1); box(3.9, -3.95, 0.1, {}); booth(7.6, -3.2); graves(7.8, -6.5, 2);
   },
   // A lorry that has never come any further stands across the road like a wall. Whoever runs up to it is seen by nobody, and can choose whom he comes to from the side.
-  lorry({ hide, wall, man, plate, felled, graves, fire, seat, booth, truck, box, put }) {
+  lorry({ hide, wall, man, men, back, plate, felled, graves, fire, seat, booth, truck, box, put }) {
     plate(-13, -3.6, "halt");
     hide.slab(-7.4, 0.3, 0.04); hide.boxes(-4.4, -5, -0.35); hide.bags(-4.3, 4.5, -3.6, 6.4);
     felled(-9.8, -1.2, 0.2, [-5.6, -1.6], { coat: 0x7a4a44, legs: 0x4a4038, up: true }); felled(-3.1, 2.3, 2.8, [-1.5, 3.4], { coat: 0x54606a, legs: 0x34363a });
     truck(0, 0.1, E); put(0.1, -4.14, 0.04, (b) => slab(b, 2), [1.02, 0.3, 0.9, { stuff: "stone" }]); wall(0.15, 3.3, 0.2, 5.5, -0.1);
-    man(0.95, 4.3); man(0.95, -4.1); man(5.4, 0.6);
-    fire(3.3, 1.5); seat(4.9, -0.1, 0.4); booth(3.1, -2.9); box(0.02, -2.6, 0.06, { lift: 0.76, solid: 0 }); graves(4.6, -6.3);
+    man(0.95, 4.3); man(0.95, -4.1); man(6.3, 2.9);
+    fire(3.3, 1.5); if (back || men > 2) hide.boxes(5.4, 2.9, 0.05); else seat(4.9, -0.1, 0.4); if (back) { hide.slab(8.9, -1.6, -0.1); hide.drums(8.6, 4.4, 0.2); } booth(3.1, -2.9); box(0.02, -2.6, 0.06, { lift: 0.76, solid: 0 }); graves(4.6, -6.3);
   },
 };
 export { bar, barrack, barrels, case2, drum, grave, lorry, sandbags, sentrybox, slab, stack };

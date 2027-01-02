@@ -1016,7 +1016,9 @@ function spawn(kind, x, z, o = {}) {
   scene.add(r.g);
   r.g.scale.setScalar(spec.size);
   r.g.position.set(at.x, world.floor(at.x, at.z, at.l), at.z);
-  const f = { ...r, rig: r, kind, spec, ...at, home: { ...at }, hp: spec.hp, id: o.id, sleep: o.sleep || o.dormant, dormant: o.dormant, guard: o.guard, alert: !!o.alert, wait: 0.5, act: 0, phase: Math.random() * 6, idle: Math.random() * 20, dir: Math.random() * 6, think: Math.random() * 2, push: { x: 0, z: 0 }, crouch: 0, den: world.place?.roomAt(at.x, at.z, at.l) || null };
+  const f = { ...r, rig: r, kind, spec, ...at, home: { ...at }, hp: spec.hp, id: o.id, sleep: o.sleep || o.dormant, dormant: o.dormant, guard: o.guard, keeps: o.keeps || null, alert: !!o.alert, wait: 0.5, act: 0, phase: Math.random() * 6, idle: Math.random() * 20, dir: Math.random() * 6, think: Math.random() * 2, push: { x: 0, z: 0 }, crouch: 0, den: world.place?.roomAt(at.x, at.z, at.l) || null };
+  // He keeps a post and looks where he always looks, see sentry.js.
+  if (o.keeps?.dir !== undefined) f.dir = o.keeps.dir;
   // He looks at something and at nothing else: screens, a film.
   if (o.gaze) Object.assign(f, { gaze: o.gaze, busy: true, dir: Math.atan2(o.gaze[0] - at.x, o.gaze[1] - at.z) });
   foes.push(f);
@@ -2018,8 +2020,9 @@ function search(f) {
 // The blueprint of a weapon he cannot make yet lies among the things, see prints.js. He knows it from that moment on, and is told as soon
 // as no window is open and nobody is after him.
 const sheets = [];
-function blueprint(worth) {
-  const k = printIn(s, s.zone, worth);
+// plan: it is this one for certain, as long as he does not know it yet.
+function blueprint(worth, plan) {
+  const k = plan && !drawn(s, plan) ? plan : printIn(s, s.zone, worth);
   if (!k || !learn(s, k)) return;
   sheets.push(k);
   save();
@@ -2046,7 +2049,7 @@ const CHESTS = { crate: 0.5, cache: 1, pouch: 1 };
 function inspect(f) {
   f.seen = true;
   // The best box of an aeroplane or of a column of the army says itself how good it is.
-  if (!s.places[s.zone]?.loot?.[f.id]) blueprint(Math.max(secret(f), f.o.print || 0));
+  if (!s.places[s.zone]?.loot?.[f.id]) blueprint(Math.max(secret(f), f.o.print || 0), f.o.plan);
   const list = world.place.fill(f);
   // Lids creak: whoever stands close comes to look.
   noise(sneaking ? 1.8 : 3.6);
@@ -3764,6 +3767,7 @@ function target() {
     return cars.grip ? { at: room, tip: "Толкайте к воротам" } : { at: c && { ...beside2(c, 0, z === "mount" ? c.m.hd : -c.m.hd), high: 1.5 }, tip: z === "mount" ? "Детали уже дома" : "Толкайте «Гром» к воротам бокса" };
   }
   if (g === "bunker" || g === "city" || g === "air") return circuit.goal(z, g);
+  if (g === "post") return happening.goal(+z);
   // Somebody at home waits for a word. While he can be read, no mark lies over him.
   if (g === "folk") return s.zone ? { zone: 0 } : { at: bubble.speaker ? null : resident(z) };
   if (g === "own" && BUILDS.bike.cost[z]) return toRig("bike");

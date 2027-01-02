@@ -20,6 +20,7 @@ import { afar, mountOf } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
 import { WHOLE8, errand as shopping, heard as invited } from "./mall.js";
 import { WHOLE12, errand as flight, heard as hailed } from "./flight.js";
+import { OVER, TITLE, WHOLE, errand as posts, heard as warned } from "./posts.js";
 import { NONE, createChart, keyOf } from "./mapcard.js";
 import * as bay from "./bayview.js";
 import * as car from "./gromview.js";
@@ -288,9 +289,10 @@ export function createPanel(g) {
       const e = all.find((q) => q.spot === v);
       return s.follow?.k === s.cast[v] ? row("", "next", nameOf(s, s.cast[v]) + (jobOf(s, s.cast[v]) && ", " + jobOf(s, s.cast[v])), s.follow.go ? "Пробивается с вами к выходу" : form(s.cast[v], "Свободен", "Свободна") + ". Ждёт вашего ответа") : e && led(s, s.cast[v]) && met(s, s.cast[v]) ? row("", "next", nameOf(s, s.cast[v]) + ", " + jobOf(s, s.cast[v]), "Ждёт у своей двери, позовите " + form(s.cast[v], "его", "её") + ": " + ZONES[SPOT[v].zone].name, "", e) : e && s.count[heard(v)] ? row("", "next", SPOT[v].title, "Там кто-то живой: " + ZONES[SPOT[v].zone].name, "", e) : null;
     }), hid = out.filter((v) => v === null).length;
-    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + below() + market() + field() + "</ul></section>";
+    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + below() + market() + field() + outposts() + "</ul></section>";
     // What was heard in the radio has its line here as well, see vault.js and mall.js.
     function market() { const e = shopping(s); return invited(s) ? row(e ? "" : "ok", e ? "next" : "check", "Торговый город", e ? e.text : "Рынок на крыше вам рад, часть схемы у вас", e ? "Шаг " + (e.step + 1) + " из " + WHOLE8 : "", e) : ""; }
+    function outposts() { const e = posts(s); return warned(s) ? row(e ? "" : "ok", e ? "next" : "check", TITLE, e ? e.text : OVER, e ? "Шаг " + (e.step + 1) + " из " + WHOLE : "", e) : ""; }
     function field() { const e = flight(s); return hailed(s) ? row(e ? "" : "ok", e ? "next" : "check", "Последний рейс", e ? e.text : "Огни полосы горят, схема собрана", e ? "Шаг " + (e.step + 1) + " из " + WHOLE12 : "", e) : ""; }
     function below() { const e = object(s); return calledUp(s) ? row(e ? "" : "ok", e ? "next" : "check", "Объект под землёй", e ? e.text : "Бункер свободен, часть схемы у вас", e ? "Шаг " + (e.step + 1) + " из " + WHOLE7 : "", e) : ""; }
   }

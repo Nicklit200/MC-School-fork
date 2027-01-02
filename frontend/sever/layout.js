@@ -7,14 +7,13 @@ import { kit, bush } from "./props.js";
 import { waterMat } from "./places.js";
 import { random } from "./loot.js";
 import { LIE, lies } from "./wheels.js";
+import { SIDES } from "./wild.js";
 import { boulder, mushrooms, sapling, windfall } from "./woodprops.js";
 import { rock, weed } from "./roadside/quarry.js";
 
 const P = Math.PI, { pick, wob } = kit, { sin, cos, hypot, abs, max, min, floor, ceil, round, atan2 } = Math;
 const times = (n, draw) => { for (let i = 0; i < n; i++) draw(i, i / max(1, n - 1)); }, both = (draw) => { draw(-1); draw(1); };
 const QUARTER = [[1, 0], [0, 1], [-1, 0], [0, -1]], CELL = 0.5, BODY = 0.34;
-// From which side he comes: from below most often, that is where one sees farthest.
-const SIDES = [0, 0, 0, 1, 1, 3, 3, 2];
 // How much room everything needs, measured from its middle, and what a hand has to reach.
 const BIG = { tree: 0.44, birch: 0.36, oak: 0.6, maple: 0.5, rock: 0.95, ore: 0.9, copper: 0.9, coal: 0.9, lead: 0.9, sulfur: 0.9, titan: 0.9, crate: 0.6 }, WIDE = { tree: 2.3, birch: 2.2, oak: 3, maple: 2.7 };
 
