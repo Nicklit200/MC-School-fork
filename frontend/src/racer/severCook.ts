@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-ignore: it has no types here
 import { Matrix4, Raycaster } from 'three'
 import { thumbs, type At } from './severThumbs'
 
