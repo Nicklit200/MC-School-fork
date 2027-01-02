@@ -157,18 +157,23 @@ export { wields };
 export function kitOut(rig, { gear }) {
   const now = [gear.weapon && looks(gear.weapon), gear.quick && looks(gear.quick), gear.gun && looks(gear.gun), gear.knife?.k, gear.body?.k, !!gear.back].join();
   if (rig.kit?.now === now) return;
+  // What hangs on him already stays where it is, also when two things have changed their places: or it would jump from one shoulder to the other before his hand gets there.
+  const was = new Map((rig.kit?.list || []).filter((o) => o.at).map((o) => [o.look, o.at]));
   for (const o of rig.kit?.list || []) for (const g of [o.hand, o.stays || o.away]) if (g) { g.removeFromParent(); dispose(g); }
   const on = { body: gear.body?.k, back: !!gear.back }, list = [], taken = [], { knife } = gear;
   if (!rig.other) { rig.other = new T.Group(); rig.other.position.set(0, -0.03, 0.03); rig.arms[0].hand.add(rig.other); }
   let pouches = 0, little = 0;
   // What his hands do not hold anyway hangs where one sees it best, and they come last.
   const { right, left } = grips(gear), busy = (p) => p === right || p === left;
+  // A nail that somebody else of them has already.
+  const kept = (v, me) => HANDS.some((p) => gear[p] && looks(gear[p]) !== me.look && was.get(looks(gear[p]))?.join() === v.join());
   for (const slot of [...HANDS].sort((a, b) => busy(a) - busy(b))) {
     const k = gear[slot]?.k, kind = kindOf(k), o = { slot, k, look: k && looks(gear[slot]) };
     if (!k) continue;
     if (kind === "cure") o.away = pouch(rig, on.body, pouches++);
     else if (kind === "weapon" || kind === "gun" || ON_BACK.includes(k)) {
-      const all = nails(k, slot), at = all.find((v) => !taken.includes(v.join()) && !inWay(v, taken)) || all.at(-1);
+      const all = nails(k, slot), free = (v) => !taken.includes(v.join()) && !inWay(v, taken), at = all.find((v) => v.join() === was.get(o.look)?.join() && free(v)) || all.find((v) => free(v) && !kept(v, o)) || all.find(free) || all.at(-1);
+      o.at = at;
       taken.push(at.join());
       o.away = hang(rig, k, at, on, looks(gear[slot]));
       o.stays = o.away.userData.on;

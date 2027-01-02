@@ -170,6 +170,19 @@ describe('Sever: from a blow to a shot and back', () => {
     }
   })
 
+  it('two long guns cross on his back: each keeps its own shoulder when they change places, none of them jumps over to the other one', () => {
+    field('rifle', 'shotgun', 2.4)
+    const at = (k: string) => g.hero().kit.list.find((o: any) => o.k === k).at.join(''), before = [at('rifle'), at('shotgun')]
+    for (let i = 0; i < 2; i++) {
+      const was = things().find((o) => o.where === 'hangs')!
+      press('off'); press('off', false); tick(1)
+      const now = things().find((o) => o.k === was.k)!
+      expect([[at('rifle'), at('shotgun')], now.where, now.p.distanceTo(was.p) < 0.1]).toEqual([before, 'hangs', true])
+      tick(70)
+      expect([g.held().k, g.guns.sling.busy]).toEqual([was.k, false])
+    }
+  })
+
   it('as long as his thumb stays on the button of the second weapon he does not put it away between two blows', () => {
     field('rifle', 'sabre', 1.5)
     press('hit')

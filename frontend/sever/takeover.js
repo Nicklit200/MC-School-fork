@@ -10,9 +10,9 @@ const ARMS = 7, bones = (r) => (r.bones ??= [r.hips, r.torso, r.head, ...r.legs.
 const q1 = new T.Quaternion(), q2 = new T.Quaternion(), p1 = new T.Vector3(), v1 = new T.Vector3();
 // How he stands: all his bones, where his hips are, where he looks, and how the thing in his first hand lies in it.
 const stance = () => ({ bones: Array.from({ length: 13 }, () => new T.Quaternion()), hips: new T.Vector3(), yaw: 0, thing: null, p: new T.Vector3(), q: new T.Quaternion() });
-function copy(a, b) { a.bones.forEach((q, i) => q.copy(b.bones[i])); a.hips.copy(b.hips); a.yaw = b.yaw; a.thing = b.thing; a.p.copy(b.p); a.q.copy(b.q); }
+function copy(a, b) { for (let i = 0; i < 13; i++) a.bones[i].copy(b.bones[i]); a.hips.copy(b.hips); a.yaw = b.yaw; a.thing = b.thing; a.p.copy(b.p); a.q.copy(b.q); }
 const inFist = (r, p, q) => { const m = r.hold.children.at(-1); if (m) { q.copy(r.hold.quaternion).multiply(m.quaternion); p.copy(m.position).applyQuaternion(r.hold.quaternion).add(r.hold.position); } return m || null; };
-// Both arms of both, part: from which bone to which.
+// From this bone to that one: so much of them is still as it was.
 function soften(r, o, from, to) { const all = bones(r); for (let i = from; i < to; i++) all[i].quaternion.slerp(o.was.bones[i], o.k); }
 
 // Before anybody moves him: who does it now, as a name. His arms wait where they were, for whoever reaches from there to something.
@@ -38,4 +38,4 @@ export function armsSoft(r) {
 // He turns to where he has to look, in the same time.
 export function lookSoft(r) { const o = r.over; if (o?.k) r.g.rotation.y += wrap(o.was.yaw - r.g.rotation.y) * o.k; }
 // So he stands in this picture.
-export function keep(r) { const o = r.over, n = o?.now; if (!n) return; bones(r).forEach((b, i) => n.bones[i].copy(b.quaternion)); n.hips.copy(r.hips.position); n.yaw = r.g.rotation.y; n.thing = inFist(r, n.p, n.q); }
+export function keep(r) { const o = r.over, n = o?.now; if (!n) return; const all = bones(r); for (let i = 0; i < 13; i++) n.bones[i].copy(all[i].quaternion); n.hips.copy(r.hips.position); n.yaw = r.g.rotation.y; n.thing = inFist(r, n.p, n.q); }

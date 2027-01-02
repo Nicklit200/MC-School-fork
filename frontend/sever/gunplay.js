@@ -71,6 +71,8 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     get jams() { return m.does === "jam"; },
     get busy() { return sling.busy; },
     get draws() { return !!sling.draw; },
+    // His hand is on its way with the old one.
+    get puts() { return !!sling.putting?.hands; },
     // So much the picture shakes from it. With steady eyes it does not.
     jolt: (k) => (s.steady ? 0 : KICK[k]?.jolt || 0.1),
     // Where his gun ends, in the world. Nothing when it is not in his hand.

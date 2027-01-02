@@ -57,7 +57,8 @@ export function createSling() {
     // At once: whatever was on its way is where it belongs.
     finish() { back(); if (fresh) { fresh.mesh.visible = true; fresh = null; } },
     step(dt) {
-      if (old) { old.v -= (dt / old.sec) * (old.hands ? 1 - REACH : 1); if (old.v <= 0 && old.mesh.visible) { old.mesh.visible = false; settle(old); } if (old.v <= (old.hands ? REACH : 0)) back(); }
+      // From where he has put the old one his hand goes straight on to the new one. With nothing to take it comes back to him.
+      if (old) { const end = old.hands && !fresh ? REACH : 0; old.v -= (dt / old.sec) * (1 - end); if (old.v <= 0 && old.mesh.visible) { old.mesh.visible = false; settle(old); } if (old.v <= end) back(); }
       // Without time for it his hand is already on its way to the new one while the old one still falls.
       if (fresh && !old?.hands) { const was = fresh.v; fresh.v += (dt / fresh.sec) * (was < 0 ? -REACH / fresh.lead : 1 / (1 - fresh.lead)); if (was <= 0 && fresh.v > 0) { settle(fresh); fresh.mesh.visible = true; } if (fresh.v >= 1) fresh = null; }
       // A strap that has just let something go, or got it, jumps and comes to rest.
