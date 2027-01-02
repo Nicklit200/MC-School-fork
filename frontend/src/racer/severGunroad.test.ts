@@ -10,9 +10,13 @@ import { createEyes } from '../../sever/guneyes.js'
 // @ts-ignore: plain JS game module
 import { HOLD } from '../../sever/gunmoves.js'
 // @ts-ignore: plain JS game module
+import { roadSure } from '../../sever/guns.js'
+// @ts-ignore: plain JS game module
 import * as MAG from '../../sever/magazine.js'
 // @ts-ignore: plain JS game module
 import { ROADS, RUN, startRun, stepRun } from '../../sever/roads.js'
+// @ts-ignore: plain JS game module
+import { KINDS, robot } from '../../sever/tools/robot.js'
 // @ts-ignore: plain JS game module
 import { createRunner } from '../../sever/runner.js'
 // @ts-ignore: plain JS game module
@@ -90,6 +94,19 @@ describe('Sever road: what is in his gun', () => {
     expect(q.step(MAG.QUIET + 0.4, { shoot: null })).not.toContain('loaded'); expect(run.loads.share).toBeGreaterThan(0.1)
     q.step(0.05); expect([run.loads.share, run.loads.left]).toEqual([null, n - 1])
     expect(q.step(MAG.QUIET + 1.4, { shoot: null })).toContain('loaded'); expect(run.loads.left).toBe(30)
+  })
+  it('makes no road harder than it was: as many fall, and as many get through', () => {
+    // How fast each of them fired before there were magazines. The same eyes and thumbs run both times.
+    const OLD: Record<string, number> = { pistol: 0.4, zipgun: 1.1, shotgun: 1.1, rifle: 0.75, smg: 0.35, crossbow: 1.1, carbine: 0.8 }
+    const way = (road: any, k: string, seed: number, old: boolean) => {
+      const o = make(k), run = startRun({}, road, false, seed, { rate: Math.max(RUN.rate, old ? OLD[k] : ITEMS[k].rate), aim: (part: number) => roadSure({ skills: {} }, o, part), hp: 100, knife: 2 }) as any, bot = robot({ ...KINDS.normal, seed, shoots: true })
+      if (!old) { run.loads = MAG.createLoader(); run.loads.take(o, MAG.fillOf({}, o)) }
+      for (let i = 0; i < 60 * 150 && run.state === 'run'; i++) stepRun(run, bot(run, 400))
+      return [run.state === 'done' ? 1 : 0, run.killed.length, run.m / road.length]
+    }
+    const all: number[][] = [[0, 0, 0], [0, 0, 0]]
+    for (const k of Object.keys(OLD)) for (let seed = 1; seed < 5; seed++) for (const old of [0, 1]) way(ROADS.bor, k, seed, !!old).forEach((v, i) => { all[old][i] += v })
+    expect(all[0][1] / all[1][1]).toBeGreaterThan(0.9); expect(all[0][2] / all[1][2]).toBeGreaterThan(0.93)
   })
   it('a run that knows nothing of it is as it always was', () => {
     const q = ready(make('zipgun')); delete q.run.loads; q.run.rate = RUN.rate
