@@ -192,7 +192,7 @@ describe('Sever people at home', () => {
   it('run home when an attack begins and come out again afterwards', () => {
     const v = village({ x: 2, z: 13 })
     v.run(30)
-    v.s.wave = 1
+    v.g.danger = () => true
     let fast = 0
     v.run(14, () => { for (const p of v.life.list) fast = Math.max(fast, p.v) })
     expect(fast).toBeGreaterThan(3.5)
@@ -205,15 +205,15 @@ describe('Sever people at home', () => {
     expect(v.life.close()).toBeNull()
     v.run(60)
     expect(v.life.list.every((p: any) => p.inside)).toBe(true)
-    v.s.wave = 0
+    v.g.danger = () => false
     v.run(12)
     for (const p of v.life.list) expect([p.inside, p.o.g.visible, p.o.empty], p.k).toEqual([false, true, false])
     // The page was opened again in the middle of the fight.
-    v.s.wave = 2
+    v.g.danger = () => true
     v.life.start()
     expect(v.life.list.every((p: any) => p.inside)).toBe(true)
     // Somebody who has got into the yard is enough.
-    v.s.wave = 0
+    delete v.g.danger
     v.life.start()
     v.g.foes.push({ alert: true, sleep: false, spec: { timid: false } })
     v.run(14)
@@ -268,10 +268,10 @@ describe('Sever people at home', () => {
     }, 0.1)
     expect(talks > 0).toBe(true)
     // In a fight he is under the roof like everybody else.
-    v.s.wave = 1
+    v.g.danger = () => true
     v.run(16)
     expect(p.inside).toBe(true)
-    v.s.wave = 0
+    v.g.danger = () => false
     v.run(30)
     expect([p.inside, p.at?.id]).toEqual([false, 'fire'])
     // He knows his room now, and begins to live like the others.
@@ -337,7 +337,7 @@ describe('Sever talks', () => {
     v.run(300, () => expect(said(v)).toBe(''))
   })
 
-  it('greet him when he comes home, and have a word about the horde he has beaten', () => {
+  it('greet him when he comes home, and have a word about the crowd that has fallen at his fence', () => {
     const v = village({ x: 1.4, z: 3.8 }), first = () => { for (let i = 0; i < 200 && !said(v); i++) { for (const p of v.life.list) if (!p.inside && !p.at?.id?.match(/fire|chat/)) p.left = 0; v.run(0.5) } return said(v) }
     Object.assign(v.s, { zone: 1 })
     v.life.start()
@@ -349,9 +349,10 @@ describe('Sever talks', () => {
     expect(hello.length).toBe(ALL.length)
     expect(hello).toContain(first())
     v.run(10)
-    v.s.wave = 3
+    v.g.danger = () => true
     v.run(14)
-    Object.assign(v.s, { wave: 0, hordes: 1 })
+    v.g.danger = () => false
+    v.s.siege = { won: 1 }
     v.life.hush = 5
     expect(first()).toMatch(/отбились|Отбились|Тишина|Шумные у тебя|Ушли/)
   })
@@ -402,7 +403,7 @@ describe('Sever talks', () => {
     expect(all(['carpenter', 'gunsmith'], mood(s))).not.toMatch(/сто лет простоит|От твоей пилы/)
     s.home.grade = 1
     s.count['craft:chainsaw'] = 1
-    s.hordes = 2
+    s.siege = { won: 2 }
     expect(all(['carpenter', 'gunsmith'], mood(s))).toMatch(/сто лет простоит/)
     expect(all(['carpenter', 'gunsmith'], mood(s))).toMatch(/От твоей пилы/)
     // What has just happened comes first.
@@ -435,11 +436,13 @@ describe('Sever homes', () => {
 describe('Sever people in the game', () => {
   let g: any, s: any
   const near = (t: string) => g.world.objects.find((o: any) => o.t === t), run = (sec: number) => { for (let t = 0; t < sec; t += 1 / 30) { g.update(1 / 30); g.animate(1 / 30) } }
+  // So long one of the dead is after him in the yard, and never gets him.
+  const danger = (sec: number) => { const f = g.spawn('walker', s.x + 4, s.z, {}); for (let i = 0; i < sec * 30; i++) { s.hp = 100; f.alert = true; g.update(1 / 30) } }
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
     // Somebody comes back to a yard with all of them.
     const old = Object.assign(inv.fresh(), { look: { sex: 0, skin: 0, tone: 0, hair: 0, beard: 0, name: 'Ник' }, step: 99, time: 9999, x: 14, z: 14, built: structuredClone(STATIONS), folk: folk() }) as any
-    Object.assign(old.count, { 'open:chest': 1, 'open:truck': 1, kill: 1, 'kill:home': 1, house: 1, 'once:gate': 1, 'once:roll': 1, 'equip:weapon': 1, call: 1, 'call:carpenter': 1, 'call:smelter': 1 })
+    Object.assign(old.count, { 'open:chest': 1, 'open:truck': 1, kill: 1, 'kill:home': 1, house: 1, 'once:gate': 1, 'once:roll': 1, 'equip:weapon': 1, call: 1, 'call:carpenter': 1, 'call:smelter': 1, 'told:end': 1 })
     localStorage.setItem('mindcrafti.sever.v2', JSON.stringify(old))
     // @ts-ignore: plain JS game module
     const game = await import('../../sever/game.js')
@@ -510,11 +513,8 @@ describe('Sever people in the game', () => {
     const turned = () => { let a = 0; o.g.traverse((m: any) => { a = Math.max(a, Math.abs(m.rotation.y)) }); return a }, shut = turned()
     run(0.8)
     expect(turned()).toBeGreaterThan(shut + 0.5)
-    g.startRaid('horde')
-    for (let i = 0; i < 14 * 30; i++) { s.hp = 100; g.update(1 / 30) }
+    danger(14)
     expect(g.life.list.every((q: any) => q.inside && q.o.empty)).toBe(true)
-    Object.assign(s, { wave: 0, raid: null })
-    g.reserve.length = 0
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     // Everybody comes out again. Somebody may go home a moment later for reasons of his own.
     let free = false
@@ -522,26 +522,17 @@ describe('Sever people in the game', () => {
     expect(free).toBe(true)
   })
 
-  it('hide in the hall when their wing is only a roof, and those who hear the signal come from two sides', () => {
+  it('hide in the hall when their wing is only a roof', () => {
     // Everybody has a bed, but no walls around it yet.
     Object.assign(s.estate, { workshop: 1, smeltery: 1, carpentry: 1, garage: 1, kitchen: 1 })
     sync(s)
     g.load()
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
-    Object.assign(s, { x: 1, z: 3, hp: 100, wave: 0, raid: null })
+    Object.assign(s, { x: 1, z: 3, hp: 100 })
     const shed = g.life.list.filter((q: any) => q.home.home?.shed)
     expect(shed.length).toBeGreaterThan(1)
-    g.startRaid('signal')
-    const from = new Map<any, [number, number]>()
-    for (let i = 0; i < 14 * 30; i++) { s.hp = 100; g.update(1 / 30); for (const f of g.foes) if (!from.has(f)) from.set(f, [f.x, f.z]) }
+    danger(14)
     for (const q of shed) expect([q.inside, Math.hypot(q.o.x - SHELTER[0], q.o.z - SHELTER[1]) < 2.6], q.k).toEqual([true, true])
-    // The first wave: some from the east, the others from the west, nobody from in between.
-    const all = [...from.values()], edge = g.world.edge
-    expect(all.length).toBeGreaterThan(4)
-    expect(all.every(([x]) => Math.abs(x) > edge - 3)).toBe(true)
-    expect(new Set(all.map(([x]) => Math.sign(x))).size).toBe(2)
-    Object.assign(s, { wave: 0, raid: null })
-    g.reserve.length = 0
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
   })
 })

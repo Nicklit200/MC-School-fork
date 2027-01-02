@@ -5,6 +5,7 @@
 import { ITEMS } from "./data.js";
 import { laid } from "./finds.js";
 import { leaves, make } from "./inventory.js";
+import { ownOf, withOwn } from "./gunmods.js";
 import { unpack } from "./models.js";
 
 const NAME = /^(\d+):fell:(-?[\d.]+),(-?[\d.]+),(-?\d+):/;
@@ -18,7 +19,7 @@ export function createDropped(g) {
     body.scale.setScalar(1.3);
     return o;
   }
-  const full = (list) => list.map(([k, n, w]) => ({ ...make(k, n), ...(w === undefined ? {} : { w }) }));
+  const full = (list) => list.map(([k, n, w]) => withOwn(make(k, n), w));
   return {
     // He has come to a place, or the page was loaded again.
     enter() { for (const [id, list] of Object.entries(s.rests)) if (+NAME.exec(id)?.[1] === s.zone && list?.length && list.every(Boolean)) put(id, list); },
@@ -37,7 +38,7 @@ export function createDropped(g) {
     },
     take(o) {
       const rest = [];
-      for (const v of o.loot) { const n = g.give(v.k, v.n, v.w); if (v.n - n) g.gain(v.k, v.n - n); if (n) rest.push({ ...v, n }); }
+      for (const v of o.loot) { const n = g.give(v.k, v.n, ownOf(v)); if (v.n - n) g.gain(v.k, v.n - n); if (n) rest.push({ ...v, n }); }
       if (!rest.length) { g.play("pick"); g.finish(o); } else { o.loot = rest; leaves(s, o.id, rest); g.fail("Рюкзак полон"); }
       g.changed();
     },

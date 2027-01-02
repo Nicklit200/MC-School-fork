@@ -85,7 +85,7 @@ describe('Sever knocking in the game', () => {
     await breathe()
     while (g.panel.mode) g.panel.close(true)
     s.follow = null
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, xp: 4000, wave: 0, buff: null, skills: {}, folk: { gunsmith: { x: -14, z: 14, t: 0 } }, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], track: 'main', open: {}, places: {}, taken: {}, rests: {}, dead: [], signs: [], cast: { cell: 'gunsmith' }, knock: null, trips: s.trips + 1 })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, xp: 4000, buff: null, skills: {}, folk: { gunsmith: { x: -14, z: 14, t: 0 } }, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], track: 'main', open: {}, places: {}, taken: {}, rests: {}, dead: [], signs: [], cast: { cell: 'gunsmith' }, knock: null, trips: s.trips + 1 })
     for (const k of Object.keys(s.count)) if (/^(out|met|way|own|call|once|print)/.test(k)) delete s.count[k]
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'once:knock': 1, call: 1, ...Object.fromEntries([1, 2, 3, 4, 5, 6, 9, 10].map((z) => ['zone:' + z, 2])) })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }

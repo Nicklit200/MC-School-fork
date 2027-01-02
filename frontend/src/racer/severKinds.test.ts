@@ -12,8 +12,6 @@ import { infected } from '../../sever/models.js'
 // @ts-ignore: plain JS game module
 import { inView } from '../../sever/lurk.js'
 // @ts-ignore: plain JS game module
-import { recruits } from '../../sever/kinds.js'
-// @ts-ignore: plain JS game module
 import { WILD } from '../../sever/crowd.js'
 // @ts-ignore: plain JS game module
 import { LEAP } from '../../sever/chase.js'
@@ -69,7 +67,7 @@ function stage(o = {}) {
   if (g.panel.mode) g.panel.close(true)
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ']) press(k, 'keyup')
-  Object.assign(s, { x: -9, z: -2, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, buff: null, skills: { roll: 1 }, follow: null, built: [], hordes: 0 }, o)
+  Object.assign(s, { x: -9, z: -2, hp: 100, food: 100, water: 100, step: 99, buff: null, skills: { roll: 1 }, follow: null, built: [] }, o)
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'once:smoke': 1, 'open:chest': 1 })
   for (const k of Object.keys(TOLD)) s.count['met:' + k] = 1
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
@@ -693,23 +691,6 @@ describe('Where the new kinds live', () => {
     s.zone = 0
     g.load()
   })
-
-  it('come with the horde from the second one on, and the horde stays as large as it was', () => {
-    const slots = (lv: number, wave: number) => Array.from({ length: Math.min(34, 6 + lv * 3 + wave * 3) }, (_, i) => (i % 5 === 4 && (lv || wave > 1) ? 'heavy' : i % 3 === 2 ? 'runner' : 'walker'))
-    const who = (lv: number) => [1, 2, 3].map((w) => { const team = slots(lv, w); for (const [, k] of recruits(lv, w)) expect(FOES[k]).toBeTruthy(); return recruits(lv, w).filter(([i]: any) => team[i] === 'walker').map(([, k]: any) => k).sort() })
-    expect(who(0)).toEqual([[], [], []])
-    expect(who(1)).toEqual([['bloater'], ['bloater'], ['bloater', 'bloater']])
-    expect(new Set(who(2).flat())).toEqual(new Set(['bloater', 'leaper', 'spitter']))
-    expect(new Set(who(3).flat())).toEqual(new Set(['bloater', 'leaper', 'spitter', 'screamer']))
-    // Most of them are still the ones he knows.
-    for (const lv of [1, 2, 3, 6]) for (const w of [1, 2, 3]) expect(who(lv)[w - 1].length / slots(lv, w).length).toBeLessThan(0.42)
-    stage({ hordes: 1 })
-    g.startRaid('horde')
-    const reserve = g.reserve.map((v: any) => v.k)
-    expect([reserve.length, reserve.filter((k: string) => k === 'bloater').length]).toEqual([12, 1])
-    Object.assign(s, { wave: 0, raid: null })
-    g.reserve.length = 0
-  })
 })
 
 describe('The new kinds in the run through the fog', () => {
@@ -753,24 +734,5 @@ describe('The new kinds in the run through the fog', () => {
     const q = alone(ROADS.quarry), b = add(q, 'stand', 3.5, 0, { look: 'bloater' })
     stepRun(q, { shoot: b.id, armed: 5 })
     expect(q.hp).toBe(100 - Math.round(BITE.bloater * WILD.share))
-  })
-})
-
-describe('The new kinds and the walls of the house', () => {
-  it('whoever only calls or spits comes in like the others when he is the last one of a wave', () => {
-    stage({ wave: 1, raid: 'horde', hordes: 4 })
-    g.reserve.length = 0
-    const f = meet('screamer', 7, 0, { id: 'wave11' }), q = meet('spitter', 7, 2, { id: 'wave12' }), w = meet('walker', 9, 0, { id: 'wave13' })
-    w.stun = 99
-    run(3)
-    expect([near(f) > 5, near(q) > 4]).toEqual([true, true])
-    w.hp = 0
-    g.hit(w)
-    s.hp = 1e5
-    for (const o of [f, q]) { const t = run(12, () => near(o) < 1.6); expect(t, o.kind).not.toBeNull() }
-    const hp = s.hp
-    run(4)
-    expect(s.hp).toBeLessThan(hp)
-    Object.assign(s, { wave: 0, raid: null })
   })
 })

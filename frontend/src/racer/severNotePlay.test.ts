@@ -72,7 +72,7 @@ describe('Sever note in the game', () => {
     vi.stubGlobal('MediaRecorder', Recorder)
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } })
     if (g.panel.mode) g.panel.close(true)
-    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, riding: '', chest: Array(15).fill(null) })
+    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, riding: '', chest: Array(15).fill(null) })
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, call: 1 })
     s.gear = { weapon: inv.make('bat'), gun: null, knife: null, back: inv.make('pack'), quick: inv.make('bandage', 2), head: null, body: inv.make('jacket'), legs: null, feet: null }
     g.load()

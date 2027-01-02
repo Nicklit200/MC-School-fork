@@ -51,13 +51,15 @@ i.ware { background: #0c15134d; border-color: #ffffff0a; }
 .bare { display: grid; place-content: center; height: 100%; margin: 0; color: var(--dim); }
 .window .goods .note { flex: none; min-height: 0; margin: 6px 0 0; line-height: 1.2; }
 
-/* His inventory: in the first row both hands, and beyond a gap the holster and the belt. */
-.kit .hands .at-gun { grid-column: 4; }
+/* His inventory: in the first row both hands and the place beside them, and beyond a gap the belt. */
+.kit .hands .at-knife { grid-column: 5; }
 /* Every line counts here: that the box of what he rides comes below has to be seen without rolling. */
 .window .kit .shelf + .shelf { margin-top: max(calc(var(--u) * 0.4), 3px); padding-top: max(calc(var(--u) * 0.4), 3px); }
 .goods .bin { scrollbar-width: none; }
 .goods .bin::-webkit-scrollbar { display: none; }
 .kit header > span { white-space: nowrap; }
+.kit header:has(.long) h2 { display: none; }
+.kit header:has(.long) > span { flex: 1 1 0; width: 0; min-width: 0; white-space: normal; text-align: right; font-size: 0.95em; line-height: 1.12; }
 .kit .no, .view-boot .store .no { font-weight: 500; color: #ffb27a; }
 .window .kit footer .gold { flex: 1; font-size: 1.16em; }
 .view-packing .hero .figure { margin: 0; }

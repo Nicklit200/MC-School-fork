@@ -46,7 +46,7 @@ function stage(o = {}) {
   if (g.base.on) { g.base.close(); for (let i = 0; i < 30; i++) g.animate(1 / 30) }
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) press(k, 'keyup')
-  Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null }, o)
+  Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, buff: null }, o)
   // Nobody calls for help in the middle of it.
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }

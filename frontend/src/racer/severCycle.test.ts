@@ -105,7 +105,7 @@ describe('Sever far places', () => {
     const s = game(), hint = (cost: object) => Object.keys(cost).map((k) => cycle.afar(s, k)).filter(Boolean)
     expect(hint(BUILDS.gate.cost)).toEqual([', дуб растёт в Дубовом лесу, нужен велосипед'])
     expect(hint(LEVELS.gunbench[0].cost)).toEqual([', дуб растёт в Дубовом лесу, нужен велосипед'])
-    expect(hint(BUILDS.radio.cost)).toEqual([', нужен велосипед'])
+    expect(hint({ chip: 1 })).toEqual([', нужен велосипед'])
     expect(hint(BUILDS.wardrobe.cost)).toEqual([', клён растёт в Чёрном лесу, нужен велосипед'])
     // The strong house, the better saw table and the bicycle itself can be made without it.
     for (const cost of [LEVELS.house[0].cost, LEVELS.saw[0].cost, BUILDS.bike.cost, RECIPES.pistol.cost, RECIPES.vest.cost]) expect(hint(cost)).toEqual([])
@@ -303,11 +303,11 @@ describe('Sever chapter about the bicycle', () => {
     expect([inv.advance(old), inv.advance(old), key(old.step)]).toEqual([true, true, 'craft:crowbar'])
   })
 
-  it('takes no task away from a game that has begun, wherever it stands', () => {
+  it('takes no task away from a game that has begun, wherever it stands: only behind the fence there is none any more', () => {
     for (const [i, k] of BEFORE.entries()) {
-      const { rides: _r, cycle: _c, parts: _p, ...old } = game({ step: i }), s = again(old)
+      const { rides: _r, cycle: _c, parts: _p, ...old } = game({ step: i, wave: 0 }), s = again(old)
       // Nobody lives with him: then the voice from the depot comes before its boss.
-      expect(key(s.step), i + ' ' + k).toBe(k === 'kill:boss' ? 'craft:crowbar' : k)
+      expect(key(s.step), i + ' ' + k).toBe(k === 'kill:boss' ? 'craft:crowbar' : i > BEFORE.indexOf('up') ? 'end' : k)
       // Only once.
       expect(again(s).step).toBe(s.step)
     }
@@ -397,7 +397,7 @@ describe('Sever bicycle in the game', () => {
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     if (s.zone) await go(0)
     empty()
-    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: step('kill:boss'), base: {}, wave: 0, buff: null, track: 'main', prints: [], folk: {}, roads: freed('bor', 'quarry', 'depot') })
+    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: step('kill:boss'), base: {}, buff: null, track: 'main', prints: [], folk: {}, roads: freed('bor', 'quarry', 'depot') })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'call:carpenter': 1, call: 1, 'open:chest': 1 })
     s.gear = { weapon: { k: 'bat', n: 1, w: 60 }, gun: { k: 'pistol', n: 1, w: 30 }, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
@@ -667,7 +667,7 @@ describe('Sever bicycle in the game', () => {
   it('opens the map when he sits on it at home, not when he comes home on it, and lets him ride about in the yard', async () => {
     s.built.push(bike())
     g.load(); empty()
-    Object.assign(s, { step: step('kill:boss'), wave: 0 })
+    Object.assign(s, { step: step('kill:boss') })
     const o = g.world.objects.find((v: any) => v.t === 'bike')
     Object.assign(s, { x: o.x + 0.9, z: o.z })
     run(0.1)
@@ -677,13 +677,13 @@ describe('Sever bicycle in the game', () => {
     $('#close').click()
     run(0.5)
     expect([g.saddle.on, g.panel.mode]).toEqual(['bike', null])
-    // While the horde is there nobody is asked where he wants to go.
+    // While somebody is after him nobody is asked where he wants to go.
     g.saddle.off(); run(2)
-    s.wave = 1
+    const near = vi.spyOn(g.siege, 'near').mockReturnValue(true)
     Object.assign(s, { x: g.world.objects.find((v: any) => v.t === 'bike').x + 0.9, z: g.world.objects.find((v: any) => v.t === 'bike').z })
     run(0.1); g.use(); run(1)
     expect([g.saddle.on, g.panel.mode]).toEqual(['bike', null])
-    s.wave = 0
+    near.mockRestore()
     g.saddle.off(); run(2)
   })
 

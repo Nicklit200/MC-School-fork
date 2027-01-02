@@ -94,7 +94,7 @@ const SHAPE = {
   look: or(nothing, shaped({ sex: whole(0, 1), skin: whole(0, LOOKS.skin.length - 1), tone: whole(0, LOOKS.tone.length - 1), hair: whole(0, LOOKS.hair.length - 1), beard: whole(0, LOOKS.beard.length - 1), name: nick })),
   zone: whole(0, 99), x: spot, z: spot, l: whole(-9, 99), due: whole(0, 99), dueAt: id, bound: or(nothing, id),
   xp: num(0, 1e8), hp: num(0, 1000), food: num(0, 200), water: num(0, 200), kills: whole(0, 1e9), time: num(0, 1e9), trips: whole(0, 1e7), step: whole(0, 1e4),
-  skills: count, risen: flag, won: flag, steady: flag, wave: whole(0, 9), hordes: whole(0, 1e6), raid: or(nothing, one({ horde: 1, signal: 1 })),
+  skills: count, risen: flag, steady: flag,
   buff: or(nothing, shaped({ k: one(BUFFS), from: id, until: num() }, { must: ["k", "until"] })),
   bag: things, chest: things, truck: things, gift: things, closet: things, gear: each(or(nothing, thing)),
   built: list(somewhere({

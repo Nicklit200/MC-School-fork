@@ -7,6 +7,7 @@
 // wayside.js, how it looks in flare.js, what he does with it in backpack.js.
 import { isWild, spotOf, spotsOf } from "./atlas.js";
 import { ITEMS, ZONES } from "./data.js";
+import { lasts, sane as fitting } from "./gunmods.js";
 import { ROADS, path } from "./roads.js";
 
 const first = (zone) => spotsOf(zone)[0].id, round = (v) => Math.round(v * 100) / 100, isBack = (o) => ITEMS[o?.k]?.slot === "back";
@@ -100,8 +101,9 @@ export function shut(s) {
 const fine = Number.isFinite, obj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 function thing(o) {
   if (!obj(o) || !Object.hasOwn(ITEMS, o.k) || !(Math.floor(o.n) > 0)) return null;
-  const { max = 1, wear } = ITEMS[o.k];
-  return { ...o, n: Math.min(max, Math.floor(o.n)), ...(wear && !(o.w > 0 && fine(o.w)) ? { w: wear } : {}) };
+  // A gun that has jammed has nothing left, and that is no mistake.
+  const { max = 1, wear } = ITEMS[o.k], { mods, ...bare } = o, on = fitting(o.k, mods);
+  return { ...bare, n: Math.min(max, Math.floor(o.n)), ...(wear && !(fine(o.w) && (o.w > 0 || (o.w === 0 && lasts(o.k)))) ? { w: wear } : {}), ...(on.length ? { mods: on } : {}) };
 }
 function sane(at) {
   if (!obj(at)) return null;

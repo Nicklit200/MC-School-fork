@@ -76,7 +76,7 @@ describe('Sever settlement of five in the game', () => {
     heard.length = 0
     delete s.town
     // Nobody bangs at his doors in these tests, see severSiege.test.ts.
-    Object.assign(s, { zone: 0, wave: 0, siege: false, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: built.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, prints: [], ...more })
+    Object.assign(s, { zone: 0, siege: false, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: built.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, prints: [], ...more })
     delete s.village
     // And nobody does anything here that he has not been told: what they do by themselves is another test, severFolk.test.ts.
     Object.assign(s, { orders: Object.fromEntries(who.map((k) => [k, { at: s.time, jobs: [], next: 1e12 }])), keep: Object.fromEntries(Object.values(USUAL).flatMap((o: any) => Object.keys(o)).map((k) => [k, 0])), stove: { t: 'stove' } })
@@ -182,10 +182,10 @@ describe('Sever settlement of five in the game', () => {
 
   it('waits while there is something else to do, and a tap makes it shorter', () => {
     yard(ALL)
-    s.wave = 1
+    const near = vi.spyOn(g.siege, 'near').mockReturnValue(true)
     run(6)
     expect(g.founding.phase).toBe('')
-    s.wave = 0
+    near.mockRestore()
     run(40, () => g.founding.phase === 'grow')
     expect(g.founding.phase).toBe('grow')
     run(0.6)

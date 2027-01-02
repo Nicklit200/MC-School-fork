@@ -4,7 +4,6 @@
 import * as T from "three";
 import { U } from "./batch.js";
 import { FARM, GATES, PASSAGES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS, passages } from "./plot.js";
-import { topOfHouse } from "./wings.js";
 import { box } from "./models.js";
 import { rand } from "./dice.js";
 
@@ -25,7 +24,6 @@ export function site(id, level) {
   if (SHEDS[id]) return { r: level > 1 ? w : SHEDS[id], high: { smeltery: level > 1 ? 8.6 : 4.4 }[id] || (level > 1 ? 6.8 : 3.8), far: level > 1 ? 24 : 20 };
   if (id === "farm") return { r: FARM, high: 4, far: 26, soft: true };
   if (id === "mine") return { r: PIT, high: 4, far: 22, soft: true };
-  if (id === "mast") return { r: [0.8, -8.7, 4.2, -6.3], high: 13, far: 26, y: 4, soft: true };
   return { r: [-19.6, -19.6, 19.6, 18.6], high: 3, far: 62, ring: true };
 }
 
@@ -77,8 +75,6 @@ export function createGrowth(g) {
   // things, see scaffold.js.
   function start(id, level, was = [], how = "") {
     const q = site(id, level), [x0, z0, x1, z1] = q.r, m = q.soft ? 0 : 0.85;
-    // The mast stands on the roof: only what is above it grows.
-    if (id === "mast") q.from = topOfHouse(g.world.place.W.state.estate.house) - 0.35;
     clear();
     U.heat.value = 1;
     on = { id, level, how };
@@ -90,7 +86,7 @@ export function createGrowth(g) {
     from.copy(cam.position);
     cam.getWorldDirection(look0);
     look0.multiplyScalar(cam.position.y / Math.max(0.2, -look0.y)).add(cam.position);
-    mid.set((x0 + x1) / 2, q.y ?? 0.8, (z0 + z1) / 2 + (q.z || 0) * 0.3);
+    mid.set((x0 + x1) / 2, 0.8, (z0 + z1) / 2 + (q.z || 0) * 0.3);
     q.parts = how ? [] : skeleton(q);
     // From the left of the picture to the right, posts first.
     q.parts.sort((a, b) => (b.s[1] > 1) - (a.s[1] > 1) || a.y - b.y || (a.x - b.x) * COS - (a.z - b.z) * SIN);
@@ -99,7 +95,7 @@ export function createGrowth(g) {
       // A passage that leads to it from now on grows with it. What stands at its other end is left alone.
       for (const k of passages(e)) if (!passages({ ...e, [id]: level - 1 }).includes(k)) { const r = PASSAGES[k]; box.splice(0, 4, ...over(box, [r[0] + 0.13, r[1] - 0.5, r[2] - 0.13, r[3]])); if (k === "smeltery") box[2] = r[2] + 0.1; }
       U.rise.value.set(...box);
-      U.lift.value = q.from || 0;
+      U.lift.value = 0;
     }
     rows = mine().filter((o) => !was.includes(o.t + ":" + o.built?.i) && !o.g.userData.work && !o.g.userData.stock && o.g.children.length).map((o) => ({ o, size: o.g.scale.x, done: null }));
     bodies(0);
@@ -135,7 +131,7 @@ export function createGrowth(g) {
     const u = clamp((t - FRAME * (q.parts.length ? 0.85 : 0.3)) / (RISE - FRAME * (q.parts.length ? 0.85 : 0.3)));
     if (q.ring) ring(u);
     else {
-      const y = (q.from || 0) + ((q.high || 5) - (q.from || 0)) * ease(u);
+      const y = (q.high || 5) * ease(u);
       U.lift.value = u >= 1 ? 99 : y;
       if (u > 0) for (const m of timber) m.visible = y < m.position.y + m.scale.y / 2 && u < 0.97;
       if (u > 0 && u < 1 && !q.light) for (let i = 0; i < 2; i++) {

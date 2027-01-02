@@ -74,7 +74,7 @@ describe('Sever what the dead leave: the rules', () => {
     for (const [kind, top] of [['walker', 0.01], ['citizen', 0.01], ['cop', 0.05], ['soldier', 0.06], ['brute', 0.06]] as const) { const all = many(kind, 6000), n = share(all, arms); expect([kind, n > 0, n < top]).toEqual([kind, true, true]); for (const l of all) for (const o of l) if (ITEMS[o.k].wear) expect(o.w, o.k).toBeLessThan(ITEMS[o.k].wear * 0.65) }
     expect(ARMED[0]).toBeLessThan(0.01)
   })
-  it('is next to nothing on the many who come to his house, so that the horde is no harvest', () => {
+  it('is next to nothing on the many who come to his house, so that a crowd at his fence is no harvest', () => {
     expect(things(many('walker', 3000, game({ zone: 0 })))).toBeLessThan(0.2)
   })
   it('lets a packet of seeds be found in the first wood: very rarely, a little sooner as long as he has never had any, and plenty on the farm', () => {
@@ -116,7 +116,7 @@ describe('Sever what the dead leave, in the game', () => {
     g = (window as any).sever; s = g.s
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 60000)
-  beforeEach(() => { clean(); Object.assign(s, { zone: 0, l: 0, hp: 100, step: 99, wave: 0, x: 4, z: 6, riding: '' }); s.bag.fill(null) })
+  beforeEach(() => { clean(); Object.assign(s, { zone: 0, l: 0, hp: 100, step: 99, x: 4, z: 6, riding: '' }); s.bag.fill(null) })
   it('stays in his pockets: nothing lies about, nothing comes to him by itself', () => {
     const c = fall({ k: 'cloth', n: 1 }, { k: 'cog', n: 1 }), before = g.scene.children.length
     run(1.5)

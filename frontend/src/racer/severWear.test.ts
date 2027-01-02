@@ -351,7 +351,7 @@ describe('Sever wear in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     if (s.zone) { g.travel(0); await until(() => !s.zone && !g.paused); if (g.panel.mode) g.panel.close(true) }
     empty()
-    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, risen: false })
+    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, buff: null, skills: {}, risen: false })
     Object.assign(s.count, { 'open:chest': 1, 'once:gate': 1, 'equip:weapon': 1, house: 1, 'once:roll': 1, call: 1 })
     s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: inv.make('cap'), body: inv.make('jacket'), legs: inv.make('jeans'), feet: inv.make('boots') }
     s.bag.fill(null)

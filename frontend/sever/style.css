@@ -93,12 +93,16 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #build svg { width: 56%; height: 56%; }
 #quick { right: calc(var(--er) + var(--k) * 59.6); bottom: calc(var(--eb) + var(--k) * 106); }
 #quick .art { width: 74%; height: 74%; }
-/* What he has in his other hand lies where the bandages are otherwise, those move on to the left then. */
+/* What else he has at hand lies where the bandages are otherwise, those move on to the left then. A third thing lies above it. */
 #off { right: calc(var(--er) + var(--k) * 55.6); bottom: calc(var(--eb) + var(--k) * 101.500); width: calc(var(--k) * 48.700); height: calc(var(--k) * 48.700); }
 #off .art { width: 92%; height: 92%; flex: none; }
+/* What only comes to the front with a tap, or is eaten, is smaller than what shoots and strikes. */
+#off.small { right: calc(var(--er) + var(--k) * 60); bottom: calc(var(--eb) + var(--k) * 108); width: calc(var(--k) * 38); height: calc(var(--k) * 38); }
 #off b { position: absolute; right: 8%; bottom: 4%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #off:not([hidden]) ~ #quick { right: calc(var(--er) + var(--k) * 110); }
-#quick b, .cell b { position: absolute; right: 6%; bottom: 2%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#more { right: calc(var(--er) + var(--k) * 110); bottom: calc(var(--eb) + var(--k) * 54); }
+#more .art { width: 74%; height: 74%; }
+#more b, #quick b, .cell b { position: absolute; right: 6%; bottom: 2%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #hit { right: calc(var(--er) - var(--k) * 0.6); bottom: calc(var(--eb) + var(--k) * 59.8); width: calc(var(--k) * 61.3); height: calc(var(--k) * 61.3); border-color: transparent; }
 .round .wear { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); transform: rotate(-90deg); fill: none; stroke: #ffffff30; stroke-width: 5; }
 /* Round the button of a thing: how much of it is left, in the colours of the row under the map. */
@@ -118,6 +122,14 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #fire .art { width: 88%; height: 88%; }
 #fire b { position: absolute; left: 0; right: 0; bottom: -0.45em; text-align: center; font-size: 1.1em; font-weight: 600; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #fire.few b { color: #ff7a5e; }
+/* Another gun has come to the front: as long as its picture grows it does not fire yet. */
+#fire.draws .art, #run .fire.draws > :first-child { animation: drawn var(--draw, 0.8s) cubic-bezier(0.3, 0.8, 0.4, 1); }
+@keyframes drawn { 0% { transform: scale(0.35) rotate(-24deg); opacity: 0.25; } }
+/* He is hurt and what would help him lies in his backpack: a heart beats on it. */
+#dock .heals { position: relative; }
+#dock .heals::after { content: ""; position: absolute; right: -14%; top: -10%; width: 62%; aspect-ratio: 1; background: #ff5b4d; -webkit-mask: var(--heart) center / contain no-repeat; mask: var(--heart) center / contain no-repeat; filter: drop-shadow(0 0 4px #ff3a2a); animation: beats 0.9s ease-in-out infinite; --heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20.500C6 16 3 12.700 3 9a4.800 4.800 0 0 1 9-2.300A4.800 4.800 0 0 1 21 9c0 3.700-3 7-9 11.500Z'/%3E%3C/svg%3E"); }
+@media (prefers-reduced-motion: reduce) { #fire.draws .art, #run .fire.draws > :first-child, #dock .heals::after { animation: none; } }
+@keyframes beats { 0%, 55%, 100% { transform: scale(0.86); } 18% { transform: scale(1.16); } 36% { transform: scale(0.96); } }
 #fire.spent { opacity: 0.5; border-color: #ffffff30; }
 #fire.spent b { color: #ff7a5e; }
 #use { right: calc(var(--er) + var(--k) * 55.1); bottom: calc(var(--eb) + var(--k) * 8); width: calc(var(--k) * 58.4); height: calc(var(--k) * 58.4); }
@@ -269,6 +281,16 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .cell em i { display: block; height: 100%; background: var(--tone, #62d37a); }
 .cell .ghost { color: #ffffff2e; }
 .cell .ghost svg { width: 2.2em; height: 2.2em; }
+/* Both hands: two open palms, one the mirror of the other. The place he has still to learn has a small lock on it. */
+.at-weapon .ghost svg { transform: scaleX(-1); }
+.cell.shut { background: #0b1210b0; }
+.cell.shut .ghost { color: #ffffff5c; }
+.cell.shut .ghost svg { width: 1.35em; height: 1.35em; }
+/* Over which place his finger is, or why the thing does not go there. */
+.cell.over { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal), 0 0 9px #3fd0bb70; }
+.drag u { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 0.1em 0.6em 0.16em; background: #10201ce8; border-bottom: 2px solid var(--teal); color: #fff; font-size: 15px; line-height: 1.25; text-decoration: none; white-space: nowrap; }
+.drag u.no { border-color: #ff9a5c; color: #ffc9a8; }
+[data-held="hand"] :is(.at-weapon, .at-gun, .at-quick:not(.shut)) { outline: 2px dashed #3fd0bb; outline-offset: -1px; }
 .bin { flex: 1; min-height: 0; overflow: auto; background: #0c15132e; }
 .bin, .bin * , .list, .list *, .chapters, .chapters *, .help dl, .help dl * { touch-action: pan-y; }
 .bin .cell { touch-action: none; }
@@ -301,13 +323,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .figure.wide canvas { left: -25%; width: 150%; pointer-events: none; }
 .doll .gears { position: relative; z-index: 1; }
 /* Over the finger that rests on a thing: what it is, and a few words about it. */
-.about { position: fixed; z-index: 60; width: max-content; max-width: min(18.5em, 46vw); pointer-events: none; box-shadow: 0 5px 16px #000b; animation: chatter 0.12s ease-out; }
-.about h4, .about p { margin: 0; }
+#overlay > .about { position: fixed; z-index: 60; width: max-content; max-width: min(18.5em, 46vw); pointer-events: none; box-shadow: 0 5px 16px #000b; animation: chatter 0.12s ease-out; }
+#overlay > .about h4, #overlay > .about p { margin: 0; }
 .cell.held { border-color: var(--teal); background: #1d5a58; }
-.about h4 { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.3em 0.65em 0.35em; font-size: 1.16em; font-weight: 500; line-height: 1.15; text-transform: uppercase; color: #fff; background: #3f8083; }
-.about h4 .rare { flex: none; padding: 0.1em 0.5em 0.15em; border-radius: 3px; font-size: 0.68em; text-transform: none; background: #0c1513b0; }
-.about p { padding: 0.45em 0.75em 0.55em; line-height: 1.26; color: #d3ecea; background: #2a4c50f2; }
-.about p b { font-weight: 500; color: #fff; }
+#overlay > .about h4 { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.3em 0.65em 0.35em; font-size: 1.16em; font-weight: 500; line-height: 1.15; text-transform: uppercase; color: #fff; background: #3f8083; }
+#overlay > .about h4 .rare { flex: none; padding: 0.1em 0.5em 0.15em; border-radius: 3px; font-size: 0.68em; text-transform: none; background: #0c1513b0; }
+#overlay > .about p { padding: 0.45em 0.75em 0.55em; line-height: 1.26; color: #d3ecea; background: #2a4c50f2; }
+#overlay > .about p b { font-weight: 500; color: #fff; }
 .drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 40; }
 .drag .art { width: calc(var(--u) * 7.6); height: calc(var(--u) * 7.6); filter: drop-shadow(0 8px 8px #000a); }
 #close { position: absolute; right: max(calc(var(--side) * 0.7), calc(var(--sr) - 14px)); top: calc(var(--u) * 1.8); flex-direction: column; gap: 0.9em; min-width: 44px; text-transform: uppercase; color: #dfe8e2; }
@@ -601,7 +623,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* So far his life will go when it is on. */
 #run.tending .life .line { background: linear-gradient(90deg, #6ccf5e70 var(--to, 0%), #14201c80 0); }
 #run .balm.on { border-color: #ff7a6a; box-shadow: 0 0 0 4px #ff7a6a33, 0 0 20px #ff7a6a66; }
-#run .fire:active, #run .balm:active { transform: scale(0.93); }
+/* The gun behind the one in front, left of the button that fires: one tap, and they change places. */
+#run .swap { position: absolute; right: calc(var(--sr) + var(--er) + var(--k) * 151); bottom: calc(var(--sb) + var(--k) * 24); width: calc(var(--k) * 43.9); height: calc(var(--k) * 43.9); border-radius: 50%; background: radial-gradient(closest-side, #1a2523c0 79%, #1a252300 81.5%); border: max(1.4px, calc(var(--k) * 1.4)) solid #ffffff52; display: grid; place-items: center; }
+#run .swap[hidden] { display: none; }
+#run .swap > * { width: calc(var(--k) * 32); height: calc(var(--k) * 32); }
+#run .swap::after { content: ""; position: absolute; inset: calc(var(--k) * -7); border-radius: 50%; width: auto; height: auto; }
+#run.tending .swap { opacity: 0.5; }
+#run .fire:active, #run .balm:active, #run .swap:active { transform: scale(0.93); }
 #run .blade { color: #dfe9ec; }
 #run .tip { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); width: max-content; max-width: 78vw; padding: 0.35em 0.9em; background: #101a1799; text-align: center; }
 #run .tip:empty { display: none; }

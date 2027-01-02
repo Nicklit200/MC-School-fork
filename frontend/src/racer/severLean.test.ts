@@ -244,7 +244,7 @@ describe('Sever lean in the game', () => {
   }, 60000)
   beforeEach(() => { if (g.rigs.on) g.rigs.close(); if (g.panel.mode) g.panel.close(true) })
   const begin = (e: Estate, built: any[] = [bike()]) => {
-    Object.assign(s, { zone: 0, l: 0, hp: 100, food: 100, water: 100, wave: 0, rig: {}, pin: null, folk: {}, riding: '', estate: { ...E.START, ...e }, built: [...built], ruins: [], x: ARRIVE[0], z: ARRIVE[1] })
+    Object.assign(s, { zone: 0, l: 0, hp: 100, food: 100, water: 100, rig: {}, pin: null, folk: {}, riding: '', estate: { ...E.START, ...e }, built: [...built], ruins: [], x: ARRIVE[0], z: ARRIVE[1] })
     delete s.site
     Object.assign(s.count, { 'equip:weapon': 1, kill: 9, 'kill:home': 1, house: 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'once:saddle': 1 })
     E.sync(s)

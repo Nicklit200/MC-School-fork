@@ -156,7 +156,7 @@ export function createSiege(g) {
     fronts = [];
     tell = over = think = 0;
     on = false;
-    q = s.zone || s.wave ? null : stateOf(s);
+    q = s.zone ? null : stateOf(s);
     if (!q?.list.length) return;
     on = first = true;
     latches();
@@ -383,8 +383,6 @@ export function createSiege(g) {
     if (over > 0 && (over -= dt) <= 0 && !s.zone) { if (g.bubble.speaks(s)) over = 0.4; else g.speak(SAID.over[+(Object.keys(s.folk).length > 0)]); }
     if (!on) return;
     if (s.zone) return void (on = false);
-    // A horde comes: whoever was there goes with it.
-    if (s.wave) return void release();
     if (!g.foes.some((f) => f.siege)) return end();
     if (tell > 0 && (tell -= dt) <= 0) announce();
     if ((think -= dt) < 0) {
@@ -429,9 +427,9 @@ export function createSiege(g) {
   function end() {
     calm();
     q.clear = s.time;
+    if (level(s)) q.won = (q.won || 0) + 1;
     over = 1.1;
   }
-  function release() { for (const f of mine()) { leave(f); f.siege = null; f.alert = true; } calm(); }
   // One more has heard him: he comes along the fence, out of sight.
   function come() {
     const far = g.world.edge - 1.1;

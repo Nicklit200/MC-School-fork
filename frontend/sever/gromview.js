@@ -26,7 +26,7 @@ export const able = (s) => ready({ ...s, zone: 0 }, "grom").length + KITS.filter
 function repair(s, { art, btn, part, pin }) {
   const room = barred(s, true);
   return '<section class="plan make grom"><div class="blue">' + art("grom") + "<h2>" + NAME + "</h2><small>" + (homed(s) ? "готово: " + percent(s, "grom") + "%" : hallOf(s) ? "закатите его в гараж" : "ржавеет во дворе") + "</small>" + pin("grom") + "</div>" + nodes(s, "grom", { art, part, op: "grom:see:" }) + (room ? '<p class="warn">' + room + ".</p>" : "") +
-    "<footer>" + btn("rig:grom", "Собирать", "gold wide", !!s.zone || !!s.wave) + "</footer></section>";
+    "<footer>" + btn("rig:grom", "Собирать", "gold wide", !!s.zone) + "</footer></section>";
 }
 // It runs: how whole it is and what a trip takes.
 function whole(s, { art, btn, mats }) {

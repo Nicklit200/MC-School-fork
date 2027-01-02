@@ -42,7 +42,7 @@ export const progress = (s, k) => (noded(k) ? percent(s, k) + "%" : done(s, k) +
 // Is there a stand for it at home? The car needs none, it stands in its room or where he has pushed it.
 export const stands = (s, k) => k !== "grom" && !whole(s, k) && !!built(s, RIG[k].at);
 // Can he put something on it at all: is there a stand, or is it the car, which is always there?
-export const opens = (s, k) => has(k) && !s.zone && !s.wave && (k === "grom" ? !whole(s, k) : stands(s, k));
+export const opens = (s, k) => has(k) && !s.zone && (k === "grom" ? !whole(s, k) : stands(s, k));
 
 // ---------- the nodes ----------
 // s.rig[k][node] is what is in it so far, { thing: how many }. A complete one is a number: 2, he has put it together from its parts, or 1,
@@ -67,7 +67,7 @@ export const lacks = (s, k, id) => Object.entries(nodeOf(k, id).need).map(([p, n
 export const BIG = { moto: { frame: { frame: 1 }, block: { block: 1 }, tyre: { tyre: 2 }, gastank: { gastank: 1 } }, grom: { bigwheel: { bigwheel: 4 }, v8: { v8: 1, plan: 2 }, radiator: { radiator: 1 }, gearbox: { gearbox: 1 }, pump: { pump: 1 } } };
 export const bigs = (s, k, id) => (isIn(s, k, id) ? [] : Object.keys(BIG[k][id] || {}).filter((p) => own(s, p) > 0));
 // Why he cannot work on it now, in a few words, or nothing: the car has to stand in its room.
-export const bar = (s, k) => (s.zone ? "Собирать можно только дома" : s.wave ? "Сначала отбейте атаку" : k === "grom" ? barred(s, "small") : "");
+export const bar = (s, k) => (s.zone ? "Собирать можно только дома" : k === "grom" ? barred(s, "small") : "");
 // The nodes as their signs stand below the picture: nearest to its end first, those that are complete at the end.
 export const order = (s, k) => nodesOf(k).map(({ id }, i) => ({ id, i, u: isIn(s, k, id) ? -1 : share(s, k, id) })).sort((a, b) => b.u - a.u || a.i - b.i).map(({ id }) => id);
 // All he has for it: the next node he should fill, { id, big: [thing], parts: [[thing, how many]] }, or nothing. First whatever is
@@ -81,7 +81,7 @@ export function next(s, k) {
 }
 // So many pieces he has that would go on now. For motorcycle and car: { moto: n, grom: n }.
 const loose = (s, k) => (whole(s, k) ? 0 : list(k).reduce((a, p) => a + have(s, k, p), 0) + nodesOf(k).reduce((a, { id }) => a + bigs(s, k, id).reduce((n, p) => n + own(s, p), 0), 0));
-export const fitsNow = (s) => { const home = { ...s, zone: 0, wave: 0 }; return { moto: stands(home, "moto") ? loose(s, "moto") : 0, grom: !whole(s, "grom") && !bar(home, "grom") ? loose(s, "grom") : 0 }; };
+export const fitsNow = (s) => { const home = { ...s, zone: 0 }; return { moto: stands(home, "moto") ? loose(s, "moto") : 0, grom: !whole(s, "grom") && !bar(home, "grom") ? loose(s, "grom") : 0 }; };
 // The node he is after: the one that lacks least, and of which something is still missing. Else the first that is not complete.
 export function aim(s, k) {
   const open = nodesOf(k).filter(({ id }) => !isIn(s, k, id)), miss = ({ id }) => sum(Object.fromEntries(lacks(s, k, id))) / size(k, id);
@@ -162,7 +162,6 @@ export const kindsOf = (k, id) => (noded(k) ? [...new Set(nodesOf(k).filter((v) 
 export function no(s, k, p) {
   if (on(s, k, p) >= needs(k)[p]) return "Уже стоит";
   if (s.zone) return "Собирать можно только дома";
-  if (s.wave) return "Сначала отбейте атаку";
   if (noded(k)) return bar(s, k) || (own(s, p) ? "" : whence(k, p));
   const { first } = RIG[k];
   if (p !== first && !on(s, k, first)) return own(s, first) ? "Сначала рама" : "Сначала рама: " + LIES[first];
