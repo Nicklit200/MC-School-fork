@@ -151,16 +151,20 @@ export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в ба�
 // if nothing else is said all he strikes and shoots with. True when everything else has found a place.
 export const putAll = (s, list, stays = (o) => ["weapon", "gun"].includes(ITEMS[o.k].slot)) => pour(s.bag, slotCount(s), list, list.length, stays);
 // What he keeps when he does it by himself: all his tools, what opens a door, and of everything he had taken along for himself as much as that was.
-// Something to strike with, to shoot with and for his belt he always has, something that heals, that one can eat and that one can drink: the best of
-// it. Whatever else he has found goes, and weapons as well.
+// Of the weapons he has found the best of each kind stays as well, if it is better than his own, and he always has something that heals, something to
+// eat and something to drink. Everything else goes.
 export function keeps(s) {
   const left = { ...s.took }, own = new Set(), bag = s.bag.slice(0, slotCount(s)).filter(Boolean), keep = (o) => { own.add(o); left[o.k] = (left[o.k] || 0) - o.n; };
   for (const o of held(s)) left[o.k] = (left[o.k] || 0) - o.n;
   for (const o of bag) if (Object.values(KIN).flat().includes(o.k) || ITEMS[o.k].carry || (!isLoot(o.k) && left[o.k] > 0)) keep(o);
-  for (const worth of [...ARMS.map((slot) => (it) => (it.slot === slot ? it.dmg || 1 : 0)), (it) => (it.quick ? it.hp : 0), (it) => (it.hp < 0 ? 0 : it.food), (it) => it.water]) {
-    const good = (o) => (o && worth(ITEMS[o.k])) || 0, best = [...Object.values(s.gear), ...own].some(good) ? null : bag.filter(good).sort((a, b) => good(b) - good(a))[0];
-    if (best) keep(best);
-  }
+  const most = (worth, more) => {
+    const good = (o) => (o && worth(ITEMS[o.k])) || 0, has = Math.max(...[...Object.values(s.gear), ...own].map(good), 0), best = bag.reduce((a, o) => (good(o) > good(a) ? o : a), null);
+    if (good(best) > has && (more || !has)) keep(best);
+  };
+  for (const slot of ARMS) most((it) => (it.slot === slot ? it.dmg || it.wear || 1 : 0), true);
+  most((it) => (it.quick ? it.hp : 0));
+  most((it) => (it.hp < 0 ? 0 : it.food));
+  most((it) => it.water);
   return (o) => own.has(o);
 }
 // His backpack as it would be then, or nothing if that would not change it. Nothing is moved by this.

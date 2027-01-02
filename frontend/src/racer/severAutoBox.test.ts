@@ -59,15 +59,15 @@ describe('Sever what goes into the box of what he rides', () => {
     const a = game(bag()), hand = box()
     expect(stock.putAll(a, hand)).toBe(true)
     expect([names(a.bag), names(hand)]).toEqual([['axe1', 'bat1', 'pick1', 'pistol1', 'rifle1'], ['bandage2', 'can1', 'cutter1', 'disc2', 'iron5', 'knife1', 'vest1', 'water1']])
-    // Nothing in his hands: something to strike with he has in his tools, of the guns the better one stays, and the only knife.
+    // Nothing in his hands: the bat is better than his axe, of the guns the better one stays, and the only knife.
     const b = game(bag()), own = box()
     expect(stock.putAll(b, own, stock.keeps(b))).toBe(true)
-    expect([names(b.bag), names(own)]).toEqual([['axe1', 'bandage2', 'can1', 'cutter1', 'disc2', 'knife1', 'pick1', 'rifle1', 'water1'], ['bat1', 'iron5', 'pistol1', 'vest1']])
-    // With a machete and a gun in his hands all he has found goes, and what he had taken along stays: a second pick, a bat.
+    expect([names(b.bag), names(own)]).toEqual([['axe1', 'bandage2', 'bat1', 'can1', 'cutter1', 'disc2', 'knife1', 'pick1', 'rifle1', 'water1'], ['iron5', 'pistol1', 'vest1']])
+    // With a machete and a gun in his hands what he has found goes, but for a better knife. What he had taken along stays, and every pick.
     const c = game([one('pick', 1, 30), one('pick', 1, 9), one('crowbar', 1, 20), one('bat'), one('bat'), one('pistol'), one('smg'), one('armyknife')], { took: { bat: 1, machete: 1, pistol: 1 } }), to = box()
     Object.assign(c.gear, { weapon: one('machete'), gun: one('pistol'), knife: one('knife') })
     expect(stock.putAll(c, to, stock.keeps(c))).toBe(true)
-    expect([names(c.bag), names(to)]).toEqual([['bat1', 'crowbar1', 'pick1', 'pick1'], ['armyknife1', 'bat1', 'pistol1', 'smg1']])
+    expect([names(c.bag), names(to)]).toEqual([['armyknife1', 'bat1', 'crowbar1', 'pick1', 'pick1'], ['bat1', 'pistol1', 'smg1']])
   })
 
   it('takes what he has gathered to eat and to heal with, and leaves him what he had taken along', () => {
