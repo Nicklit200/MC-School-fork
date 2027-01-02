@@ -6,8 +6,11 @@ import { hewer } from "./bladeforge.js";
 import { weld } from "./gunforge.js";
 import { gunmetal } from "./gunmetal.js";
 import { AXE } from "./bladeaxe.js";
+import { ARMYKNIFE, KNIFE } from "./bladeknife.js";
+import { MACHETE, SABRE } from "./blademachete.js";
+import { BAT, NAILBAT } from "./bladebat.js";
 
-export const BLADES = { axe: AXE };
+export const BLADES = { axe: AXE, knife: KNIFE, armyknife: ARMYKNIFE, machete: MACHETE, bat: BAT, nailbat: NAILBAT, sabre: SABRE };
 export const isBlade = (k) => Object.hasOwn(BLADES, k);
 const FAR = 11;
 // A few lists of pieces and nothing else: what the brush needs of a Kit.
@@ -18,7 +21,7 @@ function drawn(k, ids, far) {
   return weld(mergeGeometries(kit.parts.arms));
 }
 // At the table: every word there is for cloth, stone and light, and for steel, wood and cord those from here. t: the brush of gunparts.js for the same piece.
-const WORDS = ["slab", "bar", "rod", "lathe", "bore", "pin", "screw", "ball", "bolt", "seam", "stamp", "rail", "coil", "web", "both", "haft", "strip", "cord", "cable", "spike", "billet", "ground", "onto"];
+const WORDS = ["slab", "bar", "rod", "lathe", "bore", "pin", "screw", "ball", "bolt", "seam", "stamp", "rail", "coil", "web", "both", "haft", "strip", "cord", "cable", "spike", "billet", "ground", "knap", "onto"];
 export const hewn = (t, k, own, top, bent) => { const o = hewer(k, own, top, bent); for (const w of WORDS) t[w] = (...a) => { o[w](...a); return t; }; return t; };
 // Each of them takes its time once and is only copied from then on.
 const forged = new Map();

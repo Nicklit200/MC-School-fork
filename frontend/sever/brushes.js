@@ -138,7 +138,7 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
 // What his hand leaves behind on a thing, for whoever draws the finished one: stitches, and turns of rope, tape or leather.
 export function remains(o, step) {
   if (step?.do === "sew") { const x = step.x ?? -0.03, l = steps(step.path, 0.01), long = l.length * 0.01; o.stitches(step.hex ?? 0xf2e6c8, step.path, { gap: long / (step.n || 8), x, r: step.r || 0.0045 }); }
-  if (step?.do === "wind") {
+  if (step?.do === "wind" && step.what !== "own") {
     const [a, b] = [step.path[0], step.path.at(-1)], [rb, rx] = [step.r].flat().length > 1 ? step.r : [step.r, step.r], thick = step.thick || 0.016, turns = step.turns || 4, w = Math.atan2(b[1] - a[1], b[0] - a[0]), n = turns * 14, mid = step.x ?? 0;
     if ((step.what || "rope") === "rope") o.wire("plain", step.hex ?? 0xc9a566, Array.from({ length: n + 1 }, (_, i) => { const v = (i / n) * turns * 2 * P + P / 2, side = cos(v) * (rb + thick / 2), u = i / n; return [mid - sin(v) * (rx + thick / 2), a[0] + (b[0] - a[0]) * u - sin(w) * side, a[1] + (b[1] - a[1]) * u + cos(w) * side]; }), thick * 0.55, 5);
     else if (Math.abs(sin(w)) < 0.1) { const [p, q] = [min(a[0], b[0]), max(a[0], b[0])], r = max(rb, rx) + 0.003; o.lathe(step.what === "tape" ? "shiny" : "plain", step.hex ?? (step.what === "tape" ? 0x2f6fb0 : 0x6b4326), [[r - 0.004, p], [r, p + 0.002], ...Array.from({ length: turns * 2 - 1 }, (_, i) => [r - (i % 2 ? 0 : 0.0022), p + ((q - p) * (i + 1)) / (turns * 2)]), [r, q - 0.002], [r - 0.004, q]], a[1], { x: mid }); }

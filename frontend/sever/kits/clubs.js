@@ -1,6 +1,7 @@
 // The knife he wears at his belt and the bats he swings, made by hand: see kits.js. The first number goes along the handle, the second
 // down to him, x is depth and minus is towards his eyes. Everything is drawn as it is when it is done, show(0) takes it back. All three
 // are ordinary things: two parts, one movement, and in it one moment for which he comes back.
+import { KNIFE, STONE } from "../bladeknife.js";
 const { PI, sin, cos, sqrt, max, min, hypot, floor } = Math, TURN = 2 * PI;
 const span = (u, a, b) => max(0, min(1, (u - a) / (b - a))), mix = (a, b, u) => a + (b - a) * u, out = (u) => 1 - (1 - u) ** 3;
 // A die that always falls the same way: a thing never changes its face.
@@ -114,26 +115,10 @@ function drive(c, k, was, w) {
   });
 }
 
-// ---------- the stone that was split, the shell around it, the handle and the strip of cloth ----------
-const FLINT = 0x6f8190, KEEN = 0xe8f0f3, SPLIT = 0x8fa6b6, CHALK = 0xf4e8d0, LINEN = 0xf4e8c6, THREAD = [0.72, 0.17, 0.12];
-// The blade is one piece with its tongue: its back, its belly, and between them the ridge on which the bites from both sides meet.
-const BACK = smooth([[0.134, -0.034], [0.15, -0.05], [0.2, -0.0605], [0.29, -0.065], [0.39, -0.0625], [0.48, -0.0565], [0.55, -0.0445], [0.612, -0.022]], 28);
-const BELLY = smooth([[0.134, 0.034], [0.154, 0.054], [0.2, 0.0765], [0.28, 0.096], [0.37, 0.0985], [0.45, 0.085], [0.52, 0.058], [0.576, 0.018], [0.612, -0.022]], 32);
-const TONGUE = [[0.138, 0.034], [0.108, 0.03], [0.066, 0.026], [0.04, 0.012], [0.036, -0.008], [0.05, -0.022], [0.1, -0.03], [0.132, -0.034]];
-// Where such a line is at a point along the handle.
+// ---------- the stone that was split, and the shell around it ----------
+// The blade, the handle and the strip of cloth are those he carries afterwards, see bladeknife.js. Here is only what hides the blade and flies away.
+const SPLIT = 0x6f8290, CHALK = 0xf4e8d0;
 const on = (line, a) => { let i = 1; while (i < line.length - 1 && line[i][0] < a) i++; return mix(line[i - 1][1], line[i][1], span(a, line[i - 1][0], line[i][0])); };
-// Half of how thick it is at a place.
-const HIGH = [[0.03, 0.016], [0.13, 0.021], [0.2, 0.028], [0.4, 0.03], [0.52, 0.023], [0.612, 0.0008]];
-const full = (a, b) => { if (a < 0.14) return on(HIGH, a) * max(0.1, 1 - (b / 0.036) ** 2 * 0.8); const p = on(BACK, a), q = on(BELLY, a), m = mix(p, q, 0.42), t = min(1, b < m ? (m - b) / (m - p + 1e-4) : (b - m) / (q - m + 1e-4)); return 0.0012 + on(HIGH, a) * (1 - t ** 1.35); };
-// The band that cuts: so far it reaches in from the belly. It is hollow: white at the edge, steel blue where it ends.
-const KEENS = BELLY.slice(3), wide = (i) => 0.0175 * sin(PI * (i + 1.2) / (KEENS.length + 0.6)) ** 0.5 * (0.88 + 0.24 * die(i * 7)), sheen = (v) => mix(1.6, 0.46, v ** 0.75);
-const keen = (i, v) => { const p = KEENS[max(0, i - 1)], q = KEENS[min(KEENS.length - 1, i + 1)], l = hypot(q[0] - p[0], q[1] - p[1]), w = i < KEENS.length - 1 ? wide(i) * v : 0; return [KEENS[i][0] + ((q[1] - p[1]) / l) * w, KEENS[i][1] - ((q[0] - p[0]) / l) * w]; };
-function blade(o) {
-  // Bite after bite from both edges, large ones and small ones, and a few where the tongue begins.
-  const bites = (belly, n, k) => Array.from({ length: n }, (_, i) => { const a = mix(0.148, 0.59, (i + 0.5) / n) + 0.026 * (die(i + k) - 0.5), p = on(BACK, a), q = on(BELLY, a), m = mix(p, q, 0.42); return [a, mix(m, belly ? q : p, 0.3 + 0.42 * die(i * 3 + k))]; });
-  o.flint("metal", FLINT, [...BACK, ...BELLY.slice(0, -1).reverse(), ...TONGUE], full, { spots: [...bites(0, 9, 4), ...bites(1, 10, 9), [0.12, -0.012], [0.116, 0.016], [0.082, 0.002], [0.052, 0.004]], seed: 6, tilt: 0.2, flat: 0.16, scoop: 0.44, ridge: 0.42, grain: 4.4, tone: (a, b) => mix(1.05, 1.62, span(b, -0.035, 0.03)) });
-  o.skin("shiny", KEEN, KEENS.map((_, i) => [1, 0.55, 0.2, 0].map((v) => { const p = keen(i, v); return [...p, v ? full(...p) + 0.0012 : 0.0004]; })), { both: true, worn: 0, fade: 0, tone: (i, j) => sheen([1, 0.55, 0.2, 0][j]) * (0.9 + 0.2 * die(i * 3)) });
-}
 // The shell: a fat pebble, chalk outside. How high it is at a place: it rises from its rim as soft() draws it.
 const ROUND = [[0.128, 0], [0.165, -0.066], [0.27, -0.098], [0.4, -0.107], [0.53, -0.088], [0.625, -0.04], [0.644, 0.012], [0.6, 0.07], [0.5, 0.112], [0.37, 0.128], [0.23, 0.112], [0.148, 0.062]];
 const SHELL = smooth([ROUND.at(-1), ...ROUND, ...ROUND.slice(0, 2)], 42).slice(3, 39), FAT = 0.172, PUFF = 0.07;
@@ -155,18 +140,6 @@ function shard(o, l, i) {
   o.skin("plain", CHALK, [row(0, 0.082), row(0.62, 0.076), row(1, 0)], { flat: 0.1, seed: i + 1, tone: (k, j) => (die(i * 5 + k * 3 + j) > 0.86 ? [0.8, 0.62, 0.46] : 1), worn: 0, fade: 0.15 });
   o.skin("metal", SPLIT, [row(1, 0), row(0.5, 0.022), row(0, 0.018)], { flat: 0.22, seed: i + 3, worn: 0, fade: 0.1 });
 }
-// The handle: a carved piece of light wood that gets thick where the hand ends.
-const GRIP = smooth([[-0.14, 0.036, 0.03, 0.026], [-0.122, 0.028, 0.042, 0.034], [-0.088, 0.011, 0.043, 0.038], [-0.03, -0.003, 0.036, 0.035], [0.04, -0.003, 0.037, 0.035], [0.1, 0, 0.042, 0.037], [0.138, 0, 0.043, 0.036]], 22);
-// A strip of cloth around the neck: [so far along, how thick] from one side to the other, a red thread runs along one edge of every turn.
-const LEAN = 0.007, band = (o, a, rim, red) => o.skin("cloth", LINEN, rim.map(([d, r]) => Array.from({ length: 19 }, (_, j) => { const w = PI * 1.5 - (TURN * (j % 18)) / 18; return [a + d + LEAN * cos(w), cos(w) * r, sin(w) * r * 0.94]; })), { tone: (i, j) => (red.includes(i) ? THREAD : (i === 0 || i === rim.length - 1 ? 0.55 : 1) * (0.94 + 0.12 * die(j + a * 99))), worn: 0, fade: 0.15 });
-const TURN1 = [[0, 0.043], [0.0015, 0.0495], [0.009, 0.0522], [0.0195, 0.0525], [0.0205, 0.053], [0.0225, 0.053], [0.0242, 0.0522], [0.0275, 0.049], [0.0288, 0.043]];
-const turn = (o, a) => band(o, a, TURN1, [4, 5]);
-// The beginning of it: two turns side by side, and the end that lies loose on the wood.
-function roll(o, a) {
-  turn(turn(o, a), a + 0.027);
-  o.skin("cloth", LINEN, [[-0.074, 0.043], [-0.05, 0.041], [-0.022, 0.044], [0.01, 0.052]].map(([d, r], i) => [0.72, 0.6, 0.46, 0.42, 0.3].map((v, j) => { const w = PI * (v + 0.045 * sin(i * 1.7)); return [a + d + (i ? 0 : 0.007 * (j % 2)), cos(w) * r, sin(w) * r * 0.94]; })), { tone: (i, j) => (i ? 0.92 : 0.74) + 0.14 * die(i * 3 + j), worn: 0, fade: 0.1 });
-}
-
 export const KIT = {
   // ---------------------------------------------------------------- a handle, and a stone that hides a blade
   knife: {
@@ -174,19 +147,13 @@ export const KIT = {
     parts: [
       {
         id: "haft", name: "Черенок", at: [176, 132, -5], from: [-0.06, 0], sound: "wood",
-        draw(o) {
-          const r = rings(GRIP, 14, { cut: [0.35, 0] });
-          cap(o.skin("wood", 0xffffff, r, { grain: [1.5, 5], tone: () => [1.75, 1.7, 1.45], seed: 3 }), r[0], true);
-          cap(o, r.at(-1), false, { hex: 0x8a6a44 });
-          // The strip of cloth lies around its neck, thick and in a roll. At the end it runs on over the joint and gets thin.
-          roll(o.own("roll", [0.08, 0, 0]), 0.053);
-          for (let i = 0; i < 2; i++) turn(o.own("+turn" + i, [0.121 + i * 0.027, 0, 0]), 0.107 + i * 0.027);
-        },
+        // The strip of cloth lies around its neck, thick and in a roll. At the end it runs on over the joint and gets thin.
+        draw: KNIFE.haft,
       },
       {
         id: "flint", name: "Кремень", at: [-146, 110, 3], from: [0.1, 0], sound: "stone", act: "settle",
         draw(o) {
-          blade(o.own("blade", [0.15, 0, 0]));
+          KNIFE.flint(o);
           egg(o.own("_egg", [0.37, 0.012, 0]));
           const q = o.own("_crack", [0.48, 0.01, -0.08]);
           for (const l of CRACKS) q.wire("plain", 0x22303a, l.map(([a, b]) => [-dome(a, b) - 0.001, a, b]), 0.0024, 4);
@@ -223,7 +190,7 @@ export const KIT = {
           // The light runs once along what cuts, up to the point.
           const k = span(v, 0.42, 0.95), at = mix(0.2, 0.606, k), light = c.own("_glint");
           c.grow(light, k < 1 ? 1.2 * sin(PI * k) : 0);
-          c.slide(light, at - 0.37, on(BELLY, at) - 0.016, -0.06);
+          c.slide(light, at - 0.37, on(STONE.belly, at) - 0.016, -0.06);
           c.spin(light, k * 1.2);
           if (v > 0.3 + said * 0.23 && said < 3) c.play("tool-zip", 0.7, said++ / 3);
           if (k > 0 && !rang) { rang = true; c.play("tool-ring", 0.8); }

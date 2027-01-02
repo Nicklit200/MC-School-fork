@@ -152,7 +152,8 @@ export function createGestures(h) {
       for (const [a, b, , w] of steps(step.path, gap / 2).filter((_, i) => i % 2)) { const d = gap * 0.32; o.wire("plain", step.hex ?? 0xf2e6c8, [[top, a - cos(w) * d, b - sin(w) * d], [top - 0.005, a, b], [top, a + cos(w) * d, b + sin(w) * d]], step.r || 0.0045, 6); }
       for (const g of kit.mesh().children) own(g.geometry, g.material);
       list.forEach((m) => { m.userData.step = m.userData.all / n; });
-    } else if (step.do === "wind") {
+    // "own": what he winds is a piece of the part itself, see show().
+    } else if (step.do === "wind" && step.what !== "own") {
       const t = track(step.path), turns = step.turns || 4, [rb, rx] = [step.r].flat().length > 1 ? step.r : [step.r, step.r], thick = step.thick || 0.016, what = step.what || "rope", w = t.way(0.5), n = turns * 18, mid = step.x ?? 0;
       const ring = (i, more = 0, along = 0) => { const v = (i / n) * turns * 2 * P + P / 2, [a, b] = t.at(i / n), side = cos(v) * (rb + more); return [mid - sin(v) * (rx + more), a - sin(w) * side + cos(w) * along, b + cos(w) * side + sin(w) * along]; };
       if (what === "rope") {
