@@ -156,11 +156,14 @@ export const fill = (q) => (q.honey = { a: new Float32Array(M * M), b: new Float
 // It falls here, or nowhere. Returns how much is left of it. Honey is in no hurry, for a trained hand hardly more than for any other.
 export function sweetens(q, dt, spot = null) {
   const o = q.honey, { a } = o;
+  // It is one thread: between two pictures it does not fall in drops.
   if (spot && o.left > 0) {
-    const d = min(o.left, (dt * q.pace ** 0.55) / HONEY.pours), [x, z] = spot; o.left -= d;
-    if (hypot(x, z) > SWEET + 2) o.lost += d;
-    else { const r2 = 2 * HONEY.drop ** 2, k = (d * HONEY.much) / (Math.PI * r2), i0 = floor((x + WIDTH / 2) / GRAIN), j0 = floor((z + WIDTH / 2) / GRAIN); for (let j = max(1, j0 - 4); j <= min(M - 2, j0 + 4); j++) for (let i = max(1, i0 - 4); i <= min(M - 2, i0 + 4); i++) a[j * M + i] += k * exp(-((on2(i) - x) ** 2 + (on2(j) - z) ** 2) / r2); }
-  }
+    const d = min(o.left, (dt * q.pace ** 0.55) / HONEY.pours), [x1, z1] = spot, [x0, z0] = o.was || spot, steps = max(1, Math.ceil(hypot(x1 - x0, z1 - z0) / 2)), r2 = 2 * HONEY.drop ** 2, k = ((d / steps) * HONEY.much) / (Math.PI * r2); o.left -= d; o.was = spot;
+    for (let s = 1; s <= steps; s++) {
+      const x = mix(x0, x1, s / steps), z = mix(z0, z1, s / steps); if (hypot(x, z) > SWEET + 2) { o.lost += d / steps; continue; }
+      const i0 = floor((x + WIDTH / 2) / GRAIN), j0 = floor((z + WIDTH / 2) / GRAIN); for (let j = max(1, j0 - 4); j <= min(M - 2, j0 + 4); j++) for (let i = max(1, i0 - 4); i <= min(M - 2, i0 + 4); i++) a[j * M + i] += k * exp(-((on2(i) - x) ** 2 + (on2(j) - z) ** 2) / r2);
+    }
+  } else o.was = null;
   // It runs: the thicker it lies the faster, down to where it is thin.
   for (o.rest += min(dt, 0.05); o.rest >= 1 / 60; o.rest -= 1 / 60) for (let j = 1; j < M - 1; j++) for (let i = 1; i < M - 1; i++) { const n = j * M + i, e = a[n]; for (const m of [n + 1, n + M]) { const g = a[m]; if (e < 0.05 && g < 0.05) continue; const up = max(e, g), v = clamp(((e - g) * up * up * HONEY.runs) / 600, -up * 0.2, up * 0.2); if (abs(v) > 1e-4 && up > 0.34) { a[n] -= v; a[m] += v; } } }
   // How much of it is still without any: looked at now and then.
