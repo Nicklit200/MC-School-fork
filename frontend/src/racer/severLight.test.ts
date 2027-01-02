@@ -43,7 +43,7 @@ import { around, plainer, slim, spare, sparely } from '../../sever/spare.js'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
 
-const GAME = resolve(process.cwd(), 'sever') + '/', many = (g: any) => Math.round((g.index ? g.index.count : g.attributes.position.count) / 3), box = (g: any) => { g.computeBoundingBox(); return g.boundingBox }
+const GAME = resolve(process.cwd(), 'sever') + '/', many = (g: any) => Math.round(Math.min(g.index ? g.index.count : g.attributes.position.count, g.drawRange.count) / 3), box = (g: any) => { g.computeBoundingBox(); return g.boundingBox }
 const all = (o: any) => { let n = 0; o.traverse((m: any) => { if (m.isMesh) n += many(m.geometry) * (m.isInstancedMesh ? m.count : 1) }); return n }
 
 describe('Sever: as few corners as the camera needs', () => {
@@ -166,6 +166,14 @@ describe('Sever: so heavy a thing may be', () => {
   it('the dead: one of them 1,900 at most, a great one 2,500, and their faces as they were', () => {
     const big = ['tug', 'commandant', 'bloater', 'zero', 'storekeeper', 'spitter', 'riot', 'screamer']
     for (const k of Object.keys(KINDS)) for (let v = 0; v < 5; v++) { const n = all(sparely(() => infected(k, v)).g); expect(n, k + v).toBeLessThanOrEqual(big.includes(k) ? 2500 : 1900); expect(n, k + v).toBeLessThan(all(infected(k, v).g)) }
+  })
+  it('a figure throws the shadow of a plainer one, and is drawn whole again right after it', () => {
+    const r = sparely(() => infected('walker', 0)), m = r.crowd, g = m.geometry, [own, dim] = g.userData.dim
+    expect([g.drawRange.count, own + dim, dim < own * 0.55, dim > 300 * 3]).toEqual([own, g.index.count, true, true])
+    m.onBeforeShadow(null, m, null, null, g); expect([g.drawRange.start, g.drawRange.count]).toEqual([own, dim])
+    m.onAfterShadow(null, m, null, null, g); expect([g.drawRange.start, g.drawRange.count]).toEqual([0, own])
+    // Before his eyes there is only the one with everything, and it throws its own.
+    expect(infected('walker', 0).crowd.geometry.userData.dim).toBeUndefined()
   })
   it('those who live with him 2,100, he himself 3,200', () => {
     for (const k of Object.keys(FACES)) expect(all(sparely(() => living(FACES[k])).g), k).toBeLessThanOrEqual(2100)

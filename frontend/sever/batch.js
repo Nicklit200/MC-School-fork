@@ -299,7 +299,7 @@ export class Batch {
   }
   ring(m, hex, x, y, z, R, r, rx = 0, ry = 0, rz = 0, n = 16, k = 7) {
     const pts = [];
-    if (spare()) { const own = Math.min(k, thick(r * this.K)); r *= swell(own, k); k = own; }
+    if (spare()) { const own = Math.min(k, thick(r * this.K)); r *= swell(own, k); k = own; n = Math.min(n, around(R * this.K)); }
     for (let i = 0; i <= k; i++) { const a = (i / k) * 6.28319 - Math.PI / 2; pts.push([R + Math.cos(a) * r, Math.sin(a) * r]); }
     return this.lathe(m, hex, pts, x, y, z, n, rx, ry, rz);
   }

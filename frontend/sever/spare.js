@@ -67,7 +67,7 @@ const MAKE = {
     return [n + "/" + rows, () => stretch(new T.SphereGeometry(p.radius, n, rows, p.phiStart, p.phiLength, p.thetaStart, p.thetaLength), whole ? swell(n, p.widthSegments) : 1, swell(rows * 2, p.heightSegments * 2))];
   },
   TorusGeometry(p, [x, y, z]) {
-    const whole = p.arc > TURN * 0.99, n = min(p.tubularSegments, part(around((p.radius + p.tube) * max(x, y)), p.arc)), k = min(p.radialSegments, thick(p.tube * min(x, y)));
+    const whole = p.arc > TURN * 0.99, n = min(p.tubularSegments, part(around(p.radius * max(x, y)), p.arc)), k = min(p.radialSegments, thick(p.tube * min(x, y)));
     if (n === p.tubularSegments && k === p.radialSegments) return null;
     // Its corners lie where those of a tube of the same size are: a hoop around a barrel.
     return [n + "/" + k, () => { const g = new T.TorusGeometry(p.radius * (whole ? swell(n, p.tubularSegments) : 1), p.tube * swell(k, p.radialSegments), k, n, p.arc); return whole ? g.rotateZ(PI / 2) : g; }];
