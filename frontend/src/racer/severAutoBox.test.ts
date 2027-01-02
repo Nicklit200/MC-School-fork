@@ -324,6 +324,12 @@ describe('Sever automatic mode with what he has come on near by', () => {
     g.setAuto(true)
     run(1)
     expect([g.auto, said(), box('bike')[0]!.n]).toEqual([false, 'Рюкзак и багажник полны', 1])
+    // The same with a single free place in it: what he carries could go there, so nobody says that he needs all of it.
+    box('bike')[0] = null
+    $('#toast').className = ''
+    g.setAuto(true)
+    run(1)
+    expect([g.auto, said(), box('bike')[0]]).toEqual([false, 'Рюкзак и багажник полны', null])
     await stage('bike')
     full()
     clear(trees)

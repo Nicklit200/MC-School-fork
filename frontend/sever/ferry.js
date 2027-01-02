@@ -100,6 +100,11 @@ export function createFerry(g) {
       if (now) g.say("Рюкзак полон, иду к " + WORDS[kind()].to);
     },
     // Why he stops although not everything here is his yet.
-    why() { const b = box(); return g.shuns(b) ? danger() : b.list.every(Boolean) ? "Рюкзак и " + WORDS[kind()].into + " полны" : "В рюкзаке только нужное, места нет"; },
+    why() {
+      if (g.shuns(box())) return danger();
+      // With all the room in the world: would he get rid of more than one thing?
+      const most = lighter(s, Array(99).fill(null)) || [];
+      return most.filter((o) => !o).length > 1 ? "Рюкзак и " + WORDS[kind()].into + " полны" : "В рюкзаке только нужное, места нет";
+    },
   };
 }

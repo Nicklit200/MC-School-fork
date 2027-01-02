@@ -2847,8 +2847,9 @@ function advanceAuto() {
   // may have room then. For a single free place he does not go all the way and back to a box with all sorts of things, for what there is a lot of he
   // does. Without a trunk he opens whatever he finds and takes what fits.
   const trunk = ferry.box(), light = trunk && ferry.light(), now = (o) => holds(bag, o, light), later = (o) => (trunk ? !!light && holds(light, o, true) && (!!kindOf(o) || light.filter((v) => !v).length > 1) : !kindOf(o));
-  // The way there and back counts as well, the less the more places he wins by it: with a box that is nearly full he first fetches what still fits.
-  const won = light && Math.max(1, light.filter((v) => !v).length - bag.filter((v) => !v).length), round = (o) => (won ? (dist(trunk) + dist(o, trunk) - dist(o)) / won : 0);
+  // For many places he goes there at once. For two or three the way there and back counts as well: then he first fetches what still fits, or with a box
+  // that is nearly full he would run to and fro.
+  const won = light ? Math.max(1, light.filter((v) => !v).length - bag.filter((v) => !v).length) : 9, round = (o) => (won < 5 ? (dist(trunk) + dist(o, trunk) - dist(o)) / won : 0);
   // The nearest first, but on the whole map: he goes on as long as there is a tool for something and room for it.
   let best = null, bd = 1e9, left = false;
   for (const o of everywhere()) {
