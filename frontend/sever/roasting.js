@@ -11,7 +11,7 @@ import { apart, rand } from "./dice.js";
 import { EU, frame, mesh } from "./layers.js";
 import { V, around } from "./palms.js";
 import { COAL, GOLD, OFF, begin, calls, fault, gone, grip, hold, inFlame, inside, push, raw, ready, sear, turn, way, worth } from "./sear.js";
-import { CUT, HIGH, LONG, PITCH, mix, piece, loaf, pool, steak, wipe } from "./steak.js";
+import { CUT, HIGH, LONG, PITCH, grains, mix, piece, loaf, pool, steak, wipe } from "./steak.js";
 import { flames, motes } from "./worksite.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, exp, hypot, floor } = Math, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
@@ -55,23 +55,35 @@ function embers(list) {
   for (const [k, a, n] of [["position", pos, 3], ["normal", nor, 3], ["lump", lump, 4]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n));
   return { m: new T.Mesh(g, mat), u: mat.uniforms };
 }
-// Steam and smoke: soft sheets that look at him, and a slow weave that rises in them. set(i, where, how wide, how high, how thick, how dark).
-function wisps(count) {
-  const mat = paint("wisps", {
-    transparent: true, depthWrite: false, uniforms: { t: { value: 0 } },
-    vertexShader: "varying vec2 q; varying vec3 c; void main() { q = vec2(position.x * 2., position.y); c = instanceColor; vec3 m = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz, look = cameraPosition - m; look.y = 0.; look = normalize(look); vec3 side = vec3(look.z, 0., -look.x); float s = length(instanceMatrix[0].xyz), h = length(instanceMatrix[1].xyz); gl_Position = projectionMatrix * viewMatrix * vec4(m + side * position.x * s + vec3(0., position.y * h, 0.), 1.); }",
-    fragmentShader: `uniform float t; varying vec2 q; varying vec3 c; ${NOISE}
+// Steam and smoke: soft clouds that rise, spread and thin out. add(where, how wide, how thick, how dark).
+function clouds(count) {
+  const mat = paint("clouds", {
+    transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, hills: { value: grains()[0] } },
+    vertexShader: "varying vec2 q; varying vec3 c; void main() { q = position.xy * 2.; c = instanceColor; vec4 m = viewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); m.xy += position.xy * length(instanceMatrix[0].xyz); gl_Position = projectionMatrix * m; }",
+    fragmentShader: `uniform float t; uniform sampler2D hills; varying vec2 q; varying vec3 c;
       void main() {
-        float k = c.z * 61., y = q.y, sway = (n(vec2(y * 2.3 - t * .62, k)) - .5) * 1.1 * y + (n(vec2(y * 5.1 - t * 1.1, k + 7.)) - .5) * .3 * y, x = q.x * 1.25 + sway, w = n(vec2(x * 1.7 + k, y * 1.6 - t * .55)) * .6 + n(vec2(x * 4.1 - k, y * 3.7 - t * 1.05)) * .4;
-        float body = 1. - smoothstep(0., 1., abs(x) / (.26 + .62 * y)), a = body * smoothstep(0., .2, y) * (1. - smoothstep(.25, 1., y)) * smoothstep(.3, .78, w) * smoothstep(1., .6, abs(q.x)) * c.x * 1.25;
-        if (a < .004) discard;
-        gl_FragColor = vec4(mix(vec3(.84, .78, .72), vec3(.105, .095, .092), c.y), min(.94, a * (1. + .9 * c.y)));
+        float a = c.z * 6.28, r = length(q); vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * q; float n = texture2D(hills, p * .21 + c.z * 3.7 + vec2(0., t * .02)).r, n2 = texture2D(hills, p * .47 - c.z * 5.3 - vec2(t * .03, 0.)).r, w = n * .62 + n2 * .38;
+        float body = smoothstep(1., .12, r + (w - .5) * .7), k = body * smoothstep(.22, .78, w * .8 + body * .34) * c.x; if (k < .004) discard;
+        vec3 light = mix(vec3(.94, .88, .81), vec3(.62, .6, .64), smoothstep(-.7, .9, q.y)), dark = mix(vec3(.125, .088, .07), vec3(.05, .047, .05), smoothstep(-.9, .5, q.y)) * (.75 + .5 * n2);
+        gl_FragColor = vec4(mix(light, dark, c.y), min(.92, k));
         #include <colorspace_fragment>
       }` });
-  const m = new T.InstancedMesh(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), mat, count), M = new T.Matrix4(), C = new T.Color(), none = new T.Matrix4().makeScale(0, 0, 0);
+  const m = new T.InstancedMesh(new T.PlaneGeometry(1, 1), mat, count), M = new T.Matrix4(), C = new T.Color(), none = new T.Matrix4().makeScale(0, 0, 0), all = Array.from({ length: count }, () => ({ life: 0 })); let next = 0;
   m.frustumCulled = false; m.renderOrder = 8; m.instanceMatrix.setUsage(T.DynamicDrawUsage);
   for (let i = 0; i < count; i++) { m.setMatrixAt(i, none); m.setColorAt(i, C.setRGB(0, 0, 0)); }
-  return { m, u: mat.uniforms, set(i, p, w, high, thick, dark) { if (thick < 0.01) m.setMatrixAt(i, none); else { M.makeScale(w, high, 1).setPosition(p); m.setMatrixAt(i, M); } m.setColorAt(i, C.setRGB(thick, dark, (i * 0.37) % 1)); m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } };
+  return {
+    m, u: mat.uniforms,
+    add(p, size, thick, dark, speed = 1) { Object.assign(all[next++ % count], { life: 1, sec: rnd(1, 1.7) / speed, x: p.x, y: p.y, z: p.z, vx: rnd(-0.03, 0.03), vy: rnd(0.16, 0.27) * speed, vz: rnd(-0.03, 0.03), size, thick, dark, seed: Math.random(), sway: rnd(0, 7) }); },
+    step(dt) {
+      all.forEach((v, i) => {
+        if (v.life <= 0) return;
+        v.life -= dt / v.sec; if (v.life <= 0) { m.setMatrixAt(i, none); return; }
+        const u = 1 - v.life; v.vy *= 1 + dt * 0.35; v.x += (v.vx + 0.05 * sin(v.sway + u * 5)) * dt; v.y += v.vy * dt; v.z += v.vz * dt;
+        const s = v.size * (0.5 + 1.7 * out(u)); m.setMatrixAt(i, M.makeScale(s, s, 1).setPosition(v.x, v.y, v.z)); m.setColorAt(i, C.setRGB(v.thick * min(1, u * 7) * v.life ** 1.15, v.dark, v.seed));
+      });
+      m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+    },
+  };
 }
 // His sparks and the tongues of fire are kept as well.
 let lasting = null;
@@ -125,7 +137,7 @@ export function roasting(k, o) {
   // The day is nearly over. What is left of it comes low from his left and lies on the meat, the rest is the fire.
   const S = { gust: 0, flare: 0, flash: 0, calm: 1, board: 0, show: 0 }, live = (t) => 0.86 + 0.07 * sin(t * 11.3) + 0.05 * sin(t * 17.9 + 1) + 0.8 * S.gust + 1.3 * S.flare, set0 = light.set, spot = V(), lampOf = (p, power, far, hex) => ({ p, far, hex, u: 1, get power() { return power(); } });
   k.glows.length = 0;
-  k.glows.push(lampOf(F.at(hot * 0.14, 0.3, 0.05), () => 0.95 * live(k.clock()), 3.4, 0xff8434), lampOf(F.at(0.1, G + 0.42, 0.42), () => 0.34 + 0.55 * S.show, 1.7, 0xffc890), lampOf(F.at(-0.22, BOARD[1] + 0.46, BOARD[2] + 0.3), () => 0.5 * S.board, 1.9, 0xffd0a0), lampOf(spot, () => 1.2 * S.flare, 1.6, 0xffa040), lampOf(F.at(hot * 0.1, 0.42, -0.42), () => 0.9 * live(k.clock()), 5, 0xff8a40));
+  k.glows.push(lampOf(F.at(hot * 0.14, 0.3, 0.05), () => 0.95 * live(k.clock()), 3.4, 0xff8434), lampOf(F.at(hot * 0.06, G + 0.17, 0.6), () => 0.5 + 0.55 * S.show, 1.9, 0xffb978), lampOf(F.at(-0.22, BOARD[1] + 0.46, BOARD[2] + 0.3), () => 0.5 * S.board, 1.9, 0xffd0a0), lampOf(spot, () => 1.2 * S.flare, 1.6, 0xffa040), lampOf(F.at(hot * 0.1, 0.42, -0.42), () => 0.9 * live(k.clock()), 5, 0xff8a40));
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.4, far: 6 });
   sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = 0.006; sun.shadow.bias = -0.0008;
@@ -154,7 +166,7 @@ export function roasting(k, o) {
   for (const q of fat.all) q.life = 0;
   put(fat.m); k.drops.push(() => { fat.m.geometry.dispose(); fat.m.removeFromParent(); });
   place(ironwork(), 0, G, 0);
-  const stump = place(block(), ...BOARD), cutter = knife(), tool = tongs(), steam = wisps(9);
+  const stump = place(block(), ...BOARD), cutter = knife(), tool = tongs(), steam = clouds(22);
   put(steam.m); k.drops.push(() => steam.m.dispose());
   for (const g of [cutter, tool.g]) { k.tools.set(g.userData.name, put(g)); }
   void stump;
@@ -183,10 +195,10 @@ export function roasting(k, o) {
   // ---------- what goes on by itself ----------
   // Fat that jumps: little golden drops, and sparks when it falls into the fire.
   const spit = (p, n, v = 1, hue = [1, 0.72, 0.34]) => { for (let i = 0; i < n; i++) { const a = rnd(0, 7), r = rnd(0.05, 0.34) * v; fat.add({ x: p.x + rnd(-0.015, 0.015), y: p.y, z: p.z + rnd(-0.015, 0.015), vx: cos(a) * r, vy: rnd(0.3, 1.1) * v, vz: sin(a) * r, life: rnd(0.16, 0.42), s: rnd(0.0018, 0.0044), r: hue[0], g: hue[1], b: hue[2], a: 0.9, fall: 5.5, drag: 0.8 }); } };
-  let q = null, lies = false, fry = 0, sizzle = 0, drop = 0, smoke = 0;
+  let q = null, lies = false, fry = 0, sizzle = 0, drop = 0, smoke = 0, puff = 0;
   const RIM = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 2 * P + 0.3; return [cos(a) * LONG * 0.82, sin(a) * 0.095]; });
   k.alive.push((t, dt) => {
-    coals.u.t.value = steam.u.t.value = t; coals.u.gust.value = S.gust + 0.6 * S.flare;
+    coals.u.t.value = steam.u.t.value = t; coals.u.gust.value = S.gust + 0.6 * S.flare; steam.step(dt);
     fat.m.material.uniforms.high.value = (k.H * k.g.R.getPixelRatio()) / Math.tan((k.cam.fov * P) / 360); fat.step(dt);
     S.gust *= exp(-dt * 3.2); S.flash *= exp(-dt * 6);
     const f = q?.flare, want = f ? f.u : 0; S.flare += (want - S.flare) * (1 - exp(-dt * 16));
@@ -200,7 +212,8 @@ export function roasting(k, o) {
       // White and thick as long as it is wet, thin when it is golden, dark when it burns.
       const thick = lies ? max(0.62 * (1 - span(v, 0.35, 1)), 0.1, 1.15 * span(v, GOLD[1] - 0.05, 1.75)) : 0.16 * S.calm, dark = max(span(v, GOLD[1] - 0.08, 1.7), 0.7 * clamp(q.soot[q.down]));
       sizzle += (thick - sizzle) * (1 - exp(-dt * 3)); smoke += (dark - smoke) * (1 - exp(-dt * 2));
-      for (let i = 0; i < 8; i++) { const [a, c] = RIM[i], p = on(a, -0.02, 0), e = 0.19 + 0.06 * sin(i * 2.3); at.copy(p).addScaledVector(F.h, c * K * (i % 2 ? 1 : 0.6)); steam.set(i, at, e * (1 + 0.5 * smoke), (0.3 + 0.16 * ((i * 0.43) % 1)) * (1 + 0.5 * smoke), sizzle * (0.85 + 0.2 * sin(t * 1.7 + i * 2)) * (1 + 0.5 * S.flash), smoke); }
+      // It comes out from under its edge, and the thicker it is the faster.
+      if ((puff -= dt * (1 + 2.2 * S.flash)) < 0 && sizzle > 0.02) { puff = 0.085; const [a, c] = RIM[floor(Math.random() * 8)]; steam.add(at.copy(on(a, 0, 0)).addScaledVector(F.h, c * K * 0.8).addScaledVector(UP, lies ? 0.01 : 0.03), 0.1 + 0.05 * smoke + 0.05 * S.flash, min(0.95, sizzle * 0.72 * (1 + 0.45 * smoke) + 0.22 * S.flash), smoke, 1 + 0.5 * S.flash + 0.25 * smoke); }
       if (lies && Math.random() < dt * (10 + 26 * fry)) { const [a, c] = RIM[floor(Math.random() * 8)]; spit(on(a * 1.1, -0.026, c * 1.15), 1, 0.7 + 0.5 * fry); }
       voice("fry", fry * (0.5 + 0.35 * wet) + 0.3 * S.flash + 0.2 * S.flare, clamp(0.25 + 0.55 * v), 0);
     }
@@ -280,7 +293,6 @@ export function roasting(k, o) {
       const moved = abs(q.x - was), i = q.down; (i ? uni.calm.value : uni.calm.value)[i ? "y" : "x"] = max(0.35, (i ? uni.calm.value.y : uni.calm.value.x) - moved * 0.5 * (q.a[i] > 0.3 ? 1 : 0.2));
       if (moved > 0.01 && Math.random() < 0.6) spit(on(-Math.sign(q.x - was) * LONG, -0.026, rnd(-0.07, 0.07)), 1, 0.8);
       if ((ask += moved) > 0.5) { ask = 0; k.play("roast-slide", 0.7); }
-      uni.lean.value = 1.1 * hot * 0;
       // Soot where the flame stands.
       for (const s of [0, 1]) { const m = s ? uni.soot1.value : uni.soot0.value; if (s === i && q.soot[i] > m.w && fl) m.set(((fl.x - q.x) * REACH) / K, 0.02, 0.07 + 0.06 * clamp(q.soot[i]), 0); m.w = q.soot[s] * 0.9; }
       // His tongs hold it as long as his thumb is down, and wait beside it when it is not.
