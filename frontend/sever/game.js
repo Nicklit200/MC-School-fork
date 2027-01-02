@@ -672,7 +672,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { if (stray.passing(s, s.zone, i, goal2, road) === "then") stray.pickUp(s); bound(i, goal2); save(); } return !!trial || storage; },
-    gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
+    gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet, punch: it?.dmg,
     shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife, steel: (!trial && s.gear.knife?.k) || "knife",
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), long: skill.tend(s, ITEMS[cure.k].tend || RUN.salve), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: skill.rises(s) && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: by === "bike" ? oiled(s) : by === "foot" ? skill.fleet(s) : 1 }),

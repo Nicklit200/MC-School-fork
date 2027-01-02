@@ -252,7 +252,7 @@ describe('«Гром» in the yard', () => {
     hands(true); g.press(false)
     expect(run(2, () => g.cars.hides)).toBeLessThan(1.2)
     const p = rules.seen(c(), s)
-    expect([near(p[0], 0.36, 0.05), near(p[1], -0.1, 0.05), document.body.classList.contains('seated'), document.querySelectorAll('#carbar:not([hidden]) button').length]).toEqual([true, true, true, 4])
+    expect([near(p[0], 0.36, 0.05), near(p[1], -0.3, 0.05), document.body.classList.contains('seated'), document.querySelectorAll('#carbar:not([hidden]) button').length]).toEqual([true, true, true, 4])
     expect([far.alert, tip() || 'Вас не видно', !!g.nearest()]).toEqual([false, 'Вас не видно', false])
     // Its roof is only a shadow now.
     expect(c().model.userData.roof.find((m: any) => m.name === 'paint').material.opacity).toBeLessThan(0.3)

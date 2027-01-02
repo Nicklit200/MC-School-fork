@@ -264,7 +264,7 @@ describe('the ride in the car', () => {
     const run = empty(), a = add(run, 0.2, 14), b = add(run, 1.1, 20), c = add(run, 4, 20)
     const log = steps(run, 1.2)
     expect([names(log), log.filter((e) => e.t === 'bonk').map((e) => e.n), a.over, b.over, a.flung, c.state]).toEqual([['bonk', 'bonk'], [CAR.bump, CAR.bump], 1, 0, 1, 'past'])
-    expect([run.car.hp, run.hp, run.rammed, run.killed, run.pace > 0.8]).toEqual([100 - 2 * CAR.bump, 100, 2, ['f0', 'f1'], true])
+    expect([+run.car.hp.toFixed(3), run.hp, run.rammed, run.killed, run.pace > 0.8]).toEqual([100 - 2 * CAR.bump, 100, 2, ['f0', 'f1'], true])
   })
 
   it('is stopped by a big one, and with the ram he flies as well', () => {
@@ -527,7 +527,8 @@ describe('«Гром» in the game', () => {
     await until(() => !!g.runner)
     expect([g.runner.run.by, own('fuel'), s.grom.tank, g.runner.run.car.hp, g.runner.view.dash !== null]).toEqual(['grom', 3, 1, 90, true])
     g.runner.frame(0)
-    expect([text('#run .life b'), (document.querySelector('#run .fire') as HTMLElement).hidden, (document.querySelector('#run .boost') as HTMLElement).hidden]).toEqual(['«Гром» 90', true, true])
+    // His gun is there for whoever hangs on the car, and without the turbine there is no fire.
+    expect([text('#run .life b'), (document.querySelector('#run .fire') as HTMLElement).hidden, (document.querySelector('#run .boost') as HTMLElement).hidden]).toEqual(['«Гром» 90', !s.gear.gun, true])
     for (let i = 0; i < 900 && g.runner.run.car.hp > 80; i++) g.runner.frame(DT)
     expect([s.grom.hp < 90, s.grom.hp > 40, s.zone]).toEqual([true, true, 0])
     // The page goes away in the middle: at home it stands, with that dent, and the petrol is still in it.
