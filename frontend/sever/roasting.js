@@ -286,7 +286,7 @@ export function roasting(k, o) {
   function* roasts(h) {
     let told = "", x = 0, z = 0, vx = 0, held = 0, ask = 0;
     k.swap = "both";
-    say("Смотрите на край: он румянится");
+    say("Смотрите на край мяса: он румянится");
     for (;;) {
       const dt = yield, { thumb } = k, a = k.pixels(F.at(0, G, 0)), b = k.pixels(F.at(REACH, G, 0)), c = k.pixels(F.at(0, G, NEAR)), w = max(60, (b[0] - a[0]) * 0.82), d = max(16, c[1] - a[1]), was = q.x;
       hold(h, dt, thumb);
