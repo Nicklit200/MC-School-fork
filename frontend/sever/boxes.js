@@ -235,6 +235,8 @@ export const PLACES = {
     common: ["valve", "piston", "jet", "bearing"],
   },
 };
-// Of a small part: where it lies, the nearest place first.
-const NEAR = [1, 2, 9, 3, 10, 4, 5, 11, 7, 6, 8, 12];
-export const places = (k) => NEAR.filter((zone) => PLACES[zone].parts[k]);
+// Of a small part: where it lies, the nearest place first. NEAR: he gets there on foot or on his bicycle, FAR: only the motorcycle or the car brings him there.
+export const NEAR = [1, 2, 9, 3, 10], FAR = [4, 5, 11, 7, 6, 8, 12];
+export const places = (k) => [...NEAR, ...FAR].filter((zone) => PLACES[zone].parts[k]);
+// The two he is told about. No place is named that he cannot get to yet, as long as the thing lies nearer: he reads it while he puts his motorcycle together.
+export const told = (k) => { const all = places(k), near = all.filter((zone) => NEAR.includes(zone)); return (near.length ? near : all).slice(0, 2); };

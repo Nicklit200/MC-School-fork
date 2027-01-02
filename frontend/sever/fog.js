@@ -249,7 +249,7 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
   for (const t of [...turns, roll2, strip]) { t.visible = false; t.frustumCulled = false; t.renderOrder = 6; left.add(t); }
   let tend = 0;
   // On the bicycle and on the motorcycle he sees himself.
-  let out = two ? createBehind({ scene, soft, by: engine ? "moto" : "bike", figure, grade, kit: hung || {}, gun, guns, steel, dirt: side.dust, wet: side.ground?.ruts ?? 1, steady, mild }) : null;
+  let out = two ? createBehind({ scene, soft, by: engine ? "moto" : "bike", figure, grade, kit: hung || {}, steel, dirt: side.dust, wet: side.ground?.ruts ?? 1, steady, mild }) : null;
   // In the car he sees himself as well, and the car around him.
   if (feel.car) { const { tar = 0, edge = 3.2 } = side.ground || {}; out = dash = createOutcar({ figure, gun, guns, look: car?.look, kit: car?.kit, play, steady, mild, tar: !!tar, edge: tar || edge, wet: (x, m) => (back ? poolAt(-x, length / 2 - m) : poolAt(x, m - length / 2)) }); scene.add(dash.all); }
   // Whoever has got him holds him like this.
