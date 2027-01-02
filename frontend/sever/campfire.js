@@ -1,6 +1,6 @@
-// The campfire in the yard: raw meat and any log, and the roast is ready at once.
+// The campfire in the yard: raw meat and any log, and the roast is ready at once. He roasts it himself, see crafts.js.
 import { count, put, take } from "./inventory.js";
-import { attempt, bring, tell } from "./stock.js";
+import { attempt, bring, grant, tell } from "./stock.js";
 
 // Any wood will do. The one that grows at home comes first.
 export const WOOD = ["log", "birchlog", "oaklog", "maplelog"];
@@ -10,19 +10,33 @@ export const fuel = (s) => WOOD.reduce((a, k) => a + count(s, k), 0);
 export const logsFor = (s, n) => Math.max(0, Math.ceil((n - s.fire.heat) / LASTS));
 // So many pieces he could roast now.
 export const most = (s) => Math.min(99, count(s, "meat"), s.fire.heat + fuel(s) * LASTS);
+// The meat for n pieces is gone from the shelves, and as much wood as that takes.
+function use(s, n) {
+  take(s, "meat", n);
+  let need = logsFor(s, n);
+  for (const k of WOOD) { const add = Math.min(need, count(s, k)); if (add && take(s, k, add)) need -= add; }
+}
 // Returns how many there are now, or "full" if there is no place for them.
 export function roast(s, times = 1) {
   const n = Math.min(times, most(s));
   if (!(n >= 1)) return 0;
   const logs = logsFor(s, n);
-  if (!attempt(s, () => {
-    take(s, "meat", n);
-    let need = logs;
-    for (const k of WOOD) { const add = Math.min(need, count(s, k)); if (add && take(s, k, add)) need -= add; }
-    return !bring(s, "roast", n);
-  })) return "full";
+  if (!attempt(s, () => { use(s, n); return !bring(s, "roast", n); })) return "full";
   s.fire.heat += logs * LASTS - n;
   return n;
+}
+// Is there room for what comes off the fire? Tried out and taken back, so that he does not work for nothing.
+export const fits = (s, n) => { let ok = false; attempt(s, () => { use(s, n); ok = !bring(s, "roast", 1); return false; }); return ok; };
+// He has roasted them himself: meat and wood for n of them are used up, and got of them have come out of it. All of them are his at once, and what finds no
+// place lies on top of the full shelves. Somebody may have been at the shelves meanwhile: then it is less. Returns how many there are.
+export function serve(s, n, got) {
+  const can = Math.min(n, most(s)), logs = logsFor(s, can);
+  if (!(can >= 1)) return 0;
+  got = Math.max(1, got - (n - can));
+  use(s, can);
+  s.fire.heat += logs * LASTS - can;
+  grant(s, "roast", got);
+  return got;
 }
 // What to do next, in plain words.
 export function advice(s) {

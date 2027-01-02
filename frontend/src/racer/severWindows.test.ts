@@ -604,12 +604,20 @@ describe('Sever station windows', () => {
     op('times:7').click()
     // Five pieces fit on the picture.
     expect([$$('.spit > i').length, rows(), op('roast').textContent]).toEqual([5, ['7 / 7', '3 / 3'], 'Пожарить, 7'])
+    // He roasts it himself, see severRoast.test.ts. Leaving costs nothing.
+    op('roast').click()
+    expect([g.panel.mode, g.crafts.on, sum(s.chest, 'meat'), sum(s.chest, 'roast')]).toEqual([null, true, 7, 0])
+    g.crafts.close(); for (let i = 0; i < 20 && g.crafts.on; i++) g.crafts.frame(1 / 30)
+    expect([g.crafts.on, sum(s.chest, 'meat')]).toEqual([false, 7])
+    // While they come over the fence nobody sits down there, and the spit turns by itself: five at a time.
+    s.wave = 1
+    g.panel.open('fire', { times: 7 })
     op('roast').click()
     expect(sum(s.chest, 'roast')).toBe(0)
-    // Five at a time.
     pass(2.6)
     expect([sum(s.chest, 'roast'), text('.hearth .won')]).toEqual([5, 'Готово, 5: на складе'])
     pass(2.4)
+    s.wave = 0
     expect([sum(s.chest, 'roast'), text('.hearth .won'), $('.pit').className, s.count.roast]).toEqual([7, 'Готово, 2: на складе', 'pit lit done', expect.any(Number)])
     expect([op('roast').disabled, rows()[1]]).toEqual([true, 'хватает'])
     s.food = 30
@@ -965,6 +973,7 @@ describe('Sever words about the storehouse', () => {
     g.panel.open('help')
     const help = $('.help').textContent!
     expect(help).toMatch(/СкладВсё, что вы приносите домой, лежит у вас в рюкзаке, пока вы его не разгрузите/)
+    expect(help).toMatch(/КостёрМясо вы жарите сами/)
     for (const old of [/маленьк\S+ ящик/i, /ждёт внутри/, /займитесь делами/, /забрать готов/i, /жарится сам/, /Положите сырьё/, /Станки/]) expect(help).not.toMatch(old)
     // No long dashes in anything he reads here.
     expect(help).not.toMatch(/[\u2013\u2014]/)
