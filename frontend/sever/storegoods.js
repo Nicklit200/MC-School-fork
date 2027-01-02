@@ -167,13 +167,6 @@ function ready(look) {
   return s;
 }
 
-// Only what is on a gun that has a drawing of its own.
-function onIt(look) {
-  const s = SOUPS.get("on " + look) || new Soup();
-  if (!SOUPS.has("on " + look)) { const brush = coarse(s); for (const p of drawsOf(look)) p.draw(brush); SOUPS.set("on " + look, s); }
-  return s;
-}
-
 // How long it is from one end to the other. With a longer barrel it is drawn a little smaller on its pegs, so that it does not reach over to
 // the next shelf.
 const LONG = new Map();
@@ -353,7 +346,7 @@ const seed = (k, i) => 11 + ORDER.indexOf(k) * 97 + i * 13;
 export function draw(b, k, i, p, look = k) {
   apart(seed(k, i), () => {
     rand(); rand();
-    b.at(p.x, p.z, p.turn, p.y, (p.k || 1) * (look !== k && p.form === "along" && k !== "carbine" ? min(1, (1.03 * longOf(k)) / longOf(look)) : 1));
+    b.at(p.x, p.z, p.turn, p.y, (p.k || 1) * (look !== k && p.form === "along" ? min(1, (1.03 * longOf(k)) / longOf(look)) : 1));
     // Folded, one on the other. Also when his pictures could not be loaded.
     if (isCloth(k)) {
       const c = CLOTH[k] || 0x8a8a70;
@@ -361,7 +354,7 @@ export function draw(b, k, i, p, look = k) {
       return;
     }
     if (!single(k)) return void b.frame(0, 0, 0, 0, 0, 0, () => (PILES[k] || PILES.bolts)(b, i, p), p.form === "hooked" ? 1 : scaleOf(k, p));
-    const put = () => { if (k === "carbine") CURIOS.carbine[0](b); if (k !== "carbine") pour(b, ready(look)); else if (look !== k) pour(b, onIt(look)); };
+    const put = () => pour(b, ready(look));
     if (p.form === "stuck") b.frame(0, 0, 0, p.tip * cos(p.lean), 0, -p.tip * sin(p.lean), () => b.frame(0, 0.1, 0, 0, p.lean * 1.7, 0, put));
     else if (TURNS[p.form]) turned(b, TURNS[p.form], put);
     else put();

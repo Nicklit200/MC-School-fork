@@ -44,8 +44,20 @@ function pen(out, belly, own) {
     own, top: () => (belly ? pen(belly, belly, own) : t),
   };
   // Screws and rails are drawn with the same lines, and nobody copies every letter.
-  return Object.assign(t, pens({ add, ring, round, self: () => t }), gunwords(() => t), { stamp: () => t });
+  Object.assign(t, pens({ add, ring, round, self: () => t }), gunwords(() => t), { stamp: () => t });
+  // The crossbow is seen from above: what of it is told from the side leaves there only how long and how wide it is, and nobody counts its teeth and screws.
+  return belly && !out ? Object.assign(t, above(belly, t), { rail: () => t, bolt: () => t, seam: () => t }) : t;
 }
+const above = (out, t) => {
+  const add = (top, path) => { const a = path.map((p) => p[0]); if (Math.max(...a) - Math.min(...a) > 0.035) out.push({ top, path }); return t; }, ends = (l, c) => { const v = l.map((p) => p[c]); return [Math.min(...v), Math.max(...v)]; }, box = (top, a, b, x, r) => add(top, [[a, -x - r], [b, -x - r], [b, -x + r], [a, -x + r]]);
+  return {
+    slab: (kind, hex, pts, thick, { x = 0 } = {}) => box(-ends(pts, 1)[0], ...ends(pts, 0), x, thick / 2),
+    bar(kind, hex, from, to, cut, { x = 0 } = {}) { const rows = Array.isArray(from) ? from : [[from, cut], [to, cut]]; return add(-ends(rows.flatMap((r) => r[1]), 1)[0], [...rows.map(([y, l]) => [y, -x - ends(l, 0)[1]]), ...[...rows].reverse().map(([y, l]) => [y, -x - ends(l, 0)[0]])]); },
+    hull(kind, hex, list, { x = 0 } = {}) { const all = list.map((r) => r.pts || r), rows = all.map((r) => [ends(r, 1), ends(r, 0)]); return add(-ends(all.flat(), 2)[0], [...rows.map(([y, v]) => [(y[0] + y[1]) / 2, -x - v[1]]), ...[...rows].reverse().map(([y, v]) => [(y[0] + y[1]) / 2, -x - v[0]])]); },
+    rod: (kind, hex, from, to, z, r, { x = 0 } = {}) => box(r - z, from, to, x, r),
+    lathe: (kind, hex, pts, z, { x = 0 } = {}) => add(ends(pts, 0)[1] - z, [...pts.map(([r, a]) => [a, -x - r]), ...[...pts].reverse().map(([r, a]) => [a, -x + r])]),
+  };
+};
 // The lines of one part. loose: as it lies on the table before it is in.
 function lines(k, id, loose) {
   const belly = k === "crossbow", main = [], more = {};

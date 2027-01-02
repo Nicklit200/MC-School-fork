@@ -9,9 +9,9 @@ import { Kit } from "./models.js";
 const P = Math.PI, { sin, cos, max, min, sqrt, exp, abs } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a);
 const soft = (u) => u * u * (3 - 2 * u), clamp = (v) => max(0, min(1, v));
 // Which of its parts move when it fires, by their names at the table, see table.js. A gun that has none of them only kicks.
-export const WORKS = { pistol: ["slide"], smg: ["bolt"], rifle: ["bolt"], crossbow: ["arrow"], minigun: ["barrels", "ring"] };
+export const WORKS = { pistol: ["slide"], smg: ["bolt"], rifle: ["bolt"], carbine: ["bolt"], crossbow: ["arrow"], minigun: ["barrels", "ring"] };
 // far: so far back it goes, at: so long after the shot, back, home: how long it takes. by: his hand does it, and one hears it.
-const CYCLE = { pistol: { far: 0.062, at: 0, back: 0.03, home: 0.085 }, smg: { far: 0.06, at: 0, back: 0.028, home: 0.05 }, rifle: { far: 0.075, at: 0.2, back: 0.11, home: 0.15, by: true } };
+const CYCLE = { pistol: { far: 0.062, at: 0, back: 0.03, home: 0.085 }, smg: { far: 0.06, at: 0, back: 0.028, home: 0.05 }, rifle: { far: 0.075, at: 0.2, back: 0.11, home: 0.15, by: true }, carbine: { far: 0.07, at: 0.12, back: 0.07, home: 0.1, by: true } };
 // What jumps out of it: how long and how thick. Nothing out of the bow and out of the two barrels.
 const CASE = { pistol: [0.03, 0.0075], smg: [0.04, 0.0075], rifle: [0.062, 0.009], carbine: [0.055, 0.009], minigun: [0.05, 0.0075] };
 // From where he looks, and how far back the plate hangs. FALL: so far down its casings find stone.

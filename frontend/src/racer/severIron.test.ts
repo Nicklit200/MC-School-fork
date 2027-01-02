@@ -24,8 +24,8 @@ import { FITS } from '../../sever/gunmods.js'
 // @ts-ignore: plain JS game module
 import { weld as onto } from '../../sever/mounts.js'
 
-// These have been drawn anew. ALL: these as well, in the old shapes and the new stuff.
-const DRAWN = ['pistol', 'smg', 'shotgun', 'rifle', 'crossbow'], ALL = ['zipgun', 'pistol', 'shotgun', 'rifle', 'crossbow', 'smg', 'minigun']
+// All of them. The carbine is made by nobody, and what he has nailed together has no place for anything.
+const ALL = ['zipgun', 'pistol', 'shotgun', 'rifle', 'crossbow', 'smg', 'carbine', 'minigun']
 const many = (g: any) => { let n = 0; g.traverse((m: any) => { if (m.isMesh) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 }); return n }
 const boxOf = (kit: any) => { const b = new T.Box3(); for (const g of Object.values(kit.parts).flat() as any[]) { g.computeBoundingBox(); b.union(g.boundingBox) } return b }
 const light = (hex: number) => { const c = new T.Color(hex); return Math.max(c.r, c.g, c.b) }
@@ -62,11 +62,11 @@ describe('Sever: what weapons are made of', () => {
     for (const k of ['black', 'graphite', 'slate', 'dark']) expect(light((TONE as any)[k]), k).toBeLessThan(0.07)
   })
   // The drawings measure while they are being loaded, and the brush, the drawings and the list of guns know each other: the workshop could not be opened when the brush came first.
-  it.each(['gunforge', 'gunpistol', 'gunsmg', 'gunshotgun', 'gunrifle', 'guncrossbow', 'gunextras', 'gunparts'])('can be loaded whichever comes first: %s', async (first) => {
+  it.each(['gunforge', 'gunpistol', 'gunsmg', 'gunshotgun', 'gunrifle', 'guncrossbow', 'guncarbine', 'gunzip', 'gunmini', 'gunextras', 'gunparts'])('can be loaded whichever comes first: %s', async (first) => {
     vi.resetModules()
     await import(`../../sever/${first}.js`)
     const { arm: again } = await import('../../sever/gunparts.js' as string)
-    for (const k of ['pistol', 'smg']) expect(again(k).mesh()).toBeTruthy()
+    for (const k of ['pistol', 'smg', 'crossbow']) expect(again(k).mesh()).toBeTruthy()
   })
   it('has a grain in which every shade is as frequent as every other one, the same every time', () => {
     const a = grains(64), b = grains(64)
@@ -103,7 +103,7 @@ describe('Sever: the brush for weapons', () => {
   })
   it('has cut everything in the weapons that have been drawn anew, and in all that one puts on them', () => {
     MISFITS.length = 0
-    for (const k of DRAWN) { for (const id of partsOf(k)) pieces(k, id); for (const id of FITS[k]) arm(k + '+' + id); expect(MISFITS.map((m: any) => m.line?.[0] || m[0]), k).toEqual([]) }
+    for (const k of ALL) { arm(k); for (const id of partsOf(k)) pieces(k, id); for (const id of FITS[k] || []) arm(k + '+' + id); expect(MISFITS.map((m: any) => m.line?.[0] || m[0]), k).toEqual([]) }
   })
 })
 
@@ -186,7 +186,7 @@ describe('Sever: the pistol', () => {
 
 describe('Sever: what one puts on them sits where it belongs', () => {
   it('begins at the mouth of the barrel, hangs under the rail, and the red light comes out in front', () => {
-    for (const k of DRAWN) {
+    for (const k of Object.keys(SEATS)) {
       const seat = SEATS[k], plain = new T.Box3().setFromObject(arm(k).mesh().levels[0].object, true)
       // The crossbow has no mouth.
       if (seat.muzzle) expect(Math.abs(seat.muzzle[0][0] - boxOf(pieces(k, k === 'shotgun' ? 'barrels' : 'barrel').main).max.y), k + ' muzzle').toBeLessThan(0.004)

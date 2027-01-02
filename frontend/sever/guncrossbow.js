@@ -19,7 +19,7 @@ function arrow(o, a, b, x, z, head = true) {
   const r = 0.0056;
   o.rod("poly", 0x191b1d, a + 0.004, b - 0.05, z, r, { x, seg: 10 }).lathe("poly", FEATHER, [[0, a - 0.007], [r + 0.0009, a - 0.007], [r + 0.0009, a + 0.009], [r, a + 0.0105]], z, { x, seg: 10 });
   const fin = [[a + 0.018, r - 0.001], [a + 0.014, r + 0.0155, 0.004], [a + 0.05, r + 0.0165, 0.01], [a + 0.098, r - 0.001]];
-  for (const [w, hex] of [[-0.5 * P, 0xb9b3a2], [P / 6, FEATHER], [(5 * P) / 6, FEATHER]]) o.hull("poly", hex, [-0.0011, 0.0011].map((d) => fin.map(([y, k]) => [x + cos(w) * k - sin(w) * d, y, z + sin(w) * k + cos(w) * d])), { bevel: 0.0003, crease: 0.4, worn: 0.3 });
+  for (const [w, hex] of [[-0.5 * P, 0xa39c8a], [P / 6, FEATHER], [(5 * P) / 6, FEATHER]]) o.hull("rubber", hex, [-0.0011, 0.0011].map((d) => fin.map(([y, k]) => [x + cos(w) * k - sin(w) * d, y, z + sin(w) * k + cos(w) * d])), { bevel: 0.0003, crease: 0.4, worn: 0.3 });
   if (!head) return;
   o.lathe("bare", 0x83888a, [[r, b - 0.054], [r + 0.0016, b - 0.053], [r + 0.0016, b - 0.046], [r, b - 0.043], [0.0042, b - 0.012], [0, b]], z, { x, seg: 10 });
   for (let i = 0; i < 3; i++) { const w = (i / 3) * 2 * P + 0.5 * P, blade = [[b - 0.05, 0.004], [b - 0.0455, 0.0165], [b - 0.041, 0.0165], [b - 0.008, 0.0015]]; o.hull("bare", 0x8d9294, [-0.0007, 0.0007].map((d) => blade.map(([y, k]) => [x + cos(w) * k - sin(w) * d, y, z + sin(w) * k + cos(w) * d])), { bevel: 0.0002, crease: 0.4 }); }

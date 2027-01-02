@@ -7,6 +7,7 @@ import { bentMag, loaded } from "./gunsmg.js";
 import { MEASURES, Y as PY, Z as PZ, mm, rounds, slant, sole, straight } from "./gunpistol.js";
 import { APART, LONG, M as SM, MOUTH, Y as SY, Z as SZ, hand } from "./gunshotgun.js";
 import { LONG as FAR, M as RM, MOUTH as NUT, Y as RY, Z as RZ, clip, hand as held } from "./gunrifle.js";
+import { Y as CY, Z as CZ } from "./guncarbine.js";
 
 // muzzle: the end of its barrel, [along, down, how thick, across], two of them for two barrels. rail: where something hangs under it, beside
 // for the crossbow: nobody would see it below the bow. big: so much larger on the big ones. over: so far back over its mouth goes what is screwed on
@@ -17,8 +18,8 @@ export const SEATS = {
   rifle: { muzzle: [[RY(FAR), RZ(0), NUT * RM, 0]], over: 44 * RM, rail: [RY(301), RZ(43.6) + 0.0117, 0], around: (y, grow) => held(y, grow + 2.2 * RM) },
   crossbow: { rail: [0.2045, 0.063, 0] },
   smg: { muzzle: [[0.812, -0.022, 0.0205, 0]], over: 0.079, rail: [0.4245, 0.0512, 0] },
-  carbine: { rail: [0.46, 0.06, 0] },
-  minigun: { rail: [0.15, 0.108, 0], big: 1.5 },
+  carbine: { rail: [CY(203), CZ(30.5) + 0.0115, 0] },
+  minigun: { rail: [0.1565, 0.13, 0], big: 1.5 },
 };
 
 // On the pistol: a plain black tube on a short thread, as wide as the slide is high, and a few rings at both ends.
