@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The open link of the game: /sever/play/. Everybody plays there without an account, and always the version that is on the site now.
 const { me, onLeave, loaded } = vi.hoisted(() => ({ me: vi.fn(), onLeave: vi.fn(), loaded: vi.fn() }))
@@ -22,6 +22,8 @@ const until = (f: () => void) => vi.waitFor(f, { timeout: 60000 })
 const saves = () => import('../../sever/saves.js'), start = () => import('../../sever/start.js'), open = () => import('../../sever/open.js')
 
 describe('Sever open link', () => {
+  // What a page is still loading in the background belongs to it, and not to the next one.
+  afterEach(() => vi.dynamicImportSettled())
   beforeEach(() => {
     me.mockReset()
     onLeave.mockReset()

@@ -49,8 +49,8 @@ let server: Server, jar: { cookie: string }, k: ReturnType<typeof names>
 let spoken: ((path: string, body: any) => Response) | null = null
 const note = () => JSON.parse(localStorage.getItem(k.CLOUD) || '{}'), kept = (key = k.KEY) => JSON.parse(localStorage.getItem(key) || 'null')
 // The page as it comes from the site. link: the open one, otherwise his own in the frame of the cabinet.
-function page(link = true) {
-  while (closing.length) closing.pop()!()
+async function page(link = true) {
+  await left()
   watchPage()
   // First the address: what the page before is still loading would otherwise make the names of its own game those of this one.
   window.history.replaceState({}, '', link ? '/sever/play/' : '/sever/index.html')
@@ -64,6 +64,12 @@ function page(link = true) {
 }
 // A page that is closed is gone with everything that it was waiting for. In one window for all tests somebody has to see to that.
 const closing: (() => void)[] = []
+// What it loads in the background and nobody waits for, like the microphone, is waited for: for the next page all modules are thrown away, and
+// it would find those half done.
+async function left() {
+  await vi.dynamicImportSettled()
+  while (closing.length) closing.pop()!()
+}
 function watchPage() {
   const { setTimeout: later, setInterval: every, clearTimeout: no, clearInterval: never } = globalThis, put: [EventTarget, string, any, any][] = [], ids: any[] = [], was = [window.addEventListener, document.addEventListener]
   for (const at of [window, document]) {
@@ -92,7 +98,11 @@ beforeEach(() => {
   // jsdom cannot load a page once more, and says so.
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
-afterEach(() => { while (closing.length) closing.pop()!(); vi.unstubAllGlobals(); vi.doUnmock('../../sever/game.js') })
+afterEach(async () => {
+  await left()
+  vi.unstubAllGlobals()
+  vi.doUnmock('../../sever/game.js')
+})
 
 // A copy of somebody who has gone on: twelve digits lead to it.
 const there = (o: object = {}, info: object = {}, at = new Date()) => {
@@ -125,7 +135,7 @@ describe('Sever: the start page', () => {
   }
 
   it('says who was found before he taps, and plays that game', async () => {
-    page()
+    await page()
     jar.cookie = there()
     await start()
     await until(() => expect(text('#boot [role=status]')).toBe('Игра восстановлена: Артур, ур. ' + inv.level({ xp: 2000 }).l))
@@ -136,7 +146,7 @@ describe('Sever: the start page', () => {
   })
 
   it('asks when another phone has gone on: two cards with level, chapter and hour, nothing of them is ever more than text', async () => {
-    page()
+    await page()
     const at = new Date(); at.setHours(0, 20)
     const code = there({ id: 'g1', look: { ...game().look, name: '<img src=x>' } }, {}, at), mine = new Date(Date.now() - 864e5)
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1' })))
@@ -159,7 +169,7 @@ describe('Sever: the start page', () => {
   })
 
   it('he stays with what is here, also when he has tapped before there was an answer', async () => {
-    page()
+    await page()
     server.slow = 300
     const code = there({ id: 'g1' }, { name: '<b>' })
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, xp: 9000, id: 'g1' })))
@@ -181,7 +191,7 @@ describe('Sever: the start page', () => {
   })
 
   it('a slow answer is good enough as long as he only looks at the page', async () => {
-    page()
+    await page()
     server.slow = 2900
     there({ id: 'g1' })
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1' })))
@@ -192,7 +202,7 @@ describe('Sever: the start page', () => {
   })
 
   it('without an answer the tap leads to the game all the same', async () => {
-    page()
+    await page()
     server.mode = 'deaf'
     localStorage.setItem(k.KEY, JSON.stringify(game()))
     await start()
@@ -205,7 +215,7 @@ describe('Sever: the start page', () => {
   })
 
   it('the page has stood open since this morning, and he has played on the other phone: with the tap he is asked', async () => {
-    page()
+    await page()
     const code = there({ step: 7, id: 'g1', line: { abcde1234: 3 } })
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1', line: { abcde1234: 3 } })))
     localStorage.setItem(k.CLOUD, JSON.stringify({ code, rev: 5, head: ['abcde1234', 3], told: 1 }))
@@ -227,7 +237,7 @@ describe('Sever: the start page', () => {
   })
 
   it('the game that he has brought does not start: one button, and the one before is there again', async () => {
-    page()
+    await page()
     const code = there({ step: 15 })
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7 })))
     await start()
@@ -245,7 +255,7 @@ describe('Sever: the start page', () => {
     await until(() => expect(kept().step).toBe(7))
     expect(kept(k.BEFORE).step).toBe(15)
     // The next time only the net is gone: that is no reason to change anything.
-    page()
+    await page()
     await start()
     vi.doMock('../../sever/game.js', () => ({ ready: Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/game.js')), onLeave() {}, midway: () => false }))
     await until(() => expect(named('Играть')?.hidden).toBe(false))
@@ -255,7 +265,7 @@ describe('Sever: the start page', () => {
   })
 
   it('a new phone: a small button under the golden one, twelve digits, one tap, and he plays his game', async () => {
-    page()
+    await page()
     const code = there({ look: { ...game().look, name: 'Оля' } }, { name: 'Оля' }, new Date(new Date(Date.now() - 864e5).setHours(21, 14)))
     await start()
     await until(() => expect(named('Ввести код')).toBeTruthy())
@@ -292,7 +302,7 @@ describe('Sever: the start page', () => {
   })
 
   it('a code on a phone on which somebody plays: he sees both games, and the one that goes is kept', async () => {
-    page()
+    await page()
     const code = there({}, { name: '<b>Оля' })
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7 })))
     await start()
@@ -308,7 +318,7 @@ describe('Sever: the start page', () => {
   })
 
   it('while he types nothing else is put before him, and a game that he has brought himself is not asked about', async () => {
-    page()
+    await page()
     server.slow = 150
     const code = there({ step: 15 })
     server.saves.set('700100200301', { ...server.at(code), rev: 7, data: JSON.stringify(game({ step: 12, id: 'g1' })) })
@@ -323,7 +333,7 @@ describe('Sever: the start page', () => {
     tap($('#keypad [data-key="away"]'))
     await until(() => expect(text('.choice h2')).toBe('На другом телефоне вы ушли дальше'))
     // The same once more, and this time he brings a game.
-    page()
+    await page()
     await start()
     await until(() => expect(named('Ввести код')).toBeTruthy())
     tap(named('Ввести код'))
@@ -336,7 +346,7 @@ describe('Sever: the start page', () => {
   })
 
   it('eight digits and the tick there make the phone his for the microphone, and nothing else changes', async () => {
-    page()
+    await page()
     const asked: string[] = []
     spoken = (path, body) => { asked.push(path + ' ' + body.code); return new Response(JSON.stringify({ paired: true }), { status: body.code === '48291307' ? 200 : 404 }) }
     await start()
@@ -358,7 +368,7 @@ describe('Sever: the start page', () => {
   })
 
   it('in the cabinet his account finds the game, and another computer of his is asked about', async () => {
-    page(false)
+    await page(false)
     there({ step: 15 })
     const data = server.at()
     request.mockImplementation(async (method: string, path: string, body: any) => { if (path !== '/sever-save') throw new Error(path); if (method === 'PUT') return { rev: 1, body }; return { code: '700100200300', rev: data.rev, at: data.at, info: data.info, data: data.data } })
@@ -366,7 +376,7 @@ describe('Sever: the start page', () => {
     await start()
     await until(() => expect($('#boot')).toBeNull())
     expect([loaded[0].step, loaded[0].note.code, request.mock.calls.map((c) => c[0] + ' ' + c[1]), server.paths()]).toEqual([15, '700100200300', ['GET /sever-save'], []])
-    page(false)
+    await page(false)
     localStorage.clear()
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7 })))
     await calm()
@@ -383,7 +393,7 @@ describe('Sever: the start page', () => {
 describe('Sever: in the running game', () => {
   // Opened as start.js does it, and his game is there.
   const open = async (o: object | null = {}) => {
-    page()
+    await page()
     if (o) localStorage.setItem(k.KEY, JSON.stringify(game({ look: { ...game().look }, count: { 'open:chest': 1 }, ...o })))
     // @ts-ignore: plain JS game modules
     const { cloud } = await import('../../sever/cloud.js')
@@ -540,7 +550,7 @@ describe('Sever: in the running game', () => {
   })
 
   it('the server was away when he had nothing left: as soon as it answers, his own game is offered to him', async () => {
-    page()
+    await page()
     jar.cookie = there({ step: 12 })
     server.mode = 'away'
     const { g, found } = await open(null)
@@ -572,7 +582,7 @@ describe('Sever: in the running game', () => {
   })
 
   it('without its start page the game has nothing to do with the server', async () => {
-    page()
+    await page()
     // @ts-ignore: plain JS game module
     await (await import('../../sever/game.js')).ready
     const g = (window as any).sever
