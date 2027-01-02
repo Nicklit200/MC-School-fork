@@ -151,11 +151,13 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
         home(for2(7, 2), i % 3 ? 2 : 0); const had = has()
         expect(starts(7)).toBe(true)
         play(good, 0.2 + i * 1.1)
-        const off = !!now()?.k.log || !g.crafts.on, mid = has()
+        let off = !!now()?.k.log || !g.crafts.on, mid = has()
         // The page goes away and comes back: then it is as he sees it.
         const kept = JSON.parse(localStorage.getItem('mindcrafti.sever.v3') || 'null'); if (off) expect([(stock.tally(kept.chest) as any)[k], kept.stove.mine]).toEqual([mid.at(-1), undefined])
         if (g.crafts.on) { if (i % 3 === 0) now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (i % 3 === 1) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else s.wave = 1 }
         quit(); s.wave = 0
+        // The picture in which they come over the fence may be the very one in which it comes off the fire.
+        if (!off && !s.stove.mine && has().at(-1)) { off = true; mid = has() }
         expect([i, g.crafts.on, document.querySelector('#hands'), s.stove.mine]).toEqual([i, false, null, undefined])
         if (off) { after++; expect([i, has()]).toEqual([i, mid]); expect(mid.at(-1)).toBeGreaterThanOrEqual(6) } else { before++; expect([i, has(), s.count['table:' + k] || 0]).toEqual([i, had, i % 3 ? 2 : 0]) }
         if (g.panel.mode) g.panel.close(true)

@@ -205,7 +205,7 @@ export function kitchen(k, o) {
     const rest = Array.from({ length: min(none, dine.places.length) }, (_, i) => ({ at: dine.places[i], turn: dine.turn + 0.7 * sin(i * 2.3 + 1), bad: i >= many, gold: i < many && i >= many - r.more, u: 0 }));
     dish.copies?.(rest);
     k.play("hand-lift", 0.7); S.fog = 1; burns.forEach((v) => (v.to *= 0.5)); k.line(null);
-    const e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), eye = V(), look2 = V(), size = clamp((wide / 0.185) ** 0.8, 0.66, 1), far = dine.at(0.015, 0.4 * size, 0.44 * size), aim = dine.at(0, 0.005, 0.005), near = dine.at(0.01, 0.325 * size, 0.345 * size), u2 = V(), h2 = V(); let moved = false;
+    const e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), eye = V(), look2 = V(), size = clamp((wide / 0.185) ** 0.8, 0.66, 1), far = dine.at(0.015, 0.4 * size, 0.44 * size), aim = dine.at(0, 0.005, 0.005), aim2 = dine.at(0, 0.005, -0.014), near = dine.at(0.008, 0.262 * size, 0.29 * size), u2 = V(), h2 = V(); let moved = false;
     // His head goes ahead, and his hands bring it after.
     yield* over(0.95, (u) => {
       const w = ease(u), v = ease(min(1, u * 1.25)); eye.lerpVectors(e0, far, w); eye.y += 0.16 * sin(u * P); look2.lerpVectors(a0, aim, v); k.stand(eye, look2, 60);
@@ -222,7 +222,7 @@ export function kitchen(k, o) {
     yield* over(1.55 + sec, (u, t) => {
       if (k.thumb.hit) gone = true;
       if (on) on = !last.next(k.dt).done;
-      k.stand(eye.lerpVectors(far, near, ease(u)), aim, 5);
+      k.stand(eye.lerpVectors(far, near, ease(u)), look2.lerpVectors(aim, aim2, ease(u)), 5);
       if ((puff -= k.dt) < 0) { puff = 0.12; steam.add(dine.at(rnd(-0.07, 0.07), rnd(-0.06, 0.05), dish.high || 0.04), rnd(0.07, 0.12), rnd(0.26, 0.42), 0, rnd(0.6, 0.9)); }
       rest.forEach((v, i) => { const w = clamp((t - 0.2 - (sec * i) / max(1, rest.length)) / one); if (w === v.u) return; v.u = w; if (w >= 1) { k.play(v.bad ? "craft-dull" : "cook-clay", 0.5, i); if (!v.bad) k.play("craft-clean", 0.5, v.gold ? 6 : min(5, i)); if (v.gold) k.burst(V(v.at.x, v.at.y + 0.04, v.at.z), UP, 10, "hot", 0.5); } });
       if (rest.length) dish.comes?.(rest);
