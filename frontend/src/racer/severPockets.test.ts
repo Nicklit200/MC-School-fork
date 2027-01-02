@@ -128,7 +128,7 @@ describe('Sever what the dead leave, in the game', () => {
     run(1.5)
     Object.assign(s, { x: c.x - 0.8, z: c.z }); run(0.2)
     expect(g.nearest()).toBe(c)
-    g.use(); run(0.4)
+    g.use(); run(1)
     expect(g.panel.mode).toBe('store')
     const cell = [...document.querySelectorAll<HTMLElement>('.window [data-slot^="store:"]')].find((e) => /Шестерня/.test(e.getAttribute('aria-label') || ''))
     expect(!!cell).toBe(true)

@@ -24,13 +24,13 @@ function boxes(fresh) {
   field = [pad("--sl") + 3, pad("--st") + 3, innerWidth - pad("--sr") - 3, innerHeight - pad("--sb") * 0.6 - 3];
   // While somebody comes to his help there are black strips above and below, see ally.css, and nothing else is on the screen.
   if (document.body.classList.contains("scene")) { const strip = innerHeight * 0.115 + 3; field[1] = Math.max(field[1], strip); field[3] = Math.min(field[3], innerHeight - strip); return (list = []); }
-  // And the cards of what he has brought or found, which hang at the top for a while, and the buttons he has in a car.
-  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true)), [...document.querySelectorAll("#carbar:not([hidden]) button")].map((e) => area(e))).filter(Boolean);
+  // And the cards of what he has brought or found, which hang at the top for a while, the buttons he has in a car, and what he is doing.
+  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true)), [...document.querySelectorAll("#carbar:not([hidden]) button, .does.on")].map((e) => area(e))).filter(Boolean);
   return list;
 }
 const hits = (l, t, w, h, all) => all.some((b) => b.left < l + w + GAP && b.right > l - GAP && b.top < t + h + GAP && b.bottom > t - GAP);
 // Over his head, or a little beside it: parts of its own width, and how much higher.
-const SPOTS = [[0, 0], [0.24, 0], [-0.24, 0], [0.4, 0], [-0.4, 0], [0, 18], [0.4, 18], [-0.4, 18]];
+const SPOTS = [[0, 0], [0.24, 0], [-0.24, 0], [0.4, 0], [-0.4, 0], [0, 18], [0.4, 18], [-0.4, 18], [0, 30]];
 // No line ends with a short word, and none with the hyphen inside of one.
 export const tie = (text) => { for (let i = 0; i < 2; i++) text = text.replace(/(^|[\s«(])([а-яё]{1,2}) /gi, "$1$2\u00a0"); return text.replace(/([а-яё])-(?=[а-яё])/gi, "$1\u2011"); };
 // A plate is as wide as its longest line: where words go on in the next one the box keeps its full width otherwise.

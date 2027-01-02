@@ -470,7 +470,7 @@ describe('Sever bicycle in the game', () => {
     g.changed()
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     await go(1)
-    const boxes = g.world.objects.filter((o: any) => o.t === 'crate'), open = (o: any) => { Object.assign(s, { x: o.x + 1, z: o.z }); g.use(o) }
+    const boxes = g.world.objects.filter((o: any) => o.t === 'crate'), open = (o: any) => { Object.assign(s, { x: o.x + 1, z: o.z }); g.use(o); for (let i = 0; i < 40 && g.job; i++) g.update(0.05) }
     // Rare as they are in a box: this time he is lucky.
     const luck = (o: any) => { const m = vi.spyOn(Math, 'random').mockReturnValue(0.001); open(o); m.mockRestore() }
     luck(boxes[0])
@@ -518,7 +518,7 @@ describe('Sever bicycle in the game', () => {
     g.use(o)
     // He crouches at it for two or three seconds, and nothing opens.
     run(1.2)
-    expect([$('#tip').textContent, g.panel.mode, !!o.empty]).toEqual(['Обыскиваю велосипед', null, false])
+    expect([$('.does').textContent, g.panel.mode, !!o.empty]).toEqual(['Обыскиваю велосипед', null, false])
     run(1.4)
     const k = cycle.PARTS.find((v: string) => of(s.bag, v))!
     expect([!!k, o.empty, s.cycle.wrecks[0].got, g.panel.mode, floats()]).toEqual([true, true, k, null, ['+1 ' + ITEMS[k].name]])
