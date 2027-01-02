@@ -2,6 +2,7 @@
 // numbers (gunmoves.js, gunhold.js). Whom he shoots at, and when, is decided by others: here it only becomes a movement.
 import { ITEMS } from "./data.js";
 import { wield } from "./gunhold.js";
+import { distant } from "./gunfar.js";
 import { live } from "./gunlive.js";
 import { createMoves, smokes } from "./gunmoves.js";
 import { bare, specOf } from "./gunmods.js";
@@ -9,9 +10,9 @@ import { fitted } from "./inhand.js";
 
 // r: his figure, look: the gun and what is on it. It hangs in his hand from now on. Before step() his figure has been posed, as in every picture.
 // fx: what casings and flashes come from, see gunfx.js, play(name, loud): for his sounds. Without them nothing is to be seen or heard of that.
-// own: other numbers for his magazine than those of the hero, see sentry.js.
+// own: other numbers for his magazine than those of the hero, see sentry.js, and away: he is never seen from near, see gunfar.js.
 export function createGunman(r, look = "smg", own = {}) {
-  const k = bare(look), { mag = 0, fill = 0 } = { ...(specOf(look) || ITEMS[k]), ...own }, mesh = fitted(live(look, true), look), moves = createMoves();
+  const k = bare(look), { mag = 0, fill = 0, away = false } = { ...(specOf(look) || ITEMS[k]), ...own }, mesh = fitted(away ? distant(k) : live(look, true), look), moves = createMoves();
   mesh.rotation.x = Math.PI;
   r.hold.add(mesh);
   moves.take(k, mesh.scale.x);

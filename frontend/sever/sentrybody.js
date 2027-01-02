@@ -10,13 +10,13 @@ import { FIRST, POST } from "./sentry.js";
 
 const { PI: P, cos, max, min, sin } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); };
 const GUN = "smg", at = new T.Vector3();
-// The gun in his hands, made when he is looked at for the first time. It throws no shadow: nobody misses it, and every shadow costs as much as the thing itself. The old figure of balls and tubes
+// The gun in his hands, made together with him (see spawn in game.js), not when he comes into the picture. It throws no shadow: nobody misses it, and every shadow costs as much as the thing itself. The old figure of balls and tubes
 // has no hands that could close around it: there it only hangs in the right one.
-function armed(r, f) {
+export function armed(r) {
   if (r.arm7) return r.arm7;
   const fine = !!r.crowd && !!r.arms[0].hand;
   if (fine) { r.fists ??= () => {}; for (const { hand } of r.arms) hand.rotation.order = "YXZ"; }
-  const man = fine ? createGunman(r, GUN, { mag: FIRST.n }) : null, mesh = man ? man.mesh : fitted(item(GUN).mesh(r.hold), GUN);
+  const man = fine ? createGunman(r, GUN, { mag: FIRST.n, away: true }) : null, mesh = man ? man.mesh : fitted(item(GUN).mesh(r.hold), GUN);
   if (!man) mesh.rotation.x = P;
   mesh.traverse((o) => { o.castShadow = false; });
   return (r.arm7 = { man, mesh, free: { p: r.hold.position.clone(), q: r.hold.quaternion.clone(), u: mesh.scale.x }, kick: 0 });
@@ -26,7 +26,7 @@ export function mouthOf(f, to = at) { const a = f.rig?.arm7; return a?.man && f.
 
 // After the pose of everybody, in every picture. g: for the flash, the casings and the sounds of it.
 export function holdSentry(r, f, dt = 0, g = null) {
-  const a = armed(r, f), { man } = a, fires = f.do === "lift" || f.do === "burst", down = ease(f.down || 0), strikes = f.act > 0 || f.aim > 0;
+  const a = armed(r), { man } = a, fires = f.do === "lift" || f.do === "burst", down = ease(f.down || 0), strikes = f.act > 0 || f.aim > 0;
   if (!man) return stiff(r, f, a, dt, down, fires);
   // With the butt he strikes like all of them strike, and what he has in his hand comes along.
   if (strikes) { const { p, q, u } = a.free, h = HOLD[GUN]; r.hold.position.copy(p); r.hold.quaternion.copy(q); a.mesh.position.set(0, h.grip[0] * u, h.grip[1] * u); a.mesh.rotation.set(P, 0, 0); f.shot = false; return; }

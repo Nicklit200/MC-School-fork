@@ -96,7 +96,7 @@ import { ARRIVE, DOOR, RECOVER } from "./plot.js";
 import * as labor from "./labor.js";
 import { HIGH, createToil } from "./toil.js";
 import { createKinds } from "./kinds.js";
-import { mouthOf, taken7, yields7 } from "./sentrybody.js";
+import { armed, mouthOf, taken7, yields7 } from "./sentrybody.js";
 import { createSiege } from "./siegers.js";
 import { createCars, spot as beside2 } from "./cars.js";
 import { createStrip } from "./stripview.js";
@@ -1039,6 +1039,7 @@ function spawn(kind, x, z, o = {}) {
   const f = { ...r, rig: r, kind, spec, ...at, home: { ...at }, hp: spec.hp, id: o.id, sleep: o.sleep || o.dormant, dormant: o.dormant, guard: o.guard, keeps: o.keeps || null, alert: !!o.alert, wait: 0.5, act: 0, phase: Math.random() * 6, idle: Math.random() * 20, dir: Math.random() * 6, think: Math.random() * 2, push: { x: 0, z: 0 }, crouch: 0, den: world.place?.roomAt(at.x, at.z, at.l) || null };
   // He keeps a post and looks where he always looks, see sentry.js.
   if (o.keeps?.dir !== undefined) f.dir = o.keeps.dir;
+  if (kind === "sentry") armed(r);
   // He looks at something and at nothing else: screens, a film.
   if (o.gaze) Object.assign(f, { gaze: o.gaze, busy: true, dir: Math.atan2(o.gaze[0] - at.x, o.gaze[1] - at.z) });
   foes.push(f);
