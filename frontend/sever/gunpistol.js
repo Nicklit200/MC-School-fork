@@ -47,7 +47,7 @@ export const PISTOL = {
       o.slab("poly", FRAME, mm([[127, 35], [127.4, 47, 8], [130.6, 60, 1.8], [129.2, 64.8, 2.2], [83, 64.4, 6], [71.5, 61.5, 5], [66, 55], [70, 35]]), 15.5 * M, { bevel: 0.0052, steps: 2, rub: 0.85, hole: [mm([[121.2, 41.4, 3.2], [124, 59.2, 3.8], [85.5, 59.2, 7], [78, 54, 5], [77.5, 45.5, 4], [80.5, 41.4, 3]])] });
       o.slab("poly", FRAME, mm([[125.5, 42.5], [127.8, 42.5, 0.5], [128.1, 48.5, 5], [130.6, 58.6, 0.5], [126.5, 58.6]]), 11.5 * M, { bevel: 0.0012, band: 0, relief: "ribs", dirt: 0.15 });
       // Rough all along the back of his hand as well.
-      o.slab("poly", PANEL, mm([back(66, 0.9, 4), back(71, 0.9, 10), back(86, 2.1, 12), back(101, 4.5, 12), back(113, 4.3, 6), back(118, 3.4, 2), back(118, -4), back(66, -4)]), 14 * M, { bevel: 0.0022, band: 0, relief: "stipple", dirt: 0.1 });
+      o.slab("poly", PANEL, mm([back(57, 2.4, 2), back(70, 1.7, 10), back(86, 2.8, 12), back(101, 4.9, 12), back(113, 4.7, 6), back(118, 3.6, 2), back(118, -4), back(57, -4)]), 14 * M, { bevel: 0.0018, band: 0, relief: "stipple", dirt: 0.1 });
       for (const s of [-1, 1]) o.slab("poly", PANEL, mm(FIELD), 4 * M, { x: s * (THICK / 2 - 1.3 * M), side: s, bevel: 0.0016, band: 0.0026, pocket: [{ pts: within(mm(FIELD), 1.9 * M), deep: 0.0008, rim: 0.0007, kind: "poly", hex: PANEL, relief: "stipple", dirt: 0.12 }] });
       // The trigger: a bent blade, and in its middle the second small one.
       o.slab("poly", 0x212120, mm([[83.5, 36], [91.5, 36], [89.8, 45, 8], [93.4, 56.6, 1.2], [90.2, 58, 1.2], [84.8, 47, 9]]), 7.5 * M, { bevel: 0.0026, steps: 1 }).slab("steel", 0x3a4045, mm([[88, 42], [92.2, 42, 0.8], [91.2, 46.5, 5], [94, 54.6, 0.6], [90, 54.6]]), 2.2 * M, { bevel: 0.0008, band: 0 });

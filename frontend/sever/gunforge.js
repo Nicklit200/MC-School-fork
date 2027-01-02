@@ -225,6 +225,28 @@ export function drawn(rows, { bevel = 0.0025, open = false, dirt = 0, few = fals
   return h.geo();
 }
 
+// ---------- every corner once ----------
+// While a weapon is drawn each of its triangles has corners of its own, and most of them are the same as those of its neighbours. Kept once and counted instead it takes half the room
+// in a phone, and he may have five of them with him. Two corners are the same when everything about them is, to the last digit.
+export function weld(g) {
+  const all = Object.entries(g.attributes), n = g.attributes.position.count, raw = all.map(([, a]) => new Int32Array(a.array.buffer, a.array.byteOffset, a.array.byteLength >> 2)), wide = raw.map((r) => r.length / n);
+  if (g.index || wide.some((w) => w % 1)) return g;
+  let size = 1024;
+  while (size < n * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1), to = new Uint32Array(n), keep = [], same = (i, j) => { for (let a = 0; a < raw.length; a++) for (let c = 0, w = wide[a]; c < w; c++) if (raw[a][i * w + c] !== raw[a][j * w + c]) return false; return true; };
+  for (let i = 0; i < n; i++) {
+    let h = 17;
+    for (let a = 0; a < raw.length; a++) for (let c = 0, w = wide[a]; c < w; c++) { h = Math.imul(h ^ raw[a][i * w + c], 0x9e3779b1); h ^= h >>> 15; }
+    let at = h & (size - 1);
+    while (table[at] >= 0 && !same(table[at], i)) at = (at + 1) & (size - 1);
+    if (table[at] < 0) { table[at] = i; to[i] = keep.push(i) - 1; } else to[i] = to[table[at]];
+  }
+  const out = new T.BufferGeometry();
+  for (const [name, a] of all) { const w = a.itemSize, l = new a.array.constructor(keep.length * w); keep.forEach((i, k) => { for (let c = 0; c < w; c++) l[k * w + c] = a.array[i * w + c]; }); out.setAttribute(name, new T.BufferAttribute(l, w, a.normalized)); }
+  out.setIndex(new T.BufferAttribute(keep.length < 65536 ? Uint16Array.from(to) : to, 1));
+  return out;
+}
+
 // ---------- letters ----------
 // Our own stencil, line by line on a field of 4 by 6: what somebody has stamped, scratched or painted on it.
 const LINES = {
@@ -249,7 +271,8 @@ export const gunwords = (self) => ({
   rail(kind, hex, from, to, z, { x = 0, wide = 0.03, high = 0.011, pitch = 0.0172, under = false } = {}) {
     const s = under ? 1 : -1, n = max(1, floor((to - from + pitch * 0.4) / pitch)), o = self(), Z = (a, b) => (s < 0 ? [z - b, z - a] : [z + a, z + b]), [a, b] = Z(-0.002, high * 0.5);
     o.slab(kind, hex, plate(from, a, to, b), wide * 0.72, { x, bevel: 0.002, steps: 1, band: 0 });
-    for (let i = 0; i < n; i++) { const y = from + i * pitch, [c, d] = Z(high * 0.34, high), w = pitch * 0.62, far = wide * 0.14; o.slab(kind, hex, [[y, c, 0, far], [y + w, c, 0, 0.0014], [y + w, d, 0, far], [y, d, 0, 0.0014]], wide, { x, bevel: high * 0.3, steps: 1, band: 0 }); }
+    // A tooth is all edge: rubbed as much as others are it would be white from above.
+    for (let i = 0; i < n; i++) { const y = from + i * pitch, [c, d] = Z(high * 0.34, high), w = pitch * 0.62, far = wide * 0.14; o.slab(kind, hex, [[y, c, 0, far], [y + w, c, 0, 0.0014], [y + w, d, 0, far], [y, d, 0, 0.0014]], wide, { x, bevel: high * 0.3, steps: 1, band: 0, rub: 0.62 }); }
     return o;
   },
   // A screw with a place for a key: "hex" or "slot". thick: so wide is what it sits in, it stands out by high on both sides, or only on one.

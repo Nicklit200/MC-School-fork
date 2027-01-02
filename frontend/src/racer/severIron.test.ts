@@ -12,7 +12,7 @@ import * as T from 'three'
 // @ts-ignore: plain JS game module
 import { arm, pieces, partsOf } from '../../sever/gunparts.js'
 // @ts-ignore: plain JS game module
-import { MISFITS, forge, ruler, within } from '../../sever/gunforge.js'
+import { MISFITS, forge, ruler, weld, within } from '../../sever/gunforge.js'
 // @ts-ignore: plain JS game module
 import { RELIEF, STUFF, TONE, aged, grains, gunmetal } from '../../sever/gunmetal.js'
 // @ts-ignore: plain JS game module
@@ -112,6 +112,18 @@ describe('Sever: near and far', () => {
       expect(Math.abs(a.y - b.y), k + ' long').toBeLessThan(a.y * 0.06)
       expect(Math.abs(a.z - b.z), k + ' high').toBeLessThan(a.z * 0.12)
     }
+  })
+  it('keeps every corner once, and nothing of it is lost', () => {
+    for (const k of ALL) {
+      const { geometry: g } = arm(k).mesh().levels[0].object.children[0], n = g.index.count
+      expect(g.attributes.position.count, k).toBeLessThan(n * 0.62)
+      for (const a of Object.values(g.attributes) as any[]) expect(a.count, k).toBe(g.attributes.position.count)
+      expect(Math.max(...Array.from({ length: 400 }, (_, i) => g.index.getX(Math.floor((i / 400) * n)))), k).toBeLessThan(g.attributes.position.count)
+    }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0], 3))
+    const w = weld(g)
+    expect([w.attributes.position.count, [...w.index.array]]).toEqual([4, [0, 1, 2, 0, 2, 3]])
   })
   it('is forged once and copied from then on: each has corners of its own', () => {
     const a = arm('pistol').mesh(), b = arm('pistol').mesh(), one = (g: any) => g.levels[0].object.children[0].geometry

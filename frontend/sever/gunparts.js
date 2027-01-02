@@ -12,7 +12,7 @@ import { FABRIC } from "./fabric.js";
 import { isMod, read } from "./gunmods.js";
 import { INSTEAD, extra } from "./gunextras.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { smith } from "./gunforge.js";
+import { smith, weld } from "./gunforge.js";
 import { PISTOL } from "./gunpistol.js";
 import { SMG } from "./gunsmg.js";
 
@@ -496,14 +496,14 @@ export function drawsOf(look) {
 // All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
 // A weapon takes its time to be drawn, and he changes what he holds all day: what has been forged once is only copied from then on, the last ones of them are kept.
 // Whatever is farther away than FAR, as he is in the yard, is the same weapon with few corners: the renderer itself takes the right one.
-const forged = new Map(), KEPT = 12, FAR = 11;
+const forged = new Map(), KEPT = 8, FAR = 11;
 function forge(look) {
   let q = forged.get(look);
   if (q) { forged.delete(look); forged.set(look, q); return q; }
   q = [false, true].map((far) => {
     const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => smith(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn }, far);
     for (const p of drawsOf(look)) if (!p.inside) p.draw(smith(kit, own, false, undefined, far));
-    return Object.entries(kit.parts).map(([kind, l]) => [kind, mergeGeometries(l)]);
+    return Object.entries(kit.parts).map(([kind, l]) => [kind, weld(mergeGeometries(l))]);
   });
   if (forged.size >= KEPT) forged.delete(forged.keys().next().value);
   forged.set(look, q);
