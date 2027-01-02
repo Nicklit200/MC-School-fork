@@ -2,7 +2,7 @@
 // brown both of its sides are. So the brown climbs up its flank while it lies on the iron, juice stands on its raw side when it is time, the iron leaves its stripes, and when he
 // cuts it in two the cut shows what he has made of it. What happens with it: roasting.js, how brown it is: sear.js.
 import * as T from "three";
-import { GREY, RARE } from "./sear.js";
+import { CLIMB, GREY, RARE } from "./sear.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, atan2, hypot, sqrt, sign, floor } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // Half as long as it is, as wide to the front and to the back, and how thick. CUT: so far from its middle he cuts a slice off, along it.
@@ -31,16 +31,21 @@ export function grains() {
     one.set([byte(h), byte(f), byte(s), byte(c)], i * 4); crust[i] = h * 0.9 + f * 0.62 + 0.5 * min(1, c * 3); thread[i] = s;
   }
   for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const at = (g, c, r) => g[mod(y + r, N) * N + mod(x + c, N)]; two.set([steep((at(crust, 1, 0) - at(crust, -1, 0)) * 2.4), steep((at(crust, 0, 1) - at(crust, 0, -1)) * 2.4), steep((at(thread, 1, 0) - at(thread, -1, 0)) * 2), steep((at(thread, 0, 1) - at(thread, 0, -1)) * 2)], i * 4); }
-  // The veins: they wander along the meat, here thick and there thin, and fork. All told in shares of the picture.
-  const web = new Uint8Array(WEB * WEB), flow = sum([4, 4, 1], [9, 9, 0.5]), dot = (x, y, r) => { const R = r * 2 * WEB, a = x * WEB, b = y * WEB; for (let j = floor(b - R); j <= b + R; j++) for (let i = floor(a - R); i <= a + R; i++) { const c = i + 0.5 - a, d = j + 0.5 - b, v = byte(1 - sqrt(c * c + d * d) / R), at = mod(j, WEB) * WEB + mod(i, WEB); if (v > web[at]) web[at] = v; } };
-  function vein(x, y, long, r, turn = null, forks = 0) {
-    const n = Math.ceil(long / 0.0022), p = die() * 7, q = die() * 7, back = turn ?? (die() < 0.5 ? P : 0) + (die() - 0.5) * 1.6;
-    for (let i = 0; i < n; i++) { const u = i / n, w = back + 3.4 * (flow(x, y) - 0.5) + 0.75 * sin(i * 0.052 + p) + 0.4 * sin(i * 0.131 + q); x += cos(w) * 0.0022; y += sin(w) * 0.0022; dot(x, y, max(0.0016, r * min(1, u * 6 + 0.25) * (1 - u * u * 0.85) * (0.35 + 1.5 * clamp(hills(x * 2, y * 2))))); if (forks && i === floor((n * (1 + 2 * (forks % 3))) / 7)) { vein(x, y, long * (0.3 + 0.25 * die()), r * 0.7, back + (die() < 0.5 ? -1 : 1) * (0.7 + 0.6 * die()), 0); forks--; } }
+  // The marbling runs with the meat as if it were combed: lines of fat that end in a point, here thick and there thin, a few of them fork, and many fine ones lie between them. All told in
+  // shares of the picture.
+  const web = new Uint8Array(WEB * WEB), STEP = 0.0022, flow = lattice(3, 3), dot = (x, y, r) => { const R = r * 2 * WEB, a = x * WEB, b = y * WEB; for (let j = floor(b - R); j <= b + R; j++) for (let i = floor(a - R); i <= a + R; i++) { const c = i + 0.5 - a, d = j + 0.5 - b, v = byte(1 - sqrt(c * c + d * d) / R), at = mod(j, WEB) * WEB + mod(i, WEB); if (v > web[at]) web[at] = v; } };
+  function vein(x, y, long, r, aside = 0, forks = 0) {
+    const n = Math.ceil(long / STEP), p = die() * 7;
+    for (let i = 0; i < n; i++) {
+      const u = i / n, w = 2.1 * (flow(x, y) - 0.5) + aside * (1 - u * 0.8) + 0.26 * sin(i * 0.045 + p); x += cos(w) * STEP; y += sin(w) * STEP;
+      dot(x, y, max(0.0012, r * sin(P * clamp(u * 0.96 + 0.03)) ** 0.75 * (0.45 + 1.1 * clamp(hills(x * 2, y * 2)))));
+      if (forks && i === floor((n * (1 + 2 * (forks % 3))) / 7)) { vein(x, y, long * (0.34 + 0.2 * die()), r * 0.72, (die() < 0.5 ? -1 : 1) * (0.45 + 0.35 * die())); forks--; }
+    }
   }
   const even = (i, n) => [(i + 0.5 * die()) / n, (i * 0.618 + 0.3 * die()) % 1];
-  for (let i = 0; i < 4; i++) vein(...even(i, 4), 0.42 + 0.2 * die(), 0.0076, null, 3);
-  for (let i = 0; i < 18; i++) vein(...even(i, 18), 0.12 + 0.14 * die(), 0.005, null, 2);
-  for (let i = 0; i < 70; i++) vein(...even(i, 70), 0.018 + 0.05 * die(), 0.0042);
+  for (let i = 0; i < 6; i++) vein(...even(i, 6), 0.46 + 0.2 * die(), 0.0066, 0, 3);
+  for (let i = 0; i < 26; i++) vein(...even(i, 26), 0.15 + 0.16 * die(), 0.0044, (die() - 0.5) * 0.5, i % 3 ? 0 : 1);
+  for (let i = 0; i < 110; i++) vein(...even(i, 110), 0.035 + 0.06 * die(), 0.003, (die() - 0.5) * 0.7);
   grain = [[one, N, T.RGBAFormat], [two, N, T.RGBAFormat], [web, WEB, T.RedFormat]].map(([d, n, kind]) => Object.assign(new T.DataTexture(d, n, n, kind), { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }));
   return grain;
 }
@@ -49,10 +54,10 @@ export function grains() {
 const lin = (hex) => { const c = new T.Color(hex); return "vec3(" + [c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ") + ")"; }, num = (v) => v.toFixed(4);
 // A row of colours, each from its place on: [[0, 0x...], [0.3, 0x...], ...].
 const ramp = (name, list) => "vec3 " + name + "(float v) { vec3 c = " + lin(list[0][1]) + "; " + list.slice(1).map(([at, hex], i) => "c = mix(c, " + lin(hex) + ", smoothstep(" + list[i][0].toFixed(3) + ", " + at.toFixed(3) + ", v));").join(" ") + " return c; }";
-// done: how brown it is, x: the side y = 0, y: the side y = 1. soot: where the flame has licked it, [x, z, how far, how much], for each side. bars: how the stripes lie on
+// done: how brown it is, x: the side y = 0, y: the side y = 1. low: which of them lies on the iron, 0 or 1. soot: where the flame has licked it, [x, z, how far, how much], for each side. bars: how the stripes lie on
 // each side, [angle, where they begin] twice. calm: how clean they are. t: the seconds that go by, fry: how much fat boils on it, glowing: how much its coal glows, open: how much juice
 // stands on the cut.
-const HEAD = `uniform sampler2D hills, slopes, veins; uniform mat3 normalMatrix; uniform vec2 done, calm; uniform vec4 soot0, soot1, bars; uniform float seed, t, fry, glowing, shine, open; varying vec3 vR, vO; varying vec4 vL; float gloss = .5, heat = 0., rosy = 0., dew = 0.; vec3 lie = vec3(0.);
+const HEAD = `uniform sampler2D hills, slopes, veins; uniform mat3 normalMatrix; uniform vec2 done, calm; uniform vec4 soot0, soot1, bars; uniform float seed, t, fry, glowing, shine, open, low; varying vec3 vR, vO; varying vec4 vL; float gloss = .5, heat = 0., rosy = 0., dew = 0.; vec3 lie = vec3(0.), sheen = vec3(1., .84, .62);
   float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 17.3)); }
   float deep(float v) { return exp(-pow(max(0., v) / .5, 1.35)); }
@@ -90,7 +95,7 @@ const MEAT = `
     vec2 w = q * mat2(.88, .47, -.47, .88); w = w * vec2(1., .9) + .05 * soft; float strand = mix(texture2D(hills, f.yx * vec2(1., .8) + .03 * soft).b, texture2D(hills, w).b, face);
     // ---------- how brown it is here ----------
     // On its flank the brown climbs up from the iron: dark below, golden, and at its front as pale as cooked meat. Where that stands he reads how far it is.
-    vec2 h = vec2(y, 1. - y), R = (.07 + .41 * min(done, 1.1) + .34 * max(done - 1.1, 0.)) * smoothstep(.0, .14, done), a = R - h - (soft - .5) * .15 - (B.r - .5) * .07, b = smoothstep(-.05, .06, a) * mix(vec2(.2), done * 1.06, smoothstep(.0, .42, a / max(R, .02)));
+    vec2 h = vec2(y, 1. - y), R = mix(${num(CLIMB.top[0])} * pow(done, vec2(${num(CLIMB.top[1])})), ${num(CLIMB.low[0])} * pow(done, vec2(${num(CLIMB.low[1])})), vec2(1. - low, low)) * smoothstep(.0, .1, done), a = R - h - (soft - .5) * .13 - (B.r - .5) * .06, b = smoothstep(-.04, .05, a) * mix(vec2(.22), done * 1.06, smoothstep(.0, .3, a / max(R, .02)));
     float flank = max(b.x, b.y), v = mix(flank, own, face), edge = smoothstep(.016, .0, rim) * face;
     v += edge * .16 * smoothstep(.2, .8, own) + ((soft - .5) * .34 + (fine - .5) * .2 + (tiny - .5) * .16) * smoothstep(.12, .6, v) * mix(.7, 1., face);
     // The flame has licked it: soot, thickest where it stood.
@@ -111,9 +116,11 @@ const MEAT = `
     vec4 S0 = mix(texture2D(slopes, f), texture2D(slopes, q), face) - .5; vec2 S1 = S0.rg * .55 + (mix(texture2D(slopes, f * 2.9 + .37).rg, texture2D(slopes, q * 2.9 + .37).rg, face) - .5) * .8;
     vec3 along = normalize(vec3(N.z, .0001, -N.x)); vec2 S = S0.ba * .16 * (1. - cooked) + S1 * cooked * mix(.62, .3, line) * mix(.5, 1., face) * (1. + .5 * burnt); lie = mix(along * S.x + vec3(0., S.y, 0.), vec3(S.x, 0., S.y), face);
     lie += vec3(cos(an), 0., sin(an)) * sign(x) * -.34 * smoothstep(.05, .2, abs(x)) * smoothstep(.34, .22, abs(x)) * bar;
-    float oil = smoothstep(.3, .75, v) * (1. - smoothstep(1.35, 1.75, v)), wet = (1. - cooked) * (.55 + .45 * smoothstep(.2, 1., far)); gloss = mix(.72, .3 + .16 * strand, wet); gloss = mix(gloss, mix(.56, .24, smoothstep(.42, .68, soft * .6 + tiny * .4)), oil); gloss = mix(gloss, .96, burnt);
+    float oil = smoothstep(.3, .75, v) * (1. - smoothstep(1.35, 1.75, v)), wet = (1. - cooked) * (.55 + .45 * smoothstep(.2, 1., far)); gloss = mix(.72, .3 + .16 * strand, wet); gloss = mix(gloss, mix(.6, .34, smoothstep(.42, .68, soft * .6 + tiny * .4)), oil); gloss = mix(gloss, .96, burnt);
+    // Hot fat shines like honey, not like tin.
+    sheen = mix(sheen, vec3(.72, .44, .2), cooked);
     // Juice stands on the raw side when the other one is nearly right, and on the brown one fat boils in small bubbles.
-    vec4 o = beads(p.xz + seed, .027, smoothstep(.5, 1.3, far) * (1. - cooked) * face * (1. - hard), 0.), o2 = beads(p.xz + seed + .01, .0165, .8 * fry * smoothstep(.45, .9, own) * (1. - burnt) * face * (.35 + .65 * max(edge, 1. - line)), 1.);
+    vec4 o = beads(p.xz + seed, .027, smoothstep(.62, 1.14, far) * (1. - cooked) * face * (1. - hard), 0.), o2 = beads(p.xz + seed + .01, .0165, .8 * fry * smoothstep(.45, .9, own) * (1. - burnt) * face * (.35 + .65 * max(edge, 1. - line)), 1.);
     if (o.w > 0.) { float u = dot(o.xy, vec2(.5, .8)); c = mix(c, c * (.5 + .62 * smoothstep(-.9, .9, u)) + ${lin(0xc8604a)} * .22 * smoothstep(.1, .95, u), o.w * .9); lie = mix(lie, -vec3(o.x, 0., o.y) * .95, o.w); gloss = mix(gloss, .07, o.w); dew = o.w * smoothstep(.36, .2, length(o.xy - vec2(-.34, -.42))); }
     if (o2.w > 0.) { c = mix(c, c * 1.16 + ${lin(0xd89048)} * .08, o2.w); lie = mix(lie, -vec3(o2.x, 0., o2.y) * .9, o2.w); gloss = mix(gloss, .1, o2.w); dew = max(dew, .55 * o2.w * smoothstep(.4, .2, length(o2.xy - vec2(-.3, -.4)))); }
     // Where it has gone to coal there are cracks in it with a little ash between them, and deep in them it still glows.
@@ -123,10 +130,9 @@ const MEAT = `
     c *= 1. - .22 * (1. - face) * cooked * (1. - burnt);
   } else {
     // ---------- its inside ----------
-    vec2 w = q * mat2(.84, -.54, .54, .84); float strand = texture2D(hills, w * vec2(1.25, 1.)).b, thread = texture2D(hills, w * vec2(3.1, 2.2) + .4).b, near = min(y, 1. - y) * ${num(HIGH)}, z = mix(done.x, done.y, up), skin = min(near, rim);
-    if (rim < near) z = max(.3, .8 * max(done.x * smoothstep(.62, .3, y), done.y * smoothstep(.38, .7, y)));
+    vec2 w = q * mat2(.84, -.54, .54, .84); float strand = texture2D(hills, w * vec2(1.25, 1.)).b, thread = texture2D(hills, w * vec2(3.1, 2.2) + .4).b, near = min(y, 1. - y) * ${num(HIGH)}, skin = vL.w, z = mix(mix(done.x, done.y, up), max(.3, .8 * max(done.x * smoothstep(.62, .3, y), done.y * smoothstep(.38, .7, y))), smoothstep(-.006, .006, near - rim));
     float v = done.x * deep(y) + done.y * deep(1. - y) + (soft - .5) * .15 + (strand - .5) * .05, dry = smoothstep(${num(GREY - 0.08)}, ${num(GREY + 0.16)}, v), pink = smoothstep(.36, .62, v) * (1. - dry);
-    float cell = texture2D(hills, w * vec2(.8, .42) + .31).a, lines = vein(q * mat2(.96, -.28, .28, .96) * .56 + vec2(.13, .47), .77) * .55, rind = smoothstep(width * 1.05, width * .8 - .0004, rim + (soft - .5) * min(.008, width));
+    float cell = texture2D(hills, w * vec2(.8, .42) + .31).a, lines = vein(q * mat2(.96, -.28, .28, .96) * .5 + vec2(.13, .47), .6) * .5, rind = smoothstep(width * 1.05, width * .8 - .0004, rim + (soft - .5) * min(.008, width));
     c = flesh(v) * (.86 + .26 * strand) * (.94 + .12 * thread) * (1. - .2 * smoothstep(.16, .0, cell) * (1. - lines)); c = mix(c, mix(${lin(0xf0d6c4)}, ${lin(0xdcae76)}, smoothstep(.55, 1.05, v)), max(lines * .72 * (1. - .5 * dry), rind * .92));
     // A dry one is all threads, and they come apart.
     c = mix(c, c * mix(.72, 1.1, smoothstep(.2, .7, strand * .5 + thread * .5)), dry * (1. - rind)); float split = smoothstep(.12, .0, cell + (thread - .5) * .1) * dry; c *= 1. - .55 * split;
@@ -147,13 +153,13 @@ const RELIEF = `
 // Meat lets a little light through, and what is wet on it shines. And where it has gone to coal it glows.
 const GLOW = `
   { vec3 eye = normalize(vViewPosition), m1 = normalize(normalize(vec3(-.5, .74, .42)) + eye), m2 = normalize(normalize(vec3(.35, -.8, .5)) + eye); float wet = pow(max(0., 1. - gloss), 2.), hard1 = mix(150., 16., gloss);
-    totalEmissiveRadiance += diffuseColor.rgb * .045 + rosy * vec3(.075, .009, .008) + heat * vec3(2.3, .5, .05) + (vec3(1., .84, .62) * pow(max(0., dot(normal, m1)), hard1) + vec3(1., .5, .22) * .22 * pow(max(0., dot(normal, m2)), hard1)) * wet * shine + vec3(1., .88, .74) * dew * shine * .75; }`;
+    totalEmissiveRadiance += diffuseColor.rgb * .045 + rosy * vec3(.075, .009, .008) + heat * vec3(2.3, .5, .05) + (sheen * pow(max(0., dot(normal, m1)), hard1) + vec3(1., .5, .22) * .22 * pow(max(0., dot(normal, m2)), hard1)) * wet * shine + vec3(1., .88, .74) * dew * shine * .75; }`;
 // The paints are kept: another one would have to be mixed anew every time he comes.
 const POTS = [];
 function pot() {
   const old = POTS.find((m) => !m.userData.used);
   if (old) { old.userData.used = true; return old; }
-  const [one, two, web] = grains(), uni = { hills: { value: one }, slopes: { value: two }, veins: { value: web }, done: { value: new T.Vector2() }, calm: { value: new T.Vector2(1, 1) }, soot0: { value: new T.Vector4() }, soot1: { value: new T.Vector4() }, bars: { value: new T.Vector4() }, seed: { value: 0 }, t: { value: 0 }, fry: { value: 0 }, glowing: { value: 1 }, shine: { value: 0.9 }, open: { value: 0 }, shrink: { value: 0 } }, m = new T.MeshStandardMaterial();
+  const [one, two, web] = grains(), uni = { hills: { value: one }, slopes: { value: two }, veins: { value: web }, done: { value: new T.Vector2() }, calm: { value: new T.Vector2(1, 1) }, soot0: { value: new T.Vector4() }, soot1: { value: new T.Vector4() }, bars: { value: new T.Vector4() }, seed: { value: 0 }, t: { value: 0 }, fry: { value: 0 }, glowing: { value: 1 }, shine: { value: 0.9 }, open: { value: 0 }, low: { value: 0 }, shrink: { value: 0 } }, m = new T.MeshStandardMaterial();
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     // Raw it hangs over the rods a little. It draws together, gets thicker in its middle, and its edge curls up.
@@ -169,7 +175,7 @@ function pot() {
 export function mix(seed = Math.random()) {
   const m = pot(), { uni } = m.userData;
   for (const k of ["done", "soot0", "soot1", "bars"]) uni[k].value.set(0, 0, 0, 0);
-  uni.calm.value.set(1, 1); uni.seed.value = seed * 7; uni.fry.value = uni.open.value = uni.shrink.value = 0; uni.glowing.value = 1;
+  uni.calm.value.set(1, 1); uni.seed.value = seed * 7; uni.fry.value = uni.open.value = uni.low.value = uni.shrink.value = 0; uni.glowing.value = 1;
   return m;
 }
 export const wipe = (m) => { m.userData.used = false; };
@@ -182,8 +188,8 @@ const thick = (x, z) => { const a = atan2(z / BACK, x / LONG), w = clamp((cos(a 
 const EDGE = Array.from({ length: 121 }, (_, i) => { const u = -cos((P * i) / 120); return [1, -1].map((s) => [u * LONG, s * wide(u, s)]); }).flat(), rimAt = (x, z) => sqrt(EDGE.reduce((a, [ex, ez]) => min(a, (x - ex) ** 2 + (z - ez) ** 2), 9));
 // So far it is around its edge from the left tip, along the front, and the other way round along the back.
 const WAY = [1, -1].map((s) => { let sum = 0, old = null; return Array.from({ length: 121 }, (_, i) => { const u = -cos((P * i) / 120), q = [u * LONG, wide(u, s)]; if (old) sum += hypot(q[0] - old[0], q[1] - old[1]); old = q; return sum * s; }); }), wayAt = (u, s) => { const list = WAY[s > 0 ? 0 : 1], f = (Math.acos(clamp(-u, -1, 1)) / P) * 120, i = min(119, floor(f)); return list[i] + (list[i + 1] - list[i]) * (f - i); };
-// How high its upper and its lower side are at a place. It is no slab: there are hills on it, and its tips are thinner.
-const hill = (u, z, w) => (0.003 * sin(u * 4.1 + z * 27) + 0.0018 * sin(u * 9 - z * 41 + 1)) * (1 - min(1, (z * z) / (w * w + 1e-6)) ** 2), above = (u, z, w) => HIGH * (1 - 0.3 * abs(u) ** 7) + hill(u, z, w), below = (u) => HIGH * 0.1 * abs(u) ** 7;
+// How much higher its upper side is at a place, and how high its lower one. It is no slab: there are hills on it, and its tips are thinner.
+const hill = (u, z, w) => (0.003 * sin(u * 4.1 + z * 27) + 0.0018 * sin(u * 9 - z * 41 + 1)) * (1 - min(1, (z * z) / (w * w + 1e-6)) ** 2), below = (u) => HIGH * 0.1 * abs(u) ** 7;
 // A point of its skin: j: how far around it, from the middle of its upper side, 0, over the front edge, the lower side and the back to where it began. rows: so many steps the upper
 // side has, the bend at its edge, the flank.
 function skinAt(u, j, [top, bend, flank]) {
@@ -221,11 +227,16 @@ function between(list, lo, hi) {
   }
   return list;
 }
-// The cut itself, at z, seen from the side s.
-function face(z, s, cols = 30, high = 8) {
-  const w = (u) => wide(u, z > 0 ? 1 : -1), a = abs(z);
-  const edge = (e) => { let lo = 0, hi = 1; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (w(e * m) > a) lo = m; else hi = m; } return e * lo; }, u0 = edge(-1), u1 = edge(1), at = (i, j) => { const u = u0 + ((u1 - u0) * (1 - cos((P * i) / cols))) / 2, y0 = below(u), y1 = above(u, a, w(u)); return [u * LONG, y0 + ((y1 - y0) * j) / high, z, j / high, 0, 0, s, 0]; }, out = [];
-  for (let i = 0; i < cols; i++) for (let j = 0; j < high; j++) { const A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); out.push(...(s > 0 ? [[A, B, D], [B, C, D]] : [[A, D, B], [B, D, C]])); }
+// The cut itself, at z, seen from the side s: it goes as far as the skin does there, so it is as round at both ends as the piece is. list: its whole skin. The last number of every corner
+// tells how deep it lies under the skin.
+function face(list, z, s) {
+  const seen = new Map();
+  for (const t of list) for (let i = 0; i < 3; i++) { const A = t[i], B = t[(i + 1) % 3], a = A[2] - z, b = B[2] - z; if (a > 0 === b > 0) continue; const [x, y, , h] = A.map((v, k) => v + ((B[k] - v) * a) / (a - b)), key = Math.round(x * 800) + ":" + Math.round(y * 800); if (!seen.has(key)) seen.set(key, [x, y, h]); }
+  const all = [...seen.values()], span = (k) => [min(...all.map((q) => q[k])), max(...all.map((q) => q[k]))], [x0, x1] = span(0), [y0, y1] = span(1), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, r = (y1 - y0) / 2, turn = (q) => atan2((q[1] - my) / r, (q[0] - mx) / (x1 - mx)), edge = all.sort((a, b) => turn(a) - turn(b)), n = edge.length;
+  const far = (x, y) => edge.reduce((d, [ax, ay], i) => { const [bx, by] = edge[(i + 1) % n], u = bx - ax, v = by - ay, w = clamp(((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1)); return min(d, hypot(x - ax - u * w, y - ay - v * w)); }, 9);
+  // From its edge inwards, ring by ring, to a line in its middle.
+  const rings = [0, 0.07, 0.15, 0.3, 0.6, 1].map((t) => edge.map(([x, y, h]) => { const a = x + (clamp(x, x0 + r, x1 - r) - x) * t, b = y + (my - y) * t; return [a, b, z, h + (0.5 - h) * t, 0, 0, s, t ? far(a, b) : 0]; })), out = [], same = (a, b) => hypot(a[0] - b[0], a[1] - b[1]) < 1e-6, add = (...t) => { if (!same(t[0], t[1]) && !same(t[1], t[2]) && !same(t[0], t[2])) out.push(s > 0 ? t : [t[0], t[2], t[1]]); };
+  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, A = rings[k][i], B = rings[k][j], C = rings[k + 1][j], D = rings[k + 1][i]; add(A, B, C); add(A, C, D); }
   return out;
 }
 // Triangles as a drawing, with what the paint wants to know: kind 0 is skin, 1 a cut. outside: so many corners of it belong to the skin: nobody sees a cut before it is made.
@@ -245,7 +256,7 @@ const solid = (g, mat) => { const m = new T.Mesh(g, mat); m.castShadow = m.recei
 // His steak. It is cut already, before its middle and behind it, but nobody sees that: which of both slices comes off shows only when he cuts it, for by then it may lie on either
 // side. g: all of it, its lower side is y = 0.
 export function steak(seed) {
-  const mat = mix(seed), g = new T.Group(), all = skin(40, [8, 4, 5]), parts = { back: drawn(between(all, -Infinity, -CUT), face(-CUT, 1)), mid: drawn(between(all, -CUT, CUT), [...face(-CUT, -1), ...face(CUT, 1)]), front: drawn(between(all, CUT, Infinity), face(CUT, -1)) }, { uni } = mat.userData;
+  const mat = mix(seed), g = new T.Group(), all = skin(40, [8, 4, 5]), parts = { back: drawn(between(all, -Infinity, -CUT), face(all, -CUT, 1)), mid: drawn(between(all, -CUT, CUT), [...face(all, -CUT, -1), ...face(all, CUT, 1)]), front: drawn(between(all, CUT, Infinity), face(all, CUT, -1)) }, { uni } = mat.userData;
   for (const k of Object.keys(parts)) { const d = parts[k]; d.setDrawRange(0, d.userData.outside); g.add((parts[k] = solid(d, mat))); }
   return {
     g, ...parts, mat, uni,

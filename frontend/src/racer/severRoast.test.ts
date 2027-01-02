@@ -206,6 +206,31 @@ describe('Sever: he roasts it himself, in the game', () => {
     camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); play(good, 6); s.chest = s.chest.filter((o: any) => o?.k !== 'meat'); play(good)
     expect([g.crafts.on, has(), [...read].filter((t) => /кус/.test(t)), shouts]).toEqual([false, [0, 9, 0, 0], [], []])
   })
+  // Up to the moment when it lies before him on the board and wants to be cut.
+  const board = (things: Record<string, number> = { meat: 9, log: 9 }, times = 2) => { camp(things, times); g.crafts.open('fire', 7); play(good, 60, () => now()?.k.log && now().want?.how === 'pull'); return now().el as HTMLElement }
+  const touch = (el: HTMLElement, type: string, [x, y]: At, id = 31) => el.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: id, pointerType: 'touch', isPrimary: true })), steps = (sec: number) => { for (let t = 0; t < sec && g.crafts.on; t += 1 / 60) g.crafts.frame(1 / 60) }
+  it('is cut with one stroke, whichever way he likes, but not by a thumb that only lies there', () => {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7]]) {
+      const el = board(), x = W / 2 - 80 * dx, y = H / 2 - 80 * dy
+      touch(el, 'pointerdown', [x, y]); for (let i = 1; i <= 12; i++) { steps(1 / 60); touch(el, 'pointermove', [x + (160 * dx * i) / 12, y + (160 * dy * i) / 12]) } steps(0.4); touch(el, 'pointerup', [x + 160 * dx, y + 160 * dy]); steps(0.1)
+      expect([[dx, dy], fire()?.phase]).toEqual([[dx, dy], 'end']); g.crafts.close(); quit()
+    }
+    // He pulls it off the fire in one long pull, and his thumb stays where it is: the cut waits for him.
+    camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); play(good, 60, () => now()?.want?.kind === 'off'); const { el } = now()
+    fresh(); touch(el, 'pointercancel', [0, 0], 3); steps(0.1); touch(el, 'pointerdown', [430, 120]); for (let i = 1; i <= 20; i++) { steps(1 / 60); touch(el, 'pointermove', [430, 120 + i * 11]) } steps(2.5)
+    expect([fire().phase, now().want?.how]).toEqual(['cut', 'pull'])
+    // From there he goes on as he likes.
+    for (let i = 1; i <= 12; i++) { steps(1 / 60); touch(el, 'pointermove', [430 - i * 14, 340]) } steps(0.4); expect(fire().phase).toBe('end')
+  })
+  it('teaches him only what he has done well: his first piece costs nothing, but one that has gone to coal is no clean work', () => {
+    const burnt = (times: number) => { camp({ meat: 9, log: 9 }, times); g.crafts.open('fire', 7); play(good, 20, () => fire()?.lies); steps(0.4); const { q } = fire(); q.a = [2.4, 2.2]; q.turns = 1; play(good); return [s.count['clean:roast'] || 0, has()[3], s.count['table:roast']] }
+    expect([burnt(0), burnt(2)]).toEqual([[0, 7, 1], [0, 6, 3]])
+    camp({ meat: 9, log: 9 }); g.crafts.open('fire', 7); play(good); expect(s.count['clean:roast']).toBe(1)
+  })
+  it('draws his arms before whatever they would touch: no iron goes through his sleeve', () => {
+    camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); steps(0.5)
+    for (const h of now().k.hands) { const seen: number[][] = [], gl = { depthRange: (...a: number[]) => seen.push(a) }, R = { getContext: () => gl }; h.mesh.onBeforeRender(R); h.mesh.onAfterRender(R); expect(seen).toEqual([[0, expect.any(Number)], [0, 1]]); expect(seen[0][1]).toBeLessThan(0.5) }
+  })
   it('works out there as well, with what he carries, and he sits where he stood', () => {
     camp({ meat: 9, log: 9 }, 2)
     s.zone = 2; Object.assign(s, { x: s.x - 2.4, z: s.z + 1 }); inv.give(s, 'meat', 4); inv.give(s, 'birchlog', 2)

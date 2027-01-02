@@ -101,12 +101,13 @@ export function createCrafts(g) {
     spent = 0;
     const job = {
       ...trained(t, k, goes), all, side: goes < READS || Math.random() < 0.5 ? -1 : 1,
-      // He takes it off the fire: now all of it is his, before the cut shows how well it is done. As above.
-      rest(skill) {
+      // He takes it off the fire: now all of it is his, before the cut shows how well it is done. As above. well: his hands have learned something from it. The first piece costs nothing, but
+      // one that has gone to coal is no clean work for all that.
+      rest(skill, well = skill >= 0) {
         const want = labor.yieldOf(all, skill);
         n = makes(want);
         if (n) { s.count["by:" + k] = (s.count["by:" + k] || 0) + n; line = labor.verdict(k, all, want, skill); }
-        lost = Math.max(0, all - n); sure = learns(t, k, key, skill);
+        lost = Math.max(0, all - n); sure = learns(t, k, key, well ? skill : -1);
         return { good: Math.min(n, all), bad: lost, more: Math.max(0, n - all), line };
       },
     };

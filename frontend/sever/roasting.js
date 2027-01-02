@@ -10,7 +10,7 @@ import { carry, clamp, ease, out, over, pull, span } from "./deeds.js";
 import { apart, rand } from "./dice.js";
 import { EU, frame, mesh } from "./layers.js";
 import { V, around } from "./palms.js";
-import { COAL, GOLD, OFF, begin, calls, fault, gone, grip, heatAt, hold, inside, push, raw, sear, turn, way, worth } from "./sear.js";
+import { COAL, GOLD, OFF, SOOT, begin, calls, fault, gone, grip, heatAt, hold, inside, push, raw, sear, turn, way, worth } from "./sear.js";
 import { CUT, HIGH, LONG, PITCH, grains, mix, piece, loaf, pool, steak, wipe } from "./steak.js";
 import { flames, motes } from "./worksite.js";
 
@@ -145,8 +145,8 @@ export function roasting(k, o) {
     set0(0.94);
     light.dir.copy(F.u).multiplyScalar(-0.72).addScaledVector(UP, 0.66).addScaledVector(F.h, 0.42).normalize();
     sun.target.position.copy(F.at(0, G, 0.3)); sun.target.updateMatrixWorld(); sun.position.copy(sun.target.position).addScaledVector(light.dir, 3);
-    sun.color.setHex(0xffc08a); sun.intensity = 1.55; sky.color.setHex(0x8f93b4); sky.groundColor.setHex(0x5e4030); sky.intensity = 0.95;
-    k.scene.fog.color.multiplyScalar(0.62); k.scene.fog.near = 9; k.scene.fog.far = 46;
+    sun.color.setHex(0xffc08a); sun.intensity = 1.65; sky.color.setHex(0x8f93b4); sky.groundColor.setHex(0x5e4030); sky.intensity = 1.8;
+    k.scene.fog.color.multiplyScalar(0.92); k.scene.fog.near = 9; k.scene.fog.far = 46;
     U.air.value.setRGB(0.3, 0.2, 0.15);
     return light.state;
   };
@@ -182,6 +182,8 @@ export function roasting(k, o) {
   pose();
 
   // ---------- his hands ----------
+  // Nothing is nearer to his eyes than his own arms: whatever they would touch on their way, the iron or the board, lies behind them.
+  for (const { mesh: m } of k.hands) { m.onBeforeRender = (R) => R.getContext().depthRange(0, 0.3); m.onAfterRender = (R) => R.getContext().depthRange(0, 1); }
   const HOLD = { u: 0, open: 1, tip: F.at(0.34, G + 0.1, 0.1), dir: V() }, grab = (h, p, ax, stiff = 30) => { k.busy(h); h.stiff = stiff; h.aim(...around(p, ax, h.elbow, h.side, 0.028, 0.03), "fist"); };
   // tip: where the tongs take hold, lean: the way they point. open: how far.
   function pinch(tip, dir, open, stiff = 34) {
@@ -208,7 +210,7 @@ export function roasting(k, o) {
     if (q) {
       // Where the iron is hotter it hisses louder and more fat jumps: he hears and sees it as soon as he pushes it there.
       const v = q.a[q.down], wet = lies ? 1 : 0, heat = heatAt(q, q.x);
-      meat.show(q, t); fry += (wet * clamp(0.35 + v * 0.7) * (0.5 + 0.5 * heat) * (v < GOLD[1] + 0.3 ? 1 : 0.5) - fry) * (1 - exp(-dt * 6)); uni.fry.value = min(1, fry); steam.u.thin.value += ((lies || S.calm > 1 ? 1 : 0.25) - steam.u.thin.value) * (1 - exp(-dt * 11));
+      meat.show(q, t); uni.low.value += (q.down - uni.low.value) * (1 - exp(-dt * 9)); fry += (wet * clamp(0.35 + v * 0.7) * (0.5 + 0.5 * heat) * (v < GOLD[1] + 0.3 ? 1 : 0.5) - fry) * (1 - exp(-dt * 6)); uni.fry.value = min(1, fry); steam.u.thin.value += ((lies || S.calm > 1 ? 1 : 0.25) - steam.u.thin.value) * (1 - exp(-dt * 11));
       // White and thick as long as it is wet, thin when it is golden, dark when it burns.
       const thick = lies ? max(0.62 * (1 - span(v, 0.35, 1)), 0.1, 1.15 * span(v, GOLD[1] - 0.05, 1.75)) : 0.16 * S.calm, dark = max(span(v, GOLD[1] - 0.08, 1.7), 0.7 * clamp(q.soot[q.down]));
       sizzle += (thick - sizzle) * (1 - exp(-dt * 3)); smoke += (dark - smoke) * (1 - exp(-dt * 2));
@@ -222,7 +224,7 @@ export function roasting(k, o) {
   });
 
   // Where he sits, and how he looks at the board.
-  const view = { fire: { p: F.at(0.01, G + 0.222, 0.445), at: F.at(0, G + 0.004, 0.0), n: F.h }, hang: { p: F.at(0.02, G + 0.34, 0.66), at: F.at(0.03, G + 0.1, 0), n: F.h }, board: { p: F.at(0.02, BOARD[1] + 0.27, BOARD[2] + 0.43), at: F.at(0, BOARD[1] + 0.035, BOARD[2] - 0.02), n: F.h }, end: { p: F.at(0.0, BOARD[1] + 0.2, BOARD[2] + 0.4), at: F.at(0, BOARD[1] + 0.055, BOARD[2] - 0.05), n: F.h } };
+  const view = { fire: { p: F.at(0.01, G + 0.18, 0.42), at: F.at(0, G + 0.012, 0), n: F.h }, hang: { p: F.at(0.02, G + 0.34, 0.66), at: F.at(0.03, G + 0.1, 0), n: F.h }, board: { p: F.at(0.02, BOARD[1] + 0.27, BOARD[2] + 0.43), at: F.at(0, BOARD[1] + 0.035, BOARD[2] - 0.02), n: F.h }, end: { p: F.at(0.0, BOARD[1] + 0.2, BOARD[2] + 0.4), at: F.at(0, BOARD[1] + 0.055, BOARD[2] - 0.05), n: F.h } };
   const glimpse = halo(k, (b) => b.cyl("plain", 0xffffff, 0, 0, 0, LONG * K * 0.86, 0.004, 30, LONG * K * 0.86));
   glimpse.position.copy(F.at(0, G + 0.006, 0)); glimpse.quaternion.copy(F.q); glimpse.scale.z = 0.72;
 
@@ -243,7 +245,7 @@ export function roasting(k, o) {
       const skill = worth(q);
       k.log = [{ all: o.all, a: [...q.a], soot: [...q.soot], turns: q.turns, inside: inside(q), skill, lay: +(t1 - t0).toFixed(1), roast: +(k.clock() - t1).toFixed(1) }];
       // All of it is his before it is shown: he may leave at any moment from now on.
-      const r = o.rest(skill);
+      const r = o.rest(skill, fault(q, 0) + fault(q, 1) < 1);
       now.phase = "cut";
       yield* taken();
       yield* cuts();
@@ -279,7 +281,7 @@ export function roasting(k, o) {
   }
   // As long as it lies on the iron. Everything he knows he sees.
   function* roasts(h) {
-    let told = "", x = 0, z = 0, vx = 0, idle = 0, reach = 0, held = 0, ask = 0;
+    let told = "", x = 0, z = 0, vx = 0, idle = 0, held = 0, ask = 0;
     k.swap = "both";
     say("Смотрите, как оно румянится");
     for (;;) {
@@ -298,7 +300,7 @@ export function roasting(k, o) {
       // Soot where the flame stands.
       for (const s of [0, 1]) { const m = s ? uni.soot1.value : uni.soot0.value; if (s === i && q.soot[i] > m.w && fl) m.set(((fl.x - q.x) * REACH) / K, 0.02, 0.07 + 0.06 * clamp(q.soot[i]), 0); m.w = q.soot[s] * 0.9; }
       // His tongs hold it as long as his thumb is down, and wait beside it when it is not.
-      held += ((h.held && !h.spent ? 1 : 0) - held) * (1 - exp(-dt * 13)); reach += (1 - reach) * (1 - exp(-dt * 6));
+      held += ((h.held && !h.spent ? 1 : 0) - held) * (1 - exp(-dt * 13));
       const far = 1 - held; pinch(on(LONG * 0.95, 0, 0.0).addScaledVector(F.u, 0.035 * far).addScaledVector(UP, 0.02 * far + 0.003 * sin(k.clock() * 1.6) * far).addScaledVector(F.h, 0.02 * far), SIDE, 0.27 + 0.22 * far, 40);
       if (q.fell) { k.play("roast-drip"); const p = F.at(W(q.flare.x), G - 0.02, 0.06); for (let j = 0; j < 7; j++) fat.add({ x: p.x + rnd(-0.01, 0.01), y: p.y - j * 0.012, z: p.z + rnd(-0.01, 0.01), vx: 0, vy: -0.4, vz: 0, life: 0.34, s: 0.005, r: 1, g: 0.8, b: 0.4, fall: 7 }); S.gust = max(S.gust, 0.35); }
       if (fl && fl.u > 0.3 && !fl.heard) { fl.heard = true; k.play("roast-flare"); k.jolt(0.3, F.h); k.buzz(16); }
@@ -351,13 +353,13 @@ export function roasting(k, o) {
     k.play("roast-slap", 0.8); k.play("hand-board", 0.7); k.jolt(0.3, UP); S.calm = 1.6;
     yield* over(0.24, (u) => pinch(on(LONG * 0.97, 0, 0.02).addScaledVector(F.u, 0.16 * u).addScaledVector(UP, 0.08 * u), SIDE, 0.3 + 0.5 * u));
   }
-  // One stroke across, and it lies open.
+  // One stroke, whichever way he likes, and it lies open: the knife goes along with his thumb and sinks.
   function* cuts() {
-    const line = V().copy(L.p).addScaledVector(F.h, CUT * K), top = L.p.y + half.y, low = L.p.y - half.y; let cut = 0;
-    const blade = (u) => { const deep2 = clamp(u * 1.12 - 0.06), p = V().copy(line).addScaledVector(F.u, 0.2 + 0.16 * u); p.y = top + 0.034 - (top - low + 0.01) * deep2; carve(p, 0.1 * (1 - deep2)); };
+    const line = V().copy(L.p).addScaledVector(F.h, CUT * K), top = L.p.y + half.y, low = L.p.y - half.y; let cut = 0, drawn = 0, from = null;
+    const blade = (u) => { const deep2 = clamp(u * 1.12 - 0.06), p = V().copy(line).addScaledVector(F.u, 0.26 + drawn * u); p.y = top + 0.034 - (top - low + 0.01) * deep2; carve(p, 0.1 * (1 - deep2)); };
     k.rest(9); blade(0);
-    say("Разрежьте поперёк");
-    yield* pull(k, { at: V().copy(line).addScaledVector(F.u, -0.13), dir: [1, 0], pulls: 1, long: 150, sound: "roast-saw", grab: "hand-none", notch: 5, step(u) { blade(u); if (u > 0.2) meat.open(0, L.over > 0.5, SLIT * span(u, 0.2, 1) ** 1.3); if (u - cut > 0.12) { cut = u; spit(V().copy(line).addScaledVector(F.u, -0.1 + 0.2 * u).setY(top), 1, 0.5); } uni.fry.value = 0.2; } });
+    say("Разрежьте: проведите пальцем");
+    yield* pull(k, { at: V().copy(line).addScaledVector(F.u, -0.13), dir: [1, 0], any: true, pulls: 1, long: 150, sound: "roast-saw", grab: "hand-none", notch: 5, step(u, dt, down) { const { thumb } = k; if (!down) from = null; else { if (from === null || thumb.hit) from = thumb.x; const x = clamp((thumb.x - from) / 70, -1, 1); drawn += (x * (x > 0 ? 0.12 : 0.07) - drawn) * (1 - exp(-dt * 14)); } blade(u); if (u > 0.2) meat.open(0, L.over > 0.5, SLIT * span(u, 0.2, 1) ** 1.3); if (u - cut > 0.12) { cut = u; spit(V().copy(line).addScaledVector(F.u, -0.1 + 0.2 * u).setY(top), 1, 0.5); } uni.fry.value = 0.2; } });
     yield* over(0.1, (u) => blade(1 + 0.1 * u));
   }
   // What has become of it, and of the rest of his order: that lies on the iron behind it, done as well as this one.
@@ -366,10 +368,11 @@ export function roasting(k, o) {
     k.play(kind === "juicy" ? "roast-open" : kind === "raw" ? "hand-slap" : "roast-dry"); k.rest(7); k.stand(view.end.p, view.end.at, 3.4); k.line(r.line);
     juice.m.position.copy(F.at(0, BOARD[1] + 0.0022, BOARD[2] + 0.095)); juice.m.quaternion.copy(F.q);
     yield* over(0.62, (u) => { const e = u < 0.72 ? ease(u / 0.72) : 1 + 0.05 * sin(((u - 0.72) / 0.28) * P); meat.open(e, other, SLIT); if (kind !== "dry") juice.set((kind === "juicy" ? 0.182 : 0.165) * ease(u)); uni.open.value = ease(u); S.calm = 1.4 + 1.8 * sin(min(1, u * 1.4) * P); });
-    const n = min(13, max(0, r.good + r.more - 1)), bad = min(3, r.bad), geo = piece(), black = mix(0.2), rest = [];
-    k.drops.push(() => { geo.dispose(); wipe(black); });
-    { const u = black.userData.uni; u.done.value.set(COAL * 0.9, COAL * 0.86); u.bars.value.copy(uni.bars.value); u.shrink.value = 1; u.glowing.value = 0.6; }
-    for (let i = 0; i < n + bad; i++) { const m = loaf(geo, i < n ? meat.mat : black); m.scale.setScalar(K * 0.72); m.visible = false; put(m); rest.push({ m, bad: i >= n, gold: i >= n - r.more && i < n }); }
+    const n = min(13, max(0, r.good + r.more - 1)), bad = min(3, r.bad), geo = piece(), lost = mix(0.2), rest = [], pale = max(...q.a) <= GOLD[1] && max(...q.soot) < SOOT[1];
+    k.drops.push(() => { geo.dispose(); wipe(lost); });
+    // What is spoilt is so as he has spoilt this one: gone to coal, or as raw as it came.
+    { const u = lost.userData.uni; if (!pale) { u.done.value.set(COAL * 0.9, COAL * 0.86); u.shrink.value = 1; u.glowing.value = 0.6; } u.bars.value.copy(uni.bars.value); }
+    for (let i = 0; i < n + bad; i++) { const m = loaf(geo, i < n ? meat.mat : lost); m.scale.setScalar(K * 0.72); m.visible = false; put(m); rest.push({ m, bad: i >= n, gold: i >= n - r.more && i < n }); }
     const heap = (i) => { const col = i % 4, row = floor(i / 4) % 2, high = floor(i / 8); return { p: F.at((col - 1.5) * 0.205 + (row ? 0.03 : -0.02), G + high * HIGH * K * 0.84, (row ? 0.095 : -0.12) + 0.012 * sin(i * 5.1)), q: new T.Quaternion().copy(F.q).multiply(EU(0, 0.5 + 0.35 * sin(i * 3.7), 0)) }; };
     if (rest.length) {
       const sec = clamp(0.3 + rest.length * 0.06, 0.4, 1.15), one = 0.3;

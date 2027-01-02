@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
-import { COAL, FAIR, FLARE, FLICK, GOLD, HALF, IRON, OFF, REST, SOOT, begin, calls, doneAt, fault, gone, grip, heatAt, hold, inFlame, inside, push, raw, ready, sear, turn, way, worth } from '../../sever/sear.js'
+import { COAL, FAIR, FLARE, FLICK, GOLD, HALF, IRON, OFF, REST, SOOT, begin, calls, climbs, doneAt, fault, gone, grip, heatAt, hold, inFlame, inside, push, raw, ready, sear, turn, way, worth } from '../../sever/sear.js'
 // @ts-ignore: plain JS game module
 import * as labor from '../../sever/labor.js'
 
@@ -133,6 +133,15 @@ describe('Sever: the meat over the fire', () => {
     expect([[1.8, 1.8], [2.4, 1]].map((a) => inside(made(a)))).toEqual(['dry', 'dry'])
     // The heat comes from both sides: browner outside, and redder the nearer to its middle.
     const q = made([1.05, 1.05]); for (let v = 0.05; v <= 0.5; v += 0.05) { expect(doneAt(q, v)).toBeLessThan(doneAt(q, v - 0.05)); expect(doneAt(q, v)).toBeCloseTo(doneAt(q, 1 - v), 6) }
+  })
+  it('tells on its flank how far it is: the brown climbs, and the last red is gone just when the second side is right', () => {
+    for (const low of [true, false]) for (let v = 0.1; v < COAL; v += 0.1) expect(climbs(v, low)).toBeGreaterThan(climbs(v - 0.1, low))
+    // From one second to the next he sees a difference, and when it is time to turn more than the half of it is brown, but never all of it.
+    for (let v = 0.2; v < GOLD[1]; v += 1 / IRON.sec) expect(climbs(v + 1 / IRON.sec, true) - climbs(v, true), v.toFixed(2)).toBeGreaterThan(0.045)
+    expect(climbs(GOLD[0], true)).toBeGreaterThan(0.5); expect(climbs(GOLD[1], true)).toBeLessThan(0.85)
+    // What is red between both sides: a broad band at first, a thin one when it is nearly right, none when it is right, and one that stays as long as the other side is pale.
+    const red = (a: number, b: number) => 1 - climbs(a, false) - climbs(b, true)
+    expect([red(1.05, 0) > 0.5, red(1.05, 0.5) > 0.2, red(1.05, GOLD[0] - 0.06) > 0.05, red(1.05, 1) <= 0.01, red(GOLD[0], GOLD[1]) < 0, red(0.35, 1) > 0.15]).toEqual([true, true, true, true, true, true])
   })
   it('never lets him wait for ever: whatever he forgets, it comes off the fire', () => {
     const q = lies(); let t = 0; while (!gone(q) && t < 99) { sear(q, DT); t += DT } expect(t).toBeGreaterThan(12); expect(t).toBeLessThan(20); expect(q.a[0]).toBe(COAL)
