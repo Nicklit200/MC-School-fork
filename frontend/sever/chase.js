@@ -1,4 +1,4 @@
-// The ride through the fog, on the bicycle and on the motorcycle. On foot he slips through a crowd. Here there are few of them, one or two at a time,
+// The ride through the fog, on the bicycle and on the motorcycle. On foot he slips through a crowd. Here they stand one by one, never two at a time,
 // and whoever hears the chain or the engine runs straight at him, throws himself at the handlebar and pulls until he tips over. What he does about it: he
 // shoots them as long as they stand, he swerves away before one gets to him, and whoever has got hold of him he leads so close past something that
 // stands in his way that he is torn off. Most of that stands in the middle of the way, every second or two: a wreck, crates, a rock, now and then one on
@@ -27,13 +27,13 @@ const { abs, min, max, sign, hypot, round, floor, sqrt, sin, cos } = Math, clamp
 // along the edges.
 export const BICYCLE = {
   side: 7.8, appear: 56, clear: 37, range: 45, lay: 96, strafe: 9, ease: 0.5, brake: 0.45, gear: 2.2, drag: 0.5,
-  start: 74, span: 122, tail: 58, quiet: 60, ear: 34, aside: 3, turn: 0.35, meet: 4.4, wide: 1.5, dash: 8, dodge: 3.1,
+  start: 60, span: 46, tail: 40, quiet: 60, ear: 34, aside: 3, turn: 0.35, meet: 4.4, wide: 1.5, dash: 8, dodge: 3.1,
   along: 1.15, claw: 0, fall: 22,
   pull: 0.08, over: 0.09, drift: 1, scrape: 1.9, near: 4, legs: 9, breath: [3.5, 5.5], beat: [3, 2], more: 0, gates: [17, 24], posts: [44, 66],
 };
 export const MOTORCYCLE = {
   side: 8.4, range: 56, strafe: 9.5, ease: 0.6, brake: 0.5,
-  start: 100, span: 170, tail: 84, quiet: 60, ear: 52, aside: 3.3, turn: 0.3, meet: 5.4, wide: 1.9, dash: 11.5, dodge: 3.5,
+  start: 86, span: 74, tail: 58, quiet: 60, ear: 52, aside: 3.3, turn: 0.3, meet: 5.4, wide: 1.9, dash: 11.5, dodge: 3.5,
   along: 1, claw: 0, fall: 25,
   pull: 0.1, over: 0.1, drift: 1.2, scrape: 2.1, near: 6, legs: 15, breath: [3, 4.5], beat: [2.5, 1.7], more: 1, gates: [26, 36], posts: [54, 80],
 };
@@ -54,9 +54,9 @@ export const SEAT = { turns: 3, within: 1, bite: 6, every: 1.3, first: 1.1 };
 // The very first ride of all is gentle: the first ones need longer until they have hold of him, and they leave him time. pull: so much weaker they are.
 const GENTLE = { along: [2, 1.8, 1.6], after: 1.5, beat: 1.45, claw: 0.75, pull: 0.75 };
 
-// What comes between the first of them and the last ones, every road in its own order. side: one beside the way, pair: one on each side, jump: a leaper
-// crouches beside it, block: a big one stands in the middle of it, for the motorcycle only.
-const ORDER = { bor: ["side"], quarry: ["block"], depot: ["side", "block", "pair"], oak: ["jump", "side", "pair"], deep: ["block", "side", "pair"], farm: ["side", "jump", "pair"], hospital: ["pair", "block", "jump"], town: ["pair", "jump", "block", "side"], black: ["jump", "block", "side", "pair"], bunker: ["block", "pair", "jump", "side"] };
+// Who comes after the first one, every road in its own order, always one alone. side: he stands beside the way and runs at him, jump: a leaper crouches
+// beside it, block: a big one stands in the middle of it, for the motorcycle only.
+const ORDER = { bor: ["side"], quarry: ["side", "side", "block"], depot: ["side", "side", "block", "side"], oak: ["side", "jump", "side"], deep: ["side", "side", "block"], farm: ["side", "jump", "side"], hospital: ["side", "block", "side", "jump"], town: ["side", "jump", "side", "block"], black: ["side", "jump", "side", "side", "block"], bunker: ["side", "block", "side", "jump"] };
 // Who runs here, and what he sees between two of them, see chaseview.js.
 const QUICK = { hospital: ["patient", "sprinter"], bor: ["runner", "sprinter"], quarry: ["runner", "sprinter"] };
 const SIGHTS = { oak: ["wolves", "crows"], farm: ["crows", "wolves"], black: ["wolves", "crows"], bunker: ["crows", "wolves"] };
@@ -74,14 +74,14 @@ export function ridden(feel, hung) {
 // Everybody and everything on the way is known from the start: the same for the same seed. gentle: the first ride ever.
 export function beginChase(run, road, feel, gentle = false) {
   const { rnd } = run, L = road.length, W = feel.side, moto = feel.engine, jump = moto || (road.wild || []).includes("leaper"), burst = !moto && (road.wild || []).includes("bloater"), hard = road.hard || 0;
-  const pick = (l) => l[floor(rnd() * l.length)], order = ORDER[road.id] || ["side", "block", "pair"], quick = QUICK[road.id] || ["sprinter", "sprinter", "runner"];
+  const pick = (l) => l[floor(rnd() * l.length)], order = ORDER[road.id] || ["side", "side", "block"], quick = QUICK[road.id] || ["sprinter", "sprinter", "runner"];
   const c = {
     gentle, waves: [], sights: [], next: 0, wave: -1, tilt: 0, lean: 0, one: 0, gap: 0, over: false,
     // Who is on each of his sides, -1 and 1: who runs along there, and who hangs on the handlebar.
     beside: { "-1": null, 1: null }, hang: { "-1": null, 1: null },
     seat: null, stats: { came: 0, grips: 0, falls: 0, torn: 0, off: 0, spent: 0 },
   };
-  const first = feel.start, last = L - feel.quiet - feel.tail, n = max(2, floor((last - first) / feel.span + 0.02) + 1), shift = floor(rnd() * order.length);
+  const first = feel.start, last = L - feel.quiet - feel.tail, n = max(2, floor((last - first) / (feel.span * (gentle ? 1.5 : 1)) + 0.02) + 1), shift = floor(rnd() * order.length);
   let side = rnd() < 0.5 ? -1 : 1;
   const put = (look, x, z, wave, more = {}) => {
     const big = look === "heavy" || look === "bloater";
@@ -91,25 +91,21 @@ export function beginChase(run, road, feel, gentle = false) {
       wave, hp: look === "heavy" ? 2 : 1, slow: false, breath: mix(...feel.breath, rnd()), dash: mix(0.85, 1.15, rnd()), lag: rnd(), ...more,
     });
   };
-  // One of those who run, beside the way. Where many of this road are gone already, one or the other of them is not there.
-  const runs = (q, z, wave, sure = false) => { if (sure || rnd() < 0.35 + 0.65 * run.dense) put(pick(quick), q * (3 + rnd() * 2), z + (rnd() - 0.5) * 3, wave); };
   for (let i = 0; i < n; i++) {
-    const at = first + ((last - first) * i) / (n - 1) + (i && i < n - 1 ? (rnd() - 0.5) * 12 : 0);
-    let kind = !i ? "few" : i === n - 1 ? "many" : order[(i - 1 + shift) % order.length];
-    if ((kind === "jump" && (!jump || gentle)) || (kind === "block" && !moto) || (kind === "pair" && gentle)) kind = "side";
+    const at = first + ((last - first) * i) / (n - 1) + (i && i < n - 1 ? (rnd() - 0.5) * 8 : 0);
+    let kind = !i || i === n - 1 ? "side" : order[(i - 1 + shift) % order.length];
+    if ((kind === "jump" && (!jump || gentle)) || (kind === "block" && !moto)) kind = "side";
     const w = { i, at, kind, side, beat: mix(...feel.beat, i / (n - 1)) * (gentle ? GENTLE.beat : 1), two: !gentle && i > 0, cried: null };
     c.waves.push(w);
-    if (kind !== "jump" && kind !== "block") runs(side, at, i, true);
-    if (kind === "pair") runs(-side, at + 14 + rnd() * 6, i);
-    else if (kind === "jump") put("leaper", -side * (5 + rnd() * 1.6), at + 18, i, { do: "perch", side: -side });
-    else if (kind === "block") put("heavy", (rnd() - 0.5) * 2, at + 10, i, { slow: true, deaf: true });
-    // At the end there are two of them.
-    else if (kind === "many" && !gentle) runs(-side, at + 12, i, true);
-    // Somebody full of gas stands right beside them now and then: one shot, and all of them lie there.
-    if (burst && i && !gentle && kind !== "jump" && rnd() < 0.25) put("bloater", side * 3.6, at + 2.4, i, { slow: true, deaf: true });
+    if (kind === "jump") put("leaper", side * (5 + rnd() * 1.6), at, i, { do: "perch", side });
+    else if (kind === "block") put("heavy", (rnd() - 0.5) * 2, at, i, { slow: true, deaf: true });
+    else put(pick(quick), side * (3 + rnd() * 2), at, i);
+    // Somebody full of gas stands right beside one of them now and then: one shot, and both of them lie there.
+    if (burst && i && !gentle && kind === "side" && rnd() < 0.15) put("bloater", side * 3.6, at + 2.4, i, { slow: true, deaf: true });
     // Between two of them he can breathe for a moment, and there is something to see.
-    if (i < n - 1) c.sights.push({ at: at + (last - first) / (n - 1) * 0.72, k: (SIGHTS[road.id] || ["crows"])[(i + shift) % (SIGHTS[road.id]?.length || 1)], side: -side, n: i });
-    side = -side;
+    if (i < n - 1 && i % 2 === 0) c.sights.push({ at: at + (last - first) / (n - 1) * 0.72, k: (SIGHTS[road.id] || ["crows"])[(i + shift) % (SIGHTS[road.id]?.length || 1)], side: -side, n: i });
+    // Mostly from the other side than the one before.
+    if (rnd() < 0.7) side = -side;
   }
   run.foes.sort((a, b) => a.z - b.z).forEach((f, i) => Object.assign(f, { n: i, id: "f" + i }));
   // Most of what tears them off stands in the middle of his way, now and then a little beside it, or one on each side with the way between them. Here and there
@@ -524,7 +520,7 @@ function beside(run, out, tell, feel, m0, x0, dt) {
       // In the fire it only costs him the fire.
       const burns = run.trim?.boost > 0;
       if (burns) run.trim.boost = 0;
-      if (o.high && run.mercy <= 0 && !burns && abs(dx) < max(0.2, o.w * 0.6)) { crash(run, tell, o, by, in0); return true; }
+      if (o.high && run.mercy <= 0 && !burns && abs(dx) < max(0.2, o.w * 0.42)) { crash(run, tell, o, by, in0); return true; }
       const n = max(1, round(feel.knock * (feel.hurt || 1) * (1 - run.armor / 100)));
       if (o.high && run.mercy <= 0 && run.hp <= n) { crash(run, tell, o, by, in0); return true; }
       run.slow = feel.stumble;
