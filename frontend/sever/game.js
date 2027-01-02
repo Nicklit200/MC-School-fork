@@ -281,7 +281,7 @@ function icon(look) {
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   // The body of the car belongs to the one in the yard.
-  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own, isArm(k) && !kit || isMod(k)));
+  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own, (isArm(k) || ITEMS[k]?.slot === "gun") && !kit || isMod(k)));
 }
 // Something as large as its picture allows. deep: how much of its depth lies before the camera. dark: a weapon is nearly black, and so is the cell in which it
 // lies: for its picture the lamps are turned up, and it gets a thin pale edge.
