@@ -202,13 +202,16 @@ const take1 = (s, job, bill1) => {
   return job;
 };
 // The first order that has everything it takes. He begins with the next one if there is nothing for the first, and with none of
-// them he looks after the shelves.
-function begin(s, o, w) {
+// them he looks after the shelves. What he has begun for those waits as soon as there is an order he can be at.
+function ordered(s, o) {
   for (const job of o.jobs) {
     if (!able(s, job.k)) continue;
     const all = piece(s, standOf(s, job.k), job);
     if (!Object.keys(all.lack).length) return take1(s, job, all);
   }
+  return null;
+}
+function stocks(s, o, w) {
   for (const q of low1(s, w)) {
     const job = { ...q, n: 1, done: 0 }, all = piece(s, seatAt(s, job), job);
     if (!Object.keys(all.lack).length && !(job.usual && place(s, job.k) < lotOf(job))) return (o.extra = take1(s, job, all));
@@ -228,7 +231,7 @@ function bench(s, o, w, sec, got) {
   // As long as the yard is attacked they hide behind their doors.
   const speed = s.wave ? 0 : speedOf(s, w);
   for (let i = 0; i < 999 && clear(s, o) && speed; i++) {
-    const job = o.jobs.find((q) => q.now) || o.extra || (sec > 0 && begin(s, o, w));
+    const job = o.jobs.find((q) => q.now) || (sec > 0 && ordered(s, o)) || o.extra || (sec > 0 && stocks(s, o, w));
     if (!job) break;
     const rest = (job.now.all - job.now.t) / speed;
     if (rest > sec) { job.now.t += sec * speed; break; }

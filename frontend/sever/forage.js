@@ -10,7 +10,7 @@ import { SMALL as FINE } from "./nodes.js";
 import { form, lives } from "./people.js";
 import { pinned } from "./pins.js";
 import { missing } from "./rig.js";
-import { room, used } from "./stock.js";
+import { room, tally, used } from "./stock.js";
 import { status } from "./village.js";
 
 // ---------- how far his room is ----------
@@ -49,8 +49,11 @@ const LEAVE = { log: 10, birchlog: 4, oaklog: 4, maplelog: 4, iron: 4, copper: 4
 const SHARED = { carpenter: { log: ["smelter", 8] }, smelter: { coal: ["gunsmith", 6], ingot: ["gunsmith", 4] } }, others = (s, k, w) => { const [who, n] = SHARED[w]?.[k] || []; return who && self(s, who) ? n : 0; };
 const dearest = (s, k) => Object.keys(PARTS).reduce((n, id) => Math.max(n, next(s, id)?.cost[k] || 0), 0);
 export const leave = (s, k) => Math.max(LEAVE[k] ?? 2, dearest(s, k), pinned(s)?.need.find(([q]) => q === k)?.[2] || 0) + kept(s, k);
+// How long the food lasts is asked for every dish and everything that goes into it, so it is worked out once for every moment of the game.
+let asked = {};
+const lasts = (s) => (asked.s === s && asked.at === s.time ? asked.days : (asked = { s, at: s.time, days: status(s)?.days ?? 0 }).days);
 // So many of it this one may take for what nobody has asked him for.
-export const spare = (s, k, w) => (ITEMS[k].food && !((status(s)?.days ?? 0) >= DAYS) ? 0 : Math.max(0, sumOf(s.chest, k) - leave(s, k) - others(s, k, w)));
+export const spare = (s, k, w) => (ITEMS[k].food && !(lasts(s) >= DAYS) ? 0 : Math.max(0, sumOf(s.chest, k) - leave(s, k) - others(s, k, w)));
 // So many of a thing still find a place, and the last ones on the shelves are kept free for what the hero brings himself.
 const FREE = 12;
 export const place = (s, k) => { const most = ITEMS[k].max || 1; return s.chest.reduce((n, o) => n + (o?.k === k ? Math.max(0, most - o.n) : 0), 0) + Math.max(0, room(s) - used(s) - Math.ceil(room(s) / FREE)) * most; };
@@ -79,15 +82,24 @@ export const ENOUGH = {
 };
 // The vein of titanium nobody finds for him: he has to have been there himself first.
 const open = (s, k) => k !== "titan" || s.count["get:titan"] > 0;
+const many = (load) => load.reduce((a, [, m]) => a + m, 0);
 // What still fits a motorcycle or a car that is not ready yet, another one every time.
 const fitting = (s, n) => { const all = [...new Set(["moto", "grom"].flatMap((k) => missing(s, k)).map(([p]) => p))].filter((p) => FINE.includes(p)); return all[n % (all.length || 1)] || ""; };
 // What he goes out for the next time, as [thing, how many], or nothing when there is enough of all of it or no room. n: so often he has been
 // out, lacks: what an order of his waits for. First a load with something of that, then one of which nothing is missing, then one of which there
 // is at least something. Titanium he only ever finds by luck.
 export function find(s, w, n = 0, lacks = []) {
-  const row = LOADS[w] || [], loads = row.map((_, i) => Object.entries(row[(n + i) % row.length]).map(([k, m]) => [k === "part" ? fitting(s, n) : k, m]));
-  const some = loads.map((load) => load.filter(([k]) => k && open(s, k)).map(([k, m]) => [k, Math.min(m, place(s, k), k in ENOUGH ? ENOUGH[k] - sumOf(s.chest, k) : m)]).filter(([, m]) => m > 0)), many = (l) => l.reduce((a, [, m]) => a + m, 0);
-  return some.find((l) => l.some(([k]) => k !== "titan" && lacks.includes(k))) || some.find((l, i) => l.length && many(l) === many(loads[i])) || some.find((l) => many(l) > 1) || null;
+  const row = LOADS[w] || [], lies = tally(s.chest), free = Math.max(0, room(s) - used(s) - Math.ceil(room(s) / FREE));
+  // So many of it still find a place, and are wanted.
+  const fits = (k) => { const most = ITEMS[k].max || 1, had = lies[k] || 0; return Math.max(0, Math.min(Math.ceil(had / most) * most - had + free * most, k in ENOUGH ? ENOUGH[k] - had : Infinity)); };
+  let whole = null, some = null;
+  for (let i = 0; i < row.length; i++) {
+    const all = Object.entries(row[(n + i) % row.length]).map(([k, m]) => [k === "part" ? fitting(s, n) : k, m]), load = all.filter(([k]) => k && open(s, k)).map(([k, m]) => [k, Math.min(m, fits(k))]).filter(([, m]) => m > 0);
+    if (load.some(([k]) => k !== "titan" && lacks.includes(k))) return load;
+    if (many(load) === many(all)) whole ||= load; else if (many(load) > 1) some ||= load;
+    if (whole && !lacks.length) break;
+  }
+  return whole || some;
 }
 
 // ---------- in words ----------
