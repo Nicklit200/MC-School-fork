@@ -10,8 +10,8 @@ import { SHORT } from "./inhand.js";
 // ---------- a posture as a row of numbers ----------
 // hand, lie: where his hand is and how the thing lies in it (along y to its end, its edge along z). other, otherLie: the same for his other hand. join: that
 // one lies on the shaft, far: so far along it. slide: so far he has gone up along the shaft. high, high2: his elbows, 0 hanging and 1 as high as his
-// shoulder. aims: how much it points at aim, a place in the world, whatever his trunk does meanwhile. hips, tip, roll: how his hips are turned. aside, sink, ahead: and where they are. trunk: how much further his shoulders are turned, bend: to the
-// front, lean: to his other side. look: his chin, down.
+// shoulder. aims: how much it points at aim, a place in the world, whatever his trunk does meanwhile. hips, tip, roll: how his hips are turned. aside,
+// sink, ahead: and where they are. trunk: how much further his shoulders are turned, bend: to the front, lean: to his other side. look: his chin, down.
 export const AT = { hand: 0, lie: 3, other: 7, otherLie: 10, join: 14, far: 15, slide: 16, high: 17, high2: 18, aims: 19, aim: 20, hips: 23, tip: 24, roll: 25, aside: 26, sink: 27, ahead: 28, trunk: 29, bend: 30, lean: 31, look: 32 }, N = 33;
 // At this part of every blow here it hits. When that is in the game says landsAt() in melee.js.
 export const STRIKE = 0.5;
@@ -36,6 +36,19 @@ function posture(before, hand, line, body = [], more = {}, around = [1, 0, 0]) {
   if (offLine) lies(s, AT.otherLie, offLine, [1, 0, 0]);
   for (const k in rest) s[AT[k]] = rest[k];
   return s;
+}
+// The same for his other side: what is in the one hand is in the other one then. Only for what he does with one hand.
+const ASIDE = [AT.hips, AT.roll, AT.trunk, AT.lean, AT.aside];
+export function mirror(out, a) {
+  for (let i = 0; i < 2; i++) {
+    const to = i ? AT.other : AT.hand, from = i ? AT.hand : AT.other, t = i ? AT.otherLie : AT.lie, f = i ? AT.lie : AT.otherLie;
+    out[to] = -a[from]; out[to + 1] = a[from + 1]; out[to + 2] = a[from + 2];
+    out[t] = a[f]; out[t + 1] = -a[f + 1]; out[t + 2] = -a[f + 2]; out[t + 3] = a[f + 3];
+  }
+  for (let i = AT.join; i < N; i++) out[i] = a[i];
+  out[AT.slide] = 0; out[AT.high] = a[AT.high2]; out[AT.high2] = a[AT.high]; out[AT.aim] = -a[AT.aim];
+  for (let i = 0; i < ASIDE.length; i++) out[ASIDE[i]] = -a[ASIDE[i]];
+  return out;
 }
 const ZERO = new Float64Array(N); ZERO[AT.lie + 3] = ZERO[AT.otherLie + 3] = 1;
 // His arms hang down, his hands a little before him.
@@ -145,7 +158,6 @@ function edgeways(list, base, hit) {
   const turns = line(list[hit].t - 0.03).cross(line(list[hit].t)).normalize();
   return (o) => turns.clone().applyQuaternion(stood(list, base, o.t).invert()).toArray();
 }
-const CHEST = [0, 1.2, 1.35], HEAD = [0, 1.55, 1.25], FLANK = [0, 1.02, 1.3];
 const TWO = {
   // From high over his other shoulder slanting down, pulled free, and back from the other side and lower.
   axe: [
@@ -549,21 +561,14 @@ export const LINE = { axe: [0.58, 0.76, 0.2], bat: [0.52, 0.79], nailbat: [0.54,
 export const SHAPE = { axe: [-0.13, 0.8, [0.66, 0.26]], bat: [-0.13, 0.79], nailbat: [-0.13, 0.79], machete: [-0.17, 0.7], sabre: [-0.17, 1.03], spear: [-0.12, 1.6], fork: [-0.38, 1.62], sledge: [-0.13, 0.84, [0.79, 0.19], [0.79, -0.19]], crowbar: [-0.2, 0.82, [0.8, 0.15]], wrench: [-0.19, 0.74], pick: [-0.13, 0.78, [0.66, 0.26], [0.66, -0.26]], titanpick: [-0.13, 0.82, [0.62, 0.44], [0.62, -0.44]], knife: [-0.14, 0.58], armyknife: [-0.13, 0.58], butt: [-0.26, 0.5], whip: [-0.06, 0.26] };
 
 // What is no weapon to strike with is a gun: a short one he takes like a hammer, of a long one he takes the butt.
-const like = (k) => KINDS[k]?.like || (!k || READY[k] ? k : SHORT.includes(k) ? "whip" : "butt"), OWN = (k) => !!(READY[like(k)] && k !== "butt" && k !== "whip");
+const like = (k) => KINDS[k]?.like || (!k || READY[k] ? k : SHORT.includes(k) ? "whip" : "butt");
 const kinds = {};
-// own: it belongs to this file. heavy, lands: see KINDS.
-export const kindOf = (k) => (kinds[k] ??= { ...KINDS[like(k)], ...KINDS[k], own: !!k && OWN(k) });
+// own: how he stands and walks with it is said here as well. With a gun he only strikes when he has nothing better, all the rest of it is in people3d.js.
+// heavy, lands, hauled: see KINDS.
+export const kindOf = (k) => (kinds[k] ??= { ...KINDS[like(k)], ...KINDS[k], own: !!k && !["butt", "whip"].includes(like(k)) });
 export const shapeOf = (k) => SHAPE[k] || SHAPE[like(k)];
 // With one hand, because nobody needs more or because the other one is full.
 export const oneHanded = (tool, other) => !tool || !READY[like(tool)]?.[0] || (!!other && !!READY[like(tool)][1]);
-// For his other side: see mirror() in melee.js.
-function flipped(s) {
-  const out = Float64Array.from(s), put = (to, from) => { out[to] = -s[from]; out[to + 1] = s[from + 1]; out[to + 2] = s[from + 2]; }, lay = (to, from) => { out[to] = s[from]; out[to + 1] = -s[from + 1]; out[to + 2] = -s[from + 2]; out[to + 3] = s[from + 3]; };
-  put(AT.hand, AT.other); put(AT.other, AT.hand); lay(AT.lie, AT.otherLie); lay(AT.otherLie, AT.lie); out[AT.high] = s[AT.high2]; out[AT.high2] = s[AT.high];
-  for (const i of [AT.hips, AT.trunk, AT.roll, AT.lean, AT.aside]) out[i] = -s[i];
-  out[AT.aims] = 0;
-  return out;
-}
 // How he stands with this in the one hand and that in the other one: one row for every pair, written once.
 const made = new Map();
 export function readyFor(tool, other, one, ready) {
@@ -571,12 +576,12 @@ export function readyFor(tool, other, one, ready) {
   if (had) return had;
   const k = like(tool) || "fist", own = READY[k] ? k : "fist", o = ready ? stance(READY[own][one ? 1 : 0] || READY[own][1] || READY[own][0], !one) : { ...stance((WALKS[own] || WALKS.fist).slice(0, 4), false), sway: [0, 0], swing: (WALKS[own] || WALKS.fist)[4] ?? 0.02 };
   if (other && READY[like(other)]) {
-    const b = like(other), s = flipped((ready ? stance(READY[b][1] || READY.machete[1], false) : stance((WALKS[b] || WALKS.fist).slice(0, 4), false)).s);
+    const b = like(other), s = mirror(new Float64Array(N), (ready ? stance(READY[b][1] || READY.machete[1], false) : stance((WALKS[b] || WALKS.fist).slice(0, 4), false)).s);
     // What his other hand has to say about itself, and nothing about the rest of him.
     for (let i = AT.other; i < AT.join; i++) o.s[i] = s[i];
     // A hand that has something of its own is on no shaft.
     o.s[AT.join] = 0;
-    if (!OWN(tool)) { o.s.set(s.subarray(AT.hips), AT.hips); o.feet = stance(READY[b][1] || READY.machete[1], false).feet.map(([x, z, t]) => [-x, z, -t]).reverse(); }
+    if (!kindOf(tool).own) { o.s.set(s.subarray(AT.hips), AT.hips); o.feet = stance(READY[b][1] || READY.machete[1], false).feet.map(([x, z, t]) => [-x, z, -t]).reverse(); }
   }
   made.set(key, o);
   return o;
@@ -590,4 +595,3 @@ export function seriesOf(k, { one = false, work = "", dark = false, other = "" }
   lists.set(key, out);
   return out;
 }
-export const CARRY = WALKS, WORK = WORKS;

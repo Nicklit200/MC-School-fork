@@ -4,7 +4,7 @@
 // see pose() in models.js and stand() in people3d.js, and is laid over it softly.
 import * as T from "three";
 import { clasp } from "./people3d.js";
-import { ACROSS, AT, LEAD, LINE, N, STRIKE, WAYS, WOOD, kindOf, oneHanded, readyFor, seriesOf, shapeOf } from "./strokes.js";
+import { ACROSS, AT, LEAD, LINE, N, STRIKE, WAYS, WOOD, kindOf, mirror, oneHanded, readyFor, seriesOf, shapeOf } from "./strokes.js";
 
 const { abs, acos, atan2, cos, exp, hypot, max, min, PI: P, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, turned = (a) => atan2(sin(a), cos(a));
@@ -34,21 +34,6 @@ function spin(out, a, b, o, u) {
 }
 const plain = (out, a, b, from, to, u) => { for (let i = from; i < to; i++) out[i] = a[i] + (b[i] - a[i]) * u; };
 const arms = (out, a, b, u, straight) => { reach(out, a, b, AT.hand, u, straight); spin(out, a, b, AT.lie, u); reach(out, a, b, AT.other, u, straight); spin(out, a, b, AT.otherLie, u); plain(out, a, b, AT.join, AT.hips, u); };
-// The same for his other side: what is in the one hand is in the other one then. Only for blows with one hand.
-const ASIDE = [AT.hips, AT.roll, AT.trunk, AT.lean, AT.aside];
-function mirror(out, a) {
-  for (let i = 0; i < 2; i++) {
-    const to = i ? AT.other : AT.hand, from = i ? AT.hand : AT.other, t = i ? AT.otherLie : AT.lie, f = i ? AT.lie : AT.otherLie;
-    out[to] = -a[from]; out[to + 1] = a[from + 1]; out[to + 2] = a[from + 2];
-    out[t] = a[f]; out[t + 1] = -a[f + 1]; out[t + 2] = -a[f + 2]; out[t + 3] = a[f + 3];
-  }
-  out[AT.join] = a[AT.join]; out[AT.far] = a[AT.far]; out[AT.slide] = 0; out[AT.high] = a[AT.high2]; out[AT.high2] = a[AT.high];
-  out[AT.aims] = a[AT.aims]; out[AT.aim] = -a[AT.aim]; out[AT.aim + 1] = a[AT.aim + 1]; out[AT.aim + 2] = a[AT.aim + 2];
-  for (let i = AT.hips; i < N; i++) out[i] = a[i];
-  for (let i = 0; i < ASIDE.length; i++) out[ASIDE[i]] = -a[ASIDE[i]];
-  return out;
-}
-
 // Which posture comes next, and how far he is on the way there.
 let next = 0, gone = 0;
 function find(keys, u) {

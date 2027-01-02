@@ -146,6 +146,20 @@ describe('Sever blows', () => {
     expect([melee.STOP.light, melee.STOP.heavy].every((v) => v > 1.9 / 60 && v < 4 / 60)).toBe(true)
   })
 
+  it('how he holds a gun is no business of this, but with one in his hand he strikes all the same', () => {
+    for (const k of ['pistol', 'smg', 'rifle']) {
+      expect(kindOf(k).own, k).toBe(false)
+      const me = man(k); let mine = true
+      for (let i = 0; i < 20; i++) mine = me.step()
+      expect([mine, me.r.bout?.w || 0], k).toEqual([false, 0])
+      const was = me.r.arms[1].hand.getWorldPosition(new T.Vector3()); let far = 0
+      me.blow(() => { far = Math.max(far, me.r.arms[1].hand.getWorldPosition(new T.Vector3()).distanceTo(was)) })
+      expect(far, k).toBeGreaterThan(0.25)
+      for (let i = 0; i < 60; i++) mine = me.step({ ready: false, calm: 1 })
+      expect(mine, k).toBe(false)
+    }
+  })
+
   it('he walks on with his own legs while he strikes, and carries it in its own way', () => {
     const hand = (k: string) => { const me = man(k); for (let i = 0; i < 40; i++) me.step({ move: 1, ready: false }); return [...me.end().toArray()] }
     const all = ['axe', 'bat', 'spear', 'sledge', 'machete', 'sabre', 'crowbar'].map(hand)
