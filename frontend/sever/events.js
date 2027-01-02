@@ -156,10 +156,11 @@ export function createHappening(g) {
     // The mark on the small map: from 25 m on, or from the start when the radio has told him.
     mark: () => (stage && (s.wild?.told || s.wild?.seen || far(stage) < 25 + stage.r) ? stage : null),
     get stage() { return stage; },
-    // Where the golden mark leads at a post: to the nearest one who still stands, else to the box.
+    // Where the golden mark leads at a post: to the nearest one who still stands, else to the box. Nowhere as long as they fight: then he sees himself where they are.
     goal(zone) {
       if (s.zone !== zone || stage?.kind !== "post" || (!s.wild.no && !s.wild.down)) return { zone: s.zone === zone ? 0 : zone };
       const list = men().sort((a, b) => far(a) - far(b)), f = box();
+      if (list.some((v) => v.alert)) return {};
       return list.length ? { at: far(list[0]) < 14 ? list[0] : { x: stage.x, z: stage.z, l: 0, high: 2 } } : f && !f.empty ? { at: f } : { zone: 0 };
     },
     tick(dt) {

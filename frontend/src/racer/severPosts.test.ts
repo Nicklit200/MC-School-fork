@@ -130,7 +130,7 @@ describe('Sever posts: what each of them looks like', () => {
   const near = (o: any, x: number, z: number) => { if (o.round) return Math.max(0, Math.hypot(x - o.x, z - o.z) - o.round); const c = Math.cos(o.turn || 0), n = Math.sin(o.turn || 0), a = x - o.x, b = z - o.z; return Math.hypot(Math.max(0, Math.abs(a * c - b * n) - o.hw), Math.max(0, Math.abs(a * n + b * c) - o.hd)) }
   it.each(P.FORMS as string[])('%s: things to hide behind on his side, two ways, nobody in the open, and room to walk', (form) => {
     for (const zone of [1, 9, 11]) for (const back of [0, 1]) for (const seed of [17177, 7960, 23798, 31717]) {
-      const w = wood(zone, seed, { form, back }), { W } = w.place, post = W.post, id = [form, zone, back, seed].join(' '), men = w.spawns.filter((f: any) => f.kind === 'sentry'), at = (f: any) => post.uv(f.x, f.z)
+      const w = wood(zone, seed, { form, back }), { W } = w.place, post = W.held, id = [form, zone, back, seed].join(' '), men = w.spawns.filter((f: any) => f.kind === 'sentry'), at = (f: any) => post.uv(f.x, f.z)
       expect([post.form, post.back, men.length], id).toEqual([form, !!back, zone === 11 ? 3 : 2])
       // Each of them looks along the road, to where nobody comes from when he comes from behind.
       const [X0, Z0] = post.at(0, 0), [X1, Z1] = post.at(-5, 0), ahead = Math.atan2(X1 - X0, Z1 - Z0)
@@ -155,7 +155,7 @@ describe('Sever posts: what each of them looks like', () => {
     }
   })
   it('at the first one of his life nobody else is near, and the second man guards the other end', () => {
-    const w = wood(9, P.FIELD.seed, { form: 'road', first: 1, sky: 'dusk' }), st = w.place.W.stage, men = w.spawns.filter((f: any) => f.kind === 'sentry'), post = w.place.W.post
+    const w = wood(9, P.FIELD.seed, { form: 'road', first: 1, sky: 'dusk' }), st = w.place.W.stage, men = w.spawns.filter((f: any) => f.kind === 'sentry'), post = w.place.W.held
     expect(w.spawns.filter((f: any) => f.kind !== 'sentry' && Math.hypot(f.x - st.x, f.z - st.z) < 20)).toEqual([])
     expect(men.map((f: any) => !!f.keeps.first)).toEqual([true, false])
     expect(Math.cos(men[0].keeps.dir - men[1].keeps.dir)).toBeLessThan(-0.9)
