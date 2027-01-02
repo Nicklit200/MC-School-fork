@@ -161,6 +161,7 @@ export function createGunshop(g) {
       for (const id of modsOf(o)) if (!fitted.has(id)) { const q = extra(id); gun.add(q.root); fitted.set(id, q); pose(q); }
       stands();
       dirt();
+      if (fresh) stage.expose(bright(), !ready);
       layout(fresh);
       draw();
     }
@@ -201,6 +202,8 @@ export function createGunshop(g) {
       lanes.fill(1 - k);
       soot();
     }
+    // How bright it is painted when it is clean.
+    function bright() { let sum = 0, n = 0; for (const { geometry: q, userData: { clean } } of paint) for (let i = 0, c = q.attributes.color.itemSize; i < clean.length; i += c * 7) { sum += clean[i] * 0.3 + clean[i + 1] * 0.55 + clean[i + 2] * 0.15; n++; } return n ? sum / n : 0.1; }
     let black = -1;
     function soot() {
       const sum = lanes.reduce((a, b) => a + b, 0);
@@ -220,8 +223,12 @@ export function createGunshop(g) {
     // at: its place, x, y: where it stands just now in points, tx, ty: where it goes, a: how much one sees of it.
     let fields = [], spots = {};
     const pointOf = (where) => { const [y, z, x] = spotOf(o.k, where); return [x, y, z]; };
-    // Where a line ends: on the thing that is there, else at the bare place.
-    const endOf = (where) => { const q = [...fitted.values()].find((p) => p.place === where) || (spectre?.place === where ? spectre : null); if (!q) { if (where !== "muzzle") return pointOf(where); const [y, z, , x] = SEATS[o.k].muzzle[0]; return [x, y, z]; } return where === "mag" ? [q.c.x, q.c.y, q.c.z] : where === "muzzle" ? [q.c.x, q.c.y, q.c.z] : pointOf(where); };
+    // Where a line ends: on the thing that is there, else on the bare steel of its place.
+    function endOf(where) {
+      const q = [...fitted.values()].find((p) => p.place === where) || (spectre?.place === where ? spectre : null), { muzzle, rail } = SEATS[o.k];
+      if (q) return where === "rail" ? pointOf(where) : [q.c.x, q.c.y, q.c.z];
+      return where === "muzzle" ? [muzzle[0][3], muzzle[0][0] - 0.004, muzzle[0][1]] : where === "rail" ? [rail[2], rail[0] + 0.06, rail[1] - 0.012] : pointOf(where);
+    }
     const safeH = () => stage.box.h, safeW = () => stage.box.w;
     // How large it may be and where its middle is, and then where there is room for the fields beside it. fresh: another gun.
     function layout(fresh = false) {
@@ -317,7 +324,7 @@ export function createGunshop(g) {
     // So near that what belongs there fills the room above the row, and a good piece of the gun is with it.
     function nearer(pace = 13) {
       const q = spectre || fitted.get(picked) || [...fitted.values()].find((p) => p.place === place), { yaw, roll } = SIDE[place], [x, y, z] = q ? [q.c.x, q.c.y, q.c.z] : pointOf(place), wide = q ? max(0.2, q.long.y) : 0.26, high = q ? max(0.12, q.long.z) : 0.2;
-      stage.look({ yaw, roll, zoom: clamp(min(232 / (wide * S), 158 / (high * S)), 1.3, 2.5), at: [x, y - (place === "muzzle" ? wide * 0.03 : 0), z - high * 0.08], lift: 22 }, pace);
+      stage.look({ yaw, roll, zoom: clamp(min(232 / (wide * S), 158 / (high * S)), 1.3, 3), at: [x, y - (place === "muzzle" ? wide * 0.03 : 0), z - high * 0.08], lift: 22 }, pace);
     }
     const home = (pace = 9) => (place ? nearer(pace) : stage.look({}, pace));
     function enter(where, id = "") {
@@ -334,8 +341,10 @@ export function createGunshop(g) {
       g.play("smith-near");
       draw();
     }
+    // Not while something hangs in the air or is being fastened there.
     function leave(loud = true) {
-      if (!place) return;
+      if (!place || phase !== "free" || hand) return;
+      if (grip?.id) let_();
       place = picked = "";
       stay = 0;
       ghostly("");
@@ -346,6 +355,7 @@ export function createGunshop(g) {
     }
     // He touches a part in the row: at once it stands there. Touched twice, it is put on for him.
     function choose(id) {
+      if (place !== MODS[id].at) return;
       const how = stateOf(id);
       stay = 0;
       if (picked === id && !how) return quick(id);
@@ -421,7 +431,7 @@ export function createGunshop(g) {
     }
     // Two touches, or the golden button: the same, but his hands do it by themselves.
     function quick(id) {
-      if (phase !== "free" || hand || stateOf(id) !== "") return;
+      if (phase !== "free" || hand || place !== MODS[id].at || stateOf(id) !== "") return;
       const q = extra(id);
       gun.add(q.root);
       offAt(q, ...cardAt(id), q.off);
@@ -636,7 +646,7 @@ export function createGunshop(g) {
         if (grip?.pid !== e.pointerId) return;
         const X = e.clientX - grip.x0, Y = e.clientY - grip.y0;
         // Out of its card: only what he has, and what is not on the gun already.
-        if (grip.id) { if (hypot(X, Y) > 9 && phase === "free" && stateOf(grip.id) === "") { const { id } = grip; let_(); lift(id, e); } return; }
+        if (grip.id) { if (hypot(X, Y) > 9 && phase === "free" && place === MODS[grip.id].at && stateOf(grip.id) === "") { const { id } = grip; let_(); lift(id, e); } return; }
         if (!grip.turns) return;
         const now = performance.now(), sec = max(0.004, (now - grip.t) / 1000), dx = e.clientX - grip.x, dy = e.clientY - grip.y;
         if (!grip.how && hypot(X, Y) > 7) { grip.how = "turn"; stage.grab(); }
@@ -702,6 +712,7 @@ export function createGunshop(g) {
     // ---------- one picture ----------
     function step(dt) {
       clock += dt;
+      if (!ready && (made() || clock > 1.5)) appear();
       if (size !== innerWidth + "x" + innerHeight) { away(); fit(); }
       idle += dt;
       // Nobody touches it any more: it hangs from the side again, and after something has been put on he sees all of it.
@@ -788,10 +799,10 @@ export function createGunshop(g) {
     load();
     stage.mood(1);
     // Steel needs programs that the yard has not. Until they are there only the dark is to be seen, and the gun comes out of it a moment later.
-    const appear = () => { if (ready || over) return; ready = true; gun.visible = true; stage.look({}, 4.2); stage.gleam(1); };
     gun.visible = false;
+    const needs = g.R.compile?.(scene, stage.cam), made = () => !needs?.size || [...needs].every((m) => g.R.properties?.get(m)?.currentProgram?.isReady?.() ?? true);
+    function appear() { ready = true; gun.visible = true; stage.look({}, 4.2); stage.gleam(1); }
     step(0.0001);
-    if (g.R.compileAsync) { g.R.compileAsync(scene, stage.cam).then(appear, appear); setTimeout(appear, 1500); } else appear();
     g.play("smith-open");
     return {
       scene, cam: stage.cam, el, stage, frame(dt) { step(min(dt, 0.1)); if (!over) stage.paint(); }, step, shut, care: begin, try: test, enter, leave, choose,

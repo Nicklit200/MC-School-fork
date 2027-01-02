@@ -13,7 +13,7 @@
 #gunshop .safe > :is(header, .bars, .line) { pointer-events: none; }
 #gunshop.holds { cursor: grabbing; }
 /* He looks at one place: everything around it steps back into the dark. */
-#gunshop .dim { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(ellipse calc(var(--p) * 330) calc(var(--p) * 210) at var(--x) var(--y), transparent 42%, #030606d0 100%); }
+#gunshop .dim { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(ellipse calc(var(--p) * 370) calc(var(--p) * 236) at var(--x) var(--y), transparent 44%, #030606c0 100%); }
 #gunshop.near .dim { opacity: 1; }
 /* While both his hands are busy there is nothing to choose, and when it fires there is only the gun. */
 #gunshop :is(.rack, .care, .try, .bars, .row, header) { transition: opacity 0.22s, transform 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); }

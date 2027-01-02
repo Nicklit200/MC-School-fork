@@ -118,7 +118,10 @@ export function createStage(g, air = null) {
   scene.environment = air?.(R) || studio(R);
   scene.add(key, key.target, sky);
   // near: a lamp at the place he looks at. gleam: one that runs along the steel once. level: how bright everything is, and how bright it shall be.
-  const [near, gleam] = lamps, level = { all: 0, dark: 0, goal: 1, step: 0 };
+  // light: how bright the lamp, the air, the room that steel reflects and the lamp at a place are, and how much of them stays when everything steps back.
+  const [near, gleam] = lamps, level = { all: 0, dark: 0, goal: 1, step: 0 }, light = { key: 2.2, sky: 0.55, room: 1.15, near: 4.8, stay: 0.5 };
+  // The darker a gun is painted the more light it gets, as a photographer would do it. gain: so many times as much.
+  const open = { gain: 1, goal: 1 };
   let run = 0, blaze = 0;
 
   // ---------- behind it and around it ----------
@@ -201,7 +204,7 @@ export function createStage(g, air = null) {
   }
 
   return {
-    R, scene, cam, sit, hold, gun, lamps, sparkle, cloud, eye, right, up, back,
+    R, scene, cam, sit, hold, gun, lamps, sparkle, cloud, eye, light, right, up, back,
     get f() { return f; }, get box() { return box; }, get W() { return W; }, get H() { return H; }, get scale() { return scale; }, get middle() { return [cx, cy]; }, get size() { return W + "x" + H; },
     // A point of the safe glass, in points, as one of the glass.
     spot: (x, y) => [box.l + x * f, box.t + y * f],
@@ -221,6 +224,8 @@ export function createStage(g, air = null) {
     get loose() { return !!to.loose; },
     // dark: how far everything steps back around the place he looks at.
     mood(all, dark = 0) { level.goal = all; level.step = dark; },
+    // lum: how bright the gun is painted, from 0 to 1. now: at once.
+    expose(lum, now = false) { open.goal = clamp((0.07 / max(0.004, lum)) ** 0.42, 0.95, 2); if (now) open.gain = open.goal; },
     // The lamp runs along the gun once.
     gleam(sec = 0.75) { run = sec; gleam.userData.all = sec; },
     // A flash at this point of the world: it lights the gun and the haze for a blink.
@@ -258,18 +263,19 @@ export function createStage(g, air = null) {
       sit.position.y = 0.012 * calm * sin(clock * 1.1);
       // ---------- light ----------
       level.all += (level.goal - level.all) * (1 - exp(-dt * 4.5)); level.dark += (level.step - level.dark) * (1 - exp(-dt * 9));
-      const k = level.all, d = 1 - 0.74 * level.dark;
-      key.intensity = 2.1 * k * d; sky.intensity = 0.34 * k * d;
-      if ("environmentIntensity" in scene) scene.environmentIntensity = k * (1 - 0.62 * level.dark);
-      wall.material.color.setScalar((0.3 + 0.7 * k) * (1 - 0.66 * level.dark));
-      beam.material.opacity = 0.15 * k * (1 - 0.5 * level.dark) * (1 + 0.07 * sin(clock * 0.7));
-      floor.material.opacity = 0.09 * k * (1 - 0.7 * level.dark);
+      open.gain += (open.goal - open.gain) * (1 - exp(-dt * 5));
+      const k = level.all * open.gain, all = level.all, d = 1 - (1 - light.stay) * level.dark;
+      key.intensity = light.key * k * d; sky.intensity = light.sky * k * d;
+      if ("environmentIntensity" in scene) scene.environmentIntensity = light.room * k * d;
+      wall.material.color.setScalar((0.3 + 0.7 * all) * (1 - 0.66 * level.dark));
+      beam.material.opacity = 0.15 * all * (1 - 0.5 * level.dark) * (1 + 0.07 * sin(clock * 0.7));
+      floor.material.opacity = 0.09 * all * (1 - 0.7 * level.dark);
       haze[0].position.x = 0.8 + 0.5 * sin(clock * 0.06); haze[0].rotation.z = clock * 0.012; haze[1].position.x = -1.4 + 0.6 * sin(clock * 0.05 + 2); haze[1].rotation.z = -clock * 0.016;
       // The lamp at the place, or the flash of a shot.
       blaze = max(0, blaze - dt * 16 * max(1, blaze));
       if (blaze > 0.02) { near.position.copy(near.userData.at); near.color.setHex(0xffc27a); near.intensity = 9 * blaze; near.distance = 7; }
-      else { near.color.setHex(0xfff2e2); near.distance = 2.6; near.intensity = 3.4 * level.dark * k; v.set(eye.ax - eye.mx, eye.ay - eye.my, eye.az - eye.mz).multiplyScalar(scale).applyQuaternion(sit.quaternion); near.position.set(v.x - 0.35, v.y + 0.62, v.z + 0.95); }
-      haze[0].material.opacity = 0.1 * k + 0.16 * blaze; haze[1].material.opacity = 0.05 * k * (1 - level.dark) + 0.05 * blaze;
+      else { near.color.setHex(0xfff2e2); near.distance = 2.6; near.intensity = light.near * level.dark * k; v.set(eye.ax - eye.mx, eye.ay - eye.my, eye.az - eye.mz).multiplyScalar(scale).applyQuaternion(sit.quaternion); near.position.set(v.x - 0.35, v.y + 0.62, v.z + 0.95); }
+      haze[0].material.opacity = 0.1 * all + 0.16 * blaze; haze[1].material.opacity = 0.05 * all * (1 - level.dark) + 0.05 * blaze;
       if (run > 0) { run = max(0, run - dt); const u = 1 - run / gleam.userData.all; gleam.intensity = 3 * sin(u * P) * k; gleam.position.set(-3.2 + 6.4 * soft(u), 0.7, 1.1); } else gleam.intensity = 0;
       // Dust comes in again at the other side.
       for (const q of air0) { if (q.x > 4) q.x = -4; else if (q.x < -4) q.x = 4; if (q.y > 2.1) q.y = -2.1; else if (q.y < -2.1) q.y = 2.1; }

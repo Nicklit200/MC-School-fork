@@ -114,7 +114,7 @@ export function createLines(scene, most = 3) {
           const l = hypot(e[0] - s[0], e[1] - s[1]) || 1, nx = (-(e[1] - s[1]) / l) * wide, ny = ((e[0] - s[0]) / l) * wide, i = n++ * 4, k = l < 0.5 ? 0 : a;
           corner(i, X(s[0] + nx), Y(s[1] + ny), 1, 0, 0, c, k * k0); corner(i + 1, X(s[0] - nx), Y(s[1] - ny), -1, 0, 0, c, k * k0); corner(i + 2, X(e[0] + nx), Y(e[1] + ny), 1, 1, 0, c, k * k1); corner(i + 3, X(e[0] - nx), Y(e[1] - ny), -1, 1, 0, c, k * k1);
         }
-        const r = 15 * f * big, i = n++ * 4;
+        const r = 13.5 * f * big, i = n++ * 4;
         corner(i, X(z[0] - r), Y(z[1] - r), -1, -1, 1, c, a); corner(i + 1, X(z[0] - r), Y(z[1] + r), -1, 1, 1, c, a); corner(i + 2, X(z[0] + r), Y(z[1] - r), 1, -1, 1, c, a); corner(i + 3, X(z[0] + r), Y(z[1] + r), 1, 1, 1, c, a);
       }
       geo.setDrawRange(0, n * 6);
