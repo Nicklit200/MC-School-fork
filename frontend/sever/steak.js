@@ -65,13 +65,13 @@ const MEAT = `
   float soft = A.r, fine = A.g, tiny = B.g;
   if (pool) {
     // What has run out of it on to the board.
-    float r = length(p.xz * vec2(1., 1.5)) + (soft - .5) * .1 + (fine - .5) * .016; if (r > y) discard;
-    c = mix(${lin(0xa8602c)}, ${lin(0x5e2412)}, smoothstep(y, y * .3, r)); gloss = .08; lie = vec3(p.x, 0., p.z) * smoothstep(y * .84, y, r) * 9.;
+    float wave = texture2D(hills, q * .3 + .2).r - .5, r = length(p.xz * vec2(1., 2.)) + wave * .05; if (r > y) discard;
+    float rim2 = smoothstep(y, y - .02, r); c = mix(${lin(0xa8692f)}, ${lin(0x7c4a20)}, smoothstep(.0, .8, rim2) * (.7 + .5 * soft)); gloss = .07; lie = vec3(p.x, 0., p.z * 2.) / max(r, .01) * (1. - rim2) * -.75 + vec3(wave, 0., soft - .5) * .1; dew = .05 * smoothstep(.55, .75, texture2D(hills, q * vec2(.35, 1.1) + .1).r) * rim2;
   } else if (!cut) {
     // ---------- its skin: meat, and the fat in it ----------
     // Lines of fat between the strands, here thick and there none, one broad seam, and the rim.
     vec2 m = q * .62 + (texture2D(hills, q * .45).r - .5) * vec2(.16, -.12), m2 = f * .62 + vec2(.5, .1) + (A.r - .5) * .06; vec4 C = mix(texture2D(hills, m2), texture2D(hills, m), face), D = mix(texture2D(hills, m2 * 1.9 + .2), texture2D(hills, m * 1.9 + .2), face);
-    float many = smoothstep(.4, .74, texture2D(hills, q * .4 + .6).r), torn = smoothstep(.36, .6, B.r + .2 * many), lines = max(smoothstep(.02 + .11 * many, .03 * many, C.a) * smoothstep(.08, .6, many), smoothstep(.09, .02, D.a) * smoothstep(.7, 1., many) * .7) * torn;
+    float many = smoothstep(.4, .74, texture2D(hills, q * .4 + .6).r), torn = smoothstep(.36, .6, B.r + .2 * many), streak = mix(texture2D(hills, f.yx * vec2(1.3, .5) + .2).b, texture2D(hills, q * mat2(.88, .47, -.47, .88) * vec2(.56, 1.25) + .06 * B.r).b, face), lines = max(smoothstep(.01 + .13 * many, .04 * many, C.a) * smoothstep(.3, .85, many) * torn, smoothstep(.73 - .13 * many, .85 - .12 * many, streak) * smoothstep(.1, .5, many));
     float bend = p.z + .034 - .05 * sin(p.x * 15. + 1.9) - (soft - .5) * .012, seam = smoothstep(.0052, .0022, abs(bend) + .004 * smoothstep(.06, .12, p.x) + .002) * step(p.z, .05), rind = mix(smoothstep(.0085, .0115, width + (soft - .5) * .007 + (B.r - .5) * .003), smoothstep(width * 1.08 + .0008, width * .8 - .0004, rim + (soft - .5) * min(.008, width) + (fine - .5) * .002), face);
     // A round bone goes through it from side to side.
     float bone = length((p.xz - vec2(-.094, -.072)) * vec2(1., 1.14)) + (soft - .5) * .002, hard = smoothstep(.0185, .0168, bone) * face, fat = max(max(rind, max(lines * .92, seam)), smoothstep(.0265, .0225, bone));
@@ -114,7 +114,7 @@ const MEAT = `
     vec2 w = q * mat2(.84, -.54, .54, .84), m = vec2(q.x * .8, q.y * 1.1) + (A.rg - .5) * .2; float strand = texture2D(hills, w * vec2(1.25, 1.)).b, thread = texture2D(hills, w * vec2(3.1, 2.2) + .4).b, near = min(y, 1. - y) * ${num(HIGH)}, z = mix(done.x, done.y, up), skin = min(near, rim);
     if (rim < near) z = max(.3, .8 * max(done.x * smoothstep(.62, .3, y), done.y * smoothstep(.38, .7, y)));
     float v = done.x * deep(y) + done.y * deep(1. - y) + (soft - .5) * .15 + (strand - .5) * .05, dry = smoothstep(${num(GREY - 0.08)}, ${num(GREY + 0.16)}, v), pink = smoothstep(.36, .62, v) * (1. - dry), raw = smoothstep(.56, .36, v);
-    vec4 C = texture2D(hills, vec2(q.x * .62 + q.y * .3, q.y * .74) + (texture2D(hills, q * .5).r - .5) * vec2(.16, -.1)), D = texture2D(hills, w * vec2(.8, .42) + .31); float many = smoothstep(.42, .74, texture2D(hills, q * .5 + .15).r), lines = smoothstep(.02 + .085 * many, .02 * many, C.a) * smoothstep(.06, .5, many) * smoothstep(.42, .62, B.r), rind = smoothstep(width * 1.05, width * .8 - .0004, rim + (soft - .5) * min(.008, width));
+    vec4 C = texture2D(hills, vec2(q.x * .62 + q.y * .3, q.y * .74) + (texture2D(hills, q * .5).r - .5) * vec2(.16, -.1)), D = texture2D(hills, w * vec2(.8, .42) + .31); float many = smoothstep(.42, .74, texture2D(hills, q * .5 + .15).r), streak = texture2D(hills, w * vec2(.9, 1.3) + .05 * B.r).b, lines = max(smoothstep(.01 + .1 * many, .03 * many, C.a) * smoothstep(.3, .8, many) * smoothstep(.42, .62, B.r), smoothstep(.76 - .12 * many, .88 - .1 * many, streak) * smoothstep(.1, .5, many) * .85), rind = smoothstep(width * 1.05, width * .8 - .0004, rim + (soft - .5) * min(.008, width));
     c = flesh(v) * (.86 + .26 * strand) * (.94 + .12 * thread) * (1. - .2 * smoothstep(.16, .0, D.a) * (1. - lines)); c = mix(c, mix(${lin(0xf0d6c4)}, ${lin(0xdcae76)}, smoothstep(.55, 1.05, v)), max(lines * .72 * (1. - .5 * dry), rind * .92));
     // A dry one is all threads, and they come apart.
     c = mix(c, c * mix(.72, 1.1, smoothstep(.2, .7, strand * .5 + thread * .5)), dry * (1. - rind)); float split = smoothstep(.12, .0, D.a + (thread - .5) * .1) * dry; c *= 1. - .55 * split;
@@ -125,6 +125,7 @@ const MEAT = `
     // Juice wells up out of it and stands there in drops.
     vec4 o = beads(vec2(p.x + seed + y * .006, (y - .5) * ${num(HIGH)} + .3 + .008 * sin(p.x * 60.)), .0165, .42 * open * smoothstep(.4, .62, v) * (1. - dry) * (1. - shell) * (1. - rind), 0.);
     if (o.w > 0.) { float u = dot(o.xy, vec2(.4, -.85)); c = mix(c, c * (.62 + .5 * smoothstep(-.9, .9, u)) + ${lin(0xd06450)} * .16 * smoothstep(.2, .95, u), o.w * .8); lie = mix(lie, -vec3(o.xy, 0.) * .9, o.w); gloss = mix(gloss, .07, o.w); dew = o.w * smoothstep(.34, .2, length(o.xy - vec2(-.3, .42))); }
+    dew = max(dew, open * film * pink * (1. - .6 * lines) * smoothstep(.5, .8, texture2D(hills, q * vec2(.8, 1.9) + .3 + vec2(vViewPosition.x * .4, 0.)).r) * (.025 + .05 * strand));
     rosy = pink * (1. - shell) * (1. - rind);
   }
   diffuseColor = vec4(c, 1.);`;
@@ -190,8 +191,8 @@ function skin(cols, rows) {
     if (i && i < cols) m.crossVectors(b.copy(skinAt(u, j + 1, rows)).sub(skinAt(u, j - 1, rows)), a.copy(skinAt(us[i + 1], j, rows)).sub(skinAt(us[i - 1], j, rows))).normalize();
     if (!(m.lengthSq() > 0.5)) m.set(sign(u), p.share > 0.85 ? 0.8 : p.share < 0.15 ? -0.8 : 0, 0).normalize();
     return [p.x, p.y, p.z, p.share, m.x, m.y, m.z];
-  })), out = [], half = n / 2;
-  for (let i = 0; i < cols; i++) for (let j = 0; j < n; j++) { const s = j < half ? 0 : 1, at = (c, r) => [...grid[c][r % n], ways[c][s]], A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); if (i) out.push([A, D, B]); if (i < cols - 1) out.push([B, D, C]); }
+  })), out = [], half = n / 2, apart = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 1e-6;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < n; j++) { const s = j < half ? 0 : 1, at = (c, r) => [...grid[c][r % n], ways[c][s]], A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); if (apart(A, D)) out.push([A, D, B]); if (apart(B, C)) out.push([B, D, C]); }
   return out;
 }
 // What of it lies between two cuts.
@@ -252,7 +253,7 @@ export function steak(seed) {
 export const piece = () => drawn(skin(13, [3, 2, 2]));
 export const loaf = (g, mat) => solid(g, mat);
 // What runs out of it: flat on the board, as far around as rest.y says.
-export function pool(mat, r = 0.24) {
+export function pool(mat, r = 0.3) {
   const g = new T.PlaneGeometry(r * 2, r * 2, 1, 1).rotateX(-P / 2), n = g.attributes.position.count, rest = new Float32Array(n * 3), lie = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { rest.set([g.attributes.position.getX(i), 0, g.attributes.position.getZ(i)], i * 3); lie[i * 4 + 2] = 2; }
   g.setAttribute("rest", new T.BufferAttribute(rest, 3)); g.setAttribute("lie", new T.BufferAttribute(lie, 4)); g.deleteAttribute("uv");

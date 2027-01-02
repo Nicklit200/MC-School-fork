@@ -18,7 +18,7 @@ const P = Math.PI, { sin, cos, max, min, abs, exp, hypot, floor } = Math, UP = V
 // How high the iron lies over the ground, half its width and half its depth, how large his piece is, and how far its middle goes to both sides and to him.
 const G = 0.5, WIDE = 0.41, DEEP = 0.235, K = 1.12, REACH = 0.205, NEAR = 0.045, ROD = 0.0062;
 // The board he cuts it on lies before him on a block of wood.
-const BOARD = [0, 0.44, 0.74];
+const BOARD = [0, 0.44, 0.75];
 // So the piece lies on the rods: a little across, and the stripes with it.
 const YAW = 0.34;
 
@@ -58,12 +58,12 @@ function embers(list) {
 // Steam and smoke: soft clouds that rise, spread and thin out. add(where, how wide, how thick, how dark).
 function clouds(count) {
   const mat = paint("clouds", {
-    transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, hills: { value: grains()[0] } },
+    transparent: true, depthWrite: false, depthTest: false, uniforms: { t: { value: 0 }, thin: { value: 1 }, hills: { value: grains()[0] } },
     vertexShader: "varying vec2 q; varying vec3 c; void main() { q = position.xy * 2.; c = instanceColor; vec4 m = viewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); m.xy += position.xy * length(instanceMatrix[0].xyz); gl_Position = projectionMatrix * m; }",
-    fragmentShader: `uniform float t; uniform sampler2D hills; varying vec2 q; varying vec3 c;
+    fragmentShader: `uniform float t, thin; uniform sampler2D hills; varying vec2 q; varying vec3 c;
       void main() {
         float a = c.z * 6.28, r = length(q); vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * q; float n = texture2D(hills, p * .21 + c.z * 3.7 + vec2(0., t * .02)).r, n2 = texture2D(hills, p * .47 - c.z * 5.3 - vec2(t * .03, 0.)).r, w = n * .62 + n2 * .38;
-        float body = smoothstep(1., .12, r + (w - .5) * .7), k = body * smoothstep(.22, .78, w * .8 + body * .34) * c.x; if (k < .004) discard;
+        float body = smoothstep(1., .12, r + (w - .5) * .7), k = body * smoothstep(.22, .78, w * .8 + body * .34) * c.x * thin; if (k < .004) discard;
         vec3 light = mix(vec3(.94, .88, .81), vec3(.62, .6, .64), smoothstep(-.7, .9, q.y)), dark = mix(vec3(.125, .088, .07), vec3(.05, .047, .05), smoothstep(-.9, .5, q.y)) * (.75 + .5 * n2);
         gl_FragColor = vec4(mix(light, dark, c.y), min(.92, k));
         #include <colorspace_fragment>
@@ -113,7 +113,7 @@ function hearth(side) {
 // A block of wood, and a board on it with a groove for the juice.
 const block = () => mesh((b) => {
   b.cyl("bark", 0xb08a68, 0, -0.44, 0, 0.285, 0.405, 20, 0.268).cyl("grain", 0xdcb47c, 0, -0.036, 0, 0.262, 0.006, 20, 0.258);
-  b.soft("grain", 0xb9824c, 0, -0.03, 0, 0.56, 0.03, 0.36, 0.008).box("grain", 0x8a5a30, 0, -0.0005, 0.157, 0.5, 0.0016, 0.007).box("grain", 0x8a5a30, 0, -0.0005, -0.157, 0.5, 0.0016, 0.007).box("grain", 0x8a5a30, -0.25, -0.0005, 0, 0.007, 0.0016, 0.314).box("grain", 0x8a5a30, 0.25, -0.0005, 0, 0.007, 0.0016, 0.314);
+  b.soft("grain", 0xb9824c, 0, -0.03, 0, 0.64, 0.03, 0.43, 0.008).box("grain", 0x8a5a30, 0, -0.0005, 0.192, 0.58, 0.0016, 0.007).box("grain", 0x8a5a30, 0, -0.0005, -0.192, 0.58, 0.0016, 0.007).box("grain", 0x8a5a30, -0.29, -0.0005, 0, 0.007, 0.0016, 0.384).box("grain", 0x8a5a30, 0.29, -0.0005, 0, 0.007, 0.0016, 0.384);
 });
 // His tongs: two arms of steel, held near their end, the tips far in front of him, at -z. set(open): how far they are apart.
 const ARM = 0.205;
@@ -208,12 +208,12 @@ export function roasting(k, o) {
     if (Math.random() < dt * (3 + 34 * S.gust)) k.ember(F.at(hot * rnd(-0.05, 0.34), 0.3, rnd(-0.3, -0.12)), 1);
     if (q) {
       const v = q.a[q.down], wet = lies ? 1 : 0;
-      meat.show(q, t); fry += (wet * clamp(0.35 + v * 0.7) * (v < GOLD[1] + 0.3 ? 1 : 0.5) - fry) * (1 - exp(-dt * 6)); uni.fry.value = fry;
+      meat.show(q, t); fry += (wet * clamp(0.35 + v * 0.7) * (v < GOLD[1] + 0.3 ? 1 : 0.5) - fry) * (1 - exp(-dt * 6)); uni.fry.value = fry; steam.u.thin.value += ((lies || S.calm > 1 ? 1 : 0.25) - steam.u.thin.value) * (1 - exp(-dt * 11));
       // White and thick as long as it is wet, thin when it is golden, dark when it burns.
       const thick = lies ? max(0.62 * (1 - span(v, 0.35, 1)), 0.1, 1.15 * span(v, GOLD[1] - 0.05, 1.75)) : 0.16 * S.calm, dark = max(span(v, GOLD[1] - 0.08, 1.7), 0.7 * clamp(q.soot[q.down]));
       sizzle += (thick - sizzle) * (1 - exp(-dt * 3)); smoke += (dark - smoke) * (1 - exp(-dt * 2));
       // It comes out from under its edge, and the thicker it is the faster.
-      if ((puff -= dt * (1 + 2.2 * S.flash)) < 0 && sizzle > 0.02) { puff = 0.085; const [a, c] = RIM[floor(Math.random() * 8)]; steam.add(at.copy(on(a, 0, 0)).addScaledVector(F.h, c * K * 0.8).addScaledVector(UP, lies ? 0.01 : 0.03), 0.1 + 0.05 * smoke + 0.05 * S.flash, min(0.95, sizzle * 0.72 * (1 + 0.45 * smoke) + 0.22 * S.flash), smoke, 1 + 0.5 * S.flash + 0.25 * smoke); }
+      if ((puff -= dt * (1 + 2.2 * S.flash)) < 0 && sizzle > 0.02) { puff = 0.07; const [a, c] = RIM[floor(Math.random() * 8)]; steam.add(at.copy(on(a, 0, 0)).addScaledVector(F.h, min(c, 0.03) * K * 0.9).addScaledVector(UP, lies ? 0.02 : 0.04), 0.13 + 0.06 * smoke + 0.06 * S.flash, min(1.3, sizzle * (1.5 + 0.7 * smoke) + 0.5 * S.flash), smoke, 1 + 0.5 * S.flash + 0.25 * smoke); }
       if (lies && Math.random() < dt * (10 + 26 * fry)) { const [a, c] = RIM[floor(Math.random() * 8)]; spit(on(a * 1.1, -0.026, c * 1.15), 1, 0.7 + 0.5 * fry); }
       voice("fry", fry * (0.5 + 0.35 * wet) + 0.3 * S.flash + 0.2 * S.flare, clamp(0.25 + 0.55 * v), 0);
     }
@@ -303,7 +303,7 @@ export function roasting(k, o) {
       // ---------- what he is told, the first two times ----------
       const does = calls(q); idle = h.held ? 0 : idle + dt;
       if (does === "aside" && told !== "fire") { told = "fire"; if (o.talk && !now.burnt) { now.burnt = 1; k.line("Вспыхнул жир, отодвиньте мясо"); } }
-      else if (does && does !== "aside" && told !== does + q.turns) { told = does + q.turns; if (does === "turn" && q.turns < 2) say("Подрумянилось: взмах вверх"); else if (does === "off") say("Готово, тяните к себе"); }
+      else if (does && does !== "aside" && told !== does + q.turns) { told = does + q.turns; if (does === "turn" && q.turns < 2) say("Пора перевернуть: смахните вверх"); else if (does === "off") say("Готово, тяните к себе"); }
       wants(does, h, w);
       if (h.flick) { yield* tossed(h); x = q.x; z = q.z; vx = 0; idle = 0; }
       if (off || gone(q)) break;
@@ -321,7 +321,7 @@ export function roasting(k, o) {
   // A flick: up it goes, turns over, shows him what has become of its lower side, and comes down with a slap.
   function* tossed(h) {
     const from = V().copy(L.p), to = F.at(W(q.x), G, 0).add(half), side = L.over, high = 0.115, eye = V().copy(view.fire.at); let half2 = false;
-    lies = false; q.on = false; q.pull = 0; k.want = null; k.play("roast-toss"); k.jolt(0.25, UP); k.buzz(8);
+    lies = false; q.on = false; q.pull = 0; k.want = null; k.line(null); k.play("roast-toss"); k.jolt(0.25, UP); k.buzz(8);
     for (const [a, c] of RIM) spit(on(a, -0.026, c), 2, 0.9);
     yield* over(0.66, (u, t) => {
       sear(q, k.dt);
@@ -342,7 +342,7 @@ export function roasting(k, o) {
   // Off the iron and on to his board.
   function* taken() {
     lies = false; q.on = false; q.flare = null;
-    const from = V().copy(L.p), to = F.at(0, BOARD[1] + 0.001, BOARD[2] - 0.02).add(half), t = L.tip;
+    const from = V().copy(L.p), to = F.at(0, BOARD[1] + 0.001, BOARD[2] - 0.055).add(half), t = L.tip;
     k.play("roast-off"); k.stand(view.board.p, view.board.at, 4.2);
     yield* over(0.62, (u) => { const w = ease(u); L.p.lerpVectors(from, to, w).addScaledVector(UP, 0.13 * sin(w * P)); L.tip = t * (1 - w) - 0.3 * sin(w * P); L.yaw = YAW * (1 - w) + 0.03 * w; L.roll = 0; pose(); pinch(on(LONG * 0.95, 0, 0), SIDE, 0.27, 50); S.board = w; });
     L.p.copy(to); L.tip = L.roll = 0; L.yaw = 0.03; pose();
@@ -362,8 +362,8 @@ export function roasting(k, o) {
   function* ends(r, skill) {
     const kind = inside(q), other = L.over > 0.5;
     k.play(kind === "juicy" ? "roast-open" : kind === "raw" ? "hand-slap" : "roast-dry"); k.rest(7); k.stand(view.end.p, view.end.at, 3.4); k.line(r.line);
-    juice.m.position.copy(F.at(0, BOARD[1] + 0.0022, BOARD[2] + 0.05)); juice.m.quaternion.copy(F.q);
-    yield* over(0.62, (u) => { const e = u < 0.72 ? ease(u / 0.72) : 1 + 0.05 * sin(((u - 0.72) / 0.28) * P); meat.open(e, other); if (kind !== "dry") juice.set((kind === "juicy" ? 0.15 : 0.1) * ease(u)); S.calm = 1.4 + 1.8 * sin(min(1, u * 1.4) * P); });
+    juice.m.position.copy(F.at(0, BOARD[1] + 0.0022, BOARD[2] + 0.095)); juice.m.quaternion.copy(F.q);
+    yield* over(0.62, (u) => { const e = u < 0.72 ? ease(u / 0.72) : 1 + 0.05 * sin(((u - 0.72) / 0.28) * P); meat.open(e, other); if (kind !== "dry") juice.set((kind === "juicy" ? 0.182 : 0.165) * ease(u)); uni.open.value = ease(u); S.calm = 1.4 + 1.8 * sin(min(1, u * 1.4) * P); });
     const n = min(13, max(0, r.good + r.more - 1)), bad = min(3, r.bad), geo = piece(), black = mix(0.2), rest = [];
     k.drops.push(() => { geo.dispose(); wipe(black); });
     { const u = black.userData.uni; u.done.value.set(COAL * 0.9, COAL * 0.86); u.bars.value.copy(uni.bars.value); u.shrink.value = 1; u.glowing.value = 0.6; }
