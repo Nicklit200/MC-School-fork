@@ -151,6 +151,8 @@ export function createHandiwork(g) {
       // Where he stands and what he looks at. at once, or softly.
       stand(p, at, sec) { eye.p.copy(p); eye.at.copy(at); if (sec !== undefined) eye.soft = sec; },
       walk, day, lamp, bulbs, share(u) { share = max(share, from + (to - from) * clamp(u)); },
+      // All the fingers that lie on the glass just now, for whoever pulls something apart with two of them.
+      fingers: () => [...spots.values()],
       get W() { return W; }, get H() { return H; },
     };
 

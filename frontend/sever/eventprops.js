@@ -98,7 +98,7 @@ export const STAGES = {
     L.at(x, z).rod("bark", 0xc8a48c, 0, 0, 0, 0, 1.7, 0, 0.42, 9, 0.34); times(5, (i) => { const a = i * 1.25; b.rod("bark", 0xb8947c, sin(a) * 0.3, 0.3, cos(a) * 0.3, sin(a) * 0.95, -0.04, cos(a) * 0.95, 0.13, 6, 0.04); }); L.round(x, z, 0.52, { tall: true });
     L.at(x, z, t).box("grain", 0xf4dcb0, 0.05, 0.42, 0.36, 0.34, 0.5, 0.06, -0.1, 0.1);
     // Its front has folded, one wheel has rolled away.
-    L.at(...back, t + P).shade(0.9, 2, 0.5); b.frame(0, 0.02, 0.35, 0.06, 0.12, 0.62, () => motorcycle(b, { hex: 0x8c3428, front: false, bent: 0.75, dirt: 0.6, load: false })); L.box(x + sin(t) * 2, z + cos(t) * 2, 0.5, 0.95, t);
+    L.at(...back, t + P).shade(0.9, 2, 0.5); b.frame(0, 0.02, 0.35, 0.06, 0.12, 0.62, () => motorcycle(b, { hex: 0x8c3428, front: false, bent: 0.75, dirt: 0.6, load: false })); L.box(x + sin(t) * 1.79, z + cos(t) * 1.79, 0.5, 1.18, t);
     L.at(x + sin(t - 0.9) * 2.8, z + cos(t - 0.9) * 2.8, t).frame(0, 0.09, 0, 0, 0.4, E2 - 0.1, () => wheel(b));
     for (let i = 1; i < 6; i++) L.at(x + sin(t + 0.05 * i) * (2.6 + i * 1.3), z + cos(t + 0.05 * i) * (2.6 + i * 1.3), t).mark("tyres", 0x2a2018, 0, 0, 0.5, 1.7, 0, 0.8 - i * 0.1, 0.014);
     L.at(...back).mark("oil", 0xffffff, 0.3, 0.2, 1.9, 1.9, 1, 0.9, 0.013).mark("shards", 0xffffff, -0.5, -0.8, 1.4, 1.4, 2, 1, 0.014);
@@ -117,18 +117,18 @@ export const STAGES = {
     L.paint.blob(2, ...L.to(x, z), 3, 0.7);
     hearth(L, x, z, false); L.smoke(x, z, 0.6);
     // The tents look at the fire. One of them has been torn down.
-    for (const [a, d, hex, o] of [[0, 3.7, 0xf0a058, {}], [1.35, 4, 0x7cc0d0, { bed: 0x9a4a3a }], [-1.3, 3.8, 0xc8d080, { down: true, open: false }]]) { const p = at(a, d); L.at(...p, face(a)); tent(b, hex, o); L.box(...p, 0.95, 1.2, face(a), { h: 1.1 }); }
+    for (const [a, d, hex, o] of [[0, 3.7, 0xf0a058, {}], [1.2, 4.05, 0x7cc0d0, { bed: 0x9a4a3a }], [-1.14, 3.98, 0xc8d080, { down: true, open: false }]]) { const p = at(a, d); L.at(...p, face(a)); tent(b, hex, o); L.box(...p, 0.95, 1.2, face(a), { h: 1.1 }); }
     // Logs to sit on, a table that is still laid, the washing, a lantern, a board with a letter for whoever comes later.
-    for (const a of [2.3, -2.2]) { const p = at(a, 1.65); L.at(...p, t + a + E2).shade(0.4, 1.7, 0.4).rod("bark", BARK, 0, 0.17, -0.8, 0, 0.17, 0.8, 0.17, 8); L.box(...p, 0.2, 0.8, t + a + E2, { h: 0.35 }); }
+    for (const a of [2.3, -2.2]) { const p = at(a, 1.7); L.at(...p, t + a + E2).shade(0.4, 1.7, 0.4).rod("bark", BARK, 0, 0.17, -0.8, 0, 0.17, 0.8, 0.17, 8); L.box(...p, 0.2, 0.8, t + a + E2, { h: 0.35 }); L.seat("log", ...p, t + a + P, { l: 1.6, y: 0.35 }); }
     const T = at(3.1, 4.1); L.put("picnic", ...T, t + 0.2, { loot: "table", sure: { can: 1, water: 1 } });
-    const B = at(2.35, 4.6); L.at(...B, L.front).shade(1.3, 0.3, 0.4); both((s) => b.box("wood", WOOD, s * 0.55, 0, 0, 0.08, 1.55, 0.08)); b.box("wood", 0xd8b890, 0, 0.72, 0, 1.4, 0.86, 0.05).sign("tagAlive", 0, 1.16, 0.03, 1.2, 0.36, 0, { hex: 0xd8483a }).sign("note2", -0.4, 0.78, 0.032, 0.34, 0.34, 0, { roll: 0.06 }).sign("missing", 0.36, 0.76, 0.032, 0.3, 0.38, 0, { roll: -0.05 }); L.box(...B, 0.7, 0.08, L.front);
-    const C = at(-2.4, 4.5); L.put("laundry", ...C, t + 0.7, { l: 3.4, solid: 0 });
+    const B = at(2.26, 4.8); L.at(...B, L.front).shade(1.3, 0.3, 0.4); both((s) => b.box("wood", WOOD, s * 0.55, 0, 0, 0.08, 1.55, 0.08)); b.box("wood", 0xd8b890, 0, 0.72, 0, 1.4, 0.86, 0.05).sign("tagAlive", 0, 1.16, 0.03, 1.2, 0.36, 0, { hex: 0xd8483a }).sign("note2", -0.4, 0.78, 0.032, 0.34, 0.34, 0, { roll: 0.06 }).sign("missing", 0.36, 0.76, 0.032, 0.3, 0.38, 0, { roll: -0.05 }); L.box(...B, 0.7, 0.08, L.front);
+    const C = at(-2.3, 4.7); L.put("laundry", ...C, t + 0.7, { l: 3.4, solid: 0 });
     const M = at(0.72, 2.9); L.at(...M).rod("bark", BARK, 0, 0, 0, 0.05, 1.5, 0, 0.045, 6).bar("*metal", IRON, 0.04, 1.46, 0, 0.3, 1.46, 0, 0.02).frame(0.3, 1.18, 0, 0, 0, 0, () => L.W.draw("lantern", b)); L.glow(M[0] + 0.3, 1.4, M[1] + 0.2, 0xffb868, 11, 7.5, 0.3);
     times(3, (i) => { const p = at(-0.55 - i * 0.22, 2.5 + i * 0.3); L.at(...p, wob(3)); if (i < 2) b.lathe("*metal", [0x8a9294, 0xb8483a][i], [[0.05, 0], [0.05, 0.12], [0, 0.12]], 0, 0, 0, 8); else b.soft("fabric", 0x9a4a3a, 0, 0, 0, 0.7, 0.1, 1.5, 0.04); });
     L.at(...at(1, 1.9), 1).mark("blood", 0xffffff, 0, 0, 1.7, 1.5, 0, 0.8, 0.014); L.at(...at(-0.9, 2.4), 2).mark("smear", 0xffffff, 0, 0, 0.8, 2.2, 0, 0.8, 0.014);
     // What they had.
     chest(L, "crates", ...at(0.62, 4.6), face(0.62), "Припасы лагеря", k > 1 ? "aid" : "box", { can: k > 1 ? 3 : 2, crackers: 4, bandage: 2, ...(k > 1 ? { med: 1 } : { bulb: 2 }) }, { print: 1 });
-    chest(L, "bag", ...at(-0.45, 3.3), t + 1, "Чей-то рюкзак", "suitcase", { cloth: 2, rope: 1, [k > 2 ? "kit" : "tape"]: 1 });
+    chest(L, "bag", ...at(-0.37, 3.25), t + 1, "Чей-то рюкзак", "suitcase", { cloth: 2, rope: 1, [k > 2 ? "kit" : "tape"]: 1 });
     watch(L, w, x, z, 2.7);
   },
   // A transport of the red cross. It has come through the trees like a plough. See swath in grounds.js.
@@ -149,16 +149,16 @@ export const STAGES = {
       id: "plane", x0: x - hw, x1: x + hw, z0: zn, z1, long: "z", walls: [z0], high: H, skin, trim: 0xb8c0c0, post: ["metal", 0xd8dcda, 0.26], map: "#c8d0d0",
       room: (u) => (u > z0 ? { name: "Салон", floor: ["metal", 0x8a9698], wall: ["plain", 0xd8dcd4], skirt: 0x8a9698 } : { name: "Кабина", floor: ["metal", 0x5a6466], wall: ["plain", 0x7c8886], skirt: 0x5a6466 }),
       holes: [["+z", x, "arch", 2.3, { top: 1.96, metal: true }], ...wins, ["+x", zn + 1.2, "window", 1.3, { sill: 1, top: 1.7, metal: true, broken: true, bars: 2 }], ["-x", zn + 1.2, "window", 1.3, { sill: 1, top: 1.7, metal: true, broken: true, bars: 2 }]],
-      inner: [[z0, "door", 0.86, { leaf: "metal", hex: 0x9aa6a4, metal: true, mat: 0, step: 0, ...(k > 1 ? { lock: "bar" } : {}) }]],
+      inner: [[z0, "door", 1, { leaf: "metal", hex: 0x9aa6a4, metal: true, mat: 0, step: 0, ...(k > 1 ? { lock: "bar" } : {}) }]],
       roof: () => roof(zn, z1, [round((z1 - zn) / 0.7) - 1, round((z1 - zn) / 0.7) - 2, 5]),
       inside: (put) => {
         // Seats along the sides, stretchers, and the cargo in front.
-        times(3, (i) => { const z = z1 - 1.2 - i * 1.5; for (const s of [-1, 1]) if (!(i === 1 && s > 0)) put("busseat", x + s * 1.04, z, i === 2 && s < 0 ? 2.5 : P, { hex: 0x3f6a8a }); });
+        times(3, (i) => { const z = z1 - [0.58, 2.56, 4.2][i]; for (const s of [-1, 1]) if (!(i === 1 && s > 0)) put("busseat", x + s * 1.04, z, i === 2 && s < 0 ? 2.5 : P, { hex: 0x3f6a8a }); });
         put("fieldbed", x + 0.98, z1 - 3.4, 0.06, { hex: 0xb8c4bc });
-        chest(L, "crates", x - 0.98, z0 + 0.9, E2, "Медицинский груз", "aid", { med: k, bandage: 3, ...(k > 1 ? { kit: 1 } : {}) }, { n: 2 });
-        chest(L, "crates", x + 1, z0 + 0.8, -E2, "Груз борта", k > 2 ? "army" : "crate", { plastic: 3, bolts: 4, ...(k > 1 ? { steel: 2, chip: 1 } : { tape: 2 }) });
-        put("sitter", x - 0.62, zn + 1.15, P, {}); put("office", x + 0.7, zn + 0.9, P + 0.7, { solid: 0 }); put("console7", x, zn + 0.36, 0, { w: 2.4 });
-        chest(L, "bag", x + 1.08, z0 - 0.5, 0.4, "Сумка пилота", "desk", { choco: 2, [k > 1 ? "powder" : "bandage"]: k > 1 ? 4 : 1, ...(k > 2 ? { kevlar: 1 } : {}) }, { print: 2 });
+        chest(L, "crates", x - 0.98, z0 + 0.59, E2, "Медицинский груз", "aid", { med: k, bandage: 3, ...(k > 1 ? { kit: 1 } : {}) }, { n: 2 });
+        chest(L, "crates", x + 1, z0 + 0.62, -E2, "Груз борта", k > 2 ? "army" : "crate", { plastic: 3, bolts: 4, ...(k > 1 ? { steel: 2, chip: 1 } : { tape: 2 }) });
+        put("sitter", x - 0.62, zn + 1.15, P, {}); put("office", x + 0.7, zn + 0.9, P + 0.7, { solid: 0 }); put("console7", x, zn + 0.36, 0, { w: 2.6 });
+        chest(L, "bag", x + 1.14, z0 - 0.4, 0.4, "Сумка пилота", "desk", { choco: 2, [k > 1 ? "powder" : "bandage"]: k > 1 ? 4 : 1, ...(k > 2 ? { kevlar: 1 } : {}) }, { print: 2 });
       },
     });
     W.lamp(...((p) => [p[0], 1.7, p[1]])(L.to(x, z1 - 2)), 0xc8e4ff, 9, 6, 0.8);
@@ -202,7 +202,7 @@ export const STAGES = {
     // One that was torn open. Ore and boxes have run out of it.
     const gx = at(-7), gz = z0 - 5.4, gt = d * 0.38; L.at(gx, gz, gt + E2).shade(2.8, 6.4, 0.6); b.frame(0, -0.2, 0, 0.05, 0, 0.2, () => gondola(b, 0x7c8a94)); L.box(gx, gz, 3.2, 1.35, gt, { h: 1.7, tall: true }); L.keep(gx, gz, 3.6);
     const oz = gz + 2.6, ox = gx + d * 0.6; L.at(ox, oz).shade(3, 2.4, 0.4); b.lathe("gravel", k > 1 ? 0xc8b860 : 0xb88458, [[1.7, 0], [1.2, 0.35], [0.5, 0.75], [0, 0.85]], 0, 0, 0, 14, 0, 0, 0, 1.3); times(16, () => { const a = rand() * 6.3, q = 1.3 + rand() * 1.4; L.at(ox + cos(a) * q * 1.2, oz + sin(a) * q); rock(b, 0, 0, 0, 0.3 + rand() * 0.3, 0.24, 0.28, { n: 6, hex: k > 1 ? 0xc8b860 : 0xb07848, top: k > 1 ? 0xd8c870 : 0xc08858 }); }); L.round(ox, oz, 1.5, { h: 0.7 });
-    chest(L, "crates", gx - d * 3.8, gz + 1.9, wob(1), "Ящик из вагона", k > 1 ? "depot7" : "crate", { [k > 1 ? "steel" : "iron"]: 3, bolts: 4, tape: 1, bearing: 2 }, { n: 2 });
+    chest(L, "crates", gx - d * 4.3, gz + 2.3, wob(1), "Ящик из вагона", k > 1 ? "depot7" : "crate", { [k > 1 ? "steel" : "iron"]: 3, bolts: 4, tape: 1, bearing: 2 }, { n: 2 });
     // The engine: it was the first to go.
     const ex = at(-6.4) - d * 1.4, ez = z0 + 2.7, et = d * -0.16; L.at(ex, ez, et + (d > 0 ? -E2 : E2)).shade(3.6, 9, 0.65); b.frame(-0.3, 1.32, 0, 0, 0, 1.36, () => b.frame(0, -1.7, 0, 0, 0, 0, () => engine(b))); L.box(ex, ez, 4.4, 1.75, et, { tall: true, h: 2.6 }); L.keep(ex, ez, 4.8);
     L.smoke(ex - d * 1.5, ez, 1, true, 1.8); L.glow(ex + d * 4.6, 0.9, ez + 0.4, 0xfff0c8, 12, 8, 0.7); L.at(ex, ez).mark("oil", 0xffffff, d * 2.4, 1.6, 3, 2.4, 0, 0.9, 0.013).mark("soot", 0xffffff, -d * 1.6, 0, 5, 4, 0, 0.6, 0.012);
@@ -221,16 +221,16 @@ export const STAGES = {
     place(L, "convoy", ...at(0.5, 0), 9.4); L.stage.r = 8;
     // The first lorry has its load, the second one has burnt out, the jeep stands across the road.
     const A = at(-4.4, -0.5 * side); L.prize("truck", ...A, t + 0.06, { army: true, cover: 0xb0b88c, title: "Армейский грузовик", loot: "army", sure: { powder: 4 + k, lead: 4, ...(k > 2 ? { kevlar: 2, kit: 1 } : { steel: 2, bandage: 3 }) }, print: 2 });
-    const B = at(4.4, 0.7 * side); L.raw(lorry, ...B, t + 0.22); box(B, 1.2, 3.15, 0.22, { tall: true, h: 2.2 }); L.smoke(...at(5.4, 0.7 * side), 0.9, true, 0.9);
-    const C = at(-9.2, 0.6 * side); L.at(...C, t + 1).shade(1.8, 3.4, 0.55); jeep(b); box(C, 0.95, 1.7, 1, { h: 1.1 });
+    const B = at(4.15, 0.7 * side); L.raw(lorry, ...B, t + 0.22); box(B, 1.2, 3.15, 0.22, { tall: true, h: 2.2 }); L.smoke(...at(5.4, 0.7 * side), 0.9, true, 0.9);
+    const C = at(-10.2, 0.6 * side); L.at(...C, t + 1).shade(1.8, 3.4, 0.55); jeep(b); box(C, 0.95, 1.7, 1, { h: 1.1 });
     // Bags of sand towards what they were afraid of, a gun behind them, boxes.
     const wall = (u1, v1, u2, v2, rows) => { const [q, r] = [at(u1, v1), at(u2, v2)], [X1, Z1] = L.to(...q), [X2, Z2] = L.to(...r); bags(b, X1, -Z1, X2, -Z2, rows); L.box((q[0] + r[0]) / 2, (q[1] + r[1]) / 2, hypot(q[0] - r[0], q[1] - r[1]) / 2 + 0.1, 0.28, Math.atan2(q[1] - r[1], r[0] - q[0]), { h: 0.9 }); };
-    wall(9.2, -2.6 * side, 9.6, 0.4 * side, 5); wall(8.6, 2.6 * side, 5.4, 3.7 * side, 4); wall(0.6, 4 * side, -2.8, 4.2 * side, 5);
-    const G = at(8.3, -1.2 * side); L.at(...G, t).shade(0.9, 1.2, 0.4); times(3, (i) => b.rod("*metal", IRON, 0, 0.72, 0, sin(i * 2.1) * 0.46, 0, cos(i * 2.1) * 0.46, 0.022, 5)); b.soft("*metal", 0x3a4038, 0, 0.72, -0.15, 0.14, 0.2, 0.62, 0.03).rod("*metal", 0x2c302c, 0, 0.84, 0.1, 0, 0.88, 1.1, 0.03, 7).box("*plain", 0x5c6a44, 0.2, 0.7, -0.1, 0.18, 0.22, 0.28); box(G, 0.4, 0.5); cartridges(L, ...at(7.8, -1.2 * side), 26, 0.9);
+    wall(9.2, -2.6 * side, 9.6, 0.4 * side, 5); wall(8.9, 3.45 * side, 5.7, 4.55 * side, 4); wall(0.6, 4 * side, -2.8, 4.2 * side, 5);
+    const G = at(8.58, -1.2 * side); L.at(...G, t).shade(0.9, 1.2, 0.4); times(3, (i) => b.rod("*metal", IRON, 0, 0.72, 0, sin(i * 2.1) * 0.46, 0, cos(i * 2.1) * 0.46, 0.022, 5)); b.soft("*metal", 0x3a4038, 0, 0.72, -0.15, 0.14, 0.2, 0.62, 0.03).rod("*metal", 0x2c302c, 0, 0.84, 0.1, 0, 0.88, 1.1, 0.03, 7).box("*plain", 0x5c6a44, 0.2, 0.7, -0.1, 0.18, 0.22, 0.28); box(G, 0.4, 0.5); cartridges(L, ...at(7.8, -1.2 * side), 26, 0.9);
     times(3, (i) => { const p = at(-0.9 - i * 0.95, 3.2 * side); L.put("rocketbox", ...p, t + wob(0.3) + (i === 1 ? 0.5 : 0), i === 2 ? { lift: 0 } : {}); });
     chest(L, "crates", ...at(2.4, 3.9 * side), t + 0.3, "Ящик с пайками", "aid", { stew: 2 + k, water: 2, crackers: 4 }, { n: 2 });
-    chest(L, "bag", ...at(-7, 2.6 * side), 1.2, "Вещмешок", "barracks", { bandage: 2, [k > 2 ? "helmet" : "powder"]: k > 2 ? 1 : 3, plug: 2 });
-    L.at(...at(6.8, -3 * side), t).mark("soot", 0xffffff, 0, 0, 4, 4, 1, 0.8, 0.013).mark("rubble", 0xffffff, 0, 0, 2, 2, 0, 0.9, 0.015); L.put("barrier", ...at(10.6, 1.4 * side), t + 0.3);
+    chest(L, "bag", ...at(-7, 2.9 * side), 1.2, "Вещмешок", "barracks", { bandage: 2, [k > 2 ? "helmet" : "powder"]: k > 2 ? 1 : 3, plug: 2 });
+    L.at(...at(6.8, -3 * side), t).mark("soot", 0xffffff, 0, 0, 4, 4, 1, 0.8, 0.013).mark("rubble", 0xffffff, 0, 0, 2, 2, 0, 0.9, 0.015); L.put("barrier", ...at(11.3, 1.7 * side), t + 0.3);
     // Some of them only look dead.
     const lies = [[7, 1.4], [3.2, -2.2], [-1.6, 2.4], [-6.6, -2.4], [8.4, 3.6], [-3.4, -2.6]]; lies.forEach(([u, v], i) => { const p = at(u, v * side); if (i < n) L.foe("soldier", ...p, { dormant: true, guard: true }); else { L.at(...p, i * 1.3); dead(b, { coat: GREEN, legs: 0x4c5638, helmet: i % 2 ? 0x4a5a3c : 0 }); } L.keep(...p, 0.8); }); cartridges(L, ...at(-1, 3.1 * side), 18, 1.6);
     L.glow(...((p) => [p[0], 1, p[1]])(at(-10.6, 0.2 * side)), 0xffe8b8, 10, 7, 0.8);
@@ -248,7 +248,7 @@ export const STAGES = {
       door: [door, u0 - 1.1, "door", 0.84, { lock: "bar", leaf: "metal", hex: tone, metal: true, step: 0, mat: 0, right: s < 0 }],
       holes: [[door, u0 + 0.75, "window", 1.3, { sill: 1, top: 1.66, metal: true, curtain: tone, bars: 1 }], [door[1] === "x" ? (s > 0 ? "-x" : "+x") : s > 0 ? "-z" : "+z", u0 + 0.2, "window", 1.1, { sill: 1, top: 1.66, metal: true, bars: 1 }]],
       roof: () => { const n = 9, rows = [-1, 1].map((e) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * P, u = cos(a) * (h + 0.1), v = 2.03 + sin(a) * 0.34, p = long === "x" ? [x + e * (l + 0.1), z + u] : [x + u, z + e * (l + 0.1)], [A, C] = L.to(...p); return [A, v, C]; })); b.at(0, 0); for (const r of [rows, rows.map((q) => [...q].reverse())]) b.loft("plain", 0xe8e4d8, r, { closed: false, caps: false, crease: 0.3 }); for (const e of [0, 1]) b.face("plain", 0xe0dcd0, e ? rows[1] : [...rows[1]].reverse(), long === "x" === (L.q % 2 === 0) ? 2 : 0, 1).face("plain", 0xe0dcd0, e ? rows[0] : [...rows[0]].reverse(), long === "x" === (L.q % 2 === 0) ? 2 : 0, 1); const [A, C] = L.to(...side(0.4, 0)); b.at(A, C).cyl("*metal", 0xb8c0c0, 0, 2.3, 0, 0.09, 0.4, 9).box("plain", 0xc8c8c0, 0.5, 2.3, 0.2, 0.5, 0.12, 0.5); return 0.5; },
-      inside: (put) => { const v = (u, q) => side(u, q), t = out; put("mattress", ...v(1.45, -0.32), t + E2, {}); put("lantern", ...v(0.35, -0.5), 0, { lift: 0.1 }); chest(L, "boxes", ...v(-0.55, -0.72), t, "Коробки жильца", "aid", { can: 2, water: 2, crackers: 3 }); chest(L, "bag", ...v(0.5, 0.45), t + 1, "Рюкзак жильца", "suitcase", { bandage: 2, [k > 1 ? "powder" : "tape"]: k > 1 ? 3 : 1, ...(k > 2 ? { med: 1, kevlar: 1 } : {}) }); W.lamp(...((p) => [p[0], 1.2, p[1]])(L.to(...v(0.35, -0.3))), 0xffb060, 9, 5, 0.3); },
+      inside: (put) => { const v = (u, q) => side(u, q), t = out; put("mattress", ...v(1.21, -0.5), t + E2, {}); put("lantern", ...v(0.35, 0.2), 0, { lift: 0.1 }); chest(L, "boxes", ...v(-0.21, -0.72), t, "Коробки жильца", "aid", { can: 2, water: 2, crackers: 3 }); chest(L, "bag", ...v(-0.9, -0.74), t + 1, "Рюкзак жильца", "suitcase", { bandage: 2, [k > 1 ? "powder" : "tape"]: k > 1 ? 3 : 1, ...(k > 2 ? { med: 1, kevlar: 1 } : {}) }); W.lamp(...((p) => [p[0], 1.2, p[1]])(L.to(...v(0.35, -0.3))), 0xffb060, 9, 5, 0.3); },
     });
     // A stripe around it, wheels, the bar in front, two steps, the awning on its poles.
     for (const q of [-1, 1]) { const p = side(0, q * (h + 0.13)); L.at(...p, out + (q < 0 ? P : 0)); if (q < 0) b.box("*plain", tone, 0, 0.62, 0, l * 2, 0.2, 0.02); b.cyl("plain", 0x1c1d1f, 0.2, 0.14, 0.02, 0.32, 0.16, 14, 0.32, E2).cyl("*metal", 0xb8c0c0, 0.2, 0.16, 0.05, 0.17, 0.14, 10, 0.17, E2); }
@@ -256,7 +256,7 @@ export const STAGES = {
     { const p = side(-1.1, h + 0.42); L.at(...p, out).box("*metal", 0x9aa2a4, 0, 0, 0, 0.8, 0.14, 0.4); }
     { const p = side(0.85, h + 1.15); L.at(...p, out).on({ tall: true }, () => { b.box("canvas", tone, 0, 2, 0, 2.5, 0.03, 2.1, 0.13); times(5, (i) => b.box("canvas", CREAM, -1 + i * 0.5, 2.012, 0, 0.24, 0.03, 2.1, 0.13)); }); both((q) => b.rod("*metal", STEEL, q * 1.15, 0, 0.95, q * 1.15, 1.9, 0.95, 0.025, 5)); }
     // The chair, a table with a radio, the grill: what lay on it is coal by now.
-    { const p = side(1.3, h + 1.5); L.at(...p, out + 0.3).shade(0.8, 1.4, 0.4); both((q) => b.bar("wood", WOOD, q * 0.32, 0.06, 0.6, q * 0.32, 0.9, -0.62, 0.05).bar("wood", WOOD, q * 0.32, 0.06, -0.5, q * 0.32, 0.5, 0.5, 0.05)); b.face("fabric", tone, [[-0.3, 0.36, 0.52], [0.3, 0.36, 0.52], [0.3, 0.28, 0], [-0.3, 0.28, 0]], 0, 2).face("fabric", tone, [[-0.3, 0.28, 0], [0.3, 0.28, 0], [0.3, 0.92, -0.62], [-0.3, 0.92, -0.62]], 0, 1); L.box(...p, 0.4, 0.6, out + 0.3, { h: 0.7 }); }
+    { const p = side(1.02, h + 1.83); L.at(...p, out + 0.3).shade(0.8, 1.4, 0.4); both((q) => b.bar("wood", WOOD, q * 0.32, 0.06, 0.6, q * 0.32, 0.9, -0.62, 0.05).bar("wood", WOOD, q * 0.32, 0.06, -0.5, q * 0.32, 0.5, 0.5, 0.05)); b.face("fabric", tone, [[-0.3, 0.36, 0.52], [0.3, 0.36, 0.52], [0.3, 0.28, 0], [-0.3, 0.28, 0]], 0, 2).face("fabric", tone, [[-0.3, 0.28, 0], [0.3, 0.28, 0], [0.3, 0.92, -0.62], [-0.3, 0.92, -0.62]], 0, 1); L.box(...p, 0.4, 0.6, out + 0.3, { h: 0.7 }); L.seat("deck", ...p, out + 0.3); }
     { const p = side(0.2, h + 1.6); L.at(...p, out).shade(0.7, 0.7, 0.4).cyl("wood", 0xd0b08c, 0, 0.5, 0, 0.36, 0.04, 14).cyl("*metal", IRON, 0, 0, 0, 0.03, 0.5, 6).box("*metal", 0x4a4e50, 0, 0.54, 0, 0.34, 0.2, 0.12).rod("*metal", STEEL, 0.14, 0.74, 0, 0.26, 1.16, 0, 0.007, 4).lathe("*metal", 0x5a8a6a, [[0.035, 0], [0.035, 0.2], [0.014, 0.28], [0, 0.28]], -0.24, 0.54, 0.1, 8); L.round(...p, 0.36, { h: 0.6 }); }
     { const p = side(-1.5, h + 2.6); L.at(...p).shade(0.8, 0.8, 0.5); times(3, (i) => b.rod("*metal", IRON, 0, 0.6, 0, sin(i * 2.1) * 0.34, 0, cos(i * 2.1) * 0.34, 0.018, 5)); b.lathe("*metal", 0x2c3032, [[0.12, 0.56], [0.36, 0.72], [0.38, 0.8], [0.34, 0.8], [0, 0.68]], 0, 0, 0, 16).cyl("*metal", 0x7a8284, 0, 0.79, 0, 0.33, 0.012, 14); times(4, (i) => b.soft("plain", 0x2a1c14, -0.12 + (i % 2) * 0.24, 0.8, -0.1 + (i > 1 ? 0.2 : 0), 0.13, 0.05, 0.16, 0.02)); L.round(...p, 0.42, { h: 0.8 }); L.smoke(...p, 0.35, false, 0.8); }
     const [mx, mz] = L.to(x, z); (W.marks ||= []).push({ t: "trailer", x: mx, z: mz, door: box.door, room: box.room });
@@ -279,7 +279,7 @@ export const STAGES = {
     times(16, (i) => { const [u, v] = at(wob(4.4), 1.7 + rand() * 2); L.at(u, v, rand() * 6).rod("plain", pick([0xe8e0c8, 0xd4ccb4]), -0.16, 0.04, 0, 0.16, 0.05, 0.03, 0.022, 5); both((s) => b.ball("plain", 0xe8e0c8, s * 0.17, 0.05, 0.01, 0.038, 0.034, 0.036, 6, 4)); });
     for (const [u, v] of [[-1.5, 2.2], [1.7, 2.9]]) { L.at(...at(u, v), rand() * 6).ball("plain", 0xe4dcc4, 0, 0.12, 0, 0.11, 0.11, 0.14, 10, 7).box("plain", 0xe4dcc4, 0, 0.02, 0.14, 0.12, 0.09, 0.16); both((s) => b.ball("plain", 0x14100c, s * 0.05, 0.13, 0.12, 0.03, 0.03, 0.03, 6, 4).rod("plain", 0xc8bca0, s * 0.07, 0.2, -0.02, s * 0.22, 0.42, -0.06, 0.018, 5, 0.006)); }
     times(5, (i) => b.at(...L.to(...at(0.5 + i * 0.13, 2.6)), t).ring("plain", 0xe0d8c0, 0, 0.02, 0, 0.17, 0.016, E2, 0.2, 0, 10, 4)); L.at(...at(0.6, 1.5), 0.6).mark("blood", 0xffffff, 0, 0, 1.8, 1.6, 0, 0.75, 0.014).mark("smear", 0xffffff, -0.9, 0.9, 0.7, 2, 0.8, 0.7, 0.014);
-    chest(L, "bag", ...at(-0.95, 1.75), t + 0.4, "Рюкзак грибника", "suitcase", { choco: 1, bandage: 1, hide: 1, [k > 1 ? "med" : "rope"]: 1, ...(k > 2 ? { kit: 1 } : {}) });
+    chest(L, "bag", ...at(-0.95, 1.9), t + 0.4, "Рюкзак грибника", "suitcase", { choco: 1, bandage: 1, hide: 1, [k > 1 ? "med" : "rope"]: 1, ...(k > 2 ? { kit: 1 } : {}) });
     // The mother, her young ones, and the pack.
     const mother = { name: "Волчица", hp: [0, 74, 130, 210][k], hit: [0, 11, 19, 28][k], size: 1.34, xp: 40, delay: 1.1, loot: { meat: [2, 3, 1], hide: [1, 2, 1] } }, cub = { name: "Волчонок", hp: 12, hit: 2, speed: 3, size: 0.55, xp: 4, sight: 5, timid: true, loot: { meat: [1, 1, 0.6] } };
     L.foe("wolf", ...at(0.5, 2.1), { guard: true, as: mother }); times(3, (i) => L.foe("wolf", ...at(-1.7 + i * 1.6, 3 + (i % 2) * 0.6), { guard: true, as: cub })); watch(L, w, ...at(0, 2.6), 2.8);
@@ -297,8 +297,8 @@ function wagon(L, xa, xb, z, { id, hex, lock, first, k }) {
     roof: () => { const n = 7, arc = (u) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * P, [X, Z] = L.to(u, z + cos(a) * (h + 0.16)); return [X, H - 0.02 + sin(a) * 0.42, Z]; }), rows = [x0 - 0.12, x, x1 + 0.12].map(arc); b.at(0, 0); for (const r of [rows, rows.map((q) => [...q].reverse())]) b.loft("metal", 0xa8a49c, r, { closed: false, caps: false, crease: 0.4 }); for (const e of [0, 2]) for (const f of [rows[e], [...rows[e]].reverse()]) b.face("plank", hex, f, L.q % 2 ? 0 : 2, 1); times(4, (i) => { const r = arc(x0 + ((i + 0.5) * (x1 - x0)) / 4).map(([X, Y, Z]) => [X, Y + 0.02, Z]); for (let j = 1; j < r.length; j++) b.bar("metal", 0x8a847c, ...r[j - 1], ...r[j], 0.05, 0.03); }); return 0.5; },
     inside: (put) => {
       const v = (u, q) => [x + u, z - s * q];
-      if (first) { chest(L, "crates", ...v(-2, 0.5), 0.1, "Груз вагона", k > 1 ? "depot7" : "crate", { plastic: 3, nails: 8, [k > 1 ? "steel" : "ingot"]: 2 }, { print: 1, n: 2 }); chest(L, "crates", ...v(1.7, 0.6), -0.2, "Ящик проводника", "box", { can: 2, tape: 2 }); put("sacks", ...v(0.3, 0.72), 0.2, { loot: 0 }); put("barrel", ...v(2.45, -0.4), 0, { hex: 0x4f7480 }); }
-      else { put("mattress", ...v(1.7, 0.4), E2, {}); put("lantern", ...v(0.7, 0.8), 0, { lift: 0.1 }); chest(L, "boxes", ...v(-1.9, 0.7), 0.1, "Запасы из вагона", "aid", { can: 2, water: 2, bandage: 1 }); chest(L, "bag", ...v(-0.7, 0.8), 0.4, "Узел с вещами", "suitcase", { cloth: 2, bandage: 1, [k > 1 ? "med" : "rope"]: 1 }); put("crates", ...v(2.5, -0.5), 0.3, { loot: 0 }); W.lamp(...((p) => [p[0], 1.1, p[1]])(L.to(...v(0.7, 0.6))), 0xffb060, 9, 5, 0.35); }
+      if (first) { chest(L, "crates", ...v(-2.36, 0.72), 0.1, "Груз вагона", k > 1 ? "depot7" : "crate", { plastic: 3, nails: 8, [k > 1 ? "steel" : "ingot"]: 2 }, { print: 1, n: 2 }); chest(L, "crates", ...v(2.4, 0.75), 0, "Ящик проводника", "box", { can: 2, tape: 2 }); put("sacks", ...v(1.42, 0.74), 0.2, { loot: 0 }); put("barrel", ...v(-1.55, 0.86), 0, { hex: 0x4f7480 }); }
+      else { put("mattress", ...v(1.8, 0.58), E2, {}); put("lantern", ...v(0.7, 0.8), 0, { lift: 0.1 }); chest(L, "boxes", ...v(-2.4, 0.76), 0.1, "Запасы из вагона", "aid", { can: 2, water: 2, bandage: 1 }); chest(L, "bag", ...v(-0.78, 0.87), 0.4, "Узел с вещами", "suitcase", { cloth: 2, bandage: 1, [k > 1 ? "med" : "rope"]: 1 }); put("crates", ...v(-1.44, 0.76), 0, { loot: 0 }); W.lamp(...((p) => [p[0], 1.1, p[1]])(L.to(...v(0.7, 0.6))), 0xffb060, 9, 5, 0.35); }
     },
   });
   // What it stands on: axles and wheels, one of them deep in the stones. Beams on the walls, a ladder at its end.

@@ -17,6 +17,8 @@ import { bounty } from '../../sever/stock.js'
 import { ROLL } from '../../sever/roll.js'
 // @ts-ignore: plain JS game module
 import { FOES, HEAVY, ITEMS, NODES, RECIPES, SAFES, SKILLS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { cooked } from '../../sever/dishes.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -197,14 +199,17 @@ describe('Sever skills: the game does what their page says', () => {
   it('craftsman: the time on the button of a station is the time it takes him', () => {
     s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]
     const told = (tab: string, recipe: string) => { g.panel.open('craft', { tab, recipe }); const t = op('make').querySelector('small').textContent; g.panel.close(true); return t }
-    for (const [n, sec] of [[0, 15], [1, 13], [10, 6]]) {
-      for (const [k, v] of [['gourd', 9], ['corn', 9], ['log', 9]] as [string, number][]) { s.chest.forEach((o: any, c: number) => { if (o?.k === k) s.chest[c] = null }); inv.put(s.chest, 15, k, v) }
+    // A dish that still cooks by itself, as long as there is one: what he cooks with his own hands has no time, see dishes.js.
+    const dish = ['soup', 'pie', 'porridge', 'ragout', 'skewer'].find((k) => !cooked(k))
+    if (dish) for (const [n, part] of [[0, 1], [1, 0.86], [10, 0.4]]) {
+      const sec = Math.ceil(labor.ownOf(dish) * part - 1e-6)
+      for (const k of Object.keys(RECIPES[dish].cost)) { s.chest.forEach((o: any, c: number) => { if (o?.k === k) s.chest[c] = null }); inv.put(s.chest, 15, k, 9) }
       know('smith', n)
-      expect(told('stove', 'soup'), 'rank ' + n).toBe(sec + '\u00a0с')
-      expect(Math.ceil(labor.takes(s, 'soup') - 1e-6), 'rank ' + n).toBe(sec)
-      labor.start(s, 'stove', 'soup')
-      expect(labor.rest(labor.mineOf(s, 'stove'), s)).toBeCloseTo(labor.takes(s, 'soup'))
-      labor.toil(s, 'stove', labor.takes(s, 'soup') - 0.1)
+      expect(told('stove', dish), 'rank ' + n).toBe(sec + '\u00a0с')
+      expect(Math.ceil(labor.takes(s, dish) - 1e-6), 'rank ' + n).toBe(sec)
+      labor.start(s, 'stove', dish)
+      expect(labor.rest(labor.mineOf(s, 'stove'), s)).toBeCloseTo(labor.takes(s, dish))
+      labor.toil(s, 'stove', labor.takes(s, dish) - 0.1)
       expect(labor.mineOf(s, 'stove'), 'rank ' + n).toBeTruthy()
       luck(0.999, () => labor.toil(s, 'stove', 0.2))
       expect(labor.mineOf(s, 'stove'), 'rank ' + n).toBeNull()

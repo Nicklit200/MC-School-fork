@@ -27,8 +27,10 @@ import { mist } from "./mist.js";
 import { solidsOf } from "./storeplan.js";
 import { createMannequin } from "./mannequin.js";
 import { createStoreroom } from "./storeroom.js";
+import { seatsOf } from "./seats.js";
+import { SEATS as BENCHES, SIT } from "./pot.js";
 import { villager } from "./homes.js";
-import { deskOf, park, partsOf, berthOf } from "./bay.js";
+import { deskOf, inYard, park, partsOf, berthOf } from "./bay.js";
 import { resting } from "./mounts.js";
 import * as hall from "./carbay.js";
 import { PLAN as BIG, deskOf as deskIn, isBig, partsOf as wallsOf } from "./halls.js";
@@ -82,7 +84,7 @@ export const MOODS = [
 const RADIUS = { gnome: 0.24, flamingo: 0.24, owl: 0.28, tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, v8stand: 0.7, wheelstand: 0.75, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
 const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], ...Object.fromEntries(Object.entries(CABINS).map(([t, q]) => [t, [q.hw, q.hd]])), mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),
   // What is longer than deep, so that it matters which way it is turned.
-  garage: [2.3, 1.8], coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.9], bench: [1, 0.5], loom: [0.95, 0.72], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], board: [0.8, 0.12], bike: [0.3, 1] };
+  garage: [2.3, 1.8], coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.8], bench: [1, 0.39], loom: [0.95, 0.72], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], board: [0.8, 0.12], bike: [0.3, 1] };
 // What he works at in the weaving room: the loom, the sewing machine, the great table.
 const LOOMS = [[0.95, 0.72], [0.63, 0.34], [1.1, 0.58]];
 // Nobody runs into these, but they need their room when he puts something down.
@@ -107,6 +109,8 @@ function sized(o) {
   if (o.t === "garage" && o.x !== undefined) Object.assign(o, { parts: partsOf(o, o.built?.grade), desk: deskOf(o), high: 3.2 });
   // Over a bed everybody walks, but his hand reaches it from its edge.
   if (o.t === "field" && o.x !== undefined) { const [w, d] = FLAT.field; o.desk = { x: o.x, z: o.z, hw: w * c + d * n, hd: d * c + w * n }; }
+  // The furnace with its bellows and its tongs: as much as one sees of it.
+  if (o.t === "furnace" && o.x !== undefined) { const big = (o.built?.grade || 0) > 0, q = inYard(o, { x: -0.15, z: 0.06, hw: big ? 1.28 : 1.1, hd: big ? 0.84 : 0.74 }); Object.assign(o, { parts: [q], desk: q }); }
   if (o.t === "carbay" && o.x !== undefined) Object.assign(o, { parts: hall.partsOf(o), desk: hall.deskOf(o), high: 3.4 });
   if (isBig(o.t) && o.x !== undefined) Object.assign(o, { parts: wallsOf(o), desk: deskIn(o), high: 4.2 });
   return o;
@@ -323,7 +327,9 @@ export function createWorld(scene, s, arrive) {
     // The storehouse is drawn by storeroom.js: here is what stops him there, and what his hand means before every part of it.
     for (const q of solidsOf(s.estate?.store)) Object.assign(add(q.main ? "chest" : "stand", q.x, q.z, 0, { store: "chest", tab: q.tab, name: q.name, sign: q.sign, body: new T.Group() }), { hw: q.hw, hd: q.hd, r: 0 });
     add("sofa", ...PLACED.sofa);
-    add("board", ...PLACED.board, { body: new T.Group(), r: 0.34 });
+    place.W.seats.push(...seatsOf("sofa", ...PLACED.sofa, { w: 1.7 }));
+    // It stands in the corner, its legs reach to the walls.
+    Object.assign(add("board", ...PLACED.board, { body: new T.Group(), r: 0 }), { hw: 0.36, hd: 0.34 });
     add("truck", ...CRASH, { store: "truck", name: "«Гром»", wide: 2.84826, body: car(shape(s)) });
     // With a strong house he has a pump of his own.
     add("well", ...WELL, 0, s.home?.grade ? { fresh: true, body: pumped() } : {});
@@ -349,14 +355,14 @@ export function createWorld(scene, s, arrive) {
     // Its walls stand already, so it stops nobody itself.
     for (const q of place.W.marks || []) { const o = add(q.t, q.x, q.z, q.door.turn, { body: new T.Group(), ...q }); Object.assign(o, { r: 0, hw: 0, hd: 0 }); delete o.turned; }
     // At the gate of the farm a post points to the wheat.
-    if (zone === SPOT.cab.zone) { const [x, z] = [0.05, 21.4]; add("ear", x, z, Math.atan2(z - LANE.z, LANE.from - x), { r: 0.15, leads: "cab" }); }
+    if (zone === SPOT.cab.zone) { const [x, z] = [0.25, 21.3]; add("ear", x, z, Math.atan2(z - LANE.z, LANE.from - x), { r: 0.15, leads: "cab" }); }
     // What he came on waits where he came in, with everything that lies in its box.
     const ride = waiting(s);
     if (ride && ride.t !== "truck") add(ride.t, place.start[0] + (place.bike?.[0] ?? 2), place.start[1] + (place.bike?.[1] ?? 0.6), 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name });
   } else {
     spots.push([0, 18]);
     patches.push([0, 4, 19], [0, -10, 16], [13, 8, 9], [-13, 8, 9]);
-    for (const [x, z, r] of [[-8, 10, 0], [-8, 3.6, 0], [-12, 8, 0], [8, 10, 0], [12, 4.5, 0], [8, 0, Math.PI / 2], [-13, -5, 0], [13.7, -13.6, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
+    for (const [x, z, r] of [[-8, 10, 0], [-8, 3.32, 0], [-12, 8, 0], [8, 10, 0], [12, 5.13, 0], [8, 0, Math.PI / 2], [-13, -5.28, 0], [13.35, -13.6, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
     for (let i = -9; i < 10; i++) if (Math.abs(i) > 1) add("fence", i * 2, -18.5);
     // The booth of the guards: always locked, and sometimes somebody is in it.
     add("booth", ...BOOTH);
@@ -366,9 +372,9 @@ export function createWorld(scene, s, arrive) {
       root.add(l);
       o.light = l;
     }
-    for (const [x, z] of [[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
-    for (const [x, z] of [[5.5, 12], [-15, 3], [16.8, -13.2], [2, -2]]) node("crate", x, z, rand());
-    add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("pickup", 15, 13, -0.4, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0xa87860, open: true, old: true }, { seed: 91, yard: true }) });
+    for (const [x, z] of [[0, -15], [-10.85, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
+    for (const [x, z] of [[5.2, 12], [-15, 3], [16.8, -13.2], [2, -2]]) node("crate", x, z, rand());
+    add("barrel", 4.75, 6.5); add("barrel", 5.37, 6.92); add("tire", -4.6, 7); add("junk", 3, -7); add("pickup", 15, 13, -0.4, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0xa87860, open: true, old: true }, { seed: 91, yard: true }) });
     scatter("tree", 4, (x, z) => Math.abs(x) > 15, 5, 3); scatter("pebble", 7); scatter("grass", 9); scatter("stick", 6); scatter("bush", 3);
     for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["bloater", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 3.4, -4.6], ["bloater", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });
@@ -383,8 +389,8 @@ export function createWorld(scene, s, arrive) {
     if (s.spots.truck) set(objects.find((o) => o.t === "truck"), ...s.spots.truck);
     for (const q of s.ruins) add("rubble", q.x, q.z, q.rot, { ruin: q });
   }
-  // In the big places boxes stand about outside as well, other ones every time.
-  if (PLACES[zone]?.n) for (const [x, z] of corners(s, zone, (x, z) => free(x, z, 0.7) && !place.hits(x, z, 0.62) && (arrive || Math.hypot(x - s.x, z - s.z) > 0.7))) node("crate", x, z);
+  // In the big places boxes stand about outside as well, other ones every time. Some of them stand right at a wall: it is enough that they fit.
+  if (PLACES[zone]?.n) for (const [x, z] of corners(s, zone, (x, z) => free(x, z, 0.5) && !place.hits(x, z, 0.5) && (arrive || Math.hypot(x - s.x, z - s.z) > 0.7))) node("crate", x, z);
   // What lies in all of them is worked out at once, see haul.js: by the number of the box in the plan.
   const dealt = new Map(), which = (t) => plan.flatMap((q, i) => (q.t === t ? [i] : []));
   let odd = new Set(place?.deal?.held.keys());
@@ -395,6 +401,8 @@ export function createWorld(scene, s, arrive) {
   if (!zone) park(s);
   if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...looks(b), ...(b.loose ? {} : lodge(b.t)), ...(b.t === "field" ? { fill: seen(b) } : {}), store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined });
   if (!zone) for (const o of objects) if (o.hid && isShelf(o.built)) { o.r = 0; delete o.hw; delete o.hd; delete o.parts; delete o.desk; }
+  // At the common table he can sit down as well as they do, see pot.js.
+  for (const o of zone ? [] : objects) if (o.t === "pot") { const c = Math.cos(o.rot), n = Math.sin(o.rot); place.W.seats.push(...BENCHES.map((q, i) => ({ t: "seat", kind: "pot", i, l: 0, x: o.x + q.x * c + q.z * n, z: o.z + q.z * c - q.x * n, y: SIT, dir: o.rot + q.face, top: 0.735, edge: 0.38 }))); }
   const store = zone ? null : createStoreroom({ s, W: place?.W, root, level: s.estate?.store || 0 }), dummy = zone ? null : createMannequin({ s, W: place?.W, root, level: s.estate?.tailor || 0 });
   if (!zone) for (const k of Object.keys(s.folk)) {
     // Everybody has a chamber in his own wing, or a sleeping bag by the fire. It is drawn with the house: here is only its place.
@@ -455,7 +463,7 @@ export function createWorld(scene, s, arrive) {
   // or a car there has changed. What comes and goes, trees, boxes, the pieces of his fence, is stamped into a copy of it.
   let solid = {};
   function firm(who) {
-    const k = who === "hero" ? "hero" : "foe", now = (place.doors || []).map((d) => (d.free ? 1 : 0) + (d.lock ? 2 : 0)).join("");
+    const k = ["hero", "wary"].includes(who) ? "hero" : "foe", now = (place.doors || []).map((d) => (d.free ? 1 : 0) + (d.lock ? 2 : 0)).join("");
     if (solid[k]?.now !== now) {
       const grid = new Uint8Array(N * N);
       for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (place.hits(pos(x), pos(z), 0.3, k)) grid[z * N + x] = 1;

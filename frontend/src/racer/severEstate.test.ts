@@ -111,7 +111,10 @@ describe('Sever estate: the rules', () => {
     expect(E.needs(s, 'carpentry')[0]).toMatchObject({ ok: false, folk: 'carpenter' })
     s.folk = folk('carpenter')
     expect(E.build(s, 'carpentry')).toBeTruthy()
-    expect(E.needs(s, 'carpentry').at(-1)).toMatchObject({ ok: false, text: 'Нужно пять жителей' })
+    // Level three takes its master and nobody else. Five of them have to live here only for the greatest storehouse and for the forge.
+    expect(E.needs(s, 'carpentry').map((q: any) => [q.ok, q.folk])).toEqual([[true, 'carpenter']])
+    for (let i = 0; i < 3; i++) expect(E.build(s, 'store')).toBeTruthy()
+    expect(E.needs(s, 'store').at(-1)).toMatchObject({ ok: false, text: 'Нужно пять жителей' })
     s.wave = 1
     expect([E.can(s, 'house'), E.hindered(s)]).toEqual([false, 'Сначала отбейте атаку'])
     s.wave = 0; s.zone = 4

@@ -21,6 +21,8 @@ import { rareOf } from '../../sever/rarity.js'
 import { PARTS, START } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
 import { best } from '../../sever/mannequin.js'
+// @ts-ignore: plain JS game module
+import { AT } from '../../sever/plot.js'
 import { type At, thumbs } from './severThumbs'
 
 // The weaving room: the rules of the loom, what comes off it, what the five sets give and cost, and all of it in the real game, where only the renderer
@@ -378,6 +380,7 @@ describe('Sever loom in the game', () => {
     for (const k of sets.SETS.army.of) s.count['craft:' + k] = 1
     go(1.5); expect(g.world.dummy.on).toEqual({ head: 'nvhelmet', body: 'platecarrier', legs: 'tacpants', feet: 'assault' })
     expect(faces()[1]).toBeGreaterThan(few[1] * 3)
-    expect(g.world.blocked(-9.2, -14.1, 0.1, 'hero')).toBeTruthy()
+    const [x, z] = AT.mannequin[1]
+    expect(g.world.blocked(x, z, 0.1, 'hero')).toBeTruthy()
   })
 })

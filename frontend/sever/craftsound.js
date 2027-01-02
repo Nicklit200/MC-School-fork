@@ -71,6 +71,8 @@ const VOICE = {
   fry: { air: ["highpass", 2100, 4300, 0.4, 0.15], tones: [] },
   ring: { air: ["bandpass", 2400, 5200, 3, 0.012], tones: [["sine", 860, 2380, 0.011], ["sine", 1310, 3630, 0.005]] },
 };
+// Another file may bring voices of its own, see cooksound.js.
+export const tune = (list) => Object.assign(VOICE, list);
 const live = {};
 function build({ ac, sfx, noise }, { air, tones }) {
   const t = ac.currentTime, out = ac.createGain(), all = [], gain = (v, to) => { const n = ac.createGain(); n.gain.value = v; n.connect(to); return n; };

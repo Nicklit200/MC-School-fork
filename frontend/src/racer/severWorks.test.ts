@@ -245,10 +245,9 @@ describe('Sever settlement: orders', () => {
     pass(s, 20)
     lay(s, { titan: 4, coal: 4 })
     pass(s, 100)
-    expect([of(s, 'titanbar'), works.stateOf(s, 'smeltery').free, works.alarm(s)]).toEqual([2, true, 'free'])
-    // Before there is a settlement nobody is reminded of somebody who has nothing to do, only of what is missing.
+    expect([of(s, 'titanbar'), works.stateOf(s, 'smeltery').free, works.alarm(s)]).toEqual([2, true, ''])
+    // Before there is a settlement as well only what is missing counts.
     delete s.town
-    expect(works.alarm(s)).toBe('')
     works.order(s, 'titanbar', 9)
     pass(s, 200)
     expect(works.alarm(s)).toBe('short')

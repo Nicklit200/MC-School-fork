@@ -72,6 +72,8 @@ export function laid(p, floor) {
   const { g } = p.o, k = part(p.low || 0, 0, 1);
   g.rotation.order = "YXZ";
   g.rotation.x = -k * P / 2;
+  // On his feet again he does not carry the board about on his back.
+  if (p.board) p.board.visible = k > 0;
   if (!k) return;
   const slide = (p.slid || 0) * 0.62 - 0.1;
   g.position.x += Math.sin(p.dir) * slide * k;

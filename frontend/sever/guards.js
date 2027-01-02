@@ -178,7 +178,7 @@ export function createGuards(g) {
     // n: so many of the dead are in the yard. near: where the fight is, when he comes home in the middle of it.
     fight(n, near = null) {
       // Whoever has just come home with the hero goes on fighting beside him.
-      const people = g.people(), new1 = people.filter((p) => s.folk[p.k]?.raw).map((p) => p.k), want = [...new1, ...fighters(people.map((p) => p.k).filter((k) => !new1.includes(k)), n - new1.length * 3)], busy = list.filter((m) => m.state !== "bars").length;
+      const people = g.people().filter((p) => !p.gone), new1 = people.filter((p) => s.folk[p.k]?.raw).map((p) => p.k), want = [...new1, ...fighters(people.map((p) => p.k).filter((k) => !new1.includes(k)), n - new1.length * 3)], busy = list.filter((m) => m.state !== "bars").length;
       for (const m of [...list]) if (m.state === "bars") release(m);
       if (busy >= want.length) return;
       for (const k of want) { const p = people.find((v) => v.k === k); if (!p.guard) enlist(p, "out", near?.() || p.o); }

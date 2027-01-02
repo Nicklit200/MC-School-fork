@@ -34,7 +34,9 @@ export const arms = (hold) => ({
 });
 
 // ---------- what she holds, and what she carries ----------
-const SEED = [0xe8cf8a, 0xd8b860], FILL = { potato: [0xe2ac64, 0xf0c078], cabbage: [0xc6e59a, 0x9fcf86], corn: [0xffcf33, 0xf6bb22], gourd: [0xff8418, 0xf5730e], egg: [0xfdf3e2, 0xe8c09a] };
+const SEED = [0xe8cf8a, 0xd8b860], FILL = { potato: [0xe2ac64, 0xf0c078], cabbage: [0xc6e59a, 0x9fcf86], corn: [0xffcf33, 0xf6bb22], gourd: [0xff8418, 0xf5730e], egg: [0xfdf3e2, 0xe8c09a],
+  // What she brings home from outside the yard, see burden.js. none: she has only just set out.
+  none: [], berry: [0xb01c38, 0x7a1f4a], apple: [0xc8342a, 0xe0802e], hide: [0x9a6a40, 0x7a5032], fiber: [0xd8c87a, 0xb8b060], meat: [0xb8483e, 0xd88a78], seeds: [0xe8d8b0, 0xc8502c], honey: [0xe0a02c, 0xf0c050] };
 function bucket(g, x, y, z, full = 0) {
   g.add("metal", cyl, 0xa9b6bb, [x, y, z], [0.27, 0.26, 0.27]).add("shiny", torus, 0x7f8d93, [x, y + 0.13, z], [0.26, 0.26, 0.22], [P / 2, 0, 0]);
   if (full) g.add("shiny", cyl, 0x4a9ab8, [x, y + 0.115, z], [0.23, 0.012, 0.23]);
@@ -52,7 +54,7 @@ export const tools = {
 };
 // A basket for everything that grows: basket_corn and so on.
 for (const [k, tint] of Object.entries(FILL)) tools["basket_" + k] = () => {
-  const g = new Kit().add("wood", cyl, 0xd8ae74, [0, 0.1, 0.36], [0.44, 0.22, 0.34]).add("wood", torus, 0xb98a54, [0, 0.21, 0.36], [0.43, 0.33, 0.35], [P / 2, 0, 0]).add("wood", torus, 0xb98a54, [0, 0.21, 0.36], [0.4, 0.44, 0.25]), big = { gourd: 0.27, cabbage: 0.22, corn: 0.13, potato: 0.12, egg: 0.09 }[k], n = { gourd: 2, cabbage: 3 }[k] || 7;
+  const g = new Kit().add("wood", cyl, 0xd8ae74, [0, 0.1, 0.36], [0.44, 0.22, 0.34]).add("wood", torus, 0xb98a54, [0, 0.21, 0.36], [0.43, 0.33, 0.35], [P / 2, 0, 0]).add("wood", torus, 0xb98a54, [0, 0.21, 0.36], [0.4, 0.44, 0.25]), big = { gourd: 0.27, cabbage: 0.22, corn: 0.13, potato: 0.12, egg: 0.09, berry: 0.07, apple: 0.12, hide: 0.2, fiber: 0.14, meat: 0.15, seeds: 0.1, honey: 0.13 }[k], n = { none: 0, gourd: 2, cabbage: 3, hide: 3, meat: 4, honey: 3, berry: 14 }[k] ?? 7;
   for (let i = 0; i < n; i++) { const a = (i / n) * P * 2, r = i || n < 4 ? 0.1 : 0; g.add(k === "gourd" || k === "egg" ? "shiny" : "plain", ball, tint[i % 2], [Math.cos(a) * r * 1.2, 0.25 + (i ? 0 : 0.03), 0.36 + Math.sin(a) * r], k === "corn" ? [big, big, big * 2.4] : [big * 1.15, big, big], [0, a, 0]); }
   return g;
 };
