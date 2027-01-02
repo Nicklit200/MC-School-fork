@@ -94,7 +94,7 @@ import * as works from "./works.js";
 import { ARRIVE, DOOR, RECOVER } from "./plot.js";
 import * as labor from "./labor.js";
 import { HIGH, createToil } from "./toil.js";
-import { afar, createKinds } from "./kinds.js";
+import { createKinds } from "./kinds.js";
 import { createSiege } from "./siegers.js";
 import { createCars, spot as beside2 } from "./cars.js";
 import { createStrip } from "./stripview.js";
@@ -2338,7 +2338,7 @@ const chased = (far = 7) => foes.some((f) => f.alert && !f.sleep && !hidden(f) &
 const hunted = (far) => siege.near(far) || chased(far);
 // How near they are to him while he sits at a fire out there: 2 he has to get up, the fast ones are with him sooner than the slow ones, and some need not come at all, 1 one of them is after
 // him and on his way, and there is still time. Whoever has not seen him may come nearer.
-const peril = () => foes.reduce((a, f) => { const d = f.sleep || hidden(f) || f.spec.timid || f.hp <= 0 ? 99 : dist(f); return Math.max(a, d < (f.alert ? Math.max(5, 1.3 + f.spec.speed * 1.9, 0.6 + afar(f.kind)) : 4.5) ? 2 : f.alert && d < 15 ? 1 : 0); }, 0);
+const peril = () => foes.reduce((a, f) => { const d = f.sleep || hidden(f) || f.spec.timid || f.hp <= 0 ? 99 : dist(f); return Math.max(a, d < (f.alert ? Math.max(5, 1.3 + f.spec.speed * 1.9, 0.6 + kinds.afar(f)) : 4.5) ? 2 : f.alert && d < 15 ? 1 : 0); }, 0);
 function place(t) {
   if (paused || away) return;
   if (s.zone) return fail("Строить можно только дома");
