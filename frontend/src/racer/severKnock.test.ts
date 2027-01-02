@@ -231,6 +231,7 @@ describe('Sever knocking in the game', () => {
       expect(things).toBeGreaterThan(2)
       if (!t.box) Object.assign(s, { x: p.x + 0.5, z: p.z })
       g.use(p)
+      run(1)
       expect([g.panel.mode, text('.store h2, #overlay h2')]).toEqual(['store', expect.stringMatching(/Инвентарь|Рюкзак/i)])
       p.loot.splice(1, 9, ...Array(9).fill(null))
       g.panel.close(true)

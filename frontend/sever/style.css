@@ -180,7 +180,20 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #tip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--u) * 9.5); max-width: 46vw; padding: 0.3em 1em; background: #0a1513a8; color: #d4f2ea; }
 #tip:empty { display: none; }
 #tip.shut { color: #ffc49a; }
-#tip.busy { --p: 0%; min-width: 14em; text-align: center; color: #fff; background: linear-gradient(90deg, #1f7268e0 var(--p), #0a1513c8 var(--p)); }
+/* What he is doing and how far he is with it, see doing.js: over his head and under his feet, and on the run, where nobody sees them, at the
+   bottom. */
+.does { position: absolute; padding: 0.15em 0.7em 0.2em; background: #0a1513b0; color: #fff; white-space: nowrap; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.does.on { opacity: 1; transition-duration: 0.1s; }
+.doing { position: absolute; width: calc(var(--k) * 64); height: calc(var(--k) * 5); margin: calc(var(--k) * 11) 0 0 calc(var(--k) * -32); border-radius: 9px; background: #0a1513b8; box-shadow: 0 0 0 1px #ffffff38, 0 1px 7px #0007; opacity: 0; transition: opacity 0.3s, box-shadow 0.3s; pointer-events: none; }
+.doing b { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.doing i { position: absolute; inset: 0; border-radius: inherit; background: #fff; transform: translateX(-100%); }
+.doing.on { opacity: 1; transition-duration: 0.1s; }
+/* Where he is on the screen counts from its edge, and not from the notch. */
+#hud > .doing, #hud > .does { position: fixed; left: 0; top: 0; }
+#run > .doing { left: 50%; bottom: calc(var(--eb) + var(--k) * 66); }
+#run > .does { left: 50%; bottom: calc(var(--eb) + var(--k) * 76); transform: translateX(-50%); }
+/* Done: it shines for a moment before it goes. */
+.doing.full { box-shadow: 0 0 0 1px #fff, 0 0 calc(var(--k) * 12) #fffc; transition: opacity 0.45s 0.12s, box-shadow 0.08s; }
 /* The blueprint of a weapon, as a blue sheet with white lines. */
 .brought.drawn { width: 15.5em; }
 .brought.drawn img, .brought.drawn .blueprint { display: grid; place-items: center; width: 100%; height: 7.4em; object-fit: contain; border: 1px solid #9fd0ff59; box-sizing: border-box; background: #1b4675 repeating-linear-gradient(0deg, #ffffff12 0 1px, transparent 1px 0.85em); }
