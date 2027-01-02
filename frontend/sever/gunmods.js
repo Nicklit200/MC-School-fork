@@ -1,6 +1,6 @@
 // What he puts on his guns with his own hands: a silencer or a longer barrel in front, a laser or a second grip on the rail, a larger magazine.
 // Which gun has a place for which of them, what each one does for him and what it costs him, how it is written down with the gun, and what
-// becomes of a gun whose shots are used up: it jams, and stays his. Pure rules without a picture and without his things, so that everybody
+// becomes of a gun whose shots are used up: it jams, he mends it, and after the third time it has served. Pure rules without a picture and without his things, so that everybody
 // can ask here. What he does with them at the bench: gunwork.js, how they look: gunextras.js, the scene: gunshop.js.
 import { ITEMS } from "./data.js";
 
@@ -53,15 +53,16 @@ export function equipped(o, list) {
   if (Number.isFinite(o.w)) q.w = o.w > 0 ? Math.max(1, Math.round((o.w * fullOf(q)) / fullOf(o))) : 0;
   return q;
 }
-// What a thing has of its own, besides what it is and how many there are: how much of it is left, and what is on a gun. Whoever takes a thing
-// out of one list and puts it into another hands this on, see put() in inventory.js.
-export const ownOf = (o) => (modsOf(o).length ? { w: o.w, mods: o.mods } : o.w);
+// What a thing has of its own, besides what it is and how many there are: how much of it is left, what is on a gun and how often it has been mended.
+// Whoever takes a thing out of one list and puts it into another hands this on, see put() in inventory.js.
+const more = (o) => ({ ...(o.mods?.length ? { mods: o.mods } : {}), ...(o.fix ? { fix: o.fix } : {}) });
+export const ownOf = (o) => (modsOf(o).length || o?.fix ? { w: o.w, ...more(o) } : o.w);
 // The other way round: what put() is told becomes part of the new thing.
-export const withOwn = (o, own) => (own === undefined ? o : Object.assign(o, typeof own === "object" ? { w: own.w, ...(own.mods?.length ? { mods: own.mods } : {}) } : { w: own }));
-// The same on a shelf of the big places, where a thing is a row, see finds.js: [thing, how many, where it stands, how much is left, 0, its parts].
-// The place before the last was once for rounds, so an older version finds none there.
-export const rowOf = (o) => (modsOf(o).length ? [o.w, 0, o.mods] : o.w === undefined ? [] : [o.w]);
-export const fromRow = ([w, , mods]) => (Array.isArray(mods) && mods.length ? { w, mods } : w ?? undefined);
+export const withOwn = (o, own) => (own === undefined ? o : Object.assign(o, typeof own === "object" ? { w: own.w, ...more(own) } : { w: own }));
+// The same on a shelf of the big places, where a thing is a row, see finds.js: [thing, how many, where it stands, how much is left, 0, its parts, how
+// often it has been mended]. The fifth place was once for rounds, so an older version finds none there.
+export const rowOf = (o) => (o.fix ? [o.w, 0, modsOf(o), o.fix] : modsOf(o).length ? [o.w, 0, o.mods] : o.w === undefined ? [] : [o.w]);
+export const fromRow = ([w, , mods, fix]) => ((Array.isArray(mods) && mods.length) || fix ? { w, ...more({ mods, fix }) } : w ?? undefined);
 
 // ---------- how it looks, as one word ----------
 // "smg+silencer+laser": whoever draws a thing by its name draws this gun with everything on it, see item() in models.js. A gun without
@@ -103,7 +104,7 @@ export const loadOf = (gear) => [gear?.gun, gear?.weapon, gear?.quick].reduce((a
 
 // ---------- when its shots are used up ----------
 // What he has nailed together falls apart. Every other gun has jammed: it stays his, with everything on it, and does nothing until he has
-// mended it. An older version of the game reads it as a gun with one shot left.
+// mended it.
 export const lasts = (k) => ITEMS[k]?.slot === "gun" && k !== "zipgun";
 export const jammed = (o) => !!o && lasts(o.k) && Number.isFinite(o.w) && o.w <= 0;
 // Can he shoot with it now?
@@ -116,5 +117,19 @@ export const CARE = {
   pistol: { cloth: 1, spring: 1 }, shotgun: { cloth: 1, spring: 1, birchplank: 1 }, rifle: { cloth: 1, spring: 1, copperbar: 1 }, crossbow: { cloth: 1, rope: 1, nails: 2 },
   smg: { cloth: 1, spring: 2, copperbar: 1 }, carbine: { cloth: 1, spring: 1, steel: 1 }, minigun: { cloth: 2, spring: 2, copperbar: 2 },
 };
-// Worth his while as soon as its line has become visibly shorter.
-export const wantsCare = (o) => !!o && lasts(o.k) && Number.isFinite(o.w) && o.w < fullOf(o) * 0.9;
+// But no mending makes it new: so much of its whole line it has as a new one, after the first time, the second and the third. One plays with such a gun
+// for a good while and makes it better and better, and still not the whole game with the first one. o.fix: how often that was.
+export const BEST = [1, 0.8, 0.6, 0.4];
+export const timesOf = (o) => Math.min(BEST.length - 1, Math.max(0, Math.floor(+o?.fix) || 0));
+export const bestOf = (o) => (lasts(o?.k) ? BEST[timesOf(o)] : 1);
+// What the next mending would give back. After the last one there is none.
+export const nextOf = (o) => (lasts(o?.k) && BEST[timesOf(o) + 1]) || 0;
+// Worth his while as soon as there is something to be won.
+export const wantsCare = (o) => !!o && Number.isFinite(o.w) && o.w < fullOf(o) * nextOf(o) * 0.9;
+// It has served: it has jammed once more, and nothing helps any longer. He takes it apart. What he has put on it is his again, and some of what it was made of.
+export const spent = (o) => jammed(o) && !nextOf(o);
+export const SCRAP = {
+  pistol: { tube: 1 }, shotgun: { tube: 1, copperbar: 1 }, rifle: { tube: 1, copperbar: 2 }, crossbow: { spring: 1, rope: 1, ingot: 1 },
+  smg: { tube: 1, spring: 1, plastic: 2, copperbar: 3 }, carbine: { tube: 1, steel: 1 }, minigun: { tube: 3, spring: 2, plastic: 3, copperbar: 6 },
+};
+export const DONE = "Отслужил. Соберите новый";

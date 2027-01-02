@@ -10,8 +10,8 @@ import { Kit, item } from "./models.js";
 import { count, leftOf, missing } from "./inventory.js";
 import { added, bodyOf, pieces } from "./gunparts.js";
 import { INSTEAD, SEATS, WAY, axisOf, spotOf } from "./gunextras.js";
-import { FITS, MODS, has, inPlace, jammed, looks, modsOf, wantsCare } from "./gunmods.js";
-import { atBench, canCare, care, careOf, gunAt, guns, knowsCare, knowsFit, mount, pick, pickFor, unmount } from "./gunwork.js";
+import { FITS, MODS, has, inPlace, jammed, looks, modsOf, wantsCare, nextOf, spent } from "./gunmods.js";
+import { atBench, canCare, care, careOf, gunAt, guns, knowsCare, knowsFit, mount, partsOf, pick, pickFor, strip, unmount } from "./gunwork.js";
 import { createBeam } from "./gunbeam.js";
 import { desk, glows } from "./desk.js";
 import { FINGER } from "./gestures.js";
@@ -94,7 +94,7 @@ export function createGunshop(g) {
     halo.renderOrder = 7;
     scene.add(veil, sit, halo);
     sit.add(gun);
-    const beam = createBeam(scene, { wide: 0.45, order: 8 });
+    const beam = createBeam(scene, { thick: 0.55, long: 0.95, order: 8 });
     const motes = Array.from({ length: 26 }, () => { const m = new T.Sprite(keep(new T.SpriteMaterial({ map: light.spark, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true }))); m.visible = false; m.renderOrder = 9; scene.add(m); return { m, life: 0, all: 1, v: V(), big: 0.01 }; });
     const sparks = (p, n, hue = 0xffd890, far = 0.5) => { for (const q of motes) { if (n <= 0) return; if (q.life > 0) continue; n--; const a = Math.random() * 2 * P, r = (0.3 + Math.random() * 0.7) * far; q.life = q.all = 0.26 + Math.random() * 0.32; q.v.copy(right).multiplyScalar(cos(a) * r).addScaledVector(up, sin(a) * r + 0.1 * far).addScaledVector(back, Math.random() * far * 0.4); q.big = (9 + Math.random() * 8) / S; q.m.material.color.setHex(hue); q.m.position.copy(p); } };
 
@@ -182,7 +182,7 @@ export function createGunshop(g) {
     let list = [];
     function draw() {
       const it = ITEMS[o.k], u = leftOf(o), em = $("header em");
-      $("h1").innerHTML = it.name + (jammed(o) ? "<small>заклинило</small>" : "");
+      $("h1").innerHTML = it.name + (spent(o) ? "<small>" + (it.she ? "отслужила" : "отслужил") + "</small>" : jammed(o) ? "<small>заклинило</small>" : "");
       em.className = toneAt(o); em.firstChild.style.width = (jammed(o) ? 100 : max(3, round(u * 100))) + "%";
       const mine = guns(s), rack = $(".rack"), down = rack.scrollTop;
       list = mine;
@@ -199,10 +199,12 @@ export function createGunshop(g) {
         b.children[1].textContent = sure === id ? "Снять?" : SHORT[id];
         if (u2.dataset.mark !== mark) { u2.dataset.mark = mark; u2.hidden = !mark; u2.innerHTML = mark && glyph(mark); }
       }
-      const box2 = $(".care"), cost = careOf(s, o.k);
-      box2.hidden = !wantsCare(o) || phase === "care";
+      const box2 = $(".care"), done = spent(o), cost = done ? partsOf(o) : careOf(s, o.k);
+      box2.hidden = !(wantsCare(o) || done) || phase === "care";
       box2.classList.toggle("jam", jammed(o));
-      if (!box2.hidden) box2.innerHTML = '<div class="cost">' + Object.entries(cost).map(([k, n]) => '<button data-r="need:' + k + '" class="need' + (count(s, k) < n ? " no" : "") + '" aria-label="' + ITEMS[k].name + ": есть " + count(s, k) + ", нужно " + n + '">' + g.art(k) + "<b>" + n + "</b></button>").join("") + '</div><button data-r="care" class="go' + (canCare(s, o) ? "" : " off") + '">Починить</button>';
+      // One that has served: what of it is his again.
+      if (done) box2.innerHTML = '<div class="cost">' + Object.entries(cost).map(([k, n]) => '<span class="need">' + g.art(k) + "<b>+" + n + "</b></span>").join("") + '</div><button data-r="strip" class="go">Разобрать</button>';
+      else if (!box2.hidden) box2.innerHTML = '<div class="cost">' + Object.entries(cost).map(([k, n]) => '<button data-r="need:' + k + '" class="need' + (count(s, k) < n ? " no" : "") + '" aria-label="' + ITEMS[k].name + ": есть " + count(s, k) + ", нужно " + n + '">' + g.art(k) + "<b>" + n + "</b></button>").join("") + '</div><button data-r="care" class="go' + (canCare(s, o) ? "" : " off") + '">Починить</button>';
     }
     const card = (id) => el.querySelector('.part[data-id="' + id + '"]'), cardAt = (id) => { const b = card(id)?.getBoundingClientRect(); return b && b.width ? [b.left + b.width / 2, b.top + b.height / 2] : [px(0), py(150)]; };
 
@@ -355,6 +357,25 @@ export function createGunshop(g) {
       line("Протрите " + (WIPES[o.k] || "ствол") + " тряпкой", 1e9);
       draw();
     }
+    // It has served. What is still good of it goes to the shelves, and the next one lies before him.
+    function apart() {
+      if (phase !== "free" || !spent(o)) return;
+      phase = "seat";
+      front(4);
+      g.play("desk-back"); buzz(18); push(-60, 0, 0.1);
+      sparks(worldOf([mid.y, box.min.z]), 14);
+      const long = gun.scale.x;
+      move(0.42, (u) => gun.scale.setScalar(long * (1 - 0.94 * soft(u))), () => {
+        gun.scale.setScalar(long);
+        phase = "free";
+        const all = strip(s, at), next = guns(s)[0];
+        g.play("desk-good"); g.save();
+        if (!all || !next) return shut();
+        at = next; sure = "";
+        load(); fit();
+        line("Детали на складе", 3);
+      });
+    }
     // Where the rag goes the soot goes. Two times over it, and later once.
     function wipe(dt) {
       const p = under(rag.x, rag.y - (rag.pid !== null && rag.touch ? 14 : 0), V()).addScaledVector(back, 44 / S), w = 1 - exp(-dt * 20), q = rag.root, was = q.position.x;
@@ -386,7 +407,7 @@ export function createGunshop(g) {
       move(0.5, (u) => { halo.position.lerpVectors(shine, end, soft(u)).addScaledVector(back, 0.1); halo.scale.setScalar(150 / S); halo.material.opacity = 0.9 * sin(u * P); if (u < 1 && Math.random() < 0.6) sparks(halo.position, 1, 0xffffff, 0.35); }, () => {
         halo.material.opacity = 0;
         g.play("desk-back"); push(-50, 0, -0.06);
-        move(0.16, () => {}, () => { g.play("desk-fore"); buzz(18); push(120, 0, 0.14); quake = 0.8; phase = "free"; sparks(worldOf([mid.y, box.min.z]), 10); line(ITEMS[o.k].name + (ITEMS[o.k].she ? " как новая" : " как новый"), 3); load(); g.save(); });
+        move(0.16, () => {}, () => { g.play("desk-fore"); buzz(18); push(120, 0, 0.14); quake = 0.8; phase = "free"; sparks(worldOf([mid.y, box.min.z]), 10); line(ITEMS[o.k].name + (nextOf(o) ? " снова в строю" : " в строю, но чинить больше нельзя"), 3); load(); g.save(); });
       });
     }
 
@@ -396,7 +417,7 @@ export function createGunshop(g) {
     let grip = null, told2 = -1e9, glow = null;
     const press = (r) => {
       if (r === "shut") { g.play("click"); shut(); } else if (r === "make") { const p = wants; g.play("click"); if (p) { shut(true); g.workshop(p); } }
-      else if (phase !== "free" || hand) return; else if (r === "care") begin(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) { const q = list[+r.slice(4)]; if (!q || (q.list === at.list && q.i === at.i)) return; g.play("desk-take"); at = q; sure = ""; grip = null; hush(); for (const m of moves.splice(0)) m.then?.(); load(); fit(); turn.yaw -= 0.7; front(5); }
+      else if (phase !== "free" || hand) return; else if (r === "care") begin(); else if (r === "strip") apart(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) { const q = list[+r.slice(4)]; if (!q || (q.list === at.list && q.i === at.i)) return; g.play("desk-take"); at = q; sure = ""; grip = null; hush(); for (const m of moves.splice(0)) m.then?.(); load(); fit(); turn.yaw -= 0.7; front(5); }
     };
     const touch = {
       pointerdown(e) {
@@ -531,7 +552,7 @@ export function createGunshop(g) {
       const id = hand?.id || (glow && (glow.t -= dt) > 0 ? glow.id : (glow = null, "")), lit = id ? 0.55 + 0.35 * sin(clock * 6) : 0;
       if (phase !== "seat" || id) { halo.material.opacity += (lit - halo.material.opacity) * min(1, dt * 12); if (id) { halo.position.copy(worldOf(spotOf(o.k, MODS[id].at))).addScaledVector(back, 0.03); halo.scale.setScalar((MODS[id].at === "mag" ? 170 : 140) / S); } }
       // A laser that is on it shines over the bench.
-      if (has(o, "laser") && fitted.has("laser") && phase !== "care") { const eye = V(0, 1.1, 0).applyQuaternion(sit.quaternion); beam.shine(gun, o.k, v2.copy(beam.from).addScaledVector(eye, 620 / S).toArray(), dt, false); } else beam.off(dt);
+      if (has(o, "laser") && fitted.has("laser") && phase !== "care") beam.shine(gun, o.k, dt); else beam.off(dt);
       for (const q of motes) { if (q.life <= 0) continue; q.life -= dt; const u = max(0, q.life / q.all); q.v.addScaledVector(up, -0.9 * dt); q.m.position.addScaledVector(q.v, dt); q.m.visible = q.life > 0; q.m.scale.setScalar(q.big * (0.4 + u)); q.m.material.opacity = min(1, u * 1.6); }
       // The ring around what he turns, and for a magazine an arrow in his hand.
       ringEl.hidden = phase !== "fasten" || work.slam;
