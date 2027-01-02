@@ -386,7 +386,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
   }
   // He goes back and stays at home: what was too heavy to come along is in his hands again, for the horde may be near.
   function undo() {
-    const i = heavy && !s.zone && !s.gear.gun ? s.chest.findIndex((o) => o?.k === heavy.k && o.w === heavy.w) : -1;
+    const i = heavy && !s.zone && !s.gear.gun ? s.chest.findIndex((o) => o?.k === heavy.k && o.w === heavy.w && looks(o) === looks(heavy)) : -1;
     heavy = null;
     if (i >= 0) tracked(() => { s.gear.gun = s.chest[i]; s.chest[i] = null; arrange(s); });
   }

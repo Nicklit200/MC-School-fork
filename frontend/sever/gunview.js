@@ -9,6 +9,8 @@ const low = (k) => ITEMS[k].name.toLowerCase();
 const button = (op, text, cls) => '<button data-op="tune:' + op + '" class="' + cls + '">' + text + "</button>";
 // On which guns a part can be put, in words.
 export const fitting = (id) => Object.keys(FITS).filter((k) => FITS[k].includes(id)).map(low);
+// What can be put on this one, in words.
+export const parts = (k) => (FITS[k] || []).map(low);
 // This very one: whether it has jammed, and what he has put on it.
 export const told = (o) => (jammed(o) ? "<b>" + JAM + ".</b> " : "") + (modsOf(o).length ? "<b>Стоит:</b> " + modsOf(o).map(low).join(", ") + ". " : "");
 // Over everything that can be made at the gun bench: his own guns, one tap leads to them.

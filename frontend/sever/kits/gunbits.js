@@ -9,9 +9,9 @@ const box = (a, b, c, d, r = 0) => [[a, b, r], [c, b, r], [c, d, r], [a, d, r]],
 // Turned on a lathe, and a few bands round it.
 const bands = (o, hex, list, r, wide = 0.006, more = {}) => { for (const a of list) o.lathe("shiny", hex, [[r + 0.0003, a], [r + 0.002, a + 0.002], [r + 0.002, a + wide], [r + 0.0003, a + wide + 0.002]], 0, more); return o; };
 // A small spanner, a small driver turns it: it comes nearer with every turn. from: so far it still stands out before he begins.
-const screwed = (c, g, u, from, turns = 2) => { c.slide(g, from * (1 - u)); c.spin(g, -u * turns * 2 * P, "along"); };
+const screwed = (c, g, u, from, turns = 2) => { c.slide(g, from * (1 - u), 0); c.spin(g, -u * turns * 2 * P, "along"); };
 // Light runs once along something round that has been made clean.
-const gleam = (c, name, a, b) => { const g = c.own(name); gone(c, name, false); c.move(0.34, (v) => { c.slide(g, mix(a, b, soft(v))); c.grow(g, max(0.01, sin(v * P))); }, () => gone(c, name, true)); };
+const gleam = (c, name, a, b) => { const g = c.own(name); gone(c, name, false); c.move(0.34, (v) => { c.slide(g, mix(a, b, soft(v)), 0); c.grow(g, max(0.01, sin(v * P))); }, () => gone(c, name, true)); };
 
 // ---------- the laser ----------
 const POLE = [-0.062, -0.018], LAMP = [0.082, 0.004];
@@ -33,9 +33,9 @@ export const KIT = {
       },
       {
         id: "rings", name: "Шайбы", at: [176, 112, 0], from: [0.14, 0], sound: "click",
-        draw(o) { for (let i = 0; i < 5; i++) { const a = -0.088 + i * 0.042; o.own("r" + i, [a, 0, 0]).lathe("plain", i % 2 ? RUBBER : 0x7d4a30, [[0.0145, a - 0.009], [0.034, a - 0.009], [0.0375, a - 0.005], [0.0375, a + 0.005], [0.034, a + 0.009], [0.0145, a + 0.009]], 0, { seg: 20 }); } },
+        draw(o) { for (let i = 0; i < 5; i++) { const a = -0.066 + i * 0.033; o.own("r" + i, [a, 0, 0]).lathe("plain", i % 2 ? RUBBER : 0x7d4a30, [[0.0145, a - 0.0115], [0.034, a - 0.0115], [0.0375, a - 0.0075], [0.0375, a + 0.0075], [0.034, a + 0.0115], [0.0145, a + 0.0115]], 0, { seg: 20 }); } },
         // One after the other they slide along the pipe to their places.
-        act: { sec: 0.62, show(u, c) { for (let i = 0; i < 5; i++) { const v = soft(span(u, i * 0.13, i * 0.13 + 0.42)); c.slide(c.own("r" + i), (0.19 - i * 0.03) * (1 - v)); beat(c, "r" + i, v >= 1, () => c.play("desk-click", 0.45)); } } },
+        act: { sec: 0.62, show(u, c) { for (let i = 0; i < 5; i++) { const v = soft(span(u, i * 0.13, i * 0.13 + 0.42)); c.slide(c.own("r" + i), (0.19 - i * 0.03) * (1 - v), 0); beat(c, "r" + i, v >= 1, () => c.play("desk-click", 0.45)); } } },
       },
       {
         id: "tube", name: "Трубка", at: [16, -112, 1.5], from: [0.2, 0], sound: "steel", act: "slip",
@@ -96,7 +96,7 @@ export const KIT = {
           for (const a of [-0.168, -0.156, -0.144]) q.lathe("shiny", 0xa8823a, [[0.0342, a], [0.0352, a + 0.001], [0.0352, a + 0.004], [0.0342, a + 0.005]], 0, { seg: 8 });
         },
         // It runs up its thread by itself.
-        act: { sec: 0.46, sound: ["desk-screw", 0.9], show(u, c) { const v = out(u); c.slide(c.own("nut"), -0.03 * (1 - v)); c.spin(c.own("nut"), -(1 - v) * 4 * P, "along"); } },
+        act: { sec: 0.46, sound: ["desk-screw", 0.9], show(u, c) { const v = out(u); c.slide(c.own("nut"), -0.03 * (1 - v), 0); c.spin(c.own("nut"), -(1 - v) * 4 * P, "along"); } },
       },
       {
         id: "brake", name: "Насадка", at: [190, 104, 0], from: [0.1, 0], sound: "steel",
@@ -237,17 +237,17 @@ export const KIT = {
         },
       },
       {
-        id: "spring", name: "Пружина", at: [176, -58, -6], from: [0.16, 0.03], sound: "spring", act: "rest",
+        id: "spring", name: "Пружина", at: [180, -56, -6], from: [0.16, 0.03], sound: "spring", act: "rest",
         draw(o) { const q = o.own("coil", [-0.07, -0.014, 0]); coil(q, 1); },
         then: {
           do: "pull", text: "Сожмите пружину", tool: "hand", from: [0.18, 0.02], to: [0.03, 0], x: -0.036, sound: "desk-pull",
-          show(u, c) { const g = c.own("coil"), v = u >= 1 ? 1 : soft(u); g.scale.y = 1.85 - 0.85 * v; if (!c.live || u < 1) return; c.play("desk-spring", 0.7); c.sparks(0.03, 0, 5); },
+          show(u, c) { const g = c.own("coil"), v = u >= 1 ? 1 : soft(u); g.scale.y = 1.55 - 0.55 * v; if (!c.live || u < 1) return; c.play("desk-spring", 0.7); c.sparks(0.03, 0, 5); },
         },
       },
       {
         id: "rounds", name: "Заряды", at: [-196, 96, 0], from: [-0.12, 0], sound: "shells",
         draw(o) { for (let i = 0; i < 3; i++) { const b = -0.03 + i * 0.019, q = o.own("b" + i, [-0.17, b, 0]); q.rod("shiny", BRASS, -0.166, -0.12, b, 0.0088, { seg: 12 }).lathe("shiny", COPPER, [[0.0083, -0.165], [0.0068, -0.18], [0.003, -0.192], [0, -0.193]], b, { seg: 12 }); } },
-        act: { sec: 0.5, show(u, c) { for (let i = 0; i < 3; i++) { const v = hard(span(u, i * 0.28, i * 0.28 + 0.36)); c.slide(c.own("b" + i), -0.07 * (1 - v)); beat(c, "b" + i, v >= 1, () => c.play("desk-click", 0.6)); } } },
+        act: { sec: 0.5, show(u, c) { for (let i = 0; i < 3; i++) { const v = hard(span(u, i * 0.28, i * 0.28 + 0.36)); c.slide(c.own("b" + i), -0.07 * (1 - v), 0); beat(c, "b" + i, v >= 1, () => c.play("desk-click", 0.6)); } } },
       },
       {
         id: "base", name: "Донышко", at: [196, 100, 10], from: [0.09, 0.02], sound: "lid",

@@ -6,7 +6,7 @@ import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour,
 import { glyph, mark, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, num, shots, sureOf } from "./guns.js";
-import { bare as plainOf, isMod, jammed, looks, ownOf, specOf } from "./gunmods.js";
+import { bare as plainOf, canTune, isMod, jammed, looks, ownOf, specOf } from "./gunmods.js";
 import * as armoury from "./gunview.js";
 import { cuts, might, powered } from "./power.js";
 import * as pit from "./campfire.js";
@@ -88,7 +88,7 @@ export function createPanel(g) {
   const suite = (k) => { const set = attire.SETS[attire.setOf(k)]; return set ? '<br><b class="named r' + set.rare + '">' + set.name + ", " + attire.have(s.gear, attire.setOf(k)) + " из 4.</b> Весь набор: " + set.gives.replace(/^./, (c) => c.toLowerCase()) + "." : ""; };
   function about(k) {
     const to = aims(s, k, uses(k));
-    return ITEMS[k].note + suite(k) + (isMod(k) ? "<br>" + inLine("Подходит", armoury.fitting(k), " и другое") : "") + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : "");
+    return ITEMS[k].note + suite(k) + (isMod(k) ? "<br>" + inLine("Подходит", armoury.fitting(k), " и другое") : canTune(k) ? "<br>" + inLine("Ставится", armoury.parts(k), " и другое") : "") + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : "");
   }
   // What a thing does, in numbers. o: this very one, it may be worn.
   const facts = (k, o) => { const it = ITEMS[k] || {}; return [it.dmg && (o && isGun(k) ? Math.round(specOf(o).dmg) : might(k)) + (it.power ? " урона в секунду" : " урона"), it.toll && costs(s, k), it.aim && "точность " + sureOf(s, o || k) + "%", it.def && "защита " + it.def + "%", ...attire.words(k), it.food && "+" + it.food + " еды", it.water > 0 && "+" + it.water + " воды", it.hp && (it.hp > 0 ? "+" + cureOf(s, k) : "−" + -it.hp) + " здоровья"].filter(Boolean).join(", "); };

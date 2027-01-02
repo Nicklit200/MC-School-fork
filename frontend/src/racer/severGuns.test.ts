@@ -45,12 +45,12 @@ describe('Sever guns without rounds', () => {
     for (const k of GUNS) { expect(ITEMS[k].ammo ?? ITEMS[k].mag ?? ITEMS[k].load, k).toBeUndefined(); expect(FIXES[k], k).toBeUndefined() }
   })
 
-  it('fire so often and break', () => {
+  it('fire so often and jam, and what he has nailed together falls apart', () => {
     expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 400, shotgun: 160, rifle: 240, crossbow: 200, smg: 1500, minigun: 2500, carbine: 300 })
     // What he has made at the bench is his for a long time: a hundred times more than one fight takes, and an automatic longer than a pistol.
     for (const k of GUNS) if (k !== 'zipgun') expect(ITEMS[k].wear * ITEMS[k].rate, k).toBeGreaterThan(150)
     expect(ITEMS.smg.wear).toBeGreaterThan(ITEMS.pistol.wear * 3)
-    expect([guns.wanted('pistol'), guns.wanted('rifle')]).toEqual(['Пистолет сломался. Нужен новый', 'Винтовка сломалась. Нужна новая'])
+    expect([guns.wanted('pistol'), guns.wanted('rifle'), guns.wanted('zipgun')]).toEqual(['Заклинило. Почините на верстаке', 'Заклинило. Почините на верстаке', 'Самопал сломался. Нужен новый'])
     expect([1, 2, 5, 11, 21, 34].map(guns.shots)).toEqual(['1 выстрел', '2 выстрела', '5 выстрелов', '11 выстрелов', '21 выстрел', '34 выстрела'])
     // Red below a fifth.
     expect([80, 79].map((w) => guns.low({ k: 'pistol', w }))).toEqual([false, true])

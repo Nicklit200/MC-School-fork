@@ -92,7 +92,7 @@ export function createGunshop(g) {
     halo.renderOrder = 7;
     scene.add(veil, sit, halo);
     sit.add(gun);
-    const beam = createBeam(scene, { wide: 0.75, order: 8 });
+    const beam = createBeam(scene, { wide: 0.45, order: 8 });
     const motes = Array.from({ length: 26 }, () => { const m = new T.Sprite(keep(new T.SpriteMaterial({ map: light.spark, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true }))); m.visible = false; m.renderOrder = 9; scene.add(m); return { m, life: 0, all: 1, v: V(), big: 0.01 }; });
     const sparks = (p, n, hue = 0xffd890, far = 0.5) => { for (const q of motes) { if (n <= 0) return; if (q.life > 0) continue; n--; const a = Math.random() * 2 * P, r = (0.3 + Math.random() * 0.7) * far; q.life = q.all = 0.26 + Math.random() * 0.32; q.v.copy(right).multiplyScalar(cos(a) * r).addScaledVector(up, sin(a) * r + 0.1 * far).addScaledVector(back, Math.random() * far * 0.4); q.big = (9 + Math.random() * 8) / S; q.m.material.color.setHex(hue); q.m.position.copy(p); } };
 

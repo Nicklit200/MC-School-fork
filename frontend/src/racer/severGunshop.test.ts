@@ -1,0 +1,286 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-ignore: plain JS game module
+import * as inv from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import { ITEMS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { FITS, IDS, MODS } from '../../sever/gunmods.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
+// He works on his guns at the bench, in the real game: only the renderer is made of paper. A robot has one finger.
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
+  Element.prototype.setPointerCapture = () => {}
+  Object.assign(globalThis, { Path2D: class {} })
+  window.requestAnimationFrame = () => 0
+  Object.assign(window, { innerWidth: 734, innerHeight: 373 })
+})
+vi.mock('three', async (load) => {
+  const real = await load<Record<string, any>>()
+  class WebGLRenderer {
+    domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
+    getPixelRatio() { return 1 }
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+  }
+  class TextureLoader {
+    constructor(private manager: any) {}
+    load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() }
+  }
+  return { ...real, WebGLRenderer, TextureLoader }
+})
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
+
+type At = [number, number]
+const gun = (k: string, w: number, ...list: string[]) => ({ k, n: 1, w, ...(list.length ? { mods: list } : {}) })
+
+describe('Sever: he works on his guns', () => {
+  let g: any, s: any
+  const $ = (q: string) => document.querySelector(q) as HTMLElement
+  const t = () => g.gunshop.now, run = (sec: number) => { for (let i = 0; i < Math.round(sec * 60); i++) t()?.step(1 / 60) }
+  const finger = (type: string, [x, y]: At, id = 3, on: Element = t()?.el) => on?.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: id, pointerType: 'touch' }))
+  const card = (id: string) => $('#gunshop .part[data-id="' + id + '"]')
+  const tap = (id: string) => { finger('pointerdown', [50, 50], 3, card(id)); finger('pointerup', [50, 50]); run(0.1) }
+  // Takes a part out of its card and leads it to its place. far: so far beside it he lets go.
+  const lead = (id: string, far = 0) => {
+    const a: At = [360, 340], z = t().place(id) as At
+    finger('pointerdown', a, 3, card(id))
+    finger('pointermove', [a[0], a[1] - 14])
+    for (let i = 1; i <= 20 && t().held; i++) { finger('pointermove', [a[0] + ((z[0] + far - a[0]) * i) / 20, a[1] + ((z[1] + 30 - a[1]) * i) / 20]); t().step(1 / 60) }
+  }
+  // Turns or pushes it home.
+  const fasten = (id: string, most = 200) => {
+    run(1.1)
+    if (t().phase !== 'fasten') return 0
+    const z = t().place(id) as At
+    let n = 0
+    finger('pointerdown', [z[0] + 44, z[1] + (MODS[id].at === 'mag' ? 60 : 0)])
+    for (; n < most && t().phase === 'fasten'; n++) { finger('pointermove', MODS[id].at === 'mag' ? [z[0] + 44, z[1] + 60 - n * 6] : [z[0] + Math.cos(n * 0.3) * 44, z[1] + Math.sin(n * 0.3) * 44]); t().step(1 / 60) }
+    finger('pointerup', z)
+    run(0.5)
+    return n
+  }
+  const put = (id: string) => { lead(id); const n = fasten(id); return n }
+  const wipe = (most = 400) => {
+    const [a, z] = t().barrel() as At[]
+    let n = 0
+    finger('pointerdown', a)
+    for (; n < most && t().phase === 'care'; n++) { const u = Math.abs(((n / 24) % 2) - 1); finger('pointermove', [z[0] + (a[0] - z[0]) * u, z[1] + (a[1] - z[1]) * u]); t().step(1 / 60) }
+    finger('pointerup', z)
+    run(1.2)
+    return n
+  }
+  const has = (k: string) => inv.count(s, k)
+
+  beforeAll(async () => {
+    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
+    // @ts-ignore: plain JS game module
+    const game = await import('../../sever/game.js')
+    await game.ready
+    g = (window as any).sever
+    s = g.s
+    s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
+  }, 60000)
+  beforeEach(() => {
+    Object.assign(window, { innerWidth: 734, innerHeight: 373 })
+    if (g.panel.mode) g.panel.close(true)
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    for (const k of Object.keys(s.count)) if (/^(fit|care|hint:gunfit)/.test(k)) delete s.count[k]
+    Object.assign(s, { hands: {}, folk: {}, skills: {}, zone: 0, step: 99, town: undefined, built: [{ t: 'gunbench', x: 6, z: 6, rot: 0, grade: 2 }] })
+    Object.assign(s.gear, { gun: gun('pistol', 400), quick: null, weapon: null, back: { k: 'pack', n: 1 } })
+    s.bag.fill(null)
+    s.chest = Array.from({ length: 30 }, () => null)
+    IDS.forEach((id: string, i: number) => { s.chest[i] = { k: id, n: 1 } })
+    for (const [i, k] of ['cloth', 'spring', 'birchplank', 'copperbar', 'rope', 'nails', 'steel'].entries()) s.chest[10 + i] = { k, n: 9 }
+  })
+  afterEach(() => { g.gunshop.close(); if (g.panel.mode) g.panel.close(true) })
+
+  it('opens at his own bench and nowhere else, shows what fits and the world stands still', () => {
+    s.built = []
+    expect(g.gunshop.open('pistol')).toBe(false)
+    s.built = [{ t: 'gunbench', x: 6, z: 6, rot: 0, grade: 0 }]
+    expect(g.gunshop.open('pistol')).toBe(true)
+    expect(document.body.classList.contains('tuning')).toBe(true)
+    expect([...document.querySelectorAll('#gunshop .part')].map((e) => (e as HTMLElement).dataset.id)).toEqual(FITS.pistol)
+    expect([$('#gunshop h1').textContent, g.paused]).toEqual(['Пистолет', true])
+    // A second one on top of it does not open.
+    expect(g.gunshop.open('pistol')).toBe(false)
+    g.gunshop.close()
+    expect([$('#gunshop'), document.body.classList.contains('tuning'), g.gunshop.on]).toEqual([null, false, false])
+  })
+
+  it('comes from the button on the gun he has, and goes back to that page', () => {
+    g.panel.open('craft', { tab: 'gunbench', recipe: 'pistol' })
+    const b = $('.plan .yours button') as HTMLButtonElement
+    expect([b.textContent, !!$('.card.yours')]).toEqual(['Улучшить', true])
+    b.click()
+    expect(g.gunshop.on).toBe(true)
+    ;($('#gunshop .shut') as HTMLButtonElement).click()
+    expect([g.gunshop.on, g.panel.mode, !!$('.plan .yours')]).toEqual([false, 'craft', true])
+    // The same from the page of a part that lies ready.
+    g.panel.open('craft', { tab: 'gunbench', recipe: 'laser' })
+    ;($('.plan .yours button') as HTMLButtonElement).click()
+    expect([t().gun.k, t().told]).toEqual(['pistol', 'Попадает чаще, но луч вас выдаёт'])
+  })
+
+  it('puts on everything that fits with his own hand, and counts it only when it sits', () => {
+    for (const k of ['pistol', 'smg', 'rifle', 'shotgun', 'crossbow', 'minigun', 'carbine']) {
+      s.gear.gun = gun(k, 100)
+      g.gunshop.open(k)
+      for (const id of FITS[k]) {
+        if (!has(id)) s.chest[20] = { k: id, n: 1 }
+        const was = has(id), on = [...(s.gear.gun.mods || [])]
+        run(0.2)
+        lead(id)
+        // What was in its place comes off first.
+        run(1.1)
+        expect([t().phase, has(id)], k + ' ' + id).toEqual(['fasten', was])
+        // Nothing is his gun's yet.
+        expect(s.gear.gun.mods || []).toEqual(on)
+        expect(fasten(id), k + ' ' + id).toBeGreaterThan(5)
+        expect([t().phase, s.gear.gun.mods.includes(id), has(id)], k + ' ' + id).toEqual(['free', true, was - 1])
+        expect(t().told).toBe(ITEMS[id].note.replace(/\.$/, ''))
+      }
+      // In every place the last one, and every one of them is to be seen.
+      expect(new Set(s.gear.gun.mods.map((id: string) => MODS[id].at)).size).toBe(s.gear.gun.mods.length)
+      expect([...t().fitted].sort()).toEqual([...s.gear.gun.mods].sort())
+      g.gunshop.close()
+    }
+  })
+
+  it('gives back what was in that place before', () => {
+    s.gear.gun = gun('smg', 1500, 'silencer')
+    g.gunshop.open('smg')
+    put('longbarrel')
+    expect([s.gear.gun.mods, has('silencer'), has('longbarrel')]).toEqual([['longbarrel'], 2, 0])
+  })
+
+  it('goes back into its card when he lets go of it somewhere else, or when he leaves in the middle', () => {
+    g.gunshop.open('pistol')
+    lead('silencer', -260)
+    finger('pointerup', [40, 330])
+    run(0.6)
+    expect([t().phase, t().fitted, has('silencer'), s.gear.gun.mods]).toEqual(['free', [], 1, undefined])
+    lead('silencer')
+    run(0.6)
+    expect(t().phase).toBe('fasten')
+    g.gunshop.close()
+    expect([has('silencer'), s.gear.gun]).toEqual([1, gun('pistol', 400)])
+    // Another window in the middle of it, as on a phone: it hangs on nothing.
+    g.gunshop.open('pistol')
+    finger('pointerdown', [360, 340], 3, card('laser'))
+    finger('pointermove', [360, 320])
+    expect(t().held).toBe('laser')
+    window.dispatchEvent(new Event('blur'))
+    run(0.5)
+    expect([t().held, t().phase]).toEqual(['', 'free'])
+  })
+
+  it('goes quicker from the third time on', () => {
+    g.gunshop.open('pistol')
+    const first = put('silencer'), second = put('laser'), third = put('bigmag')
+    expect(s.count.fit).toBe(3)
+    for (const id of ['silencer', 'laser']) { tap(id); tap(id); run(1.5) }
+    const later = put('silencer')
+    expect([first > 30, second > 30, third > 5]).toEqual([true, true, true])
+    expect(later).toBeLessThan(first * 0.55)
+  })
+
+  it('takes a part off again after two taps, and it lies on his shelves', () => {
+    s.gear.gun = gun('pistol', 300, 'silencer', 'bigmag')
+    s.chest = Array.from({ length: 12 }, () => null)
+    g.gunshop.open('pistol')
+    tap('silencer')
+    expect([card('silencer').textContent, s.gear.gun.mods]).toEqual(['Снять?', ['silencer', 'bigmag']])
+    // Whoever does not mean it waits a moment.
+    run(3.4)
+    expect(card('silencer').textContent).toBe('Глушитель')
+    tap('silencer'); tap('silencer')
+    run(1.6)
+    expect([s.gear.gun, has('silencer'), t().fitted]).toEqual([gun('pistol', 300, 'bigmag'), 1, ['bigmag']])
+    tap('bigmag'); tap('bigmag')
+    run(1.6)
+    expect([s.gear.gun, has('bigmag')]).toEqual([gun('pistol', 200), 1])
+  })
+
+  it('leads to the recipe of what he does not have', () => {
+    s.chest = Array.from({ length: 12 }, () => null)
+    g.gunshop.open('pistol')
+    tap('laser')
+    const b = $('#gunshop .line button') as HTMLButtonElement
+    expect([t().told, b.hidden, b.textContent]).toEqual(['Попадает чаще, но луч вас выдаёт', false, 'Сделать'])
+    // And it cannot be lifted out of its card.
+    finger('pointerdown', [360, 340], 3, card('laser'))
+    finger('pointermove', [360, 300])
+    expect(t().held).toBe('')
+    finger('pointerup', [360, 300])
+    b.click()
+    expect([g.gunshop.on, g.panel.mode, $('.plan h2')?.textContent]).toEqual([false, 'craft', 'Лазер'])
+  })
+
+  it('wipes a jammed one clean, and only then it has cost him anything', () => {
+    s.gear.gun = gun('pistol', 0, 'laser')
+    g.gunshop.open('pistol')
+    expect([$('#gunshop .care').hidden, $('#gunshop .care').classList.contains('jam'), $('#gunshop .care button').textContent]).toEqual([false, true, 'Починить'])
+    expect(Math.max(...t().lanes)).toBeLessThan(0.2)
+    ;($('#gunshop .care button') as HTMLButtonElement).click()
+    expect([t().phase, t().told, has('cloth')]).toEqual(['care', 'Протрите ствол тряпкой', 9])
+    const n = wipe()
+    expect(n).toBeGreaterThan(20)
+    expect(n).toBeLessThan(150)
+    expect([t().phase, s.gear.gun, has('cloth'), has('spring')]).toEqual(['free', gun('pistol', 400, 'laser'), 8, 8])
+    expect([t().told, $('#gunshop .care').hidden, Math.min(...t().lanes)]).toEqual(['Пистолет как новый', true, 1])
+    // Without what it takes the button does nothing.
+    g.gunshop.close()
+    s.gear.gun = gun('pistol', 0)
+    for (const o of s.chest) if (o?.k === 'spring') o.n = 0
+    s.chest = s.chest.map((o: any) => (o?.n ? o : null))
+    g.gunshop.open('pistol')
+    expect(($('#gunshop .care button') as HTMLButtonElement).disabled).toBe(true)
+    t().care()
+    expect(t().phase).toBe('free')
+  })
+
+  it('turns under his finger all the way round, runs on a little, and a tap on another one changes the gun', () => {
+    s.gear.quick = gun('smg', 500)
+    g.gunshop.open('pistol')
+    run(1)
+    const was = t().turn.yaw
+    finger('pointerdown', [360, 150]); for (let i = 1; i < 30; i++) { finger('pointermove', [360 + i * 9, 150]); t().step(1 / 60) } finger('pointerup', [630, 150])
+    expect(t().turn.yaw - was).toBeGreaterThan(2)
+    expect([...document.querySelectorAll('#gunshop .rack button')].length).toBe(2)
+    ;($('#gunshop .rack button:not(.on)') as HTMLButtonElement).click()
+    expect([t().gun.k, $('#gunshop h1').textContent, document.querySelectorAll('#gunshop .part').length]).toEqual(['smg', 'Автомат', 5])
+  })
+
+  it('leads with a jammed gun straight to its page, and that says what to do', () => {
+    s.gear.gun = gun('pistol', 0)
+    g.panel.open('craft', { tab: 'gunbench', recipe: 'pistol' })
+    expect($('.plan .yours')?.textContent).toBe('Пистолет: заклинилоПочинить')
+    // In his inventory it says so as well.
+    g.panel.open('bag')
+    expect(document.querySelector('#overlay .cell i.jam')).toBeTruthy()
+  })
+
+  it('is no harm on a small screen: everything stays on it', () => {
+    for (const [w, h] of [[667, 375], [852, 393], [734, 373]]) {
+      Object.assign(window, { innerWidth: w, innerHeight: h })
+      for (const k of ['pistol', 'rifle']) {
+        s.gear.gun = gun(k, 50)
+        g.gunshop.open(k)
+        run(1)
+        for (const id of FITS[k]) { const [x, y] = t().place(id) as At; expect(x > 60 && x < w - 20 && y > 20 && y < h - 70, k + ' ' + id + ' ' + [x, y, w, h].map(Math.round)).toBe(true) }
+        g.gunshop.close()
+      }
+    }
+  })
+})
