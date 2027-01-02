@@ -360,7 +360,8 @@ describe('Sever talks in the game', () => {
     expect([asked(), people.line(s, 'mechanic').text]).toEqual([people.TALK.mechanic.tent, 'Сказать, где он будет спать'])
     await sleep(320)
     button('yes').click()
-    expect([s.folk.mechanic.raw, s.gear.weapon, [...s.bag, ...s.chest].some((o: any) => o?.k === 'machete')]).toEqual([undefined, { k: 'wrench', n: 1, w: FOLK.mechanic.own[1] }, true])
+    // One of his hands is free: there it lies, and the machete stays where it is.
+    expect([s.folk.mechanic.raw, s.gear.gun, s.gear.weapon.k]).toEqual([undefined, { k: 'wrench', n: 1, w: FOLK.mechanic.own[1] }, 'machete'])
     quiet()
     let given = false
     const heard: string[] = []

@@ -2236,7 +2236,7 @@ function cure() {
 let other = null;
 function second(which = "off") {
   const p = buttons(s)[which], o = s.gear[p];
-  if (!o || paused || placing || taken2()) return;
+  if (!o || paused || placing) return;
   if (wields(o.k) && !powered(o.k)) { other = o; return attack(o); }
   if (cd > 0 || swing > 0) return;
   cd = 0.4;
