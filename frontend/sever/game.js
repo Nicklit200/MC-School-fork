@@ -3730,7 +3730,8 @@ function shelfLine() {
   const all = room(s), n = taken(s), free = all - n;
   return "Склад" + (!s.count["open:chest"] ? "" : free < 1 ? " полон: " + wider(s).toLowerCase() : free <= Math.max(2, all / 10) ? ": осталось " + num(free, "место", "места", "мест") : ": занято " + n + " из " + all);
 }
-const RING = 2 * Math.PI * 46, wearRing = (o) => '<svg class="wear ' + (o ? toneOf(leftOf(o)) : "") + '" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" stroke-dasharray="' + (RING * leftOf(o)).toFixed(0) + ' 999"/></svg>';
+// A gun that has jammed: the whole ring red and broken, and the sign that it waits for his hands.
+const RING = 2 * Math.PI * 46, wearRing = (o) => jammed(o) ? '<svg class="wear bad" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" stroke-dasharray="15 9.08"/></svg><i class="jam">' + glyph("craft") + "</i>" : '<svg class="wear ' + (o ? toneOf(leftOf(o)) : "") + '" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" stroke-dasharray="' + (RING * leftOf(o)).toFixed(0) + ' 999"/></svg>';
 // What he wears and what he has with him, under the map: how much of it is left, by colour. A tap on it opens the backpack.
 const wear = createWear({ s, el: $("kit"), open: () => panel.open("bag") });
 function hud() {

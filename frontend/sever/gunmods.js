@@ -99,7 +99,7 @@ export function specOf(x) {
 // So often a new one fires, and so much everything else takes before it is through.
 export const fullOf = (o) => specOf(o)?.wear;
 // So much slower he goes with what he has at hand to shoot: a little.
-export const loadOf = (gear) => [gear?.gun, gear?.quick].reduce((a, o) => a * (specOf(o)?.load || 1), 1);
+export const loadOf = (gear) => [gear?.gun, gear?.weapon, gear?.quick].reduce((a, o) => a * (specOf(o)?.load || 1), 1);
 
 // ---------- when its shots are used up ----------
 // What he has nailed together falls apart. Every other gun has jammed: it stays his, with everything on it, and does nothing until he has

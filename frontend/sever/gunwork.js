@@ -11,7 +11,7 @@ export const atBench = (s) => !s.zone && !!built(s, "gunbench");
 // { list, i }: where it lies.
 export function guns(s) {
   const out = [], look = (list, i) => { if (canTune(list[i]?.k)) out.push({ list, i }); };
-  for (const p of ["gun", "quick"]) look(s.gear, p);
+  for (const p of ["gun", "weapon", "quick"]) look(s.gear, p);
   s.bag.slice(0, slotCount(s)).forEach((_, i) => look(s.bag, i));
   for (const list of Object.values(boxes(s))) list?.forEach((_, i) => look(list, i));
   s.chest.forEach((_, i) => look(s.chest, i));

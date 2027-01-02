@@ -101,3 +101,7 @@
 .cell:has(em.jam) .art { filter: brightness(0.62) sepia(0.35); }
 .cell i.jam { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #b8452c; }
 .cell i.jam svg { width: 12px; height: 12px; }
+#fire i.jam, #off i.jam, #hit i.jam { position: absolute; z-index: 1; right: -3%; top: -3%; width: 42%; height: 42%; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #b8452c; box-shadow: 0 1px 4px #0008; }
+#fire i.jam svg, #off i.jam svg, #hit i.jam svg { width: 64%; height: 64%; }
+#fire.spent:has(i.jam) { opacity: 1; }
+i.jam + .art { filter: brightness(0.6) sepia(0.3); }
