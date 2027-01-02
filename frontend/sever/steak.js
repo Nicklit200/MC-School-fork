@@ -11,9 +11,9 @@ export const LONG = 0.168, FRONT = 0.112, BACK = 0.124, HIGH = 0.062, CUT = 0.06
 export const PITCH = 0.044;
 
 // ---------- its grain ----------
-// Two pictures that repeat themselves, made once and kept: hills, grain, fibres and cells, and how steep the first and the third of them are. A phone reads them faster than it
-// could work them out, and from far away they stay smooth.
-const SIDE = 256, TILE = 0.17;
+// Three pictures that repeat themselves, made once and kept: hills, grain, fibres and cells, how steep the first and the third of them are, and the veins of fat: how near to the middle
+// of one it is, a half at its edge. A phone reads them faster than it could work them out, and from far away they stay smooth.
+const SIDE = 256, TILE = 0.17, WEB = 512;
 let grain = null;
 export function grains() {
   if (grain) return grain;
@@ -24,14 +24,24 @@ export function grains() {
   const sum = (...list) => { const fs = list.map(([w, h, k]) => [lattice(w, h), k]), all = list.reduce((t, q) => t + q[2], 0); return (x, y) => { let t = 0; for (const [f, k] of fs) t += f(x, y) * k; return t / all; }; };
   const hills = sum([5, 5, 1], [10, 10, 0.5], [20, 20, 0.25]), fine = sum([26, 26, 1], [52, 52, 0.6], [104, 104, 0.35]), strands = sum([30, 4, 1], [62, 8, 0.7], [118, 15, 0.4]), sway = lattice(4, 4);
   // Cells: how far it is to the border of the next one.
-  const M = 9, seeds = Array.from({ length: M * M }, () => [die(), die()]), cells = (x, y) => { const u = x * M, v = y * M, i = floor(u), j = floor(v); let d1 = 9, d2 = 9; for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const q = seeds[mod(j + b, M) * M + mod(i + c, M)], d = hypot(i + c + 0.12 + 0.76 * q[0] - u, j + b + 0.12 + 0.76 * q[1] - v); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return min(1, (d2 - d1) * 1.25); };
+  const M = 9, seeds = Array.from({ length: M * M }, () => [die(), die()]), cells = (x, y) => { const u = x * M, v = y * M, i = floor(u), j = floor(v); let d1 = 9, d2 = 9; for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const q = seeds[mod(j + b, M) * M + mod(i + c, M)], e = i + c + 0.12 + 0.76 * q[0] - u, h = j + b + 0.12 + 0.76 * q[1] - v, d = sqrt(e * e + h * h); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return min(1, (d2 - d1) * 1.25); };
   const one = new Uint8Array(N * N * 4), two = new Uint8Array(N * N * 4), crust = new Float32Array(N * N), thread = new Float32Array(N * N), byte = (v) => max(0, min(255, Math.round(v * 255))), steep = (v) => byte(0.5 + 0.5 * clamp(v, -1, 1)), wide = (v, k) => clamp(0.5 + (v - 0.5) * k);
   for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
     const u = x / N, v = y / N, w = sway(u, v) * 0.05, h = wide(hills(u, v), 1.7), f = wide(fine(u, v), 1.6), s = wide(strands(u + w, v), 1.7), c = cells(u + (h - 0.5) * 0.07, v + (sway(v, u) - 0.5) * 0.07);
     one.set([byte(h), byte(f), byte(s), byte(c)], i * 4); crust[i] = h * 0.9 + f * 0.62 + 0.5 * min(1, c * 3); thread[i] = s;
   }
   for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const at = (g, c, r) => g[mod(y + r, N) * N + mod(x + c, N)]; two.set([steep((at(crust, 1, 0) - at(crust, -1, 0)) * 2.4), steep((at(crust, 0, 1) - at(crust, 0, -1)) * 2.4), steep((at(thread, 1, 0) - at(thread, -1, 0)) * 2), steep((at(thread, 0, 1) - at(thread, 0, -1)) * 2)], i * 4); }
-  grain = [one, two].map((d) => Object.assign(new T.DataTexture(d, N, N, T.RGBAFormat), { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }));
+  // The veins: they wander along the meat, here thick and there thin, and fork. All told in shares of the picture.
+  const web = new Uint8Array(WEB * WEB), flow = sum([4, 4, 1], [9, 9, 0.5]), dot = (x, y, r) => { const R = r * 2 * WEB, a = x * WEB, b = y * WEB; for (let j = floor(b - R); j <= b + R; j++) for (let i = floor(a - R); i <= a + R; i++) { const c = i + 0.5 - a, d = j + 0.5 - b, v = byte(1 - sqrt(c * c + d * d) / R), at = mod(j, WEB) * WEB + mod(i, WEB); if (v > web[at]) web[at] = v; } };
+  function vein(x, y, long, r, turn = null, forks = 0) {
+    const n = Math.ceil(long / 0.0022), p = die() * 7, q = die() * 7, back = turn ?? (die() < 0.5 ? P : 0) + (die() - 0.5) * 1.6;
+    for (let i = 0; i < n; i++) { const u = i / n, w = back + 3.4 * (flow(x, y) - 0.5) + 0.75 * sin(i * 0.052 + p) + 0.4 * sin(i * 0.131 + q); x += cos(w) * 0.0022; y += sin(w) * 0.0022; dot(x, y, max(0.0016, r * min(1, u * 6 + 0.25) * (1 - u * u * 0.85) * (0.35 + 1.5 * clamp(hills(x * 2, y * 2))))); if (forks && i === floor((n * (1 + 2 * (forks % 3))) / 7)) { vein(x, y, long * (0.3 + 0.25 * die()), r * 0.7, back + (die() < 0.5 ? -1 : 1) * (0.7 + 0.6 * die()), 0); forks--; } }
+  }
+  const even = (i, n) => [(i + 0.5 * die()) / n, (i * 0.618 + 0.3 * die()) % 1];
+  for (let i = 0; i < 4; i++) vein(...even(i, 4), 0.42 + 0.2 * die(), 0.0076, null, 3);
+  for (let i = 0; i < 18; i++) vein(...even(i, 18), 0.12 + 0.14 * die(), 0.005, null, 2);
+  for (let i = 0; i < 70; i++) vein(...even(i, 70), 0.018 + 0.05 * die(), 0.0042);
+  grain = [[one, N, T.RGBAFormat], [two, N, T.RGBAFormat], [web, WEB, T.RedFormat]].map(([d, n, kind]) => Object.assign(new T.DataTexture(d, n, n, kind), { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }));
   return grain;
 }
 
@@ -42,10 +52,12 @@ const ramp = (name, list) => "vec3 " + name + "(float v) { vec3 c = " + lin(list
 // done: how brown it is, x: the side y = 0, y: the side y = 1. soot: where the flame has licked it, [x, z, how far, how much], for each side. bars: how the stripes lie on
 // each side, [angle, where they begin] twice. calm: how clean they are. t: the seconds that go by, fry: how much fat boils on it, glowing: how much its coal glows, open: how much juice
 // stands on the cut.
-const HEAD = `uniform sampler2D hills, slopes; uniform mat3 normalMatrix; uniform vec2 done, calm; uniform vec4 soot0, soot1, bars; uniform float seed, t, fry, glowing, shine, open; varying vec3 vR, vO; varying vec4 vL; float gloss = .5, heat = 0., rosy = 0., dew = 0.; vec3 lie = vec3(0.);
+const HEAD = `uniform sampler2D hills, slopes, veins; uniform mat3 normalMatrix; uniform vec2 done, calm; uniform vec4 soot0, soot1, bars; uniform float seed, t, fry, glowing, shine, open; varying vec3 vR, vO; varying vec4 vL; float gloss = .5, heat = 0., rosy = 0., dew = 0.; vec3 lie = vec3(0.);
   float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 17.3)); }
   float deep(float v) { return exp(-pow(max(0., v) / .5, 1.35)); }
+  // at: from here on it counts: the higher the thinner they are.
+  float vein(vec2 p, float at) { float v = texture2D(veins, p).r, e = clamp(fwidth(v) * .8, .05, .3); return smoothstep(at - e, at + e, v); }
   // Beads of juice or fat, one in every cell of so many metres: how near its middle it is in xy, 1 at the top and 0 at the edge in z, and how much of it there is in w. full: how many
   // of them there are and how large, from 0 to 1, live: they swell and burst.
   vec4 beads(vec2 p, float cell, float full, float live) {
@@ -69,9 +81,9 @@ const MEAT = `
     float rim2 = smoothstep(y, y - .02, r); c = mix(${lin(0xa8692f)}, ${lin(0x7c4a20)}, smoothstep(.0, .8, rim2) * (.7 + .5 * soft)); gloss = .07; lie = vec3(p.x, 0., p.z * 2.) / max(r, .01) * (1. - rim2) * -.75 + vec3(wave, 0., soft - .5) * .1; dew = .05 * smoothstep(.55, .75, texture2D(hills, q * vec2(.35, 1.1) + .1).r) * rim2;
   } else if (!cut) {
     // ---------- its skin: meat, and the fat in it ----------
-    // Lines of fat between the strands, here thick and there none, one broad seam, and the rim.
+    // Veins of fat, one broad seam, and the rim.
     vec2 m = q * .62 + (texture2D(hills, q * .45).r - .5) * vec2(.16, -.12), m2 = f * .62 + vec2(.5, .1) + (A.r - .5) * .06; vec4 C = mix(texture2D(hills, m2), texture2D(hills, m), face), D = mix(texture2D(hills, m2 * 1.9 + .2), texture2D(hills, m * 1.9 + .2), face);
-    float many = smoothstep(.4, .74, texture2D(hills, q * .4 + .6).r), torn = smoothstep(.36, .6, B.r + .2 * many), streak = mix(texture2D(hills, f.yx * vec2(1.3, .5) + .2).b, texture2D(hills, q * mat2(.88, .47, -.47, .88) * vec2(.56, 1.25) + .06 * B.r).b, face), lines = max(smoothstep(.01 + .13 * many, .04 * many, C.a) * smoothstep(.3, .85, many) * torn, smoothstep(.73 - .13 * many, .85 - .12 * many, streak) * smoothstep(.1, .5, many));
+    float lines = mix(vein(f * vec2(.47, .62) + .31, .58), vein(q * .47, .5), face);
     float bend = p.z + .034 - .05 * sin(p.x * 15. + 1.9) - (soft - .5) * .012, seam = smoothstep(.0052, .0022, abs(bend) + .004 * smoothstep(.06, .12, p.x) + .002) * step(p.z, .05), rind = mix(smoothstep(.0085, .0115, width + (soft - .5) * .007 + (B.r - .5) * .003), smoothstep(width * 1.08 + .0008, width * .8 - .0004, rim + (soft - .5) * min(.008, width) + (fine - .5) * .002), face);
     // A round bone goes through it from side to side.
     float bone = length((p.xz - vec2(-.094, -.072)) * vec2(1., 1.14)) + (soft - .5) * .002, hard = smoothstep(.0185, .0168, bone) * face, fat = max(max(rind, max(lines * .92, seam)), smoothstep(.0265, .0225, bone));
@@ -114,7 +126,7 @@ const MEAT = `
     vec2 w = q * mat2(.84, -.54, .54, .84), m = vec2(q.x * .8, q.y * 1.1) + (A.rg - .5) * .2; float strand = texture2D(hills, w * vec2(1.25, 1.)).b, thread = texture2D(hills, w * vec2(3.1, 2.2) + .4).b, near = min(y, 1. - y) * ${num(HIGH)}, z = mix(done.x, done.y, up), skin = min(near, rim);
     if (rim < near) z = max(.3, .8 * max(done.x * smoothstep(.62, .3, y), done.y * smoothstep(.38, .7, y)));
     float v = done.x * deep(y) + done.y * deep(1. - y) + (soft - .5) * .15 + (strand - .5) * .05, dry = smoothstep(${num(GREY - 0.08)}, ${num(GREY + 0.16)}, v), pink = smoothstep(.36, .62, v) * (1. - dry), raw = smoothstep(.56, .36, v);
-    vec4 C = texture2D(hills, vec2(q.x * .62 + q.y * .3, q.y * .74) + (texture2D(hills, q * .5).r - .5) * vec2(.16, -.1)), D = texture2D(hills, w * vec2(.8, .42) + .31); float many = smoothstep(.42, .74, texture2D(hills, q * .5 + .15).r), streak = texture2D(hills, w * vec2(.9, 1.3) + .05 * B.r).b, lines = max(smoothstep(.01 + .1 * many, .03 * many, C.a) * smoothstep(.3, .8, many) * smoothstep(.42, .62, B.r), smoothstep(.76 - .12 * many, .88 - .1 * many, streak) * smoothstep(.1, .5, many) * .85), rind = smoothstep(width * 1.05, width * .8 - .0004, rim + (soft - .5) * min(.008, width));
+    vec4 C = texture2D(hills, vec2(q.x * .62 + q.y * .3, q.y * .74) + (texture2D(hills, q * .5).r - .5) * vec2(.16, -.1)), D = texture2D(hills, w * vec2(.8, .42) + .31); float lines = vein(q * mat2(.96, -.28, .28, .96) * .56 + vec2(.13, .47), .66) * .72, rind = smoothstep(width * 1.05, width * .8 - .0004, rim + (soft - .5) * min(.008, width));
     c = flesh(v) * (.86 + .26 * strand) * (.94 + .12 * thread) * (1. - .2 * smoothstep(.16, .0, D.a) * (1. - lines)); c = mix(c, mix(${lin(0xf0d6c4)}, ${lin(0xdcae76)}, smoothstep(.55, 1.05, v)), max(lines * .72 * (1. - .5 * dry), rind * .92));
     // A dry one is all threads, and they come apart.
     c = mix(c, c * mix(.72, 1.1, smoothstep(.2, .7, strand * .5 + thread * .5)), dry * (1. - rind)); float split = smoothstep(.12, .0, D.a + (thread - .5) * .1) * dry; c *= 1. - .55 * split;
@@ -141,7 +153,7 @@ const POTS = [];
 function pot() {
   const old = POTS.find((m) => !m.userData.used);
   if (old) { old.userData.used = true; return old; }
-  const [one, two] = grains(), uni = { hills: { value: one }, slopes: { value: two }, done: { value: new T.Vector2() }, calm: { value: new T.Vector2(1, 1) }, soot0: { value: new T.Vector4() }, soot1: { value: new T.Vector4() }, bars: { value: new T.Vector4() }, seed: { value: 0 }, t: { value: 0 }, fry: { value: 0 }, glowing: { value: 1 }, shine: { value: 0.9 }, open: { value: 0 }, shrink: { value: 0 } }, m = new T.MeshStandardMaterial();
+  const [one, two, web] = grains(), uni = { hills: { value: one }, slopes: { value: two }, veins: { value: web }, done: { value: new T.Vector2() }, calm: { value: new T.Vector2(1, 1) }, soot0: { value: new T.Vector4() }, soot1: { value: new T.Vector4() }, bars: { value: new T.Vector4() }, seed: { value: 0 }, t: { value: 0 }, fry: { value: 0 }, glowing: { value: 1 }, shine: { value: 0.9 }, open: { value: 0 }, shrink: { value: 0 } }, m = new T.MeshStandardMaterial();
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni);
     // Raw it hangs over the rods a little. It draws together, gets thicker in its middle, and its edge curls up.
