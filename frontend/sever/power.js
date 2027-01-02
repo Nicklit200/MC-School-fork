@@ -63,13 +63,14 @@ export function toggle(s) {
 export const OLD = 40;
 // What one wears has been worn before as well, but it is no rag.
 export function handOver(s, k = "chainsaw", w = ITEMS[k].def ? Math.round(ITEMS[k].wear * 0.6) : OLD) {
-  const it = ITEMS[k], hand = !!kindOf(k), to = hand ? handFor(s, k) : it.slot, old = s.gear[to], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
+  // For a blade he puts no gun away.
+  const it = ITEMS[k], hand = !!kindOf(k), p = hand ? handFor(s, k) : it.slot, to = hand && it.slot !== "gun" && kindOf(s.gear[p]?.k) === "gun" ? "" : p, old = s.gear[to], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
   if (powered(k) && own) return "";
   const lies = (q) => (s.bag.some((o) => o?.k === q) ? " в рюкзаке" : " ждёт дома на складе");
   // It is his own from now on and stays with him at home, like everything he took along.
   if (s.took) s.took[k] = (s.took[k] || 0) + 1;
   // No place on him for it, or the same thing is there already.
-  if (!it.slot || old?.k === k || (hand && inHands(s).some((o) => o.k === k))) { grant(s, k, 1, some.w); return it.name + lies(k); }
+  if (!it.slot || !to || old?.k === k || (hand && inHands(s).some((o) => o.k === k))) { grant(s, k, 1, some.w); return it.name + lies(k); }
   // His own saw comes to the front: that is what he strikes with from now on.
   const was = bladePlace(s);
   s.gear[to] = { ...make(k), ...some };

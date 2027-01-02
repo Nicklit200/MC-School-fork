@@ -271,7 +271,8 @@ describe('Sever games from before', () => {
   it('from the time when they still broke too soon: whatever he has is as good as new, once, and a home made one stays what it is', () => {
     const lies = (k: string, w: number) => ({ k, n: 1, w }), was = { ...(inv.fresh() as any), arms: 3, gear: { ...inv.fresh().gear, gun: lies('pistol', 28), quick: lies('smg', 3) }, bag: bag(lies('zipgun', 5), lies('pistol', 431)), chest: [lies('rifle', 1), lies('axe', 7), null] }
     const s = inv.restore(JSON.stringify(was), null)
-    expect([s.gear.gun.w, s.gear.quick.w, s.bag[0].w, s.bag[1].w, s.chest.filter(Boolean).map((o: any) => [o.k, o.w]).sort()]).toEqual([400, 1500, 5, 431, [['axe', 7], ['rifle', 240]]])
+    // The second gun has come into the hand that was free: the third place has to be learnt now.
+    expect([s.gear.gun.w, s.gear.weapon.w, s.bag[0].w, s.bag[1].w, s.chest.filter(Boolean).map((o: any) => [o.k, o.w]).sort()]).toEqual([400, 1500, 5, 431, [['axe', 7], ['rifle', 240]]])
     // The one in the box he has not opened yet is as worn as ever.
     expect([s.gift.find(Boolean), s.arms]).toEqual([{ k: 'pistol', n: 1, w: inv.GIFT }, 4])
     s.gear.gun.w = 17

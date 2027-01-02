@@ -98,17 +98,20 @@ function into(list, limit, o, j, side, to) {
   was.forEach((n, i) => (list[i]?.n || 0) > n && to.push([side, i]));
   return left;
 }
-// Where one tap puts it: what he wears in its own place, everything for his hands into one that is free. With both of them full what he fights
-// with drives out something worse of its kind, or what he only eats or heals himself with as long as he has none of its kind at all. Nothing:
-// into the backpack.
+// Where one tap puts it: what he wears in its own place, what he fights and heals himself with into a hand that is free. With both of them full it
+// drives out something worse of its kind. Has he none of its kind at all a gun takes the place of the worse one of two blades, and both take
+// that of what he does not fight with. Nothing: into the backpack.
 function goes(s, o) {
   const { k } = o, kind = kindOf(k), better = (p) => { const q = s.gear[p]; return !q || (q.k === k && high(k) > 1 ? q.n < high(k) : worth(s, o) > worth(s, q)); };
   if (!kind) return slotOf(k) && better(slotOf(k)) ? slotOf(k) : "";
   if (["food", "tool"].includes(kind)) return "";
-  const free = freeFor(s, k), open = HANDS.filter((p) => opened(s, p));
+  const open = HANDS.filter((p) => opened(s, p)), own = kind === "cure" && open.filter((p) => s.gear[p]?.k === k);
+  // One pile of it at hand is enough, the rest lies in the backpack.
+  if (own?.length) return own.find(better) || "";
+  const free = freeFor(s, k);
   if (free || !fights(k)) return free;
-  const same = open.filter((p) => kindOf(s.gear[p].k) === kind);
-  return same.length ? same.reverse().find(better) || "" : open.reverse().find((p) => !fights(s.gear[p].k)) || "";
+  const of = (v) => open.filter((p) => kindOf(s.gear[p].k) === v).sort((a, b) => worth(s, s.gear[a]) - worth(s, s.gear[b])), same = of(kind), blades = of("weapon");
+  return same.length ? same.find(better) || "" : kind === "gun" && blades.length > 1 ? blades[0] : open.reverse().find((p) => !fights(s.gear[p].k)) || "";
 }
 // Takes something along, from the shelves, out of a box or out of the backpack. to: the side and the very place he let go of it over, there it
 // changes places with what lies there. stays: he is not about to leave, at home he may have the heaviest gun in his hands.

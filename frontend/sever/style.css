@@ -96,6 +96,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* What else he has at hand lies where the bandages are otherwise, those move on to the left then. A third thing lies above it. */
 #off { right: calc(var(--er) + var(--k) * 55.6); bottom: calc(var(--eb) + var(--k) * 101.500); width: calc(var(--k) * 48.700); height: calc(var(--k) * 48.700); }
 #off .art { width: 92%; height: 92%; flex: none; }
+/* What only comes to the front with a tap, or is eaten, is smaller than what shoots and strikes. */
+#off.small { right: calc(var(--er) + var(--k) * 60); bottom: calc(var(--eb) + var(--k) * 108); width: calc(var(--k) * 38); height: calc(var(--k) * 38); }
 #off b { position: absolute; right: 8%; bottom: 4%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #off:not([hidden]) ~ #quick { right: calc(var(--er) + var(--k) * 110); }
 #more { right: calc(var(--er) + var(--k) * 110); bottom: calc(var(--eb) + var(--k) * 54); }

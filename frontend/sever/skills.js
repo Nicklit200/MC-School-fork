@@ -50,12 +50,14 @@ export const RUSH = { fast: 1.3, long: 1.5 };
 export const rushes = (s) => has(s, "roll", 10);
 
 // ---------- his hands ----------
-// The first rank opens a third place beside both of them, see inhand.js. What every next one adds makes them quicker. swap: so many seconds until he
-// can shoot with what has just come to the front.
+// The first rank opens a third place beside both of them, see inhand.js, and every one makes them quicker. hasty: this part of the time he saves when he
+// changes from one thing to the other, swap: so many seconds until he can shoot with what has just come to the front. deftly: the same part of it
+// when he puts a bandage on.
 export const third = (s) => has(s, "hands", 1);
-const swift = (s) => Math.max(0, bonus(s, "hands") - 1);
+const swift = (s) => (third(s) ? bonus(s, "hands") - 1 + SKILLS.hands.step : 0);
 export const SWAP = 0.8;
-export const swap = (s, sec = SWAP) => sec * (1 - swift(s) * 1.5);
+export const hasty = (s) => swift(s) * 1.5, deftly = (s) => swift(s) * 0.7;
+export const swap = (s, sec = SWAP) => sec * (1 - hasty(s));
 // What heals him is at hand also when it lies in his backpack.
 export const reaches = (s) => has(s, "hands", 5);
 // He goes on as fast as before while he puts a bandage on.
@@ -105,7 +107,7 @@ export const life = (s) => Math.round(100 * (1 + bonus(s, "health")));
 // care: so many times as much a bandage heals, and in the fog it is on so much sooner. Quick hands save time at it as well.
 export const care = (s) => 1 + bonus(s, "health") * 1.4;
 export const heals = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick ? care(s) : 1));
-export const tend = (s, sec) => sec * (2 - care(s)) * (1 - swift(s) * 0.7);
+export const tend = (s, sec) => sec * (2 - care(s)) * (1 - deftly(s));
 export const hale = (s) => (has(s, "health", 5) ? 2 : 1);
 export const rises = (s) => has(s, "health", 10);
 

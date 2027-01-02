@@ -227,6 +227,24 @@ function icon(k) {
     holder.updateMatrixWorld(true);
     return (iconCache[k] = framed(holder, 160, 160, 0.7));
   }
+  // And what his hands can do is he himself, with both of them full and a third thing on him.
+  if (k === "hands") {
+    const holder = new T.Group(), own = { look: s.look || { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2 }, gear: { body: { k: "jacket" }, legs: { k: "jeans" }, feet: { k: "boots" }, weapon: { k: "pistol" }, gun: { k: "machete" }, quick: { k: "smg" } } }, r = survivor(own), w = item("pistol").mesh(r.hold);
+    w.rotation.x = Math.PI;
+    kitOut(r, own);
+    pose(r, { idle: 1 });
+    relax(r, 2, 1);
+    for (const [i, x] of [[0, -0.5], [1, -0.95]]) { r.arms[i].up.rotation.x = x; r.arms[i].up.rotation.z = i ? 0.5 : -0.5; r.arms[i].low.rotation.x = -0.9; }
+    reveal(r, "weapon", "gun", 0);
+    r.g.rotation.y = 0.2;
+    holder.add(r.g);
+    holder.updateMatrixWorld(true);
+    // From his belt upwards.
+    const c = document.createElement("canvas");
+    shoot(holder, c, 160, 160, () => { studioCam.position.set(0, 1.36, 2.9); studioCam.lookAt(0, 1.3, 0); });
+    dispose(holder);
+    return (iconCache[k] = c.toDataURL());
+  }
   // What he wears is shown as he wears it. Only his cap is a picture of its own.
   const worn = k === "cap" ? null : garment(k);
   if (worn) return (iconCache[k] = framed(worn, 160, 160, 0.7));
@@ -644,7 +662,7 @@ let runner = null;
 // heals him. The backpack stays closed while he runs: what lies in there helps him only with quick hands. `spare`: a gun in it.
 const remedyOf = () => { const at = balmAt(s); return at && at[0][at[1]]; };
 // A gun as the road has to know it, see runner.js. of: which one it is.
-const onRoad = (o) => { const it = ITEMS[o.k]; return { of: o, gun: o.k, art: panel.art(o.k), sound: it.sound || (it.spread ? "blast" : "shot"), quiet: !!it.quiet, punch: it.dmg, few: it.wear / 5, aim: (part) => sureOf(s, o.k, part), rate: rateOf(s, o.k, RUN.rate), calm: calm(s, PAUSE) ? PAUSE : 0, broke: broke(o.k) }; };
+const gunFor = (o) => { const it = ITEMS[o.k]; return { of: o, gun: o.k, art: panel.art(o.k), sound: it.sound || (it.spread ? "blast" : "shot"), quiet: !!it.quiet, punch: it.dmg, few: it.wear / 5, aim: (part) => sureOf(s, o.k, part), rate: rateOf(s, o.k, RUN.rate), calm: calm(s, PAUSE) ? PAUSE : 0, broke: broke(o.k) }; };
 export const hands = () => {
   const g = gunOf(s);
   return { gun: g?.k || null, shots: g?.w || 0, few: low(g), sure: g ? sureOf(s, g.k) : 0, knife: cuts(s.gear.knife), balm: remedyOf(), hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), spare: s.bag[spareGun(s)]?.k || null };
@@ -673,10 +691,10 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     return fail("Нет связи. Попробуйте ещё раз");
   }
   // On whatever he sits, and where that has broken down he goes on foot, also when he tries once more.
-  const by = trial ? trial.by || "" : s.riding && !(s.riding === "grom" && s.grom.hp <= 0) ? s.riding : "foot", has = hands(), cure = trial ? trial.balm : remedyOf(), lent = trial?.gun ? onRoad({ k: trial.gun }) : null;
+  const by = trial ? trial.by || "" : s.riding && !(s.riding === "grom" && s.grom.hp <= 0) ? s.riding : "foot", has = hands(), cure = trial ? trial.balm : remedyOf(), lent = trial?.gun ? gunFor({ k: trial.gun }) : null;
   let loads = trial ? trial.shots || 0 : 0, cures = cure?.n || 0;
   // The gun in front, and the one he has beside it.
-  const arms = () => (trial ? [lent].filter(Boolean) : inHands(s).filter((o) => isGun(o.k) && (o.w ?? 1) > 0).map(onRoad));
+  const arms = () => (trial ? [lent].filter(Boolean) : inHands(s).filter((o) => isGun(o.k) && (o.w ?? 1) > 0).map(gunFor));
   // Which of the lines on the map he runs along, and whether the backpack he has lost stands beside it, see fallen.js.
   const line = trial ? null : stray.lineOf(s, i, road, goal2);
   // Both pictures at once are too much for a phone: the place he leaves is put away.
@@ -3735,6 +3753,7 @@ function hud() {
   for (const id of ["off", "more"]) {
     const o = s.gear[on[id]], b = $(id);
     b.hidden = !o;
+    if (id === "off") b.classList.toggle("small", !!o && (!wields(o.k) || !!powered(o.k)));
     if (o) { set(b, (ITEMS[o.k].wear ? wearRing(o) : "") + panel.art(o.k) + (o.n > 1 ? "<b>" + o.n + "</b>" : "")); b.setAttribute("aria-label", ITEMS[o.k].name); }
   }
   const balm = balmAt(s), q = s.gear[on.quick] || (balm && balm[0][balm[1]]), helps = !isCure(q) && cure();
@@ -3744,7 +3763,7 @@ function hud() {
   ails = !!helps && s.hp < m * 0.6;
   $("dock").querySelector('[data-k="pack"]').classList.toggle("heals", ails);
   if (ails && !s.count["once:heals"] && !paused && !bubble.busy) { s.count["once:heals"] = 1; speak("Надо перевязаться. " + ITEMS[helps[0][helps[1]].k].name + (helps[0] === s.bag ? " в рюкзаке." : " на складе.")); }
-  if (!s.count["once:two"] && !paused && inHands(s).filter((o) => fights(o.k)).length > 1) { s.count["once:two"] = 1; speak("Две руки лучше одной."); }
+  if (!s.count["once:two"] && !paused && [wields, isGun].some((fine) => inHands(s).filter((o) => fine(o.k)).length > 1)) { s.count["once:two"] = 1; speak("Две руки лучше одной."); }
   const g = s.gear[on.fire];
   if (g || clock - ruin?.at > 1.5) ruin = null;
   $("fire").hidden = !g && !ruin;

@@ -6,7 +6,7 @@
 import * as T from "three";
 import { Cage, bent } from "./heldtools.js";
 import { ITEMS } from "./data.js";
-import { HANDS, kindOf, wields } from "./inhand.js";
+import { HANDS, grips, kindOf, wields } from "./inhand.js";
 import { M, dispose, item } from "./models.js";
 
 const { PI: P, max, min } = Math;
@@ -42,8 +42,8 @@ function spot(bone, joint, [x, y, z]) { const g = new T.Group(); g.position.set(
 // Where such a thing hangs, the best place first: [what kind of place, on which side]. 1 is the side of his right hand. p: which place of his it is.
 // Before his chest there is room for one, in the holsters for two, on his back for one behind each shoulder and a third one across.
 function nails(k, p) {
-  const s1 = p === "weapon" ? 1 : -1, rear = [["back", -1], ["back", 1], ["back", 0]];
-  return THIGH.includes(k) ? [["thigh", -1], ["thigh", 1], ["belt", 0]] : CHEST.includes(k) ? [["chest", 0], ...rear] : ITEMS[k].slot === "gun" ? rear : ON_BACK.includes(k) ? [["back", s1], ["back", -s1], ["back", 0]] : [["belt", s1], ["belt", -s1], ["belt", 0]];
+  const s1 = p === HANDS[0] ? 1 : -1, rear = [["back", -1], ["back", 1], ["back", 0]];
+  return THIGH.includes(k) ? [["thigh", s1], ["thigh", -s1], ["belt", 0]] : CHEST.includes(k) ? [["chest", 0], ...rear] : ITEMS[k].slot === "gun" ? rear : ON_BACK.includes(k) ? [["back", s1], ["back", -s1], ["back", 0]] : [["belt", s1], ["belt", -s1], ["belt", 0]];
 }
 // On which side: see above, 0 is the middle. Returns the group that is shown or hidden.
 function hang(rig, k, [where, s1], { body, back }) {
@@ -74,8 +74,8 @@ function hang(rig, k, [where, s1], { body, back }) {
       solid(c, g);
     } else {
       // Behind his shoulder, the muzzle up. With a backpack beside it, and the third one across it. Two of them cross.
-      g = spot(rig.torso, TORSO, back ? (s1 ? [s1 * 0.235, 1.3, -rear - 0.1] : [0, 1.16, -rear - 0.4]) : [0.0, 1.25, -rear - 0.045 - (s1 > 0 ? 0.06 : 0)]);
-      const lean = back ? (s1 ? 0.06 * -s1 : 1.1) : 0.62 * (s1 > 0 ? -1 : 1);
+      g = spot(rig.torso, TORSO, back ? (s1 ? [s1 * 0.235, 1.3, -rear - 0.1] : [0, 1.16, -rear - 0.4]) : [0.0, 1.25, -rear - 0.045 - (s1 < 0 ? 0 : s1 ? 0.06 : 0.12)]);
+      const lean = back ? (s1 ? 0.06 * -s1 : 1.1) : -0.62 * s1;
       m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(-Math.sin(lean), Math.cos(lean), 0), new T.Vector3(-Math.cos(lean), -Math.sin(lean), 0)));
       m.position.set(Math.sin(lean), -Math.cos(lean), 0).multiplyScalar((top + low) / 2);
       if (!back && s1 < 1) { const c = new Cage(); strap(c, [[-0.12, 0.2, 0.02], [-0.105, 0.245, rear + 0.05], [-0.09, 0.2, rear + 0.1], [-0.02, 0.08, rear + front + 0.05], [0.1, -0.1, rear + front + 0.03], [0.175, -0.2, rear + 0.05], [0.15, -0.22, 0.02]], 0.013, DARK); solid(c, g); }
@@ -139,12 +139,14 @@ export function kitOut(rig, { gear }) {
   const on = { body: gear.body?.k, back: !!gear.back }, list = [], taken = [], { knife } = gear;
   if (!rig.other) { rig.other = new T.Group(); rig.other.position.set(0, -0.03, 0.03); rig.arms[0].hand.add(rig.other); }
   let pouches = 0, little = 0;
-  for (const slot of HANDS) {
+  // What his hands do not hold anyway hangs where one sees it best, and they come last.
+  const { right, left } = grips(gear), busy = (p) => p === right || p === left;
+  for (const slot of [...HANDS].sort((a, b) => busy(a) - busy(b))) {
     const k = gear[slot]?.k, kind = kindOf(k), o = { slot, k };
     if (!k) continue;
     if (kind === "cure") o.away = pouch(rig, on.body, pouches++);
     else if (kind === "weapon" || kind === "gun" || ON_BACK.includes(k)) {
-      const at = nails(k, slot).find((v) => !taken.includes(v.join())) || nails(k, slot).at(-1);
+      const all = nails(k, slot), at = all.find((v) => !taken.includes(v.join())) || all.at(-1);
       taken.push(at.join());
       o.away = hang(rig, k, at, on);
     } else o.away = onBelt(rig, on.body, k, little++);

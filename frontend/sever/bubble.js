@@ -12,7 +12,7 @@ export const long = (text) => Math.max(2.2, Math.min(4.5, 1.35 + text.length * 0
 // ---------- where there is room ----------
 // Nothing he needs may be covered. The title and the message below count only as long as they can be read.
 // Where there is no room at all, the numbers and the lines he can do without are covered first.
-const HUD = ["quest", "map", "gear", "build", "saw", "stick", "auto", "off", "quick", "hit", "fire", "use", "sneak", "dock", "me", "foe", "tip", "settle", "howl", "kin"], NOW = ["banner", "toast"], SOFT = ["me", "foe", "tip", ...NOW], GAP = 4, HEAD = 9;
+const HUD = ["quest", "map", "gear", "build", "saw", "stick", "auto", "off", "more", "quick", "hit", "fire", "use", "sneak", "dock", "me", "foe", "tip", "settle", "howl", "kin"], NOW = ["banner", "toast"], SOFT = ["me", "foe", "tip", ...NOW], GAP = 4, HEAD = 9;
 let read = -1e9, list = [], field = [0, 0, 0, 0];
 // Reading where things are is dear, so it is done a few times in a second for all plates together.
 function boxes(fresh) {

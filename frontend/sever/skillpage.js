@@ -1,9 +1,9 @@
-// The page of the skills: all nine at once on the left, on the right the one he looks at: what it does for him now, what it will do with the
+// The page of the skills: all ten at once on the left, on the right the one he looks at: what it does for him now, what it will do with the
 // next rank, and what that costs. Every number comes out of the function that the game asks as well: once as he is, and once as he will be.
 // How it looks: skills.css.
 import { RANKS, SKILLS, TOP } from "./data.js";
 import { canLearn, cureOf, errand, learn, level, maxHp, points, price, rank, rollCost } from "./inventory.js";
-import { advice, brisk, creep, deft, effort, eye, fleet, force, hush, pick, plain, rollOf, rolls, second, sparing, step, tempo, twin, waters, won as has } from "./skills.js";
+import { advice, brisk, creep, deft, deftly, effort, eye, fleet, force, hasty, hush, pick, plain, rollOf, rolls, second, sparing, step, tempo, twin, waters, won as has } from "./skills.js";
 import { ROLL } from "./roll.js";
 import { glyph } from "./icons.js";
 import { num } from "./guns.js";
@@ -17,6 +17,7 @@ const SHOWS = {
   legs: [{ of: (s) => fleet(s) - 1, tell: more, text: "скорость бега", art: "boots" }, { of: (s) => creep(s) - 1, tell: more, text: "скорость присев", art: "@sneak" }],
   // Before he has learnt it there is no number: he cannot do it.
   roll: [{ of: (s) => rollOf(s, ROLL).way, tell: (v) => (v ? plain(v) + " м" : "нет"), text: "длина кувырка", art: "@roll" }, { of: (s) => (rolls(s) ? rollCost(s).water : 0), tell: (v) => (v ? plain(v) : "нет"), text: "воды за кувырок", art: "water" }],
+  hands: [{ of: hasty, tell: pct, text: "смена оружия быстрее", art: "@swap" }, { of: deftly, tell: pct, text: "перевязка быстрее", art: "bandage" }],
   shoot: [{ of: sparing, tell: pct, text: "выстрелов даром", art: "pistol" }, { of: (s) => eye(s) / 100, tell: more, text: "точность", art: "@aim" }],
   stamina: [{ of: (s) => 1 - effort(s), tell: less, text: "голод и жажда", art: "water" }, { of: waters, tell: (v) => Math.round(v) + " мин", text: "хватает воды", art: "@clock" }],
   melee: [{ of: (s) => force(s) - 1, tell: more, text: "сила удара", art: "machete" }, { of: (s) => tempo(s) - 1, tell: more, text: "скорость удара", art: "@clock" }],
@@ -29,9 +30,10 @@ const next = (s, k) => ({ ...s, skills: { ...s.skills, [k]: rank(s, k) + 1 } });
 const read = (s, k, v) => [v.tell(v.of(s)), rank(s, k) < RANKS ? v.tell(v.of(next(s, k))) : null];
 
 // Each of them in two words, for whoever only looks.
-const BRIEF = { gather: "Больше добычи", smith: "Делать быстрее", legs: "Быстрее шаг", roll: "Уйти от удара", shoot: "Беречь выстрелы", stamina: "Меньше голода", melee: "Сильнее удар", health: "Больше жизни", lock: "Замки и сейфы" };
-// Signs for what is no thing: time, a somersault, an aim, an ear.
+const BRIEF = { gather: "Больше добычи", smith: "Делать быстрее", legs: "Быстрее шаг", roll: "Уйти от удара", hands: "Третье место", shoot: "Беречь выстрелы", stamina: "Меньше голода", melee: "Сильнее удар", health: "Больше жизни", lock: "Замки и сейфы" };
+// Signs for what is no thing: time, a somersault, two things that change places, an aim, an ear.
 const SIGN = {
+  swap: "M8 3.500 3 8l5 4.500V9.300h9V6.700H8ZM16 11.500v3.200H7v2.600h9v3.200l5-4.500Z",
   clock: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Zm0 2.200a6.800 6.800 0 1 0 0 13.600 6.800 6.800 0 0 0 0-13.600ZM10.900 7.400h2.200v4.100l3.100 1.900-1.100 1.900-4.200-2.600Z",
   roll: "M12.500 4.500A7.500 7.500 0 1 1 5 13H2.400l3.900-4.800L10.300 13H7.200a5.300 5.300 0 1 0 5.300-6.300Zm0 5.300a3.100 3.100 0 1 1 0 6.200 3.100 3.100 0 0 1 0-6.200Z",
   aim: "M10.900 2h2.200v2.600a7.500 7.500 0 0 1 6.300 6.300H22v2.200h-2.600a7.500 7.500 0 0 1-6.300 6.300V22h-2.200v-2.600a7.500 7.500 0 0 1-6.300-6.300H2v-2.200h2.600a7.500 7.500 0 0 1 6.300-6.300Zm1.100 4.700a5.300 5.300 0 1 0 0 10.600 5.300 5.300 0 0 0 0-10.600Zm0 3.300a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z",
@@ -61,7 +63,7 @@ export function createSkillpage({ s, art, play }) {
       const free = points(s), l = level(s), tip = advice(s, (k) => canLearn(s, k));
       // Whoever opens it looks at what he needs right now for the thing he is after, or else at what would be good for him.
       if (!SKILLS[at]) { const [what, k] = String(errand(s)?.goal || "").split(":"); at = what === "skill" && SKILLS[k] ? k : tip?.[0] || Object.keys(SKILLS)[0]; }
-      const html = '<section class="tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + '</span><b class="purse' + (free ? " some" : "") + '">' + (free ? num(free, "очко", "очка", "очков") : "Очков нет") + '</b></header><div class="nine">' + Object.keys(SKILLS).map((k) => card(k, tip?.[0] === k)).join("") + "</div></section>" + plan(at, tip?.[0] === at ? tip[1] : "");
+      const html = '<section class="tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + '</span><b class="purse' + (free ? " some" : "") + '">' + (free ? num(free, "очко", "очка", "очков") : "Очков нет") + '</b></header><div class="each">' + Object.keys(SKILLS).map((k) => card(k, tip?.[0] === k)).join("") + "</div></section>" + plan(at, tip?.[0] === at ? tip[1] : "");
       won = "";
       return html;
     },
