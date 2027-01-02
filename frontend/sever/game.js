@@ -401,11 +401,12 @@ const atRest = () => s.gear[grips(s.gear).right] || null;
 // how: in a hurry, and in how many seconds, see plan() in gunplay.js.
 function hold(o = null, how = null) {
   const look = !o ? null : typeof o === "string" ? o : looks(o), k = look && plainOf(look), p = !o ? "" : Object.keys(s.gear).find((v) => (o.k ? s.gear[v] === o : s.gear[v]?.k === k)) || "";
-  if (held?.look === look) { guns.plan(null); return void (held.p = p); }
+  const own = o && typeof o === "object" ? o : null;
+  if (held?.look === look && (!own || !held.o || held.o === own)) { guns.plan(null); return void (held.p = p); }
   if (how) guns.plan(how, false);
   const was = held;
   if (was?.m) beam?.off();
-  held = { k, look, p, m: k ? guns.mesh(look, hero.hold) || fitted(item(look).mesh(hero.hold), look) : null };
+  held = { k, look, p, o: own, m: k ? guns.mesh(look, hero.hold, own) || fitted(item(look).mesh(hero.hold), look) : null };
   if (held.m && !isGun(k)) held.m.rotation.x = Math.PI / 2 - 0.25;
   // In a fight and at work he snatches it, otherwise one sees at leisure where it comes from, see sling.js.
   guns.change(was, held, swing <= 0 && !job && !roll && !taken2() && !powered(k));
@@ -424,7 +425,7 @@ function handle(toil, dt) {
   // At a bench something else than his weapon is in his hand, see toil.js.
   const k = held?.m ? held.k : hero.hold.children.length ? "work" : "", on = saddle.way, sits = taken2(), free = isGun(k) && swing <= 0 && !job && !toil && !sits;
   // Who says how he stands now: a gun, a weapon, his work, a roll. One after the other, and none of them with a jerk, see takeover.js.
-  takeover(hero, roll ? "roll" : sits ? "sits" : (free ? (gunAt > 0 ? "aims " : "gun ") + (loader.t === null ? "" : "loads ") : toil ? "toil " : job && !job.o.node?.tool ? "job " : "") + (guns.puts ? "puts " : "") + (held?.look || k), dt, sits ? 0.001 : roll ? 0.1 : free && gunAt > 0 && !guns.draws ? 0.08 : undefined);
+  takeover(hero, roll ? "roll" : sits ? "sits" : (free ? (gunAt > 0 ? "aims " : "gun ") + broken : toil ? "toil " : job && !job.o.node?.tool ? "job " : "") + (guns.puts ? "puts " : "") + (held?.look || k), dt, sits ? 0.001 : roll ? 0.1 : free && gunAt > 0 && !guns.draws ? 0.08 : undefined);
   if (roll) { guns.pose({}); guns.brings(); return leave(hero); }
   // A gun he holds as he holds a gun, see gunplay.js.
   const posed = guns.pose({ free, standing: 1 - Math.min(1, hero.move * 5), crouch, calm: hero.calm * hero.calm * (3 - 2 * hero.calm), busy: !!other });
@@ -472,8 +473,8 @@ function stepIn(dt) {
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy || sitting.on;
 // As long as his thumb stays on the button of what he strikes with he goes on holding that.
-const going2 = () => { const o = swing <= 0 && !roll && wants()?.own; return o && held?.m && s.gear[held.p] === o ? o : null; };
-const inHand = () => (taken2() ? null : going2() || (guns.jams && ruined) || ((gunAt > 0 || out || fetch || loader.t !== null) && gunOf(s)) || atRest());
+const clings = () => { const o = swing <= 0 && !roll && wants()?.own; return o && held?.m && s.gear[held.p] === o ? o : null; };
+const inHand = () => (taken2() ? null : clings() || (guns.jams && ruined) || ((gunAt > 0 || out || fetch || loader.t !== null) && gunOf(s)) || atRest());
 // The storehouse shows what lies there, whatever has changed it, see storeroom.js.
 const restock = () => void world?.store?.sync();
 let outfit = "";
@@ -1559,6 +1560,7 @@ function fire() {
   due = false;
   const sure = calm(s, clock - shotAt), fresh1 = sure ? 1.5 : 1, moves = Math.hypot(...going) > 0.1;
   shotAt = clock;
+  if (loader.t !== null) broken++;
   const last = loader.fired();
   gunCd = last ? SETTLE : rateOf(s, g);
   gunAt = 2.5;
@@ -1611,6 +1613,8 @@ function wide(f, it) {
 // The ring around its button closes together with the line under his feet.
 let ring7 = null;
 function ringed(share) { if (share === ring7) return; const b = $("fire"); if (share === null || ring7 === null) b.classList.toggle("fills", share !== null); if (share !== null) b.style.setProperty("--fill", share.toFixed(3)); ring7 = share; }
+// How often something has torn him away from loading: then his hands are somewhere else from one picture to the next, see handle().
+let broken = 0;
 // The gun in front, and so long he needs to load it.
 const front1 = (g) => { loader.take(magOf(g) ? g : null, fillOf(s, g)); return loader; };
 // He loads it by himself, also while he walks. A blow, a roll, work and everything else that takes his hands breaks it off, and he begins anew.
@@ -1619,6 +1623,7 @@ function loads(dt) {
   // Nothing he could load: whatever he was at is over.
   if (!g) { loader.take(null); fetch = false; guns.load(null); return ringed(null); }
   const what = front1(g).step(dt, swing <= 0 && !job && !roll && !placing && !powered(held?.k) && !taken2(), !hero.fine || guns.ready(looks(g)));
+  if (what === "off") broken++;
   fetch = what === "wants" || (fetch && loader.empty && loader.t === null);
   if (what === "done") { doing.end(); guns.load(null); $("fire").classList.remove("filled"); void $("fire").offsetWidth; $("fire").classList.add("filled"); }
   guns.load(loader.share);
@@ -2503,7 +2508,7 @@ const workshop = createWorkshop({
   },
 });
 // Whatever his hands and feet were doing stops.
-function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; doing.drop(); loader.breaks(); power.stop(); }
+function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; doing.drop(); if (loader.breaks()) broken++; power.stop(); }
 // What he had no room for out there lies on the ground, see dropped.js.
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
 // The backpack he has lost, see backpack.js.

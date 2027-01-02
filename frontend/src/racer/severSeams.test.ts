@@ -170,6 +170,16 @@ describe('Sever: from a blow to a shot and back', () => {
     }
   })
 
+  it('two pistols of the same kind are two things: one tap puts the empty one away and brings the other one', () => {
+    field('pistol', 'pistol', 2.4)
+    const [a, b] = [s.gear.weapon, s.gear.gun], side = (o: any) => g.hero().kit.list.find((v: any) => v.of === o).at.join(''), before = [side(a), side(b)]
+    expect([g.held().o === a, before[0] !== before[1]]).toEqual([true, true])
+    press('off'); press('off', false)
+    expect([g.held().o === b, g.guns.sling.putting?.k, g.guns.sling.draw?.k, g.loader.left]).toEqual([true, 'pistol', 'pistol', ITEMS.pistol.mag])
+    tick(70, () => { expect(things().filter((o) => o.k === 'pistol').length).toBe(2) })
+    expect([[side(a), side(b)], g.guns.sling.busy, things().find((o) => o.where === 'hangs')!.p.x < 0]).toEqual([before, false, before[0] === 'thigh-1'])
+  })
+
   it('two long guns cross on his back: each keeps its own shoulder when they change places, none of them jumps over to the other one', () => {
     field('rifle', 'shotgun', 2.4)
     const at = (k: string) => g.hero().kit.list.find((o: any) => o.k === k).at.join(''), before = [at('rifle'), at('shotgun')]
@@ -181,6 +191,23 @@ describe('Sever: from a blow to a shot and back', () => {
       tick(70)
       expect([g.held().k, g.guns.sling.busy]).toEqual([was.k, false])
     }
+  })
+
+  it('the strap before his chest is there as long as the gun hangs on it, and does not stick out into the air without it', () => {
+    field('axe', 'smg', 2.4)
+    const o = g.hero().kit.list.find((v: any) => v.k === 'smg'), strap = o.away.userData.on.userData.strap
+    expect([o.away.visible, strap.visible]).toEqual([true, true])
+    press('fire'); tick(40)
+    expect([g.guns.draws, o.away.visible, strap.visible]).toEqual([false, false, false])
+    // As long as somebody is near he keeps it in his hands.
+    press('fire', false); for (const f of g.foes.splice(0)) f.g.removeFromParent()
+    tick(400, () => g.held().k === 'axe' && !g.guns.sling.busy)
+    expect([o.away.visible, strap.visible]).toEqual([true, true])
+  })
+
+  it('no two of his guns sound alike when they go off', () => {
+    const all = Object.keys(HOLD).map((k) => ITEMS[k].sound || (ITEMS[k].spread ? 'blast' : 'shot'))
+    expect(new Set(all).size, all.join()).toBe(all.length)
   })
 
   it('as long as his thumb stays on the button of the second weapon he does not put it away between two blows', () => {
