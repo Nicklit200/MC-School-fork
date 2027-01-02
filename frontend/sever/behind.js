@@ -50,7 +50,8 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, ste
   const knife = new T.Group();
   knife.position.set(0, -0.03, 0.03); knife.visible = false;
   r.arms[0].hand.add(knife);
-  fitted(item(steel).mesh(knife), steel).rotation.x = P / 2 - 0.25;
+  const iron = item(steel).mesh(knife);
+  iron.fine?.(); fitted(iron, steel).rotation.x = P / 2 - 0.25;
   knife.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
   const tumble = createTumble({ all, m, r, moto, knife, bits, puffs, dirt });
 

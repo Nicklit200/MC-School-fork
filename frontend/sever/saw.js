@@ -1,7 +1,7 @@
 // The chainsaw as a thing: its picture, the chain that runs around the bar, and the way he holds it. The rules are in power.js.
 import * as T from "three";
 
-const P = Math.PI, ORANGE = 0xe8611a, BRIGHT = 0xf6822c, BLACK = 0x202427, GREY = 0x3f474d, STEEL = 0xdde5e9;
+const P = Math.PI;
 // The grip of the right hand is the middle of everything: the bar points up along y like the barrel of a gun, the top of
 // the saw is towards -z. FRONT: where the other hand holds it, CORD: the handle of the starter.
 const FRONT = new T.Vector3(0, 0.29, -0.16), CORD = new T.Vector3(-0.15, 0.27, 0.06);
@@ -71,41 +71,6 @@ export function running() {
   const c = new T.Mesh(chain(), chainStuff());
   c.castShadow = c.receiveShadow = true;
   return c;
-}
-
-// ---------- the saw ----------
-// For its picture, the one he holds is in heldtools.js. g: an empty Kit, and the simple bodies of models.js. Everything but the chain is melted
-// into two meshes there.
-export function chainsaw(g, { box, cyl, ball, torus, capsule }) {
-  const orange = (at, size, turn) => g.add("shiny", box, ORANGE, at, size, turn), dark = (at, size, turn, hex = BLACK) => g.add("plain", box, hex, at, size, turn);
-  // Behind: the grip with its trigger and the guard below it.
-  g.add("plain", capsule(0.032, 0.14), BLACK, [0, 0, 0]).add("plain", box, 0xd8302a, [0, 0.035, 0.042], [0.02, 0.055, 0.03]);
-  dark([0, -0.105, 0.055], [0.062, 0.045, 0.19]);
-  dark([0, 0, 0.142], [0.066, 0.25, 0.03]);
-  // The body: the tank, the housing with its rounded cowl, a white stripe on it, the cap of the tank.
-  dark([0, 0.105, 0.055], [0.2, 0.09, 0.2], [0, 0, 0], GREY);
-  orange([0, 0.265, 0.06], [0.25, 0.31, 0.24]);
-  g.add("shiny", cyl, BRIGHT, [0, 0.255, -0.035], [0.215, 0.3, 0.19]).add("plain", box, 0xfaf5e8, [0, 0.255, -0.127], [0.085, 0.2, 0.016]).add("plain", ball, BLACK, [0.075, 0.13, -0.04], [0.055, 0.055, 0.055]);
-  // On the left the starter with its slits and the handle of the cord, on the right the cover of the clutch.
-  g.add("plain", cyl, BLACK, [-0.13, 0.27, 0.06], [0.215, 0.036, 0.215], [0, 0, P / 2]).add("shiny", cyl, 0xaab4ba, [-0.15, 0.27, 0.06], [0.07, 0.014, 0.07], [0, 0, P / 2]);
-  for (let i = 0; i < 6; i++) g.add("plain", box, 0x6c767d, [-0.149, 0.27 + Math.cos(i * 1.047) * 0.07, 0.06 + Math.sin(i * 1.047) * 0.07], [0.008, 0.042, 0.014], [-i * 1.047 - P / 2, 0, 0]);
-  dark([0.133, 0.33, 0.08], [0.032, 0.22, 0.17], [0, 0, 0], GREY);
-  // In front the hot exhaust, two spikes, the hoop for the other hand and the shield before it.
-  g.add("shiny", box, 0x7a848a, [-0.035, 0.445, 0], [0.13, 0.07, 0.12]).add("shiny", cyl, 0x2c3134, [-0.11, 0.45, -0.01], [0.04, 0.055, 0.04], [0, 0, P / 2]);
-  for (const z of [0, 0.115]) g.add("plain", box, STEEL, [0.02, 0.45, z], [0.024, 0.065, 0.034], [0.5, 0, 0]);
-  g.add("plain", new T.TorusGeometry(0.175, 0.023, 7, 16, P * 1.16), BLACK, [0, 0.29, 0.015], [0.88, 1, 1], [-P / 2, 0, -P * 0.08]);
-  dark([0, 0.415, -0.145], [0.22, 0.024, 0.13], [-0.3, 0, 0]);
-  // The bar with its name on it, and a round nose.
-  const { from, to, half, x, z } = BAR;
-  g.add("plain", box, STEEL, [x, (from + to) / 2, z], [0.022, to - from, half * 2]).add("plain", cyl, STEEL, [x, to, z], [half * 2, 0.022, half * 2], [0, 0, P / 2]);
-  g.add("plain", box, 0x363d43, [x, 0.615, z], [0.025, 0.17, 0.042]).add("plain", box, BRIGHT, [x, 0.735, z], [0.025, 0.036, 0.042]).add("plain", cyl, GREY, [x, to, z], [0.036, 0.026, 0.036], [0, 0, P / 2]);
-  return {
-    mesh(parent) {
-      const m = g.mesh(parent);
-      m.add(running());
-      return m;
-    },
-  };
 }
 
 // ---------- how he holds it ----------

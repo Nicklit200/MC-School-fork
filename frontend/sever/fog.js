@@ -137,7 +137,7 @@ function hand(knife = "") {
   b.soft(...k, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
   const g = b.mesh(), all = new T.Group();
   all.add(g);
-  if (knife) { const i = item(knife).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.7 * sizeOf(knife)); a.position.set(0, 0.052, -0.05); all.add(a); }
+  if (knife) { const i = item(knife).mesh(), a = new T.Group(); i.fine?.(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.7 * sizeOf(knife)); a.position.set(0, 0.052, -0.05); all.add(a); }
   all.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.renderOrder = 6; } });
   return all;
 }

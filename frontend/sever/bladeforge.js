@@ -84,11 +84,11 @@ export function woven(rows, { round = false, crease = 0.6, out = [0, 0, 0], wear
 export const around = (line, y, w, more = 0) => { const [, z, a, b = a, q = 2] = on(line, y), c = cos(w), s = sin(w), k = q === 2 ? 1 : (abs(c) ** q + abs(s) ** q) ** (-1 / q); return [s * k * (a + more), y, z + c * k * (b + more)]; };
 const radial = (line) => (m) => [m[0], 0, m[2] - on(line, m[1])[1]];
 // A cut through a lump of iron that runs from its back to its edge: at z, from y0 up to y1, half as thick as h, its corners broken by b. bow: how far its middle lies before both its ends, n: so many
-// corners on each side between them. dent(y, z): how far it is beaten in there.
-export function slice(z, y0, y1, h, { b = 0.004, bow = 0, n = 6, band = 0.005, dent } = {}) {
+// corners on each side between them. dent(y, z): how far it is beaten in there. calm: beside every edge it has corners that nobody rubs: a flat side between two bright edges stays as it was.
+export function slice(z, y0, y1, h, { b = 0.004, bow = 0, n = 6, band = 0.005, dent, calm = false } = {}) {
   const c = min(b, h * 0.72, (y1 - y0) * 0.24), e = min(band, (y1 - y0) * 0.16), q = (y) => { const v = (2 * (y - y0)) / (y1 - y0) - 1; return z + bow * (1 - v * v) - bow; }, a = y0 + c + e, d = y1 - c - e;
-  const side = [[h - c, y0], [h, y0 + c], ...Array.from({ length: n + 1 }, (_, i) => [h, mix(a, d, i / n), 1]), [h, y1 - c], [h - c, y1]].map(([x, y, in2]) => [x - (in2 && dent ? min(h * 0.4, dent(y, q(y))) : 0), y, q(y)]);
-  return [...side, ...side.map(([x, y, w]) => [-x, y, w]).reverse()];
+  const still = calm ? [-1] : [], inner = max(h * 0.3, h - c - e), side = [...(calm ? [[inner, y0, 0, -1]] : []), [h - c, y0], [h, y0 + c], ...Array.from({ length: n + 1 }, (_, i) => [h, mix(a, d, i / n), 1, ...(i % n ? [] : still)]), [h, y1 - c], [h - c, y1], ...(calm ? [[inner, y1, 0, -1]] : [])].map(([x, y, in2, ...rub]) => [x - (in2 && dent ? min(h * 0.4, dent(y, q(y))) : 0), y, q(y), ...rub]);
+  return [...side, ...side.map(([x, ...more]) => [-x, ...more]).reverse()];
 }
 // Where a hammer has hit: round hollows that meet in ridges. size: how far they are apart, deep: how deep.
 export const dents = (size, deep, seed = 1) => (y, z) => {

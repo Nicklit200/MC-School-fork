@@ -3,11 +3,9 @@
 import * as T from "three";
 import { Kit, M, ball, box, cone, cyl, rand, stones, torus } from "./models.js";
 
-const P = Math.PI, SILVER = 0xa9d3ec, BLUE = 0x68abd8, DEEP = 0x3a7aa8, WHITE = 0xe2f4ff, STEEL = 0x3b464e;
+const P = Math.PI, SILVER = 0xa9d3ec, BLUE = 0x68abd8, DEEP = 0x3a7aa8, WHITE = 0xe2f4ff;
 // It shines more than any other metal, and a little by itself.
 export const metal = () => (M.titan ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.32, emissive: 0x1f5f8a, emissiveIntensity: 0.6 }));
-// A flat shape given as [across, up], as thick as wanted, standing with its edge towards +z.
-const plate = (draw, thick, bevel = 0.012) => { const s = new T.Shape(); draw(s); return new T.ExtrudeGeometry(s, { depth: thick, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments: 9 }).translate(0, 0, -thick / 2).rotateY(-P / 2); };
 
 // ---------- the vein ----------
 // Crystals of silver and blue break out of a dark boulder. Each is a stump of six sides with a point.
@@ -61,7 +59,6 @@ export function createGlints(scene, many = 6) {
 }
 
 // ---------- in the hand and on the shelf ----------
-const WRAP = 0x33261f;
 const THINGS = {
   // A lump of dark rock with the metal breaking out.
   titan(k) {
@@ -72,35 +69,10 @@ const THINGS = {
     const bar = new T.CylinderGeometry(0.5, 0.71, 1, 4).rotateY(P / 4).toNonIndexed();
     for (const [x, y] of [[-0.17, 0.08], [0.17, 0.08], [0, 0.23]]) k.add("titan", bar, y > 0.2 ? SILVER : 0x8cc3e2, [x, y, 0], [0.2, 0.15, 0.62]).add("titan", box, WHITE, [x, y + 0.077, 0], [0.1, 0.006, 0.42]).add("titan", box, BLUE, [x, y + 0.081, 0], [0.05, 0.006, 0.1]);
   },
-  // Two long points in one curve, a dark collar, and leather where he holds it.
-  titanpick(k) {
-    const n = 8, line = (thick) => Array.from({ length: n * 2 + 1 }, (_, i) => { const x = (i - n) / n; return [x * 0.48, 0.07 - 0.26 * x * x + thick * (0.055 * (1 - Math.abs(x) ** 1.6) + 0.004)]; });
-    const curve = (wide, thick) => plate((s) => s.setFromPoints([...line(wide), ...line(-wide).reverse()].map((p) => new T.Vector2(...p))), thick), head = curve(1, 0.05), ridge = curve(0.3, 0.075);
-    k.add("wood", cyl, 0xc9b088, [0, 0.33, 0], [0.066, 0.92, 0.066]).add("plain", cyl, WRAP, [0, 0.03, 0], [0.08, 0.26, 0.08]);
-    for (const y of [-0.08, 0.15]) k.add("titan", cyl, BLUE, [0, y, 0], [0.088, 0.03, 0.088]);
-    k.add("titan", head, SILVER, [0, 0.7, 0]).add("titan", ridge, WHITE, [0, 0.7, 0], [1, 1, 0.97]);
-    k.add("shiny", box, STEEL, [0, 0.76, 0], [0.11, 0.17, 0.14]).add("titan", ball, BLUE, [0.058, 0.77, 0], [0.03, 0.06, 0.06]).add("titan", ball, BLUE, [-0.058, 0.77, 0], [0.03, 0.06, 0.06]);
-  },
-  // The hammer of a miner: a head as big as a brick, worn bright at both faces, on a long handle.
-  sledge(k) {
-    const face = new T.CylinderGeometry(0.5, 0.5, 1, 8).rotateX(P / 2);
-    k.add("wood", cyl, 0xb58a58, [0, 0.36, 0], [0.06, 0.98, 0.068]).add("plain", cyl, WRAP, [0, -0.02, 0], [0.076, 0.24, 0.084]);
-    for (let i = 0; i < 3; i++) k.add("plain", torus, 0x57402f, [0, -0.1 + i * 0.08, 0], [0.066, 0.074, 0.1], [P / 2, 0, 0]);
-    k.add("shiny", box, 0x4d575e, [0, 0.79, 0], [0.16, 0.18, 0.24]).add("shiny", box, 0x5f6a71, [0, 0.79, 0], [0.13, 0.2, 0.2]);
-    for (const z of [-1, 1]) k.add("shiny", face, 0x7d8890, [0, 0.79, z * 0.15], [0.19, 0.2, 0.08]).add("shiny", face, 0xb9c4ca, [0, 0.79, z * 0.193], [0.165, 0.175, 0.012]);
-    k.add("wood", box, 0xd9b888, [0, 0.885, 0], [0.045, 0.02, 0.06]);
-  },
 };
-export const isTitan = (k) => k in THINGS;
+// His pick is made of it as well, and drawn in bladesledge.js.
+export const isTitan = (k) => k in THINGS || k === "titanpick";
 export function thing(k) { metal(); const g = new Kit(); THINGS[k](g); return g; }
-// How they lie in their picture: flat to the eye and askew, like the other weapons.
-const LIE = { titanpick: [0.18, 1.35, -0.55], sledge: [0.16, 1.2, -0.7] };
-export function lie(k, holder, m) {
-  if (!LIE[k]) return;
-  const [tip, turn, tilt] = LIE[k];
-  m.rotation.set(0, turn, 0);
-  holder.rotation.set(tip, 0, tilt);
-}
 
 // ---------- the furnace of the second level ----------
 export function forge() {

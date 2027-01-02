@@ -46,7 +46,7 @@ import { income, presents } from "./income.js";
 import { CROPS } from "./field.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
-import { blow, createGlints, lie } from "./titan.js";
+import { blow, createGlints } from "./titan.js";
 import { BROUGHT, LEFT, card as verdict, fogged } from "./doom.js";
 import { arrange, attempt, bounty, bring, grant, isLoot, knows, lacking, pack, produce, room, spoils, stow, tally, taught, times as fold, used as taken, where as stayed, wider, pluck } from "./stock.js";
 import { createSpit } from "./flames.js";
@@ -233,7 +233,7 @@ const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with
 // What he makes at the table is shown as it lies there when it is ready, a little tilted: tools across the picture, clothes from
 // the front, whatever something is in from above. icon: another turn for this one, or false: it keeps the picture it has.
 const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && KITS[k].icon !== false && !SHEET.includes(k) && !isBlade(k) ? KITS[k] : null);
-const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
+const iconCache = {}, TILT = { water: 0.3, fiber: 0.15 };
 // look: what it is, and for a gun what is on it, see gunmods.js.
 function icon(look) {
   if (iconCache[look]) return iconCache[look];
@@ -276,18 +276,17 @@ function icon(look) {
   // same with what he could hang on it, or in another colour.
   const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(isMod(k) ? look : k) : item(look, true)).mesh(holder);
   if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
-  if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
-  holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
+  holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate"].includes(k) ? -0.6 : ["hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
   if (["meat", "roast"].includes(k)) holder.rotation.x = 0.95;
   // Guns lie on their side with the muzzle to the right.
-  if (ITEMS[k]?.slot === "gun" || powered(k)) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.42); }
+  if (ITEMS[k]?.slot === "gun") { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.42); }
   if (k === "crossbow") holder.rotation.set(1.05, -0.1, 0.5);
-  if (powered(k)) holder.rotation.set(0.34, -0.5, 0.72);
-  if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
-  lie(k, holder, m);
   // What he strikes with lies across the picture, its head above at the right.
   if (isBlade(k)) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.72); }
+  // One sees all four tines. What is long and thin is drawn a little stouter, so that there is something to see of it.
+  if (k === "fork") m.rotateY(Math.PI / 2);
+  if (k === "fork" || k === "spear") m.scale.set(1.5, 1, 1.5);
   if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...(kit.icon || POSE[kit.show])); }
   // The car in its best light, on a picture of its own shape.
   const [w, h] = auto ? [440, 260] : [160, 160];

@@ -27,6 +27,14 @@ import { KITS } from '../../sever/kits.js'
 import { pieces } from '../../sever/gunparts.js'
 // @ts-ignore: plain JS game module
 import { ITEMS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { loose } from '../../sever/finds.js'
+// @ts-ignore: plain JS game module
+import { sizeOf } from '../../sever/inhand.js'
+// @ts-ignore: plain JS game module
+import { baked, draw } from '../../sever/storegoods.js'
+// @ts-ignore: plain JS game module
+import { createPlaces } from '../../sever/storeplan.js'
 
 const FIRST = ['axe', 'knife', 'armyknife', 'machete', 'bat', 'nailbat', 'sabre'], MOTORS = ['chainsaw', 'cutter'], ALL = Object.keys(BLADES) as string[], many = (g: any) => g.index.count / 3, boxOf = (g: any) => { g.computeBoundingBox(); return g.boundingBox as any }, STRIKE = ALL.filter((k) => SHAPE[k])
 // Around the bar of the chainsaw its chain runs, a thing of its own.
@@ -65,6 +73,11 @@ describe('Sever: the brush for what he strikes with', () => {
     for (let i = 0; i < r.length; i++) { expect(r[i][0]).toBeCloseTo(-r[r.length - 1 - i][0], 9); expect(r[i][1]).toBeCloseTo(r[r.length - 1 - i][1], 9) }
     expect(Math.max(...r.map((p: number[]) => p[2])) - Math.min(...r.map((p: number[]) => p[2]))).toBeGreaterThan(0.015)
   })
+  it('leaves a flat side alone that lies between two bright edges', () => {
+    // At so many heights of the flat side nobody rubs it: beside both of its edges, or only where a corner is left by chance.
+    const calm = (calm: boolean) => { const g = woven([0, 0.1, 0.2].map((z) => slice(z, 0, 0.1, 0.05, { b: 0.01, n: 1, calm })), { round: true }), p = g.attributes.position; return new Set(Array.from({ length: p.count }, (_, i) => i).filter((i) => p.getX(i) > 0.0499 && !g.userData.edge[i]).map((i) => p.getY(i).toFixed(3))).size }
+    expect([calm(true), calm(false) < 2]).toEqual([2, true])
+  })
   it('lays letters onto a slope instead of letting them float', () => {
     const kit: any = { parts: {} }, own = () => hewer({ parts: {} }, own)
     hewer(kit, own).onto((y: number) => 0.01 + y * 0.1, (q: any) => q.stamp('ПЧ', 0.1, 0, 0.02, 0), 0.0005)
@@ -85,7 +98,7 @@ describe('Sever: what he strikes with', () => {
     expect([stands(20), many(g.levels[0].object.geometry)]).toEqual([[false, true], 1])
     expect([stands(2), many(g.levels[0].object.geometry)]).toEqual([[true, false], many(near)])
     g.traverse((m: any) => m.isMesh && meshes.push(m))
-    expect([g.isLOD, meshes.length, new Set(meshes.map((m) => m.material)).size, meshes[0].material === gunmetal(), g.levels[1].distance]).toEqual([true, 2, 1, true, 11])
+    expect([g.isLOD, meshes.length, new Set(meshes.map((m) => m.material)).size, meshes[0].material === gunmetal(), g.levels[1].distance]).toEqual([true, 2, 1, true, 9.5])
     for (const q of [near, far]) {
       const { position, normal, skin, color, uv } = q.attributes
       expect([normal, skin, color, uv].map((a: any) => a.count)).toEqual(Array(4).fill(position.count))
@@ -122,6 +135,23 @@ describe('Sever: what he strikes with', () => {
     expect(all.min.distanceTo(whole.min) + all.max.distanceTo(whole.max)).toBeLessThan(1e-4)
     // What he makes there has the steel, the wood and the cord of what he carries afterwards. The two with a motor are put together from parts of their own.
     if (!MOTORS.includes(k)) for (const p of KITS[k]?.parts || []) { const { main, more } = pieces(k, p.id); expect([main, ...more.map((m: any) => m.kit)].some((kit: any) => kit.parts.arms?.length), k + ' ' + p.id).toBe(true) }
+  })
+  it.each(ALL)('%s: lies in a strange house as it is, as large as in his hand, on its side on the board', (k) => {
+    const { pos, idx } = baked((b: any) => loose(k)(b, 1), true), r = [0, 1, 2].map((c) => { let a = 1e9, z = -1e9; for (let i = c; i < pos.length; i += 3) { a = Math.min(a, pos[i]); z = Math.max(z, pos[i]) } return [a, z] }), b = boxOf(shapeOf(k, true))
+    expect(idx.length / 3).toBeGreaterThan(50); expect(idx.length / 3).toBeLessThanOrEqual(many(shapeOf(k, true)))
+    expect(Math.abs(r[0][1] - r[0][0] - (b.max.y - b.min.y) * sizeOf(k)), 'so long').toBeLessThan(0.01)
+    expect(r[1][0], 'nothing of it is below the board').toBeGreaterThan(-0.002)
+  })
+  it('hangs in the storehouse with nothing turned inside out, or it would not be drawn there: the chain of the saw as well', () => {
+    const places = createPlaces(4), [a, b, c, n] = [0, 1, 2, 3].map(() => new T.Vector3())
+    for (const k of ALL) {
+      const { pos, nor, idx } = baked((q: any) => draw(q, k, 0, places.of(k, 0)), true), all = idx.length / 3
+      let wrong = 0
+      for (let i = 0; i < idx.length; i += 3) { [a, b, c].forEach((v, j) => v.fromArray(pos, idx[i + j] * 3)); n.fromArray(nor, idx[i] * 4); if (b.sub(a).cross(c.sub(a)).dot(n) < 0) wrong++ }
+      expect(all, k).toBeGreaterThan(40)
+      // A few slivers at the rim of something beaten are smaller than a pin.
+      expect(wrong / all, k).toBeLessThan(0.02)
+    }
   })
   it('is forged once and copied from then on: nobody else has its corners', () => {
     const [a, b] = [item('axe').mesh(), item('axe').mesh()].map((g: any) => g.fine().geometry)
