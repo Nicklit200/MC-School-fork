@@ -187,8 +187,16 @@ export function createGunshop(g) {
       rack.hidden = mine.length < 2;
       rack.innerHTML = mine.map((q, i) => { const v3 = gunAt(q); return '<button data-r="gun:' + i + '" class="' + (q.list === at.list && q.i === at.i ? "on" : "") + '" aria-label="' + ITEMS[v3.k].name + (jammed(v3) ? ", заклинило" : "") + '">' + g.art(looks(v3)) + lineOf(v3) + "</button>"; }).join("");
       rack.scrollTop = down;
-      let last = "";
-      $(".parts").innerHTML = FITS[o.k].map((id) => { const how = stateOf(id), same = last === MODS[id].at; last = MODS[id].at; return '<button class="part r' + rareOf(id) + " " + how + (same ? " same" : "") + (sure === id ? " sure" : "") + (hand?.id === id || work?.q.id === id ? " away" : "") + '" data-id="' + id + '" aria-label="' + ITEMS[id].name + ({ on: ", стоит", none: ", нет" }[how] || "") + '">' + g.art(id) + "<span>" + (sure === id ? "Снять?" : SHORT[id]) + "</span>" + (how ? "<u>" + glyph(how === "none" ? "plus" : sure === id ? "close" : "check") + "</u>" : "") + "</button>"; }).join("");
+      // The cards stay what they are and only change their looks: on a phone a finger that has taken something from one of them is lost with it.
+      const row = $(".parts");
+      if (row.dataset.k !== o.k) { let last = ""; row.dataset.k = o.k; row.innerHTML = FITS[o.k].map((id) => { const same = last === MODS[id].at; last = MODS[id].at; return '<button data-id="' + id + '" data-same="' + (same ? 1 : "") + '">' + g.art(id) + "<span></span><u></u></button>"; }).join(""); }
+      for (const b of row.children) {
+        const { id } = b.dataset, how = stateOf(id), mark = !how ? "" : how === "none" ? "plus" : sure === id ? "close" : "check", u2 = b.lastElementChild;
+        b.className = "part r" + rareOf(id) + " " + how + (b.dataset.same ? " same" : "") + (sure === id ? " sure" : "") + (hand?.id === id || work?.q.id === id ? " away" : "");
+        b.setAttribute("aria-label", ITEMS[id].name + ({ on: ", стоит", none: ", нет" }[how] || ""));
+        b.children[1].textContent = sure === id ? "Снять?" : SHORT[id];
+        if (u2.dataset.mark !== mark) { u2.dataset.mark = mark; u2.hidden = !mark; u2.innerHTML = mark && glyph(mark); }
+      }
       const box2 = $(".care"), cost = careOf(s, o.k);
       box2.hidden = !wantsCare(o) || phase === "care";
       box2.classList.toggle("jam", jammed(o));

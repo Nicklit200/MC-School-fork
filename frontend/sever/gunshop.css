@@ -48,6 +48,7 @@
 #gunshop .part.away .art { opacity: 0.12; }
 #gunshop .part.pick { border-color: #ffd76a; box-shadow: 0 0 0 1px #ffd76a, 0 0 14px #ffc24a66; transform: translateY(-3px); }
 #gunshop .part u { position: absolute; top: 4px; right: 4px; width: 19px; height: 19px; border-radius: 50%; background: #1d5f55; text-decoration: none; display: grid; place-items: center; color: #eafff8; }
+#gunshop .part u[hidden] { display: none; }
 #gunshop .part u svg { width: 12px; height: 12px; }
 #gunshop .part.none u { background: #4a3a24; color: #ffd76a; }
 #gunshop .part.sure { border-color: #ff9a5a; }

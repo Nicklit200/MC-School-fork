@@ -366,6 +366,7 @@ describe('Sever: it is seen on the gun', () => {
   it('in every drawing of it, and a gun without anything is drawn as ever', async () => {
     // @ts-ignore: plain JS game module
     const { item } = await import('../../sever/models.js')
+    // @ts-ignore: three comes without types
     const { Box3 } = await import('three') as any
     for (const k of LASTING) {
       const plain = item(k).mesh()
@@ -396,6 +397,7 @@ describe('Sever: it is seen on the gun', () => {
   it('shines from the gun to whoever he aims at, and goes out again', async () => {
     // @ts-ignore: plain JS game module
     const { createBeam } = await import('../../sever/gunbeam.js')
+    // @ts-ignore: three comes without types
     const { Group, Scene } = await import('three') as any
     const scene = new Scene(), mesh = new Group(), beam = createBeam(scene)
     scene.add(mesh)
