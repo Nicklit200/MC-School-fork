@@ -125,20 +125,26 @@ export function moves(m, far, turn, pedal) {
 }
 
 // All the meshes in these parts become as few as there are materials, and every corner goes with its joint: for whoever is in the picture all the time. parts:
-// what is taken to pieces, joints: what still moves. at: where the new meshes hang.
+// what is taken to pieces, joints: what still moves. at: where the new meshes hang. A gun brings a coarse drawing for far away with it, see arm() in gunparts.js:
+// here it is never large enough for the fine one, so only the coarse one comes along. "skin" is what it is made of.
+const ONES = ["position", "normal", "uv", "color", "skin"];
 export function weld(parts, joints, at) {
   const lots = new Map(), M = new T.Matrix4();
   for (const p of parts) {
     p.updateWorldMatrix(true, true);
     const all = [];
-    p.traverse((o) => o.isMesh && !o.isSkinnedMesh && all.push(o));
+    (function walk(o) {
+      if (o.isLOD) { for (const { object } of o.levels.splice(0, o.levels.length - 1)) { object.removeFromParent(); object.traverse((m) => m.isMesh && m.geometry.dispose()); } o.levels[0].object.visible = true; }
+      if (o.isMesh && !o.isSkinnedMesh) all.push(o);
+      o.children.forEach(walk);
+    })(p);
     for (const o of all) {
       let on = o.parent;
       while (on && !joints.includes(on)) on = on.parent;
       if (!on) continue;
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = g.attributes.position.count, i = joints.indexOf(on), who = new Uint8Array(n * 4), share = new Float32Array(n * 4);
       g.applyMatrix4(M.copy(on.matrixWorld).invert().multiply(o.matrixWorld));
-      for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv", "color"].includes(k)) g.deleteAttribute(k);
+      for (const k of Object.keys(g.attributes)) if (!ONES.includes(k)) g.deleteAttribute(k);
       if (!g.attributes.uv) g.setAttribute("uv", new T.BufferAttribute(new Float32Array(n * 2), 2));
       for (let k = 0; k < n; k++) { who[k * 4] = i; share[k * 4] = 1; }
       g.setAttribute("skinIndex", new T.BufferAttribute(who, 4)); g.setAttribute("skinWeight", new T.BufferAttribute(share, 4));
