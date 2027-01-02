@@ -464,7 +464,7 @@ export function createWorld(scene, s, arrive) {
   // or a car there has changed. What comes and goes, trees, boxes, the pieces of his fence, is stamped into a copy of it.
   let solid = {};
   function firm(who) {
-    const k = who === "hero" ? "hero" : "foe", now = (place.doors || []).map((d) => (d.free ? 1 : 0) + (d.lock ? 2 : 0)).join("");
+    const k = ["hero", "wary"].includes(who) ? "hero" : "foe", now = (place.doors || []).map((d) => (d.free ? 1 : 0) + (d.lock ? 2 : 0)).join("");
     if (solid[k]?.now !== now) {
       const grid = new Uint8Array(N * N);
       for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (place.hits(pos(x), pos(z), 0.3, k)) grid[z * N + x] = 1;
