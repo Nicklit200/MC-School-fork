@@ -242,7 +242,7 @@ describe('Sever settlement of five in the game', () => {
     const o = g.world.objects.find((v: any) => v.t === 'smeltery')
     expect(o).toBeTruthy()
     g.use(o)
-    expect([g.panel.mode, text('.recipes h2'), text('.queue p')]).toEqual(['craft', 'Плавильня', 'ТимурСвободен'])
+    expect([g.panel.mode, text('.recipes h2'), text('.queue p')]).toEqual(['craft', 'Плавильня', 'ТимурСобирается за рудой'])
     op('recipe:steel')
     // With his own hands, for the full price: he stands at the fire himself.
     const had = [of('steel'), of('ingot'), of('coal')], thumb = thumbs(() => g.crafts.now, () => [innerWidth, innerHeight])
