@@ -12,14 +12,14 @@ import { dispose } from "./models.js";
 const { PI: P, abs, cos, exp, max, min, sin } = Math, clamp = (v) => max(0, min(1, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
 export const GLOVE = { skin: 0x8a7550, palm: 0x5f4d37, seam: 0x40372b, guard: 0x2e302d, cloth: 0x6a7458, cuff: 0x565f48, stud: 0xb8a878 };
 // So large everything is before his eyes, measured by what it is in his hand in the yard: as large as it would be beside a real hand.
-const near = (k) => (k === "minigun" ? 0.7 : HOLD[k].butt ? 0.84 : 0.74);
+const near = (k) => (k === "minigun" ? 0.7 : 0.84);
 
 // ---------- where he has it ----------
 // Seen from his eyes, x to the right, y up, z ahead. run: nobody is near, aim: he has somebody before him. at: the middle of his fist, to: [aside, up, tipped over] as in gunmoves.js. free: his other hand
 // swings with his steps. step: how much it goes along with them: to the side, up and down, and how far it turns. work: where it goes while he loads it, so that he sees what he does, and how much
 // of its nodding is left, see WORK. kick: one whose single shot hardly throws it up needs more of that here, or one would not see it at all.
 const EYES = {
-  pistol: { run: { at: [0.17, -0.19, 0.44], to: [-0.1, -0.12, 0.04], free: 1 }, aim: { at: [0.095, -0.158, 0.5], to: [-0.035, 0.02, 0] }, step: [0.01, 0.014, 0.05], work: [-0.045, 0.085, 0, 0.62] },
+  pistol: { run: { at: [0.17, -0.19, 0.44], to: [-0.1, -0.12, 0.04], free: 1 }, aim: { at: [0.1, -0.152, 0.48], to: [-0.05, 0.045, 0] }, step: [0.01, 0.014, 0.05], work: [-0.045, 0.085, 0, 0.62] },
   zipgun: { run: { at: [0.22, -0.2, 0.52], to: [-0.12, 0.22, 0.25], free: 1 }, aim: { at: [0.16, -0.15, 0.6], to: [-0.06, 0.05, 0.2] }, step: [0.016, 0.018, 0.1], work: [-0.05, 0.06, 0, 0.6] },
   smg: { run: { at: [0.16, -0.2, 0.34], to: [-0.5, -0.12, -0.16] }, aim: { at: [0.115, -0.165, 0.36], to: [-0.05, 0.015, 0] }, step: [0.018, 0.016, 0.07], kick: 2 },
   shotgun: { run: { at: [0.17, -0.24, 0.32], to: [-0.42, 0.18, 0.1] }, aim: { at: [0.13, -0.19, 0.36], to: [-0.06, 0.02, 0] }, step: [0.024, 0.022, 0.08] },

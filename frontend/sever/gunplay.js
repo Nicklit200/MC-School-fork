@@ -23,7 +23,7 @@ const fist = (mesh, k) => { const h = HOLD[k], u = mesh.scale.x; if (h) mesh.pos
 
 // fits(mesh, look): makes a drawing as large as it has to be in a hand. hero(): his figure, it changes with his clothes.
 export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) => m }) {
-  const m = createMoves(), sling = createSling(), fx = createGunfx(scene, { floor, size: 1.35, puff });
+  const m = createMoves(), sling = createSling(), fx = createGunfx(scene, { floor, size: 1.15, puff });
   // Every gun he has with him is built once and stays ready: in the middle of a fight there is no time for it.
   const ready = new Map();
   // fires: it has just gone off, and its flash is still to come, now that one knows where the gun is. tick: how long this picture is.

@@ -19,6 +19,8 @@ export const shotsIn = (o) => { const all = magOf(o); return Math.min(all, (thin
 export const filled = (o) => { if (thing(o)) inside.delete(o); };
 export const spendOne = (o) => { if (thing(o) && magOf(o)) inside.set(o, Math.max(0, shotsIn(o) - 1)); return shotsIn(o); };
 
+// The hands of the hero in the yard and out there are `his`: whoever wants to know how he is doing asks them. his.share: how far he is with loading, or null, his.left: how many are in it,
+// his.empty, his.rest: so many seconds until it can go off again. On the road the run has hands of its own, see run.loads in roads.js.
 // A pair of hands that loads what is in front. o: which gun, t: how long he has been at it, or nothing.
 export function createLoader() {
   const l = {
@@ -55,3 +57,4 @@ export function createLoader() {
   };
   return l;
 }
+export const his = createLoader();
