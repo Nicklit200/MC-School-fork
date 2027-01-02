@@ -9,6 +9,8 @@ import * as stock from '../../sever/stock.js'
 import { ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { ROADS, foesOf, isRun } from '../../sever/roads.js'
+// @ts-ignore: plain JS game module
+import { createFerry } from '../../sever/ferry.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -52,14 +54,20 @@ const LOOT = ['iron', 'copper', 'coal', 'lead', 'sulfur', 'plastic', 'rope', 'cl
 describe('Sever what goes into the box of what he rides', () => {
   const game = (bag: Thing[], more: object = {}) => { const s = Object.assign(inv.fresh(), { zone: 3, took: {} }, more) as any; s.gear.back = one('pack'); bag.forEach((o, i) => { s.bag[i] = o }); return s }
 
-  it('is the same by hand and by himself: never what he strikes and shoots with, and by himself he keeps what he needs as well', () => {
-    const bag = () => [one('axe'), one('pick'), one('bat'), one('pistol'), one('iron', 5), one('bandage', 2), one('can', 1), one('water', 1), one('knife'), one('cutter'), one('disc', 2), one('vest')], box = () => Array(15).fill(null) as Thing[]
+  it('takes by hand all but what he strikes and shoots with, and by himself what he has found, but never his tools and what he needs', () => {
+    const bag = () => [one('axe'), one('pick'), one('bat'), one('pistol'), one('iron', 5), one('bandage', 2), one('can', 1), one('water', 1), one('knife'), one('cutter'), one('disc', 2), one('vest'), one('rifle')], box = () => Array(15).fill(null) as Thing[]
     const a = game(bag()), hand = box()
     expect(stock.putAll(a, hand)).toBe(true)
-    expect([names(a.bag), names(hand)]).toEqual([['axe1', 'bat1', 'pick1', 'pistol1'], ['bandage2', 'can1', 'cutter1', 'disc2', 'iron5', 'knife1', 'vest1', 'water1']])
+    expect([names(a.bag), names(hand)]).toEqual([['axe1', 'bat1', 'pick1', 'pistol1', 'rifle1'], ['bandage2', 'can1', 'cutter1', 'disc2', 'iron5', 'knife1', 'vest1', 'water1']])
+    // Nothing in his hands: something to strike with he has in his tools, of the guns the better one stays, and the only knife.
     const b = game(bag()), own = box()
     expect(stock.putAll(b, own, stock.keeps(b))).toBe(true)
-    expect([names(b.bag), names(own)]).toEqual([['axe1', 'bandage2', 'bat1', 'can1', 'cutter1', 'disc2', 'knife1', 'pick1', 'pistol1', 'water1'], ['iron5', 'vest1']])
+    expect([names(b.bag), names(own)]).toEqual([['axe1', 'bandage2', 'can1', 'cutter1', 'disc2', 'knife1', 'pick1', 'rifle1', 'water1'], ['bat1', 'iron5', 'pistol1', 'vest1']])
+    // With a machete and a gun in his hands all he has found goes, and what he had taken along stays: a second pick, a bat.
+    const c = game([one('pick', 1, 30), one('pick', 1, 9), one('crowbar', 1, 20), one('bat'), one('bat'), one('pistol'), one('smg'), one('armyknife')], { took: { bat: 1, machete: 1, pistol: 1 } }), to = box()
+    Object.assign(c.gear, { weapon: one('machete'), gun: one('pistol'), knife: one('knife') })
+    expect(stock.putAll(c, to, stock.keeps(c))).toBe(true)
+    expect([names(c.bag), names(to)]).toEqual([['bat1', 'crowbar1', 'pick1', 'pick1'], ['armyknife1', 'bat1', 'pistol1', 'smg1']])
   })
 
   it('takes what he has gathered to eat and to heal with, and leaves him what he had taken along', () => {
@@ -77,6 +85,84 @@ describe('Sever what goes into the box of what he rides', () => {
     expect([names(stock.lighter(s, box)!), JSON.stringify([s.bag, box]) === was]).toEqual([['axe1', 'iron3', 'log20'], true])
     // No room for anything, and nothing that may go.
     expect([stock.lighter(s, [one('cloth', 1)]), stock.lighter(game([one('axe'), one('can', 2)], { took: { can: 2 } }), Array(15).fill(null))]).toEqual([null, null])
+  })
+})
+
+// The way there on paper: he stands wherever he is sent, unless somebody says that he does not get there.
+describe('Sever the way to the box of what he rides', () => {
+  type At = { x: number; z: number; l?: number }
+  // stairs: the lower storey, where their foot is and where their top. leads: does a way go from one to the other on their storey? held: where he
+  // never gets to. full: what stands on them.
+  function paper(at: At, { stairs = [], leads = () => true, held = () => false, full = () => false, cut = () => false, shuns = () => false }: { stairs?: [number, number, number, number, number][]; leads?: (a: At, b: At) => boolean; held?: (p: At) => boolean; full?: (x: number, z: number, l: number) => boolean; cut?: (p: At) => boolean; shuns?: () => boolean }) {
+    const s = Object.assign(inv.fresh(), { zone: 5, took: {} }, at) as any, box = Array(3).fill(null) as Thing[], told: string[] = [], walks: number[][] = []
+    s.cycle.out = 'moto'
+    s.bag[0] = one('iron', 5)
+    let way: any = null, job: any = null
+    const ferry = createFerry({
+      s, cars: {}, saddle: { trunk: () => ({ x: 0, z: 19, list: box, stand: [{ x: 0, z: 20 }, { x: 1, z: 19 }] }) }, changed() {}, play: (k: string) => told.push(k), say: (k: string) => told.push(k), shuns, stop(k: string) { told.push(k); ferry.end() },
+      wayTo: (p: At) => (leads(s, p) ? [p] : []), walkTo: (_: At, o: any) => { way = { o } }, get way() { return way }, set job(j: any) { job = j }, set facing(_: number) {},
+      world: { edge: 30, between: (p: At) => (cut(p) ? { t: 'wall' } : null), blocked: (x: number, z: number, _r: number, _w: string, l: number) => full(x, z, l), ends: (f: any, l: number) => { const low = { x: f.x0, z: f.z0, l: f.a }, top = { x: f.x1, z: f.z1, l: f.b }; return l === f.a ? [low, top] : [top, low] }, place: { parted: () => false, stairs: stairs.map(([a, x0, z0, x1, z1]) => ({ a, b: a + 1, x0, z0, x1, z1 })) } },
+    })
+    // As long as he is under way with it. Where he does not get to he is left half way, and it counts, see passBy() in game.js.
+    const run = () => {
+      ferry.go()
+      for (let i = 0; i < 40; i++) {
+        if (way) {
+          const { o, then } = way, far = held(o)
+          way = null
+          walks.push([o.x, o.z, o.l])
+          Object.assign(s, far ? { x: (s.x + o.x) / 2, z: (s.z + o.z) / 2 } : { x: o.x, z: o.z, l: o.l })
+          if (far) o.vain++; else then(o)
+        } else if (job) { const { done } = job; job = null; done() } else if (!ferry.step()) return
+      }
+      throw new Error('for ever: ' + JSON.stringify(walks.slice(-6)))
+    }
+    return { s, box, told, walks, run }
+  }
+  const GONE = ['Рюкзак полон, иду к мотоциклу', 'crate', 'drop', 'Вещи в сумках, собираю дальше']
+
+  it('leads over the stairs he can get to and not over the nearest ones, and the same way back to where he was', () => {
+    // Two houses side by side. He is in the right one, on the second floor, and the stairs of the left one are nearer, here and below.
+    const q = paper({ x: 6, z: 0, l: 2 }, { stairs: [[1, 4, 4, 4, 0], [1, 12, 4, 12, 0], [0, 4, 12, 4, 8], [0, 12, 12, 12, 8]], leads: (a, b) => !a.l || (a.x > 5) === (b.x > 5) })
+    q.run()
+    expect(q.walks).toEqual([[12, 0, 2], [12, 4, 1], [12, 8, 1], [12, 12, 0], [0, 20, 0], [12, 12, 0], [12, 8, 1], [12, 4, 1], [12, 0, 2]])
+    expect([q.told, names(q.box), q.s.bag.some(Boolean)]).toEqual([GONE, ['iron5'], false])
+  })
+
+  it('takes other stairs when something stands on the nearest ones, and those if there are no others', () => {
+    // A chair in the middle of the first ones, on the storey below: down he would get past it, but never up again.
+    const chair = (x: number, z: number, l: number) => !l && Math.hypot(x - 2, z - 6) < 0.5, two: [number, number, number, number, number][] = [[0, 2, 8, 2, 3], [0, 9, 8, 9, 3]]
+    const q = paper({ x: 1, z: 2, l: 1 }, { stairs: two, full: chair })
+    q.run()
+    expect(q.walks).toEqual([[9, 3, 1], [9, 8, 0], [0, 20, 0], [9, 8, 0], [9, 3, 1]])
+    const lone = paper({ x: 1, z: 2, l: 1 }, { stairs: two.slice(0, 1), full: chair })
+    lone.run()
+    expect(lone.walks).toEqual([[2, 3, 1], [2, 8, 0], [0, 20, 0], [2, 8, 0], [2, 3, 1]])
+  })
+
+  it('gives up after the second try, on his way there and on his way back, and never walks to and fro', () => {
+    const stairs: [number, number, number, number, number][] = [[0, 2, 8, 2, 3]], there = paper({ x: 1, z: 2, l: 1 }, { stairs, held: (p) => !p.l })
+    there.run()
+    expect([there.walks, there.told]).toEqual([[[2, 3, 1], [2, 8, 0], [2, 3, 1], [2, 8, 0]], ['Рюкзак полон, иду к мотоциклу', 'Рюкзак полон, к мотоциклу не пройти']])
+    // Back he gets as far as the stairs, but not over them. What he wanted up there stays there, and he goes on down here.
+    const back = paper({ x: 1, z: 2, l: 1 }, { stairs, held: (p) => p.l === 1 && back.box.some(Boolean) })
+    back.run()
+    expect([back.walks.slice(2), back.told, back.s.l]).toEqual([[[0, 20, 0], [2, 8, 0], [2, 3, 1], [2, 8, 0], [2, 3, 1]], GONE, 0])
+  })
+
+  it('never reaches through a wall: then he stands at its side, and without any place at it he says so', () => {
+    const q = paper({ x: 5, z: 5 }, { cut: (p) => p.z === 20 })
+    q.run()
+    expect([q.walks, q.told]).toEqual([[[1, 19, 0]], GONE])
+    const shut = paper({ x: 5, z: 5 }, { cut: () => true })
+    shut.run()
+    expect([shut.walks, shut.told]).toEqual([[], ['Рюкзак полон, к мотоциклу не пройти']])
+  })
+
+  it('ends on the way when somebody stands there by now who is too much for him', () => {
+    const q = paper({ x: 1, z: 2, l: 1 }, { stairs: [[0, 2, 8, 2, 3]], shuns: () => !q.s.l })
+    q.run()
+    expect([q.walks, q.told, names(q.box)]).toEqual([[[2, 3, 1], [2, 8, 0]], ['Рюкзак полон, иду к мотоциклу', 'Рюкзак полон, у мотоцикла опасно'], []])
   })
 })
 
@@ -186,6 +272,29 @@ describe('Sever automatic mode with what he has come on near by', () => {
     expect([g.auto, said(), box('bike').some(Boolean)]).toEqual([false, 'На карте больше нечего собирать', false])
   })
 
+  it('does not go there because of something he cannot get to', async () => {
+    await stage('bike')
+    const [tree] = trees, was = [s.x, s.z]
+    clear([tree])
+    for (let i = 0; i < 20; i++) g.world.add('rock', tree.x + Math.sin((i * Math.PI) / 10) * 2.9, tree.z + Math.cos((i * Math.PI) / 10) * 2.9)
+    g.world.changed()
+    g.setAuto(true)
+    run(1)
+    expect([g.auto, said(), [s.x, s.z], box('bike').some(Boolean), g.world.objects.includes(tree)]).toEqual([false, 'На карте больше нечего собирать', was, false, true])
+  })
+
+  it('carries off what he has before he fells a tree for which there is room only in part', async () => {
+    await stage('bike', [...TEN.slice(0, 9).map((k) => one(k, 2)), one('log', ITEMS.log.max - 1)])
+    clear(trees)
+    const got = s.count['get:log'] || 0
+    g.setAuto(true)
+    run(0.2)
+    expect(said()).toBe('Рюкзак полон, иду к велосипеду')
+    expect(run(90, () => !g.auto)).not.toBeNull()
+    // Two from each of them at the least, and all of it is his.
+    expect([s.count['get:log'] - got >= 4, all('bike').log]).toEqual([true, ITEMS.log.max - 1 + s.count['get:log'] - got])
+  })
+
   it('takes as much out of a box as he can carry, goes away with it and comes back for the rest', async () => {
     // Two free places, and six things lie in it.
     await stage('bike', TEN.slice(0, 8).map((k) => one(k, 2)))
@@ -254,23 +363,76 @@ describe('Sever automatic mode with what he has come on near by', () => {
     expect([tries, warned(), box('bike').some(Boolean)]).toEqual([2, ['Рюкзак полон, к велосипеду не пройти'], false])
   })
 
+  it('lays no map over him when its box stands beyond the border and he comes along there from far away', async () => {
+    await stage('bike')
+    const o = g.world.objects.find((v: any) => v.t === 'bike' && v.built), { edge } = g.world
+    // A strip at the border with nothing in it, as long as it takes.
+    clear([trees[0]])
+    g.world.objects.filter((v: any) => v.z > edge - 4 && v !== o).forEach((v: any) => { g.world.remove(v); v.g.removeFromParent() })
+    g.world.set(o, -6, edge - 0.4, Math.PI)
+    g.world.changed()
+    Object.assign(s, { x: 7, z: edge + 0.5 })
+    let out = 0
+    g.setAuto(true)
+    expect(run(20, () => { const d = far(ride('bike')); if (s.z > edge + 0.6) out = Math.max(out, d); return g.panel.mode || g.job?.word })).not.toBeNull()
+    // More than an arm's length away from it he was over the border already.
+    expect([g.panel.mode || '', g.job?.word, s.z > edge + 0.6, out > 2.4]).toEqual(['', 'Складываю в багажник', true, true])
+    run(3)
+    expect([g.panel.mode || '', g.auto, names(box('bike'))]).toEqual(['', true, TEN.map((k) => k + 2).sort()])
+  })
+
+  it('lets go at once when the thumb takes the stick, and waits while a window is open', async () => {
+    await stage('moto')
+    const had = all('moto'), key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyW' }))
+    g.setAuto(true)
+    run(1)
+    key('keydown')
+    run(0.1)
+    key('keyup')
+    const at = [s.x, s.z]
+    run(1)
+    expect([g.auto, g.way, [s.x, s.z], box('moto').some(Boolean), names(s.bag).length]).toEqual([false, null, at, false, 15])
+    // Right at the box he looks into his backpack: nothing goes in meanwhile, and then all of it does, once.
+    g.setAuto(true)
+    expect(run(30, () => g.job)).not.toBeNull()
+    g.panel.open('bag')
+    run(2)
+    expect([g.auto, box('moto').some(Boolean)]).toEqual([true, false])
+    g.panel.close(true)
+    expect(run(2, () => !g.job)).not.toBeNull()
+    expect([names(s.bag), names(box('moto')), all('moto')]).toEqual([TOOLS, TEN.map((k) => k + 2).sort(), had])
+  })
+
   // Two storeys under the clearing with the motorcycle: what he cannot take down there does not keep him up here.
-  it('goes up all the stairs from a cellar, and down again to where he was', async () => {
+  it('goes around the mines of the clearing, and from a cellar up all the stairs and down again to where he was', async () => {
     await stage('moto', [])
     await go(0)
     await go(7, 'moto')
-    clear()
-    const { place, path, ends, blocked } = g.world, [flight] = place.stairs.filter((q: any) => q.a === -2 && q.b === -1 || q.a === -1 && q.b === -2), [near] = ends(flight, -2)
-    const shelf = place.finds.find((f: any) => { const e = f.l === -2 && !f.lock && !f.empty && path({ ...near, l: -2 }, { x: f.x, z: f.z, l: -2 }).at(-1); return e && Math.hypot(e.x - f.x, e.z - f.z) < 1.3 })
-    Object.assign(s, [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([x, z]) => ({ x: shelf.x + x * (shelf.hw + 0.5), z: shelf.z + z * (shelf.hd + 0.5), l: -2 })).find((q) => !blocked(q.x, q.z, 0.27, 'hero', -2) && !place.parted(shelf, q, -2)))
-    TEN.forEach((k, i) => { s.bag[5 + i] = one(k, 2) })
-    const DOWN = -2, doors = () => { empty(); g.animate(DT) }, log: number[] = []
-    for (let i = 0; i < 40; i++) { g.update(DT); doors() }
-    const left = () => place.finds.filter((f: any) => f.l === DOWN && !f.empty && !f.lock && (!f.R || f.R.open)).length, had = left(), got = tally(box('moto'))
-    expect([had > 0, got]).toEqual([true, {}])
+    const { place, path, ends, blocked } = g.world, load = () => { s.bag.fill(null); [...HOME(), ...TEN.map((k) => one(k, 2))].forEach((o, i) => { s.bag[i] = o }) }, doors = () => { empty(); g.animate(DT) }
+    // On the other side of the field of mines, a tree behind him. Straight across it he would be dead.
+    const [tree] = g.world.objects.filter((o: any) => o.node?.tool === 'axe').sort((a: any, b: any) => Math.hypot(a.x - 19, a.z + 11) - Math.hypot(b.x - 19, b.z + 11)), left = g.circuit.mines.length, q = ride('moto')
+    clear([tree])
+    place.finds.forEach((f: any) => { if (!f.l) f.skip = Infinity })
+    load()
+    Object.assign(s, { x: 20, z: -7, hp: 100 })
+    expect([g.circuit.crosses(s, [q]), blocked(s.x, s.z, 0.27, 'hero', 0)]).toEqual([true, false])
     g.setAuto(true)
-    expect(run(120, () => { doors(); if (log.at(-1) !== (s.l || 0)) log.push(s.l || 0); return left() < had })).not.toBeNull()
-    expect([g.auto, log, names(box('moto'))]).toEqual([true, [-2, -1, 0, -1, -2], TEN.map((k) => k + 2).sort()])
+    expect(run(60, () => { doors(); return !g.auto })).not.toBeNull()
+    expect([said(), names(box('moto')), g.circuit.mines.length, g.world.objects.includes(tree), s.hp]).toEqual(['На карте больше нечего собирать', TEN.map((k) => k + 2).sort(), left, false, 100])
+    // Every door on his way down he has opened.
+    for (const d of place.doors) { d.lock = null; place.openDoor(d, 1) }
+    g.world.changed()
+    const [flight] = place.stairs.filter((v: any) => v.a === -2), [near] = ends(flight, -2)
+    const shelf = place.finds.find((f: any) => { const e = f.l === -2 && !f.lock && !f.empty && path({ ...near, l: -2 }, { x: f.x, z: f.z, l: -2 }).at(-1); return e && Math.hypot(e.x - f.x, e.z - f.z) < 1.3 })
+    Object.assign(s, [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([x, z]) => ({ x: shelf.x + x * (shelf.hw + 0.5), z: shelf.z + z * (shelf.hd + 0.5), l: -2 })).find((v) => !blocked(v.x, v.z, 0.27, 'hero', -2) && !place.parted(shelf, v, -2)))
+    load()
+    const log: number[] = []
+    for (let i = 0; i < 40; i++) { g.update(DT); doors() }
+    const rest = () => place.finds.filter((f: any) => f.l === -2 && !f.empty && !f.lock && (!f.R || f.R.open)).length, had = rest()
+    expect(had).toBeGreaterThan(0)
+    g.setAuto(true)
+    expect(run(120, () => { doors(); if (log.at(-1) !== (s.l || 0)) log.push(s.l || 0); return rest() < had })).not.toBeNull()
+    expect([g.auto, log, names(box('moto'))]).toEqual([true, [-2, -1, 0, -1, -2], TEN.map((k) => k + 4).sort()])
     g.setAuto(false)
   })
 
