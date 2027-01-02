@@ -134,22 +134,12 @@ export function roasting(k, o) {
   const put = (m) => { k.scene.add(m); return m; }, place = (g, a, b, c) => { g.position.copy(F.at(a, b, c)); g.quaternion.copy(F.q); return put(g); };
 
   // ---------- the light ----------
-  // The day is nearly over. What is left of it comes low from his left and lies on the meat, the rest is the fire.
+  // At home the day is nearly over. What is left of it comes low from his left and lies on the meat, the rest is the fire. In a camp it is as light as it is there, and its lanterns burn.
   const S = { gust: 0, flare: 0, flash: 0, calm: 1, board: 0, show: 0 }, live = (t) => 0.86 + 0.07 * sin(t * 11.3) + 0.05 * sin(t * 17.9 + 1) + 0.8 * S.gust + 1.3 * S.flare, set0 = light.set, spot = V(), lampOf = (p, power, far, hex) => ({ p, far, hex, u: 1, get power() { return power(); } });
   k.glows.length = 0;
   k.glows.push(lampOf(F.at(hot * 0.14, 0.3, 0.05), () => 0.95 * live(k.clock()), 3.4, 0xff8434), lampOf(F.at(hot * 0.06, G + 0.17, 0.6), () => 0.5 + 0.55 * S.show, 1.9, 0xffb978), lampOf(F.at(-0.22, BOARD[1] + 0.46, BOARD[2] + 0.3), () => 0.5 * S.board, 1.9, 0xffd0a0), lampOf(spot, () => 1.2 * S.flare, 1.6, 0xffa040), lampOf(F.at(hot * 0.1, 0.42, -0.42), () => 0.9 * live(k.clock()), 5, 0xff8a40));
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.4, far: 6 });
-  sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = 0.006; sun.shadow.bias = -0.0008;
-  light.set = () => {
-    set0(0.94);
-    light.dir.copy(F.u).multiplyScalar(-0.72).addScaledVector(UP, 0.66).addScaledVector(F.h, 0.42).normalize();
-    sun.target.position.copy(F.at(0, G, 0.3)); sun.target.updateMatrixWorld(); sun.position.copy(sun.target.position).addScaledVector(light.dir, 3);
-    sun.color.setHex(0xffc08a); sun.intensity = 1.65; sky.color.setHex(0x8f93b4); sky.groundColor.setHex(0x5e4030); sky.intensity = 1.8;
-    k.scene.fog.color.multiplyScalar(0.92); k.scene.fog.near = 9; k.scene.fog.far = 46;
-    U.air.value.setRGB(0.3, 0.2, 0.15);
-    return light.state;
-  };
+  for (const q of k.script.lamps || []) k.glows.push({ p: V(q.x, q.y, q.z), far: q.far, hex: q.hex.getHex(), power: q.power, u: 1 });
+  if (!k.script.light) evening();
   k.day(1);
   // One hand is enough for all of it. The other one never comes into the picture, not even on its way to its place.
   const seen = V(), { right } = k; k.left.shown = false;
@@ -258,6 +248,20 @@ export function roasting(k, o) {
     },
   };
 
+  function evening() {
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.4, far: 6 });
+    sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = 0.006; sun.shadow.bias = -0.0008;
+    light.set = () => {
+      set0(0.94);
+      light.dir.copy(F.u).multiplyScalar(-0.72).addScaledVector(UP, 0.66).addScaledVector(F.h, 0.42).normalize();
+      sun.target.position.copy(F.at(0, G, 0.3)); sun.target.updateMatrixWorld(); sun.position.copy(sun.target.position).addScaledVector(light.dir, 3);
+      sun.color.setHex(0xffc08a); sun.intensity = 1.65; sky.color.setHex(0x8f93b4); sky.groundColor.setHex(0x5e4030); sky.intensity = 1.8;
+      k.scene.fog.color.multiplyScalar(0.92); k.scene.fog.near = 9; k.scene.fog.far = 46;
+      U.air.value.setRGB(0.3, 0.2, 0.15);
+      return light.state;
+    };
+  }
   // It hangs from his tongs, and he leads it over the iron. A trained hand lays it down by itself.
   function* laid() {
     const from = { p: F.at(0.2, G + 0.2, 0.06), q: new T.Quaternion() }, to = { p: F.at(0, G, 0).add(half), q: new T.Quaternion() };

@@ -426,6 +426,8 @@ export function createKinds(g) {
       stance(f.kind, f.rig, f);
       if (f.high) f.g.position.y += f.high;
     },
+    // From so far he hurts somebody without coming near. Whoever sits and cannot step aside has to know it before that.
+    afar: (f) => (OWN[f.kind]?.hurt && OWN[f.kind].far) || 0,
     // How much faster he is than usual: whoever has heard the scream runs.
     pace(f, dt) { if (!(f.haste > 0)) return 1; f.haste -= dt; return OWN.screamer.haste; },
     // Has he heard the hero now? Nothing for everybody who has eyes.

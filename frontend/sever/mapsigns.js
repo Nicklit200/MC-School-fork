@@ -34,7 +34,7 @@ export const NEED = ["foot", "cycle", "moto", "car"];
 
 // What can have happened, as long as nobody says it better, see KINDS in events.js: a name and what stands on the map.
 export const HAPPENED = {
-  moto: { name: "Разбитый мотоцикл", hint: "Кто-то разбился на мотоцикле" }, camp: { name: "Лагерь", hint: "Здесь ставили палатки" }, plane: { name: "Упавший самолёт", hint: "Борт упал, виден дым" }, train: { name: "Поезд", hint: "Поезд сошёл с рельсов" },
+  moto: { name: "Разбитый мотоцикл", hint: "Кто-то разбился на мотоцикле" }, camp: { name: "Лагерь", hint: "Палатки и тёплый костёр" }, plane: { name: "Упавший самолёт", hint: "Борт упал, виден дым" }, train: { name: "Поезд", hint: "Поезд сошёл с рельсов" },
   convoy: { name: "Колонна", hint: "Здесь встала колонна" }, trailer: { name: "Трейлер", hint: "Кто-то бросил трейлер" }, den: { name: "Логово", hint: "Волки держатся этого места" },
 };
 export const happenedSign = (kind) => (D[kind] ? own(kind) : kind === "moto" ? glyph("moto") : kind === "den" ? plain("wolf") : (() => { try { return sign(kind); } catch { return glyph("search"); } })());
