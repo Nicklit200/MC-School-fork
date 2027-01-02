@@ -73,9 +73,10 @@
 #base nav .site:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--teal); animation: basebeat 1.3s ease-in-out infinite; }
 
 #base nav { position: absolute; left: var(--pad); right: var(--padr); bottom: calc(var(--sb) * 0.6 + 8px); height: var(--row); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
-#base nav button { position: relative; min-width: 0; flex-direction: column; justify-content: flex-end; padding: 0 0 3px; background: linear-gradient(#22362f, #12201c); border: 1px solid #ffffff20; border-radius: 3px; overflow: hidden; }
+#base nav button { position: relative; container-type: inline-size; min-width: 0; flex-direction: column; justify-content: flex-end; padding: 0 0 3px; background: linear-gradient(#22362f, #12201c); border: 1px solid #ffffff20; border-radius: 3px; overflow: hidden; }
 #base nav .pic { position: absolute; inset: 0 0 11px; background: center/contain no-repeat; }
-#base nav span { position: relative; width: 100%; font-size: min(calc(var(--k) * 10.4), 1.41vw); line-height: 1.15; text-align: center; white-space: nowrap; color: #dfe9e3; text-shadow: 0 0 3px #000, 0 1px 2px #000; letter-spacing: -0.035em; }
+/* --n: so many letters. A long name gets smaller instead of losing its end. */
+#base nav span { position: relative; width: 100%; font-size: min(calc(var(--k) * 10.4), 1.41vw); font-size: min(calc(var(--k) * 10.4), calc(168cqw / var(--n))); line-height: 1.15; text-align: center; white-space: nowrap; color: #dfe9e3; text-shadow: 0 0 3px #000, 0 1px 2px #000; letter-spacing: -0.035em; }
 #base nav .pips { position: absolute; left: 4px; right: 4px; top: 3px; margin: 0; gap: 2px; justify-content: center; }
 #base nav .pips i { height: 3px; max-width: 9px; }
 #base nav .pips .next { background: #ffffff24; animation: none; }
