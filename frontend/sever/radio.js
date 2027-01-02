@@ -1,7 +1,7 @@
 // The little radio at home. Now and then, when nothing else is going on, it crackles, and a voice says that something has happened
 // somewhere: an aeroplane has come down, a camp does not answer. No window, nothing to choose: from then on it is marked on his
 // map for two or three trips, and it really is there. What can happen, and what becomes of the mark, is told by events.js.
-import { more } from "./sound.js";
+import { desk, more } from "./sound.js";
 import { MOST, announce, passing, voice, whither } from "./events.js";
 import { next, tell } from "./posts.js";
 import { spotOf } from "./atlas.js";
@@ -23,8 +23,8 @@ more(({ tone, hiss, rnd, sfx }) => ({
 // MORE: with the set from the tower of the airfield, which hears further.
 export const OFTEN = 0.5, MORE = 0.85, HUSH = [5, 11], TABLE = { x: 9.3, z: -6.6 };
 // A post that is still held, see posts.js. First he hears it himself, far away: three bursts, see sentrysounds.js. CALM: so long nobody wants anything from
-// him before that, THEN: so long after the first shot the voice comes.
-export const CALM = 3, THEN = 4.6;
+// him before that, THEN: so long after the first shot the voice comes. EARS: a phone is dumb until it has been touched, and so long that is waited for.
+export const CALM = 3, THEN = 4.6, EARS = 12;
 // Sentences for the plates over a head: two short ones go on one, long ones one after the other.
 export const plates = (text) => { const list = []; for (const v of text.match(/[^.!?]+[.!?]+/g)?.map((q) => q.trim()) || [text]) { if (list.length && (list.at(-1) + " " + v).length <= FITS) list[list.length - 1] += " " + v; else list.push(v); } return list; };
 
@@ -37,7 +37,7 @@ export function createRadio(g) {
   function post(since) {
     if (!far) {
       const sign = next(s, g.can);
-      if (!sign || since < CALM) return false;
+      if (!sign || since < (desk() ? CALM : CALM + EARS)) return false;
       const [x, z] = spotOf(sign.spot).at, pan = (x / (Math.hypot(x, z) || 1)) * 0.8;
       far = { sign, t: THEN, was: since, told: tell(s, sign) };
       if (s.wild) s.wild.air = s.trips;
@@ -47,6 +47,8 @@ export function createRadio(g) {
       g.save();
       return true;
     }
+    // He did not wait for it and has been there in the meantime: nobody tells him what he has seen himself.
+    if (!s.signs?.some((q) => q.no === far.sign.no && !q.came)) { far = null; return false; }
     far.t -= Math.max(0, since - far.was);
     far.was = since;
     if (far.t > 0) return true;

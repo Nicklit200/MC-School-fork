@@ -14,7 +14,7 @@ import { KINDS, MOST, announce, arriving, createHappening, find, finish, happens
 // @ts-ignore: plain JS game module
 import * as P from '../../sever/posts.js'
 // @ts-ignore: plain JS game module
-import { CALM, THEN, createRadio } from '../../sever/radio.js'
+import { CALM, EARS, THEN, createRadio } from '../../sever/radio.js'
 // @ts-ignore: plain JS game module
 import { carries } from '../../sever/haul.js'
 // @ts-ignore: plain JS game module
@@ -46,7 +46,7 @@ const set = (s: any, reach: (z: number) => boolean = can) => {
   return { said, heard, radio: createRadio(g) as any }
 }
 // He is at home and nobody wants anything from him for a while.
-const quiet = (radio: any, sec = 20) => { let n = 0; for (let t = 0; t < sec; t += 0.25) if (radio.call(t)) n++; return n }
+const quiet = (radio: any, sec = 30) => { let n = 0; for (let t = 0; t < sec; t += 0.25) if (radio.call(t)) n++; return n }
 // He goes to the one that waits for him and stands in the middle of it.
 function there(s: any) {
   const sign = s.signs.find((q: any) => q.waits), { zone } = P.THREE[sign.no - 1]
@@ -74,7 +74,8 @@ describe('Sever posts: who hears of the first one', () => {
   })
   it('once, with bursts from far away before the voice, although the set has spoken already and two others are marked', () => {
     const s = hunter({ signs: [{ spot: 'pine2', kind: 'moto', left: 2, told: 1 }, { spot: 'deep1', kind: 'train', left: 3, told: 1 }] }), { said, heard, radio } = set(s)
-    expect(radio.call(CALM - 0.5)).toBe(false)
+    // Nobody has touched the glass yet, so nobody could hear it: it waits for that, but not for ever.
+    expect(radio.call(CALM + EARS - 0.5)).toBe(false)
     expect(quiet(radio)).toBeGreaterThan(THEN * 3)
     expect(heard.map((v) => v[0])).toEqual(['fire-far', 'ether'])
     // It comes from the side on which it lies: to the west, that is left.
