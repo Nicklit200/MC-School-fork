@@ -2056,6 +2056,8 @@ function labour() {
   if (sound === "grind") { burst(o.x + (s.x - o.x) * k, 1.05, o.z + (s.z - o.z) * k, [0xffd060, 0xff9030, 0xfff0b0], 7, 1.5, 0.035); shake = 0.05; }
 }
 const yieldOf = ({ gives: [, n, more = 0] }) => n + (Math.random() < more + (buffed(s, "keen") ? 0.35 : 0) ? 1 : 0);
+// The same with all the luck he can have, and one on top for his skill, see reap().
+const fullOf = ({ gives: [, n, more] }) => n + (more || buffed(s, "keen") ? 1 : 0) + (skill.second(s) > 0 ? 1 : 0);
 // What it gives goes into the backpack, at home onto the shelves. Nothing when there is no room for any of it.
 function reap({ node }) {
   // more: one on top, because he knows how to do it.
@@ -2819,8 +2821,8 @@ const ferry = createFerry({
 // looked into he does not know: for that it takes a free place.
 const kindOf = (o) => o.node?.gives?.[0] || o.piece || (o.t === "wreck" && o.fill.wait && o.fill.got) || "", fitsIn = (list, k, n = 1) => list.reduce((a, v) => a + (!v ? 99 : v.k === k ? (ITEMS[k].max || 1) - v.n : 0), 0) >= n;
 function holds(bag, o, more) {
-  const k = kindOf(o), list = (o.seen || s.rests[o.id]) && (o.loot || o.store?.list || o.list), [, n = 1, lucky] = o.node?.gives || [];
-  return o.who || (k || !list ? fitsIn(bag, k, more ? n + !!lucky : 1) : list.some((v) => v && fitsIn(bag, v.k)));
+  const k = kindOf(o), list = (o.seen || s.rests[o.id]) && (o.loot || o.store?.list || o.list);
+  return o.who || (k || !list ? fitsIn(bag, k, more && o.node?.gives ? fullOf(o.node) : 1) : list.some((v) => v && fitsIn(bag, v.k)));
 }
 // Would he get to it? A way of his own ends beside it.
 function gets(o) {
@@ -2845,8 +2847,8 @@ function advanceAuto() {
   const wanted = current(s)?.tasks.filter((t) => progress(s, t) < t.n).map((t) => t.goal.split(":")[0]) || [], bag = s.bag.slice(0, inv()), store = knows(s) ? s.chest : [];
   // trunk: what he has come on waits here with its box, light: his backpack as it would be when he comes back from there. So what has no room now
   // may have room then. For a single free place he does not go all the way and back to a box with all sorts of things, for what there is a lot of he
-  // does. Without a trunk he opens whatever he finds and takes what fits.
-  const trunk = ferry.box(), light = trunk && ferry.light(), now = (o) => holds(bag, o, light), later = (o) => (trunk ? !!light && holds(light, o, true) && (!!kindOf(o) || light.filter((v) => !v).length > 1) : !kindOf(o));
+  // does. What he would have no room for even then he takes as far as it fits. Without a trunk he opens whatever he finds and takes what fits.
+  const trunk = ferry.box(), light = trunk && ferry.light(), later = (o) => (trunk ? !!light && holds(light, o, true) && (!!kindOf(o) || light.filter((v) => !v).length > 1) : !kindOf(o)), now = (o) => holds(bag, o, light && later(o));
   // For many places he goes there at once. For two or three the way there and back counts as well: then he first fetches what still fits, or with a box
   // that is nearly full he would run to and fro.
   const won = light ? Math.max(1, light.filter((v) => !v).length - bag.filter((v) => !v).length) : 9, round = (o) => (won < 5 ? (dist(trunk) + dist(o, trunk) - dist(o)) / won : 0);
