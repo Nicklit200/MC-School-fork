@@ -531,6 +531,7 @@ function leaves(W, plan) {
   const n = Math.ceil((plan.drift?.n ?? 26) / 2), tones = plan.drift?.tones || [0xd8942e, 0xc8702a, 0xb8502a, 0xe0b048], g = new T.PlaneGeometry(0.13, 0.09), m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), n), list = [], M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), c = new T.Color();
   for (let i = 0; i < n; i++) { list.push({ x: rand() * 24, y: rand() * 6, z: rand() * 20, a: rand() * 6, v: 0.5 + rand() * 0.5 }); m.setColorAt(i, c.setHex(tones[i % tones.length])); }
   m.frustumCulled = false;
+  m.userData.falls = true;
   W.root.add(m);
   W.movers.push((t, dt, hero) => {
     list.forEach((l, i) => {

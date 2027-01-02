@@ -594,6 +594,8 @@ function scenery(world, { at: [x, , z], turn = 0, not = [], far = FAR }) {
   const out = new T.Group(), root = world?.root, things = new Map((world?.objects || []).filter((o) => o.g).map((o) => [o.g, o])), c = V();
   const lend = (m) => {
     const q = m.material, g = m.geometry;
+    // A leaf on its way down would hang still in the air.
+    if (m.userData.falls) return;
     if (!q || !g?.attributes.position || !(q.isMeshStandardMaterial || (q.isMeshBasicMaterial && !q.transparent))) return;
     if (!g.boundingSphere) g.computeBoundingSphere();
     const many = m.isInstancedMesh, r = many ? 0 : g.boundingSphere.radius; c.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld);
