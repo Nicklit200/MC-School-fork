@@ -144,8 +144,11 @@ describe('Sever two hands: what is in front', () => {
   it('the last shot of the first one leaves the second one in front at once', () => {
     const s = man(three(m('pistol', 1, 1), m('smg', 1, 30)))
     vi.spyOn(Math, 'random').mockReturnValue(0.99)
-    expect([inv.spend(s), keys(s), hand.gunOf(s).k]).toEqual([true, ['', 'smg', ''], 'smg'])
+    // It has jammed and stays where it was. Only what he has nailed together himself is gone.
+    expect([inv.spend(s), keys(s), s.gear.weapon.w, hand.gunOf(s).k]).toEqual([true, ['pistol', 'smg', ''], 0, 'smg'])
     expect([inv.spend(s), s.gear.gun.w]).toEqual([false, 29])
+    const q = man(three(m('zipgun', 1, 1), m('smg', 1, 30)))
+    expect([inv.spend(q), keys(q), hand.gunOf(q).k]).toEqual([true, ['', 'smg', ''], 'smg'])
     vi.restoreAllMocks()
   })
   it('one thing, one button, and no button without a thing that does something', () => {
@@ -306,8 +309,9 @@ describe('Sever two hands in the game', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5)
     foe('heavy', 5).hp = 1e5
     down('#fire')
-    const broke = run(3, () => !s.gear.weapon)!
-    expect([keys(s), $('#fire').hidden, shown().off]).toEqual([['', 'smg', ''], false, undefined])
+    const broke = run(3, () => !s.gear.weapon.w)!
+    // It lies in his hand, and has no button of its own.
+    expect([keys(s), s.gear.weapon.w, $('#fire').hidden, shown().off]).toEqual([['pistol', 'smg', ''], 0, false, undefined])
     expect(run(2, () => s.gear.gun.w < 200)).toBeLessThan(swap(s) + 0.1)
     up('#fire')
     expect(broke).toBeGreaterThan(0)
@@ -509,7 +513,7 @@ describe('Sever two hands in the game', () => {
     g.runner.act('swap'); wait(1)
     expect([keys(s), r.punch]).toEqual([['pistol', 'smg', ''], ITEMS.pistol.dmg])
     for (let i = 0; i < 3; i++) { r.near.length = 0; prey(r); g.runner.act('fire'); wait(0.7); r.near.length = 0 }
-    expect([keys(s), small.hidden, $('#run .tip').textContent, r.punch, $('#run .fire').classList.contains('empty')]).toEqual([['', 'smg', ''], true, 'Пистолет сломался. В руках автомат', ITEMS.smg.dmg, false])
+    expect([keys(s), small.hidden, $('#run .tip').textContent, r.punch, $('#run .fire').classList.contains('empty')]).toEqual([['pistol', 'smg', ''], true, 'Пистолет заклинило. В руках автомат', ITEMS.smg.dmg, false])
     wait(1); prey(r); g.runner.act('fire'); wait(0.3)
     expect(s.gear.gun.w).toBeLessThan(50)
     await home()
@@ -527,7 +531,7 @@ describe('Sever two hands in the game', () => {
     const f = { ...prey(r), board: 'on', slot: 0, state: 'grab', do: 'hang', z: r.m }
     r.near.length = 0; r.near.push(f); r.board.on[1].push(f)
     g.runner.act('fire'); wait(0.4)
-    expect([keys(s), r.punch, $('#run .swap').hidden]).toEqual([['', 'smg', ''], ITEMS.smg.dmg, true])
+    expect([keys(s), r.punch, $('#run .swap').hidden]).toEqual([['pistol', 'smg', ''], ITEMS.smg.dmg, true])
     await home()
   })
   it('on the road he bandages with what is at hand: the backpack stays shut until his hands are quick, and then it does not slow him down', async () => {

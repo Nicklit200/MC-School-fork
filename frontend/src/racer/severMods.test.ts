@@ -114,6 +114,8 @@ describe('Sever: a gun carries what is put on it', () => {
 
   it('goes with it through every list: backpack, hand, shelves, trunk, and back again', () => {
     const s = home(), mine = gun('smg', 700, 'silencer', 'laser', 'bigmag')
+    // The third place as well.
+    s.skills = { ...s.skills, hands: 1 }
     s.bag[0] = { ...mine }
     expect(inv.equip(s, s.bag, 0)).toBe(true)
     expect(s.gear.gun).toEqual(mine)

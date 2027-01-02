@@ -11,6 +11,9 @@ import { line } from "./people.js";
 import { beds, coopOf, ripe, starving } from "./field.js";
 import { victories } from "./siege.js";
 
+// One of his guns has jammed and lies in his hand all the same.
+const stuck = (s) => inHands(s).some(jammed);
+
 const S = "gunsmith", E = "carpenter", T = "smelter", M = "mechanic", G = "farmer";
 // What is going on, read from the state once for every talk. news: what has just happened, homes: who is still building his.
 // fought: who has broken through to the path side by side with the hero, and not only walked home as in older games.

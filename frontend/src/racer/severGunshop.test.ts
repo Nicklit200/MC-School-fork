@@ -311,11 +311,18 @@ describe('Sever: he works on his guns', () => {
     for (let i = 0; i < 30; i++) g.update(0.05)
     g.fire()
     expect(s.gear.gun.w).toBe(0)
-    // With another one in his backpack he has that in his hand after the last shot.
-    s.bag[3] = gun('smg', 90, 'silencer')
-    yard(gun('pistol', 1), 3, 900)
-    g.fire()
-    expect([s.gear.gun, s.bag[3]]).toEqual([gun('smg', 90, 'silencer'), gun('pistol', 0)])
+    // With another one in his backpack he has that in his hand after the last shot: in the free one, and when there is none in exchange for the one that has jammed.
+    for (const axe of [null, { k: 'axe', n: 1, w: 50 }]) {
+      s.bag[3] = gun('smg', 90, 'silencer')
+      yard(gun('pistol', 1), 3, 900)
+      s.gear.weapon = axe
+      g.fire()
+      expect([s.gear.weapon, s.gear.gun, s.bag[3]]).toEqual(axe ? [axe, gun('smg', 90, 'silencer'), gun('pistol', 0)] : [gun('smg', 90, 'silencer'), gun('pistol', 0), null])
+      g.hud()
+      // The one that fires has the button, and it says nothing of the other one.
+      expect([document.getElementById('fire')!.hidden, !!document.querySelector('#fire i.jam')]).toEqual([false, false])
+    }
+    s.gear.weapon = null
   })
 
   it('is heard by nobody with the silencer on, and strikes twice as hard whoever has not seen him', () => {
