@@ -30,7 +30,7 @@ import { ITEMS } from '../../sever/data.js'
 
 const FIRST = ['axe', 'knife', 'armyknife', 'machete', 'bat', 'nailbat', 'sabre'], MOTORS = ['chainsaw', 'cutter'], ALL = Object.keys(BLADES) as string[], many = (g: any) => g.index.count / 3, boxOf = (g: any) => { g.computeBoundingBox(); return g.boundingBox as any }, STRIKE = ALL.filter((k) => SHAPE[k])
 // Around the bar of the chainsaw its chain runs, a thing of its own.
-const drawing = (k: string, picture = false) => { const m = item(k, picture).mesh(); return m.isLOD ? m : m.children[0] }
+const drawing = (k: string, picture = false) => { const m = item(k, picture).mesh(); return m.isLOD || m.isMesh ? m : m.children[0] }
 
 describe('Sever: the brush for what he strikes with', () => {
   const tube = (r: number, n = 24, rows = 9) => Array.from({ length: rows }, (_, i) => Array.from({ length: n }, (_, j) => [Math.sin((j / n) * 2 * Math.PI) * r, i * 0.05, Math.cos((j / n) * 2 * Math.PI) * r]))
@@ -79,6 +79,11 @@ describe('Sever: what he strikes with', () => {
     const [near, far] = [shapeOf(k), shapeOf(k, true)]
     expect(MISFITS.map((m: any) => m.line?.[0] || m[0])).toEqual([])
     const g = drawing(k), meshes: any[] = []
+    // In the yard nobody is so near that he sees the fine one: it is not even made.
+    expect(many(g.levels[0].object.geometry)).toBe(1)
+    const eye = new T.PerspectiveCamera(), stands = (z: number) => { eye.position.set(0, 0, z); eye.updateMatrixWorld(true); g.update(eye); return g.levels.map((l: any) => l.object.visible) }
+    expect([stands(20), many(g.levels[0].object.geometry)]).toEqual([[false, true], 1])
+    expect([stands(2), many(g.levels[0].object.geometry)]).toEqual([[true, false], many(near)])
     g.traverse((m: any) => m.isMesh && meshes.push(m))
     expect([g.isLOD, meshes.length, new Set(meshes.map((m) => m.material)).size, meshes[0].material === gunmetal(), g.levels[1].distance]).toEqual([true, 2, 1, true, 11])
     for (const q of [near, far]) {
@@ -111,14 +116,15 @@ describe('Sever: what he strikes with', () => {
   it.each(ALL)('%s: is the same in its picture, and at the table it falls into the parts he makes it from', (k) => {
     expect(isBlade(k)).toBe(true)
     expect(ITEMS[k]).toBeTruthy()
-    expect(many(drawing(k, true).levels[0].object.geometry)).toBe(many(shapeOf(k)))
+    const small: any = drawing(k, true)
+    expect(many(small.geometry)).toBe(many(shapeOf(k, k !== 'nailbat')))
     const all = Object.keys(BLADES[k]).map((id) => boxOf(piece(k, id).mesh().geometry)).reduce((a, b) => a.union(b), new T.Box3()), whole = boxOf(shapeOf(k))
     expect(all.min.distanceTo(whole.min) + all.max.distanceTo(whole.max)).toBeLessThan(1e-4)
     // What he makes there has the steel, the wood and the cord of what he carries afterwards. The two with a motor are put together from parts of their own.
     if (!MOTORS.includes(k)) for (const p of KITS[k]?.parts || []) { const { main, more } = pieces(k, p.id); expect([main, ...more.map((m: any) => m.kit)].some((kit: any) => kit.parts.arms?.length), k + ' ' + p.id).toBe(true) }
   })
   it('is forged once and copied from then on: nobody else has its corners', () => {
-    const [a, b] = [item('axe').mesh(), item('axe').mesh()].map((g: any) => g.levels[0].object.geometry)
+    const [a, b] = [item('axe').mesh(), item('axe').mesh()].map((g: any) => g.fine().geometry)
     expect(a).not.toBe(b)
     a.attributes.position.array[0] = 99
     expect(b.attributes.position.array[0]).not.toBe(99)

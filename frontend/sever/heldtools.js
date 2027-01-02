@@ -5,7 +5,7 @@
 import * as T from "three";
 import { running } from "./saw.js";
 import { metal } from "./titan.js";
-import { blade as forged, isBlade } from "./blades.js";
+import { blade as forged, isBlade, portrait } from "./blades.js";
 
 const { PI: P, abs, cos, hypot, max, min, sin } = Math;
 const WOOD = 0x935d31, PALE = 0xcfa068, ASH = 0xc99a5e, HIDE = 0x4a2c20, THONG = 0x6e4630, IRON = 0x56616a, STEEL = 0x7a8890, BRIGHT = 0xb2bec4, KEEN = 0xe6eef1, RED = 0xb02a20, BRASS = 0xc9983c, ROPE = 0xbf9c62, TITAN = 0x9ccbe6, BLUE = 0x4f94c4, FROST = 0xeaf7ff;
@@ -231,7 +231,8 @@ let stuff = null;
 // As item() gives them: mesh(where) hangs a new one there.
 // What has been drawn anew comes from blades.js.
 // The chain of the saw has a picture of its own that runs, see saw.js.
-export const tool = (k) => (k === "chainsaw" ? { mesh(at) { const g = new T.Group(); forged(k).mesh(g); g.add(running()); at?.add(g); return g; } } : isBlade(k) ? forged(k) : {
+// picture: for a small one of it.
+export const tool = (k, picture = false) => (k === "chainsaw" ? { mesh(at) { const g = new T.Group(); (picture ? portrait : forged)(k).mesh(g); g.add(running()); at?.add(g); return g; } } : isBlade(k) ? (picture ? portrait : forged)(k) : {
   mesh(at) {
     const all = [new Cage(), new Cage()], root = new T.Group();
     TOOLS[k](...all);

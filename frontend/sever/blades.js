@@ -31,7 +31,22 @@ export const hewn = (t, k, own, top, bent) => { const o = hewer(k, own, top, ben
 const forged = new Map();
 export function shapeOf(k, far = false) { const key = k + (far ? "/far" : ""); if (!forged.has(key)) forged.set(key, drawn(k, Object.keys(BLADES[k]), far)); return forged.get(key); }
 function hung(g) { const m = new T.Mesh(g, gunmetal()); m.castShadow = m.receiveShadow = true; return m; }
-// As item() gives them: mesh(where) hangs a new one there.
-export const blade = (k) => ({ mesh(at) { const g = new T.LOD(); g.addLevel(hung(shapeOf(k).clone()), 0); g.addLevel(hung(shapeOf(k, true).clone()), FAR); at?.add(g); return g; } });
+// As item() gives them: mesh(where) hangs a new one there. Far away it is the second drawing, and the first one is not even made before somebody comes so near that he sees it: in the yard nobody does, it takes
+// its time, and sixteen of them would make him wait at the beginning. fine(): makes it now.
+const NOTHING = (() => { const g = new T.BufferGeometry(); for (const [name, n] of [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(3 * n), n)); g.setAttribute("skin", new T.BufferAttribute(new Uint8Array(12), 4, true)); g.setIndex([0, 1, 2]); return g; })();
+export const blade = (k) => ({
+  mesh(at) {
+    const g = new T.LOD(), near = hung(NOTHING.clone());
+    let made = false;
+    g.addLevel(near, 0); g.addLevel(hung(shapeOf(k, true).clone()), FAR);
+    g.fine = () => { if (!made) { made = true; near.geometry.dispose(); near.geometry = shapeOf(k).clone(); } return near; };
+    g.update = function (camera) { T.LOD.prototype.update.call(this, camera); if (near.visible) g.fine(); };
+    at?.add(g);
+    return g;
+  },
+});
+// For the small pictures the drawing for far away is enough, a cell is as large as it is in the yard. Only barbed wire would be missed.
+const FINE = ["nailbat"];
+export const portrait = (k) => ({ mesh(at) { const m = hung(shapeOf(k, !FINE.includes(k)).clone()); at?.add(m); return m; } });
 // One part of it by itself.
 export const piece = (k, id, far = false) => ({ mesh(at) { const m = hung(drawn(k, [id], far)); at?.add(m); return m; } });
