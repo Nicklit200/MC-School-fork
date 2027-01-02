@@ -16,7 +16,7 @@ export const told = (o) => (jammed(o) ? "<b>" + JAM + ".</b> " : "") + (modsOf(o
 // Over everything that can be made at the gun bench: his own guns, one tap leads to them.
 export function card(s, t, art) {
   const o = ["gunbench", "smithy"].includes(t) && atBench(s) ? gunAt(pick(s)) : null;
-  return o ? button("", art(looks(o)) + "<span>Ваше оружие</span>" + (jammed(o) ? "<u>" + glyph("craft") + "</u>" : ""), "card up yours" + (jammed(o) ? " jam" : "")) : "";
+  return o ? button("", art(looks(o)) + "<span>Ваше оружие</span>" + (jammed(o) ? "<u>" + glyph("craft") + "</u>" : ""), "card up ready yours" + (jammed(o) ? " jam" : "")) : "";
 }
 // The page of a gun he has already, or of a part that lies ready for one of his guns. art draws, have: how many of it he has.
 export function row(s, k, art, have = 0) {
