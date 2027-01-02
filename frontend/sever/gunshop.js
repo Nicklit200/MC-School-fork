@@ -114,7 +114,7 @@ export function createGunshop(g) {
     const clear = (q) => { q.removeFromParent(); q.traverse((m) => m.isMesh && m.geometry.dispose()); };
     // One of the things he puts on, drawn for this gun. Its own frame stands where it is turned: around the barrel, or around its small screw.
     function extra(id) {
-      const { main, more } = added(o.k, id), place = MODS[id].at, axis = place === "muzzle" && SEATS[o.k].muzzle.length < 2 ? SEATS[o.k].muzzle[0][1] : 0, root = new T.Group(), body = new T.Group(), q = { id, place, root, body, screw: null, c: V(), off: V(), spin: 0, u: 1 };
+      const { main, more } = added(o.k, id), place = MODS[id].at, axis = place === "muzzle" && SEATS[o.k].muzzle.length < 2 ? SEATS[o.k].muzzle[0][1] : 0, root = new T.Group(), body = new T.Group(), q = { id, k: o.k, place, root, body, screw: null, c: V(), off: V(), spin: 0, u: 1 };
       body.position.set(0, 0, axis);
       const own = main.mesh(body);
       for (const m of own.children) m.geometry.translate(0, 0, -axis);
@@ -127,7 +127,7 @@ export function createGunshop(g) {
     function pose(q) {
       const w = WAY[q.id], far = OUT[q.place] * (1 - q.u), l = hypot(...w);
       q.root.position.set(q.off.x + (w[2] / l) * far, q.off.y + (w[0] / l) * far, q.off.z + (w[1] / l) * far);
-      if (q.place === "muzzle" && SEATS[o.k].muzzle.length < 2) q.body.rotation.y = -q.spin;
+      if (q.place === "muzzle" && SEATS[q.k].muzzle.length < 2) q.body.rotation.y = -q.spin;
       if (q.screw) { q.screw.rotation.x = q.spin; q.screw.position.x = q.screw.userData.x - 0.014 * (1 - q.u); }
     }
     function load() {
@@ -396,7 +396,7 @@ export function createGunshop(g) {
     let grip = null, told2 = -1e9, glow = null;
     const press = (r) => {
       if (r === "shut") { g.play("click"); shut(); } else if (r === "make") { const p = wants; g.play("click"); if (p) { shut(true); g.workshop(p); } }
-      else if (phase !== "free" || hand) return; else if (r === "care") begin(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) { const q = list[+r.slice(4)]; if (!q || (q.list === at.list && q.i === at.i)) return; g.play("desk-take"); at = q; sure = ""; grip = null; hush(); load(); fit(); turn.yaw -= 0.7; front(5); }
+      else if (phase !== "free" || hand) return; else if (r === "care") begin(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) { const q = list[+r.slice(4)]; if (!q || (q.list === at.list && q.i === at.i)) return; g.play("desk-take"); at = q; sure = ""; grip = null; hush(); for (const m of moves.splice(0)) m.then?.(); load(); fit(); turn.yaw -= 0.7; front(5); }
     };
     const touch = {
       pointerdown(e) {
@@ -406,9 +406,9 @@ export function createGunshop(g) {
         const c = e.target.closest?.(".part"), b = e.target.closest?.("[data-r]");
         if (b) return;
         e.preventDefault();
-        // A thumb that only rests somewhere on the glass is no hindrance for the other hand. While something is being fastened the cards are only
+        // A thumb that rests somewhere on the glass or turns the gun is no hindrance for the other hand. While something is being fastened the cards are only
         // glass like everything else: a magazine is pushed in from below, and that is where they lie.
-        if (c && phase === "free" && !hand && (!grip || (!grip.id && !grip.how))) { grip = { pid: e.pointerId, id: c.dataset.id, x0: e.clientX, y0: e.clientY }; try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } return; }
+        if (c && phase === "free" && !hand && !grip?.id) { grip = { pid: e.pointerId, id: c.dataset.id, x0: e.clientX, y0: e.clientY }; try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } return; }
         // Whichever finger comes last has it, wherever the others are.
         if (phase === "fasten" && work) { work.pid = e.pointerId; work.last = [e.clientX, e.clientY]; work.a = null; }
         else if (phase === "care" && rag) Object.assign(rag, { pid: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse" });

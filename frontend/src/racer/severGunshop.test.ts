@@ -29,7 +29,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}
@@ -334,6 +334,7 @@ describe('Sever: he works on his guns', () => {
   it('gives the part to the hand that wants it while the thumb of the other one rests on the glass', () => {
     g.gunshop.open('pistol')
     finger('pointerdown', [90, 300], 900)
+    for (let i = 0; i < 5; i++) finger('pointermove', [90 + i * 5, 300], 900)
     lead('silencer')
     expect(['fasten', 'seat', 'free']).toContain(t().phase)
     run(1)
@@ -485,6 +486,60 @@ describe('Sever: he works on his guns', () => {
     expect(many).toBeGreaterThan(few + 3)
   })
 
+  const until = async (stop: () => any, most = 4000) => { for (let i = 0; i < most && !stop(); i++) await new Promise((ok) => setTimeout(ok, 5)); expect(!!stop()).toBe(true) }
+  it('jams on every road, whatever he rides: it says so, has its sign on the button, stays his, and the other one comes forward for the next road', async () => {
+    Object.assign(s, { built: [...s.built, { t: 'bike', x: 9, z: 9, rot: 0, grade: 1, store: [] }, { t: 'moto', x: 11, z: 9, rot: 0, grade: 1, kit: {}, store: [] }], grom: { ...s.grom, hp: 100, fuel: 50, runs: 1, kit: {} } })
+    for (const by of ['', 'bike', 'moto', 'grom']) {
+      s.gear.gun = gun('smg', 1, 'longbarrel', 'laser', 'bigmag')
+      s.gear.quick = null
+      Object.assign(s, { riding: by, hp: 100, skills: {} })
+      void g.runRoad(4, g.ROADS.farm, {})
+      await until(() => g.runner?.run.state === 'run')
+      const { run } = g.runner, fire = () => document.querySelector('#run .fire') as HTMLElement
+      // On he goes until somebody is in his sights. Nothing stands in his way, and nobody gets him.
+      for (let i = 0; i < 2400 && !fire().classList.contains('on'); i++) { run.hp = 100; run.things = []; if (run.car) run.car.hp = 100; g.runner.frame(0.05) }
+      expect([by, run.state, fire().classList.contains('on'), fire().classList.contains('jammed')]).toEqual([by, 'run', true, false])
+      for (let i = 0; i < 40 && s.gear.gun.w; i++) { run.hp = 100; g.runner.act('fire'); g.runner.frame(0.05) }
+      expect([by, s.gear.gun]).toEqual([by, gun('smg', 0, 'longbarrel', 'laser', 'bigmag')])
+      expect([fire().classList.contains('jammed'), !!fire().querySelector('i.jam'), document.querySelector('#run')!.textContent], by).toEqual([true, true, expect.stringContaining('Автомат заклинило')])
+      // It goes on without it.
+      for (let i = 0; i < 30 && run.state === 'run'; i++) { run.hp = 100; g.runner.act('fire'); g.runner.frame(0.05) }
+      expect(s.gear.gun.w).toBe(0)
+      g.runner.end(false, 'quit')
+      await until(() => !g.runner && !g.paused)
+      // In his other hand he has one that shoots: with that he goes the next time.
+      s.gear.quick = gun('pistol', 50, 'silencer')
+      s.riding = by
+      void g.runRoad(4, g.ROADS.farm, {})
+      await until(() => g.runner?.run.state === 'run')
+      g.runner.frame(0.05)
+      expect([s.gear.gun, s.gear.quick, fire().hidden], by).toEqual([gun('pistol', 50, 'silencer'), gun('smg', 0, 'longbarrel', 'laser', 'bigmag'), false])
+      g.runner.end(false, 'quit')
+      await until(() => !g.runner && !g.paused)
+    }
+    s.riding = ''
+  }, 120000)
+
+  it('takes another gun while a part is still on its way back into its card, or a finger rests on one', () => {
+    s.gear.quick = gun('crossbow', 100)
+    g.gunshop.open('pistol')
+    lead('silencer', -260)
+    finger('pointerup', [40, 330])
+    t().step(1 / 60)
+    const other = () => ($('#gunshop .rack button:not(.on)') as HTMLButtonElement).click()
+    other()
+    run(0.6)
+    expect([t().gun.k, t().phase, t().held, has('silencer')]).toEqual(['crossbow', 'free', '', 1])
+    other()
+    finger('pointerdown', [360, 340], 0, card('silencer'))
+    other()
+    finger('pointermove', [360, 300])
+    run(0.3)
+    expect([t().gun.k, t().held]).toEqual(['crossbow', ''])
+    put('laser')
+    expect(s.gear.quick.mods).toEqual(['laser'])
+  })
+
   it('loses nothing and gets stuck nowhere, whatever fingers do to it', () => {
     let seed = 11
     const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = <V,>(l: V[]) => l[Math.floor(r() * l.length)]
@@ -506,7 +561,7 @@ describe('Sever: he works on his guns', () => {
         else if (q < 0.82) { const n = any(down.length ? down : [1000]); finger(r() < 0.85 ? 'pointerup' : 'pointercancel', r() < 0.6 ? near : at, n); down = down.filter((v) => v !== n) }
         else if (q < 0.88) (any([...document.querySelectorAll('#gunshop [data-r]:not([data-r="shut"]):not([data-r="make"])')]) as HTMLElement)?.click()
         else if (q < 0.9) window.dispatchEvent(new Event('blur'))
-        else if (q < 0.95 && t().phase === 'free' && !t().held) { lead(id); if (r() < 0.6) { finger('pointerup', place); fasten(id) } }
+        else if (q < 0.95 && t().phase === 'free' && !t().held) { const on = t().gun.mods || []; if (on.length && r() < 0.5) { const v = any(on) as string; tap(v); tap(v) } else { lead(id); if (r() < 0.6) { finger('pointerup', place); fasten(id) } } }
         else run(r() * 0.5)
         expect(sum(), 'round ' + round + ' step ' + i).toBe(was)
       }
@@ -527,7 +582,7 @@ describe('Sever: he works on his guns', () => {
       for (const [i, k] of ['cloth', 'spring', 'birchplank', 'copperbar', 'rope', 'nails', 'steel'].entries()) if (!s.chest.some((o: any) => o?.k === k)) s.chest[s.chest.findIndex((o: any) => !o)] = { k, n: 9 + i }
       if (r() < 0.3) any(guns()).w = 0
     }
-    expect(changes).toBeGreaterThan(8)
+    expect(changes).toBeGreaterThan(12)
   })
 
   it('is no harm on a small screen: everything stays on it', () => {
