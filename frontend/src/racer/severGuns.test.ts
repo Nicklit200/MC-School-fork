@@ -281,10 +281,12 @@ describe('Sever games from before', () => {
   })
 
   it('from the hours when they hardly broke at all keep their share, once, with everything on them', () => {
-    const lies = (k: string, w: number, more = {}) => ({ k, n: 1, w, ...more }), was = { ...(inv.fresh() as any), arms: 4, gear: { ...inv.fresh().gear, gun: lies('pistol', 300), weapon: lies('smg', 1500, { mods: ['laser'] }) }, bag: bag(lies('pistol', 600, { mods: ['bigmag'] }), lies('zipgun', 5), lies('rifle', 0), lies('shotgun', 1)), places: { 5: { loot: { a: { t: 0, g: 1, k: 1, s: [['smg', 1, 4, 750, 0, ['silencer']]] } } } } }
+    const lies = (k: string, w: number, more = {}) => ({ k, n: 1, w, ...more }), was = { ...(inv.fresh() as any), arms: 4, gear: { ...inv.fresh().gear, gun: lies('pistol', 300), weapon: lies('smg', 1500, { mods: ['laser'] }) }, bag: bag(lies('pistol', 600, { mods: ['bigmag'] }), lies('zipgun', 5), lies('rifle', 0), lies('shotgun', 1)), places: { 5: { loot: { a: { t: 0, g: 1, k: 1, s: [['smg', 1, 4, 750, 0, ['silencer']]] } } } }, fallen: { at: { zone: 4, x: 1, z: 1, l: 0 }, back: null, list: [lies('pistol', 100, { mods: ['laser'] }), { k: 'log', n: 3 }] } }
     const s = inv.restore(JSON.stringify(was), null)
     expect([s.gear.gun, s.gear.weapon, ...s.bag.slice(0, 4)]).toEqual([lies('pistol', 150), lies('smg', 900, { mods: ['laser'] }), lies('pistol', 300, { mods: ['bigmag'] }), lies('zipgun', 5), lies('rifle', 0), lies('shotgun', 1)])
     expect([s.places[5].loot.a.s, s.gift.find(Boolean), s.arms]).toEqual([[['smg', 1, 4, 450, 0, ['silencer']]], lies('pistol', inv.GIFT), 5])
+    // In the backpack he has lost as well.
+    expect(s.fallen.list).toEqual([lies('pistol', 50, { mods: ['laser'] }), { k: 'log', n: 3 }])
     expect(JSON.stringify(inv.restore(JSON.stringify(s), null))).toBe(JSON.stringify(s))
   })
 

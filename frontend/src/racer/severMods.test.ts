@@ -404,6 +404,23 @@ describe('Sever: a gun that is used up', () => {
     }
   })
 
+  it('is not mended before at least half of what that gives back is used up, or he would throw one of the three times away', () => {
+    for (const k of LASTING) for (const fix of [0, 1, 2]) {
+      const all = mods.fullOf(gun(k, 1)), back = all * mods.BEST[fix + 1], o = (w: number) => ({ ...gun(k, Math.round(w)), fix })
+      expect([mods.wantsCare(o(back * 0.9)), mods.wantsCare(o(back * 0.55)), mods.wantsCare(o(back * 0.4)), mods.wantsCare(o(0))], k + ' ' + fix).toEqual([false, false, true, true])
+    }
+    expect([mods.wantsCare({ ...gun('pistol', 0), fix: 3 }), mods.wantsCare(gun('zipgun', 1)), mods.wantsCare(null)]).toEqual([false, false, false])
+    // Whoever does it as soon as he can still gets nearly two guns out of one.
+    let w = mods.fullOf(gun('pistol', 1)), sum = 0
+    for (let fix = 0; fix < 3; fix++) { let n = w; while (!mods.wantsCare({ ...gun('pistol', n), fix })) n--; sum += w - n; w = 200 * mods.BEST[fix + 1] }
+    expect((sum + w) / 200).toBeGreaterThan(1.85)
+  })
+
+  it('is told apart from one that can be mended on the road as well', () => {
+    const o = { ...gun('pistol', 3), fix: 3 }
+    expect([guns.broke('pistol', { ...o, w: 0 }), guns.broke('pistol', { ...gun('pistol', 3), w: 0 }), guns.broke('rifle', { ...gun('rifle', 0), fix: 3 })]).toEqual(['Пистолет отслужил', 'Пистолет заклинило', 'Винтовка отслужила'])
+  })
+
   it('is not taken apart as long as it can be mended, and remembers how often that was wherever it lies', () => {
     const s = home(), again = { ...gun('pistol', 90, 'laser'), fix: 2 }
     s.gear.gun = gun('pistol', 0)
@@ -490,12 +507,12 @@ describe('Sever: what he does at the bench', () => {
   it('does it on the shelves as well, and knows afterwards where the gun lies', () => {
     const s = home()
     lay(s, 'log', 30)
-    s.chest[30] = gun('pistol', 120)
+    s.chest[30] = gun('pistol', 70)
     s.chest[31] = gun('pistol', 300, 'silencer')
     for (const k of ['laser', 'cloth', 'spring', 'nails']) lay(s, k, 1)
-    let at = work.guns(s).find((v: any) => work.gunAt(v).w === 120)
+    let at = work.guns(s).find((v: any) => work.gunAt(v).w === 70)
     at = work.mount(s, at, 'laser')
-    expect(work.gunAt(at)).toEqual(gun('pistol', 120, 'laser'))
+    expect(work.gunAt(at)).toEqual(gun('pistol', 70, 'laser'))
     at = work.care(s, at)
     expect(work.gunAt(at)).toEqual({ ...gun('pistol', 160, 'laser'), fix: 1 })
     at = work.unmount(s, at, 'laser')
@@ -602,6 +619,13 @@ describe('Sever: it is seen on the gun', () => {
     const c = beam.line.geometry.attributes.color, p = beam.line.geometry.attributes.position, light = (z: number) => { let n = -1; for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i) - z) < 1e-6) n = c.getW(i); return n }
     expect([light(0), light(1)]).toEqual([1, 0])
     expect(light(0.5)).toBeLessThan(0.3)
+    // It does not go through whoever stands in it: it ends where he is, and is whole again without him.
+    const index = beam.line.geometry.index, far = () => { const { count } = beam.line.geometry.drawRange; let z = 0; for (let i = 0; i < Math.min(count, index.count); i++) z = Math.max(z, p.getZ(index.getX(i))); return z * LONG }
+    for (const d of [0.5, 1, 1.9]) { beam.shine(mesh, 'pistol', 0.05, { x: beam.from.x + d, z: beam.from.z }); expect(Math.abs(far() - d), String(d)).toBeLessThan(0.12) }
+    beam.shine(mesh, 'pistol', 0.05, { x: beam.from.x + 9, z: beam.from.z })
+    expect(far()).toBeCloseTo(LONG, 5)
+    beam.shine(mesh, 'pistol', 0.05)
+    expect(far()).toBeCloseTo(LONG, 5)
     for (let i = 0; i < 20; i++) beam.off(0.05)
     expect([beam.on, beam.line.visible]).toEqual([false, false])
     beam.dispose()

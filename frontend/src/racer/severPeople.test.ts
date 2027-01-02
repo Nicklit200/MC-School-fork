@@ -18,13 +18,15 @@ vi.hoisted(() => {
 // @ts-ignore: plain JS game module
 import { ITEMS, LOOKS, RAGS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
-import { dispose, item, pose, survivor } from '../../sever/models.js'
+import { dispose, item, pose, sidle, survivor } from '../../sever/models.js'
 // @ts-ignore: plain JS game module
 import { mount, moves, sit } from '../../sever/mounts.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people3d.js'
 // @ts-ignore: plain JS game module
 import { somersault } from '../../sever/roll.js'
+// @ts-ignore: plain JS game module
+import { brace } from '../../sever/saw.js'
 // @ts-ignore: plain JS tool
 import { BONES as NAMES, SHEET, UNIT, facets, write } from '../../sever/tools/people/cage.js'
 // @ts-ignore: plain JS tool
@@ -386,6 +388,23 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     // Afterwards it hangs in his hand as before.
     pose(r, { idle: 1 }); people.stand(r, 1, 0); people.hands(r, { tool: k })
     expect(r.hold.quaternion.angleTo(new T.Quaternion())).toBeLessThan(1e-6)
+    dispose(r.g)
+  })
+  it.each(['pistol', 'rifle', 'chainsaw'])('%s: he looks at somebody with his head and with what he holds while his legs go aside', (k) => {
+    const { r, m } = holding(k, Math.PI), yaw = (o: any, v = new T.Vector3(0, 0, 1)) => { const d = v.applyQuaternion(o.getWorldQuaternion(new T.Quaternion())); return Math.atan2(d.x, d.z) }
+    const look = (veer: number) => {
+      pose(r, { idle: 1, aim: k === 'chainsaw' ? 0 : 1, move: 1 }); sidle(r, veer); people.stand(r, 1, 0)
+      if (k === 'chainsaw') brace(r, m, { run: 1, move: 1 })
+      people.hands(r, { tool: k, gun: k === 'chainsaw' ? 0 : 1, power: k === 'chainsaw' })
+      r.g.updateMatrixWorld(true)
+      return [yaw(r.head), yaw(m, new T.Vector3(0, 1, 0)), yaw(r.torso)]
+    }
+    const straight = look(0)
+    for (const veer of [1.2, -1.2, 0.6]) {
+      const now = look(veer)
+      expect(r.hips.rotation.y).toBe(veer)
+      now.forEach((v, i) => expect(Math.abs(v - straight[i]), k + ' ' + veer + ' ' + i).toBeLessThan(0.15))
+    }
     dispose(r.g)
   })
   it.each(['pistol', 'zipgun', 'shotgun', 'crossbow', 'rifle', 'smg', 'carbine'])('%s: it points where he looks, and both hands are on it', (k) => {
