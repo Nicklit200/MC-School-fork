@@ -7,8 +7,9 @@ import { disc, plate, slots, within } from "./gunforge.js";
 const AXIS = -0.024, WALL = 0.01, HALF = 0.03, BRONZE = 0x7d5f36;
 // How the magazine leans in the grip: along and down from its own middle.
 const leans = (a, b) => [0.044 - (b - 0.06) * 0.262 + a, b], inGrip = (l) => l.map(([a, b, ...more]) => [...leans(a, b), ...more]);
+export { leans as LEAN };
 // Two rounds look out at the top of a magazine.
-const rounds = (o) => { for (const [a, b] of [[0.003, 0.064], [0.003, 0.079]]) { const [y, z] = leans(a, b); o.rod("brass", TONE.brass, y - 0.022, y + 0.014, z, 0.0085, { seg: 12 }).lathe("brass", TONE.copper, [[0.0079, y + 0.013], [0.0072, y + 0.02], [0.005, y + 0.027], [0.0022, y + 0.031], [0, y + 0.032]], z, { seg: 12 }); } };
+export const rounds = (o) => { for (const [a, b] of [[0.003, 0.064], [0.003, 0.079]]) { const [y, z] = leans(a, b); o.rod("brass", TONE.brass, y - 0.022, y + 0.014, z, 0.0085, { seg: 12 }).lathe("brass", TONE.copper, [[0.0079, y + 0.013], [0.0072, y + 0.02], [0.005, y + 0.027], [0.0022, y + 0.031], [0, y + 0.032]], z, { seg: 12 }); } };
 
 export const PISTOL = {
   grip: {
@@ -29,10 +30,10 @@ export const PISTOL = {
       const wood = [[0.0745, 0.0735, 0.01], [0.072, 0.096, 0.03], [0.0505, 0.15, 0.05], [0.0545, 0.229, 0.012], [-0.0535, 0.2185, 0.012], [-0.0345, 0.157, 0.05], [-0.023, 0.106, 0.04], [-0.0335, 0.077, 0.012]];
       for (const s of [-1, 1]) {
         o.slab("oiled", TONE.walnut, wood, 0.0145, { x: s * 0.0272, side: s, bevel: 0.0075, steps: 3, down: true, pocket: [
-          { pts: within(wood, 0.0118, 0.11, 0.186), deep: 0.0012, rim: 0.0009, kind: "oiled", hex: 0x2a170e, relief: "checker", dirt: 0.25 },
-          { pts: disc(0.0185, 0.0925, 0.0092), deep: 0.0032, rim: 0.0008, plain: true },
+          { pts: within(wood, 0.0118, 0.1125, 0.186), deep: 0.0012, rim: 0.0009, kind: "oiled", hex: 0x2a170e, relief: "checker", dirt: 0.25 },
+          { pts: disc(0.0185, 0.0945, 0.0092), deep: 0.0032, rim: 0.0008, plain: true },
         ] });
-        o.bolt(0.0185, 0.0925, 0.0066, 0.06, { kind: "bare", hex: 0x6d7274, drive: "slot", turn: 0.7 * s + 0.4, side: s, high: 0.0022 });
+        o.bolt(0.0185, 0.0945, 0.0066, 0.06, { kind: "bare", hex: 0x6d7274, drive: "slot", turn: 0.7 * s + 0.4, side: s, high: 0.0022 });
       }
       // Cloth tape around the foot, wound twice, and not quite straight.
       o.slab("tape", TONE.tape, [[0.0625, 0.1935, 0.006], [0.0665, 0.2135, 0.006], [-0.0575, 0.2105, 0.006], [-0.0535, 0.1905, 0.006]], 0.0705, { bevel: 0.012, steps: 3, down: true }).slab("tape", 0x1c1b19, [[0.0635, 0.2085, 0.006], [0.0685, 0.2295, 0.006], [-0.0635, 0.2205, 0.006], [-0.0585, 0.1995, 0.006]], 0.0725, { bevel: 0.0125, steps: 3, down: true });
@@ -46,7 +47,7 @@ export const PISTOL = {
     // Bronze in front, where it slides, and a block of bare steel behind: that one is seen in the window of the slide.
     draw(o) {
       o.lathe("brass", BRONZE, [[0.0178, 0.15], [0.0178, 0.386], [0.0192, 0.389], [0.0192, 0.4235], [0.0178, 0.428], [0.0118, 0.428], [0.0104, 0.4245]], AXIS, { seg: 22, soot: [0.4, 0.428, 0.5] }).bore(0.4245, AXIS, 0.0106, 0, 0.05);
-      o.slab("bare", 0x74797b, [[0.058, -0.052, 0.004], [0.108, -0.052], [0.1085, -0.0605, 0.002], [0.2105, -0.0605, 0.002], [0.2105, -0.006, 0.006], [0.15, 0.0005], [0.128, 0.013, 0.006], [0.094, 0.013, 0.006], [0.078, 0.0005], [0.058, -0.006, 0.006]], 0.036, { bevel: 0.003, steps: 1, pocket: [{ pts: plate(0.066, -0.043, 0.1, -0.012, 0.003), deep: 0.003 }], hole: [disc(0.111, 0.0025, 0.0048, 10)] });
+      o.slab("bare", 0x74797b, [[0.058, -0.052, 0.004], [0.108, -0.052], [0.1085, -0.0605, 0.002], [0.2105, -0.0605, 0.002], [0.2105, -0.006, 0.006], [0.15, 0.0005], [0.128, 0.013, 0.006], [0.094, 0.013, 0.006], [0.078, 0.0005], [0.058, -0.006, 0.006]], 0.036, { bevel: 0.003, steps: 1, pocket: [{ pts: plate(0.066, -0.043, 0.1, -0.012, 0.003), deep: 0.003 }] });
       o.stamp("9-12", 0.118, -0.0535, 0.0085, 0.036, { kind: "steel", hex: TONE.dark, fat: 0.16 }).line(TONE.dark, [0.1275, -0.0375], [0.2045, -0.0375], 0.0016, 0.036, { kind: "steel" });
     },
   },
@@ -58,7 +59,7 @@ export const PISTOL = {
   slide: {
     sound: "slide", act: "rack", from: [0.1, -0.03], back: 0.085,
     draw(o) {
-      const teeth = [...slots(7, -0.0345, 0.0118, -0.0455, 0.0075, 0.0058, 0.0105), ...slots(5, 0.3225, 0.0118, -0.0455, 0.0075, 0.0058, 0.0105)].map((pts) => ({ pts, deep: 0.0028, rim: 0.0011 }));
+      const teeth = [...slots(7, -0.0335, 0.0118, -0.0445, 0.0065, 0.0058, 0.0105), ...slots(5, 0.3125, 0.0118, -0.0445, 0.0065, 0.0058, 0.0105)].map((pts) => ({ pts, deep: 0.0028, rim: 0.0011 }));
       // Two windows that lean forward: behind them shines the barrel.
       const windows = slots(2, 0.2285, 0.0335, -0.043, -0.0085, 0.0215, 0.0125, 0.0035), groove = { pts: [[0.0665, 0.0005, 0.002], [0.3, 0.0005, 0.002], [0.296, 0.0075, 0.002], [0.0625, 0.0075, 0.002]], deep: 0.0022, rim: 0.001 };
       const roof = [[0.3685, -0.0605, 0.006, 0.0115], [0.4035, -0.0525, 0.01, 0.0035], [0.411, -0.038, 0.01], [0.411, -0.006, 0.004], [0.3945, 0.0165, 0.006], [-0.0465, 0.0165, 0.003], [-0.05, -0.0125, 0.008], [-0.0385, -0.0605, 0.005, 0.0115]];
@@ -83,7 +84,7 @@ export const PISTOL = {
     sound: "click", act: "turn", from: [0, 0, -0.06], turn: 1.35, pivot: [0.078, 0.036, -0.0315],
     // A lever with its pin: it goes in upright and is turned down over the edge.
     draw(o) {
-      o.slab("steel", TONE.graphite, [[0.0605, 0.0265, 0.01], [0.0955, 0.0245, 0.012], [0.128, 0.0305, 0.02], [0.1675, 0.0255, 0.004], [0.1725, 0.0325, 0.004], [0.166, 0.0415, 0.006], [0.126, 0.041, 0.02], [0.096, 0.0485, 0.012], [0.0605, 0.0465, 0.01]], 0.0085, { x: -0.0295, bevel: 0.0026, pocket: slots(4, 0.1405, 0.0068, 0.0285, 0.0385, 0.0034, 0.0022).map((pts) => ({ pts, deep: 0.0018, rim: 0.0007, side: -1 })) });
+      o.slab("steel", TONE.graphite, [[0.0605, 0.0265, 0.01], [0.0955, 0.0245, 0.012], [0.128, 0.0305, 0.02], [0.1675, 0.0255, 0.004], [0.1725, 0.0325, 0.004], [0.166, 0.0415, 0.006], [0.126, 0.041, 0.02], [0.096, 0.0485, 0.012], [0.0605, 0.0465, 0.01]], 0.0085, { x: -0.0295, bevel: 0.0026, pocket: slots(3, 0.1385, 0.0066, 0.0322, 0.0378, 0.0032, 0.0014).map((pts) => ({ pts, deep: 0.0018, rim: 0.0007, side: -1 })) });
       o.pin("bare", TONE.bare, 0.078, 0.036, 0.0074, 0.013, { x: -0.0295 }).pin("bare", 0x6d7274, 0.078, 0.036, 0.005, 0.05, { x: -0.012 }).pin("steel", TONE.dark, 0.078, 0.036, 0.0026, 0.0136, { x: -0.0295 });
     },
   },
@@ -93,7 +94,7 @@ export const PISTOL = {
       rounds(o);
       // Thin steel with a fold along it, and long holes through which one sees how full it is.
       o.slab("steel", TONE.slate, inGrip([[-0.0255, 0.0765, 0.003], [0.0255, 0.0725, 0.003], [0.0255, 0.243], [-0.0255, 0.243]]), 0.031, { bevel: 0.006, pocket: [{ pts: inGrip(plate(-0.0135, 0.1, -0.006, 0.228, 0.002)), deep: 0.0018 }, ...[0, 1, 2, 3].map((i) => ({ pts: inGrip(plate(0.0045, 0.108 + i * 0.03, 0.0125, 0.126 + i * 0.03, 0.0035)), deep: 0.005, kind: "brass", hex: TONE.brass, dirt: 0.5 }))] });
-      o.slab("poly", TONE.poly, inGrip([[-0.0365, 0.24, 0.004], [0.034, 0.24, 0.004], [0.0455, 0.2505, 0.006], [0.0425, 0.2625, 0.006], [-0.0355, 0.2625, 0.008]]), 0.056, { bevel: 0.006, pocket: [{ pts: inGrip(plate(-0.02, 0.2465, 0.022, 0.2565, 0.003)), deep: 0.0022 }] });
+      o.slab("poly", TONE.poly, inGrip([[-0.0365, 0.24, 0.004], [0.034, 0.24, 0.004], [0.0455, 0.2505, 0.006], [0.0425, 0.2625, 0.006], [-0.0355, 0.2625, 0.008]]), 0.056, { bevel: 0.006, pocket: [{ pts: inGrip(plate(-0.018, 0.2492, 0.02, 0.2542, 0.0015)), deep: 0.0022 }] });
     },
   },
 };

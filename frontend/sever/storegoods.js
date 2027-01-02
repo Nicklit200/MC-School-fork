@@ -84,7 +84,7 @@ function soupOf(m, bright = 1) {
 const METAL = ["steel", "bare", "brass", "lens"], paper = new T.Color();
 function coarse(s, to = (v) => v, lost = false) {
   const code = (kind) => (kind === "glow" ? PLAIN + 64 : METAL.includes(stuffOf(kind, 0x444444)[0]) ? SHINY : stuffOf(kind, 0x444444)[0] === "oiled" ? CODE("grain") : PLAIN);
-  const stuffOf = (kind, hex) => (isStuff(kind) || kind === "glow" ? [kind, hex] : aged(kind, hex)), hue = (kind, hex) => { const [what, c] = stuffOf(kind, hex); return what === "glow" ? c : paper.setHex(c).multiplyScalar(what === "oiled" ? 2.1 : METAL.includes(what) ? 1.9 : 1.5).getHex(); };
+  const stuffOf = (kind, hex) => (isStuff(kind) || kind === "glow" ? [kind, hex] : aged(kind, hex)), hue = (kind, hex) => { const [what, c] = stuffOf(kind, hex); return what === "glow" ? c : paper.setHex(c).multiplyScalar(what === "oiled" ? 2.1 : METAL.includes(what) ? 1.5 : 1.4).getHex(); };
   // Turned the right way round: everything looks away from its own middle.
   const face = (pts, mid, hex, k, tone) => { const a = pts.map(to), [p, q, r] = a, n = [(q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]), (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]), (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])], m = to(mid), c = [0, 1, 2].map((i) => a.reduce((t, v) => t + v[i], 0) / a.length - m[i]); if (!lost) s.flat(n[0] * c[0] + n[1] * c[1] + n[2] * c[2] < 0 ? a.reverse() : a, hex, k, tone); };
   const bounds = (l) => [0, 1].map((c) => { const v = l.map((p) => p[c]); return [min(...v), max(...v)]; });

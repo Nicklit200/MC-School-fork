@@ -14,7 +14,8 @@ import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
 import { build, titleOf } from "./yard.js";
 import { glyph, MARKS, sign } from "./icons.js";
-import { arm } from "./gunparts.js";
+import { arm, isArm } from "./gunparts.js";
+import { shine } from "./gunmetal.js";
 import { KITS } from "./kits.js";
 import { gradeOf, rareOf } from "./rarity.js";
 import { ROADS, RUN, cleared, firstLock, isRun, lockOf, opensWith, leg, trip } from "./roads.js";
@@ -31,7 +32,7 @@ import * as stray from "./fallen.js";
 import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.js";
 import * as attire from "./sets.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, roadSure, salvage, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
-import { bare as plainOf, jammed, lasts as jams, loadOf, looks, specOf } from "./gunmods.js";
+import { bare as plainOf, isMod, jammed, lasts as jams, loadOf, looks, specOf } from "./gunmods.js";
 import { createBeam, SEEN as GLARE } from "./gunbeam.js";
 import "./gunsound.js";
 import { cutFree, cuts } from "./knives.js";
@@ -280,17 +281,25 @@ function icon(look) {
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   // The body of the car belongs to the one in the yard.
-  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own));
+  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own, isArm(k) && !kit || isMod(k)));
 }
-// Something as large as its picture allows. deep: how much of its depth lies before the camera.
-function framed(holder, w, h, deep = 1, gone = true) {
+// Something as large as its picture allows. deep: how much of its depth lies before the camera. dark: a weapon is nearly black, and so is the cell in which it
+// lies: for its picture the lamps are turned up, and it gets a thin pale edge.
+function framed(holder, w, h, deep = 1, gone = true, dark = false) {
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
+  if (dark) shine(11, 9, 3.5, 1.7);
   shoot(holder, c, w, h, () => {
     studioCam.position.set(mid.x, mid.y, mid.z + (size.z / 2) * deep + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);
   });
   if (gone) dispose(holder);
-  return c.toDataURL();
+  if (!dark) return c.toDataURL();
+  shine();
+  const edged = document.createElement("canvas"), x = edged.getContext("2d");
+  edged.width = c.width; edged.height = c.height;
+  x.shadowColor = "rgba(206,224,226,.85)"; x.shadowBlur = c.width / 54;
+  x.drawImage(c, 0, 0);
+  return edged.toDataURL();
 }
 // The motorcycle in its window, turned with a finger, see turntable.js.
 const turntable = createTurntable({ shoot, cam: studioCam, kit: () => gear.kitOf(s) });

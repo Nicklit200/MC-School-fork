@@ -31,13 +31,14 @@ class Heap {
 
 // ---------- a side view, cut out ----------
 // A line with all that its edge has to know. pts: [along, down, how round the corner is, how wide the edge is broken that begins here]. inner: the rim of a hole.
-// plain: small things are not worth the additional corners.
+// plain: small things are not worth the additional corners, FEW: nor is anything that is seen from far away.
+const FEW = 2;
 function outline(pts, wide, inner, plain) {
   const M = pts.length;
   let l = pts.flatMap((p, i) => {
     const r = p[2] || 0, a = pts[(i || M) - 1], b = pts[(i + 1) % M], w0 = a[3] ?? wide, w1 = p[3] ?? wide;
     if (!r) return [[p[0], p[1], w1]];
-    const to = (q) => { const d = hypot(q[0] - p[0], q[1] - p[1]), k = min(r, d * 0.48) / d; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }, A = to(a), B = to(b), bow = abs(atan2((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1]))), n = max(1, min(r > 0.03 ? 7 : r > 0.006 ? 5 : r > 0.0025 ? 3 : 1, ceil(bow / (r > 0.006 ? 0.3 : 0.5))));
+    const to = (q) => { const d = hypot(q[0] - p[0], q[1] - p[1]), k = min(r, d * 0.48) / d; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }, A = to(a), B = to(b), bow = abs(atan2((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1]))), n = max(1, min(r > 0.03 ? 7 : r > 0.006 ? 5 : r > 0.0025 ? 3 : 1, ceil(bow / (plain === FEW ? 0.9 : r > 0.006 ? 0.3 : 0.5))));
     return Array.from({ length: n + 1 }, (_, j) => { const u = j / n, v = 1 - u; return [v * v * A[0] + 2 * u * v * p[0] + u * u * B[0], v * v * A[1] + 2 * u * v * p[1] + u * u * B[1], j === n ? w1 : w0 + ((w1 - w0) * (j + 0.5)) / n]; });
   });
   l = l.filter((p, i) => { const q = l[(i + 1) % l.length]; return hypot(p[0] - q[0], p[1] - q[1]) > 1e-5; });
@@ -85,31 +86,48 @@ function gap(P2, Q) {
 }
 const holds = (l, [x, y]) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c; };
 const flat = (l) => l.map((p) => new T.Vector2(p[0], p[1]));
+// Pockets that do not lie within their face, and faces that do not close, are noted here: for the tests and for whoever draws.
+export const MISFITS = [];
+// Fills what lies within the first line and outside the others. Returns the corners of every triangle.
+function fill(lines) {
+  const clean = lines.map((l) => l.filter((p, i) => { const q = l[(i + 1) % l.length]; return hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; })), all = clean.flat(), list = T.ShapeUtils.triangulateShape(flat(clean[0]), clean.slice(1).map(flat)).map((t) => t.map((i) => all[i]));
+  const want = clean.reduce((a, l, i) => a + (i ? -1 : 1) * abs(area(l)), 0), got = list.reduce((a, t) => a + abs(area(t)), 0);
+  if (abs(want - got) > 0.02 * want + 1e-7) MISFITS.push({ want, got, line: clean[0] });
+  return list;
+}
 // thick: across. bevel: how deep its edge is broken, and how wide where the corner does not say it. hole: what one can look through. pocket: what is cut into its
 // faces: { pts, deep, rim, side: -1 or 1, or both, kind, hex, relief: its floor is made of something else, pocket: cut into that floor }.
 // side: only this face is there, the other one nobody ever sees. Returns what it is made of, piece by piece: [heap, the pocket whose floor it is].
-export function forge(pts, thick, { bevel = 0.004, steps = 2, hole = [], pocket = [], band = 0.006, side = 0, dirt = 0 } = {}) {
+export function forge(pts, thick, { bevel = 0.004, steps = bevel > 0.0055 ? 2 : 1, hole = [], pocket = [], band = 0.006, side = 0, dirt = 0, few = false } = {}) {
   pocket = pocket.map((q) => (Array.isArray(q) ? { pts: q } : q));
-  const half = thick / 2, b = min(bevel, half * 0.9), main = new Heap(), out = [[main, null]], room = (2 * (abs(area(pts)) - hole.reduce((a, h) => a + abs(area(h)), 0))) / (around(pts) + hole.reduce((a, h) => a + around(h), 0));
-  const plain = min(room, thick) < 0.011, free = plain ? 0 : max(0, min(band, (room * 0.85 - 2 * bevel) / 2.4)), rims = [outline(pts, bevel, false, plain), ...hole.map((h) => outline(h, bevel * 0.7, true, plain))], sides = side ? [side] : [-1, 1];
+  const half = thick / 2, main = new Heap(), out = [[main, null]], room = (2 * (abs(area(pts)) - hole.reduce((a, h) => a + abs(area(h)), 0))) / (around(pts) + hole.reduce((a, h) => a + around(h), 0));
+  const plain = few ? FEW : min(room, thick) < 0.011, sides = side ? [side] : [-1, 1];
   // Where the edge ends on the face, and how far from there on it is rubbed.
   const ready = (L, more, back = 0) => { L.a ??= inset(L, L.wide); L.b = more ? inset(L, L.wide.map((w) => w + more)) : L.a; if (back) L.c = inset(L, L.wide.map(() => -back)); return L; };
   // Where a pocket comes near to the edge there is less room for what is rubbed.
   const near = (list) => { const all = list.map((q) => { const w = (2 * abs(area(q.pts))) / around(q.pts), rim = q.rim ?? 0.0018, tiny = w < 0.011 || q.plain; return { q, rim, tiny, run: w < 0.009 ? 0 : min(0.009, w * 0.32), L: ready(outline(q.pts, rim, true, tiny), 0) }; }); return all; };
-  for (const L of rims) ready(L, 0);
-  const cutIn = near(pocket), brim = max(0, min(free, ...cutIn.flatMap(({ L, tiny }) => rims.map((M) => gap(L.a, M.a) * (tiny ? 0.9 : 0.55)))));
+  // Where there is no room between a hole and the edge, both are broken less.
+  let b = min(bevel, half * 0.9), rims;
+  for (let k = 1, i = 0; i < 5; k *= 0.7, i++) {
+    const w = bevel * k, thin = min(w * 0.7, 0.0032);
+    b = min(w, half * 0.9);
+    rims = [Object.assign(outline(pts.map((p) => (p[3] === undefined ? p : [p[0], p[1], p[2], p[3] * k])), w, false, plain), { deep: b }), ...hole.map((h) => Object.assign(outline(h, thin, true, plain), { deep: min(b, thin) }))];
+    for (const L of rims) ready(L, 0);
+    if (rims.every((L, j) => !j || (L.a.every((p) => holds(rims[0].a, p)) && rims.every((M, n) => n === j || gap(L.a, M.a) > 0.0006)))) break;
+  }
+  const free = plain ? 0 : max(0, min(band, (room * 0.85 - 2 * b) / 2.4)), cutIn = near(pocket), brim = max(0, min(free, ...rims.flatMap((L, i) => rims.slice(i + 1).map((M) => gap(L.a, M.a) * 0.42)), ...cutIn.flatMap(({ L, tiny }) => rims.map((M) => gap(L.a, M.a) * (tiny ? 0.9 : 0.55)))));
   const over = brim > 0.0015;
   for (const L of rims) ready(L, over ? brim : 0);
   // u: how far over the edge, 0: still the wall, 1: on the face, 2: where nobody rubs it any more. -1: the other way, into a pocket.
   const at = (L, i, u, h) => { const p = L.l[i], q = L.a[i]; if (u < 0) return [h, L.c[i][0], L.c[i][1]]; if (u > 1) return [h, L.b[i][0], L.b[i][1]]; return [h, p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; };
   const wallOf = (L, i, e) => (L.soft[i] ? L.mid[i] : L.en[e]), tilt = (L, i, e, s, c, q) => { const m = wallOf(L, i, e); return [s * q, m[0] * c, m[1] * c]; };
   for (const L of rims) for (let i = 0; i < L.n; i++) {
-    const j = (i + 1) % L.n, rub = (v, e) => max(e, L.bends[v].rub), wet = (v) => max(dirt, L.bends[v].dust), h = half - b, in1 = min(0.006, h * 0.45);
+    const j = (i + 1) % L.n, rub = (v, e) => max(e, L.bends[v].rub), wet = (v) => max(dirt, L.bends[v].dust), h = half - L.deep, in1 = min(0.006, h * 0.45);
     // The wall, rubbed at both its ends.
     const rows = h > 0.006 ? [[h, 0.58], [h - in1, 0], [in1 - h, 0], [-h, 0.58]] : [[h, 0.3], [-h, 0.3]];
     for (let r = 1; r < rows.length; r++) { const c = ([x, e], v) => [at(L, v, 0, x), tilt(L, v, i, 0, 1, 0), rub(v, e), wet(v)]; main.quad(c(rows[r - 1], i), c(rows[r - 1], j), c(rows[r], j), c(rows[r], i)); }
     for (const s of sides) {
-      const ring = (v, k) => { const w = ((k / steps) * P) / 2, wide = L.wide[i] || b, c = b * cos(w), q = wide * sin(w), d = hypot(c, q) || 1; return [at(L, v, 1 - cos(w), s * (h + b * sin(w))), tilt(L, v, i, s, c / d, q / d), steps > 1 ? 0.64 + (wide > 0.0075 ? -0.56 : 0.36) * sin(2 * w) : 0.9, L.bends[v].dust * 0.6 + dirt]; };
+      const ring = (v, k) => { const w = ((k / steps) * P) / 2, wide = L.wide[i] || L.deep, c = L.deep * cos(w), q = wide * sin(w), d = hypot(c, q) || 1; return [at(L, v, 1 - cos(w), s * (h + L.deep * sin(w))), tilt(L, v, i, s, c / d, q / d), steps > 1 ? 0.64 + (wide > 0.0075 ? -0.56 : 0.36) * sin(2 * w) : 0.9, L.bends[v].dust * 0.6 + dirt]; };
       for (let k = 0; k < steps; k++) main.quad(ring(i, k), ring(j, k), ring(j, k + 1), ring(i, k + 1));
       if (over) { const c = (v, u, e) => [at(L, v, u, s * half), [s, 0, 0], e, dirt]; main.quad(c(i, 1, 0.62), c(j, 1, 0.62), c(j, 2, 0), c(i, 2, 0)); }
     }
@@ -118,8 +136,7 @@ export function forge(pts, thick, { bevel = 0.004, steps = 2, hole = [], pocket 
   const face = (heap, lines, x, s, pockets, wet) => {
     const cuts = pockets.filter(({ q }) => !q.side || q.side === s);
     for (const c of cuts) { if (!lines.every((l, i) => c.L.a.every((p) => holds(l, p) === !i))) MISFITS.push(c.q.pts); const room2 = min(...lines.map((l) => gap(c.L.a, l)), ...cuts.map((o) => (o === c ? 1 : gap(c.L.a, o.L.a) / 2))), more = c.tiny ? 0 : min(0.0035, room2 * 0.9); c.bare = more < 0.0012; ready(c.L, c.bare ? 0 : more, c.run); }
-    const borders = [...lines, ...cuts.map(({ L }) => L.b)], all = borders.flat();
-    for (const t of T.ShapeUtils.triangulateShape(flat(borders[0]), borders.slice(1).map(flat))) heap.tri(...t.map((i) => [[x, ...all[i]], [s, 0, 0], 0, wet]));
+    for (const t of fill([...lines, ...cuts.map(({ L }) => L.b)])) heap.tri(...t.map((p) => [[x, p[0], p[1]], [s, 0, 0], 0, wet]));
     for (const { q, L, rim, run, bare } of cuts) {
       const deep = q.deep ?? 0.005, low = x - s * deep, mine = q.kind || q.hex !== undefined || q.relief ? new Heap() : heap, soil = q.dirt ?? 0.62, up = [s, 0, 0];
       if (mine !== heap) out.push([mine, q]);
@@ -142,8 +159,6 @@ export function within(pts, far, from = -9, to = 9) {
   const L = outline(pts, 0, false, true), half = (l, z, s) => l.flatMap((p, i) => { const q = l[(i + 1) % l.length], a = s * (p[1] - z), b = s * (q[1] - z), on = [p[0] + ((q[0] - p[0]) * a) / (a - b || 1), z]; return a >= 0 ? (b >= 0 ? [p] : [p, on]) : b >= 0 ? [on] : []; });
   return half(half(inset(L, L.wide.map(() => far)), from, 1), to, -1).filter((p, i, l) => { const q = l[(i + 1) % l.length]; return hypot(p[0] - q[0], p[1] - q[1]) > 0.0008; });
 }
-// Pockets that do not lie within their face cannot be cut: they are noted here, for the tests and for whoever draws.
-export const MISFITS = [];
 
 // ---------- turned on a lathe ----------
 // pts: [how thick, how far along], as everywhere. Where it stands out its edge is broken and rubbed, where two thicknesses meet there is dirt. cut: how much is broken.
@@ -166,6 +181,8 @@ export function turned(pts, seg = 18, { cut = 0.0016, unit = 0 } = {}) {
     for (const t of [[A, B, C], [A, C, D]]) { const was = h.edge.length; h.tri(...t); if (h.edge.length > was) { const k = h.pos.length / 3 - 3; for (let v = 0; v < 3; v++) { const o = t.find((z) => abs(z[0][0] - h.pos[(k + v) * 3]) + abs(z[0][1] - h.pos[(k + v) * 3 + 1]) + abs(z[0][2] - h.pos[(k + v) * 3 + 2]) < 1e-9); uv.push(...o[4]); } } }
   }
   const g = h.geo();
+  // Its two ends are smooth, whatever is cut into it around.
+  g.userData.ends = Array.from({ length: h.edge.length }, (_, i) => abs(h.nor[i * 3 + 1]) > 0.72);
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   return g;
 }
@@ -197,7 +214,7 @@ export function drawn(rows, { bevel = 0.0025, open = false, dirt = 0 } = {}) {
     for (const [is, row, out, s] of [[first, A, cuts[0][0], -1], [last, C, cuts.at(-1)[0], 1]]) if (is) {
       const mx = row[1].reduce((a, q) => a + q[0][0], 0) / n, mz = row[1].reduce((a, q) => a + q[0][1], 0) / n, size = max(...row[1].map((q) => hypot(q[0][0] - mx, q[0][1] - mz))), small = (q) => { const k = 1 - e / size; return [mx + (q[0][0] - mx) * k, mz + (q[0][1] - mz) * k]; }, lid = row[1].map(small);
       for (let i = 0; i < n; i++) { const j = (i + 1) % n, m = row[1][i][3], o = (v, side) => { const q = corner(out, v, side, 0.92); return [q[0], [q[1][0] * 0.87, s * 0.5, q[1][2] * 0.87], 0.92, dirt]; }, t = (v) => [[lid[v][0], row[0], lid[v][1]], [m[0] * 0.5, s * 0.87, m[1] * 0.5], 0.92, dirt]; h.quad(o(i, 1), o(j, 0), t(j), t(i)); }
-      for (const f of T.ShapeUtils.triangulateShape(flat(lid), [])) h.tri(...f.map((i) => [[lid[i][0], row[0], lid[i][1]], [0, s, 0], 0.15, dirt]));
+      for (const f of fill([lid])) h.tri(...f.map((p) => [[p[0], row[0], p[1]], [0, s, 0], 0.15, dirt]));
     }
   }
   return h.geo();
@@ -206,7 +223,7 @@ export function drawn(rows, { bevel = 0.0025, open = false, dirt = 0 } = {}) {
 // ---------- letters ----------
 // Our own stencil, line by line on a field of 4 by 6: what somebody has stamped, scratched or painted on it.
 const LINES = {
-  А: "06 20 46|14 34", Б: "40 00 06 36 45 44 33 03", В: "00 06 36 45 44 33 03|33 42 41 30 00", Г: "06 00 40", Д: "06 05 45 46|15 10 30 35", Е: "40 00 06 46|03 33", Ж: "20 26|00 46|40 06", З: "01 10 30 41 42 33 13|33 44 45 36 16 05", И: "00 06 40 46", К: "00 06|40 03 46", Л: "06 10 40 46", М: "06 00 23 40 46", Н: "00 06|40 46|03 43",
+  А: "06 20 46|14 34", Б: "40 00 06 36 45 44 33 03", В: "00 06 36 45 44 33 03|33 42 41 30 00", Г: "06 00 40", Д: "06 05 45 46|15 10 30 35", Е: "40 00 06 46|03 33", Ж: "20 26|00 46|40 06", З: "01 10 30 41 42 33 13|33 44 45 36 16 05", И: "00 06 40 46", Й: "01 06 41 46|10 30", К: "00 06|40 03 46", Л: "06 10 40 46", М: "06 00 23 40 46", Н: "00 06|40 46|03 43",
   О: "10 30 41 45 36 16 05 01 10", П: "06 00 40 46", Р: "06 00 30 41 42 33 03", С: "41 30 10 01 05 16 36 45", Т: "00 40|20 26", У: "00 23|40 16", Х: "00 46|40 06", Ч: "00 02 13 43|40 46", Ш: "00 06 46 40|20 26", Ы: "00 06 26 35 34 23 03|40 46", Ь: "00 06 36 45 44 33 03", Ю: "00 06|03 13|30 41 45 36 26 15 11 20 30", Я: "46 40 10 01 02 13 43|13 06",
   0: "10 30 41 45 36 16 05 01 10", 1: "11 20 26", 2: "01 10 30 41 42 06 46", 3: "01 10 30 41 42 33 13|33 44 45 36 16 05", 4: "30 04 44|32 36", 5: "40 00 03 33 44 45 36 16 05", 6: "41 30 10 01 05 16 36 45 44 33 03", 7: "00 40 16", 8: "10 30 41 42 33 13 02 01 10|13 04 05 16 36 45 44 33", 9: "43 13 02 01 10 30 41 45 36 16 05", "-": "13 33", "|": "20 26", "/": "06 40",
 };
@@ -229,7 +246,7 @@ export const gunwords = (self) => ({
   },
   // A screw with a place for a key: "hex" or "slot". thick: so wide is what it sits in, it stands out by high on both sides, or only on one.
   bolt(y, z, r, thick, { kind = "steel", hex = TONE.slate, high = 0.0022, drive = "hex", turn = 0.5, side = 0, x = 0 } = {}) {
-    const c = cos(turn), s = sin(turn), key = drive === "hex" ? hexagon(y, z, r * 0.56, turn) : [[-0.66, -0.15], [0.66, -0.15], [0.66, 0.15], [-0.66, 0.15]].map(([a, b]) => [y + r * (a * c - b * s), z + r * (a * s + b * c)]);
+    const c = cos(turn), s = sin(turn), key = drive === "hex" ? hexagon(y, z, r * 0.56, turn) : [[-0.56, -0.13], [0.56, -0.13], [0.56, 0.13], [-0.56, 0.13]].map(([a, b]) => [y + r * (a * c - b * s), z + r * (a * s + b * c)]);
     return self().slab(kind, hex, disc(y, z, r, r > 0.012 ? 16 : 12), thick + high * 2, { x, side, bevel: min(0.0022, r * 0.22), steps: 1, band: 0, pocket: drive === "none" ? [] : [{ pts: key, deep: max(0.003, r * 0.42), rim: 0.0006, plain: true, dirt: 0.8, side }] });
   },
   // Two pieces meet: a dark groove, and the lip beside it that catches the light.
@@ -249,7 +266,8 @@ export const gunwords = (self) => ({
 // k: the Kit it goes into. own, top, bent: as in gunparts.js. Every word returns the brush, so they can be chained. What all of them understand besides their own:
 // relief: how the surface is worked, rub: so many times as much as usual its edges are rubbed, dirt: so dirty it is everywhere, soot: [from, to, how much]: black
 // along the barrel, down: what runs along the barrel elsewhere, grain, threads, turns of a cord, runs down the grip here.
-export function smith(k, own, top, bent) {
+// far: the same words, but what is smaller than a finger is not there, and its edges are broken wide, so that they shine: a weapon in his hand in the yard is thirty points long.
+export function smith(k, own, top, bent, far = false) {
   let many = 0;
   const put = (kind, geo, hex, { relief = "none", rub = 1, dirt = 0, soot, down = false, edge, dust } = {}) => {
     if (kind === "glow") { if (top) geo.rotateY(-P / 2); k.add("glow", geo, hex); return t; }
@@ -262,8 +280,9 @@ export function smith(k, own, top, bent) {
     if (down) for (let i = 0; i < n; i++) if (abs(g.attributes.normal.getX(i)) > 0.5) uv.setXY(i, uv.getY(i), uv.getX(i));
     for (let i = 0; i < n; i++) tint.toArray(c, i * 3);
     g.setAttribute("color", new T.BufferAttribute(c, 3));
+    const ends = geo.userData.ends, flatEnd = (i) => !!ends?.[i];
     const black = soot ? (i) => soot[2] * min(1, max(0, (p.getY(i) - soot[0]) / (soot[1] - soot[0] || 1))) : () => 0;
-    skinned(g, kind, relief, Float32Array.from({ length: n }, (_, i) => (e ? e[i] : 0) * rub), Float32Array.from({ length: n }, (_, i) => min(1, (d ? d[i] : 0) + dirt + black(i))));
+    skinned(g, kind, geo.userData.wound ? (i) => (flatEnd(i) ? "none" : relief) : relief, Float32Array.from({ length: n }, (_, i) => (e ? e[i] : 0) * rub), Float32Array.from({ length: n }, (_, i) => min(1, (d ? d[i] : 0) + dirt + black(i))));
     g.userData = {};
     (k.parts.arms ??= []).push(g);
     return t;
@@ -272,7 +291,7 @@ export function smith(k, own, top, bent) {
   const round2 = (pts, seg, relief, more) => { const g = turned(pts, seg, { unit: { knurl: 0.0062, checker: 0.0078, stipple: 0.0062, flutes: 0.0092 }[relief], ...more }); g.userData.wound = true; return g; };
   const t = {
     // A side view, so thick. See forge(): bevel, steps, hole, pocket, band, side.
-    slab(kind, hex, pts, thick, { x = 0, bevel = 0.004, steps = 2, hole, pocket, band, side, fine, worn, fade, ...more } = {}) {
+    slab(kind, hex, pts, thick, { x = 0, bevel = 0.004, steps, hole, pocket, band, side, fine, worn, fade, ...more } = {}) {
       for (const [heap, floor] of forge(pts, thick, { bevel, steps, hole, pocket, band, side })) if (heap.pos.length) put(floor?.kind || kind, heap.geo().translate(x, 0, 0), floor?.hex ?? hex, floor ? { ...more, relief: floor.relief || "none" } : more);
       return t;
     },
@@ -300,7 +319,25 @@ export function smith(k, own, top, bent) {
     coil: (hex, from, to, z, R, r, turns, { x = 0, ...more } = {}) => { const n = ceil(turns * 12), l = to - from; return put("shiny", wire(Array.from({ length: n + 1 }, (_, i) => { const u = i / n, a = u * turns * 2 * P, flat2 = max(0, min(1, (u - 0.06) / 0.88)); return [x + cos(a) * R, from + r + flat2 * (l - 2 * r), z + sin(a) * R]; }), r, 7), hex, { dirt: 0.12, ...more }); },
     wire: (kind, hex, pts, r, seg, more) => put(kind, wire(pts, r, seg), hex, more),
     ball: (kind, hex, y, z, r, { x = 0, flat: low = 1, ...more } = {}) => put(kind, new T.SphereGeometry(r, 14, 10).scale(low, 1, 1).translate(x, y, z), hex, more),
-    own, top: () => smith(k, own, true, bent),
+    own, top: () => smith(k, own, true, bent, far),
   };
-  return Object.assign(t, gunwords(() => t));
+  Object.assign(t, gunwords(() => t));
+  if (far) Object.assign(t, {
+    slab(kind, hex, pts, thick, { x = 0, bevel = 0.004, hole = [], side, rub, dirt, soot } = {}) {
+      const size = abs(area(pts)), wide = (2 * size) / around(pts);
+      if (size > 0.00022) for (const [heap] of forge(pts, thick, { bevel: max(bevel, min(0.01, wide * 0.24)), steps: 1, hole: hole.filter((h) => abs(area(h)) > 0.0002), band: 0, side, few: true })) put(kind, heap.geo().translate(x, 0, 0), hex, { rub, dirt, soot });
+      return t;
+    },
+    bar: (kind, hex, from, to, cut, { x = 0 } = {}) => put(kind, drawn(Array.isArray(from) ? from : [[from, cut], [to, cut]], { bevel: 0.004 }).translate(x, 0, 0), hex),
+    rod: (kind, hex, from, to, z, r, { x = 0, r2 = r } = {}) => (r * (to - from) > 0.0002 ? put(kind, round2([[0, from], [r, from], [r2, to], [0, to]], 8, "none", { cut: 0.003 }).translate(x, 0, z), hex) : t),
+    lathe: (kind, hex, pts, z, { x = 0, soot } = {}) => { const r = pts.map((p) => p[0]), y = pts.map((p) => p[1]); return max(...r) * (max(...y) - min(...y)) > 0.0002 ? put(kind, round2(pts.filter((p, i) => !i || i === pts.length - 1 || abs(p[1] - pts[i - 1][1]) > 0.006 || abs(p[0] - pts[i - 1][0]) > 0.004), 8, "none", { cut: 0.003 }).translate(x, 0, z), hex, { soot }) : t; },
+    pin: (kind, hex, y, z, r, thick, { x = 0 } = {}) => (r * thick > 0.0002 ? put(kind, round2([[0, -thick / 2], [r, -thick / 2], [r, thick / 2], [0, thick / 2]], 8, "none", { cut: 0.003 }).rotateZ(-P / 2).translate(x, y, z), hex) : t),
+    coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => t.rod("bare", hex, from, to, z, R, { x }),
+    wire: (kind, hex, pts, r) => (r > 0.004 ? put(kind, wire(pts, r, 4), hex) : t),
+    ball: (kind, hex, y, z, r, { x = 0 } = {}) => (r > 0.008 ? put(kind, new T.SphereGeometry(r, 7, 5).translate(x, y, z), hex) : t),
+    rail: (kind, hex, from, to, z, { x = 0, wide = 0.03, high = 0.011, under = false } = {}) => t.slab(kind, hex, plate(from, under ? z - 0.002 : z - high, to, under ? z + high : z + 0.002), wide, { x }),
+    mark: (hex, pts, thick, { kind = "shiny", x = 0 } = {}) => (abs(area(pts)) > 0.0011 ? t.slab(kind, hex, pts, thick + 0.002, { x }) : t),
+    line: () => t, screw: () => t, bolt: () => t, seam: () => t, stamp: () => t, bore: () => t,
+  });
+  return t;
 }

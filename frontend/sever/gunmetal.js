@@ -14,8 +14,8 @@ export const RELIEF = { none: 0, checker: 1, stipple: 2, knurl: 3, ribs: 4, flut
 // Colours that have proved themselves. Steel is never grey: what shines on it is the light.
 export const TONE = {
   black: 0x22262a, graphite: 0x2a3034, slate: 0x343b40, brown: 0x2b2724, bare: 0x8d9294, pale: 0xa9adac, dark: 0x0b0d0e,
-  olive: 0x4a4f36, sand: 0x8b7a59, rust: 0x7c3b22, red: 0x9a2f20, teal: 0x2f6f6a, ochre: 0xb07c2c, chalk: 0xc9c3b2,
-  walnut: 0x341d12, smoked: 0x24160f, birch: 0x4c3321, rubber: 0x17181a, poly: 0x1d2022, tape: 0x23211f, brass: 0xa87a36, copper: 0x8c4f2c,
+  moss: 0x353a28, olive: 0x454a31, sand: 0x6f6045, rust: 0x6a3220, red: 0x8a2a1c, teal: 0x28605b, ochre: 0x946420, chalk: 0xb9b3a2,
+  walnut: 0x341d12, smoked: 0x24160f, birch: 0x4c3321, rubber: 0x17181a, poly: 0x1d2022, tape: 0x23211f, cord: 0x5d5540, brass: 0xa87a36, copper: 0x8c4f2c,
 };
 
 // ---------- the grain ----------
@@ -100,12 +100,12 @@ const PAINT = `
   float blot = mix(.5, g.g * .72 + f.g * .28, .35 + .65 * near), line = max(g.a, b.a * .7) * near; vec3 hue = diffuseColor.rgb; edge = min(1., edge * (1.18 - .18 * near));
   // The same grain one point further to the right and further down: so one knows how it leans.
   vec4 n = vec4(texture2D(grain, (vLie + dx) * 7.3).r, texture2D(grain, (vLie + dy) * 7.3).r, texture2D(grain, P2 + dx.yx * vec2(1., -1.) * 9.1).g, texture2D(grain, P2 + dy.yx * vec2(1., -1.) * 9.1).g);
-  const vec3 BARE = vec3(.33, .335, .335);
+  const vec3 BARE = vec3(.28, .285, .285);
   float h0 = worked(vLie, how, what), hx = worked(vLie + dx, how, what), hy = worked(vLie + dy, how, what), carved = (how > 0 || what == 6 || what == 9) ? near : 0.;
   if (what == 0 || what == 3) {
     float c = edge * .94 + (blot - .5) * (what == 0 ? .66 : .9) + line * (what == 0 ? .26 : .5);
     if (what == 0) { float rub = smoothstep(.58, 1.04, c); hue = mix(hue * (.84 + .32 * blot), BARE, rub * .86); gRough = mix(.43 + .15 * (blot - .5) + .1 * (b.r - .5) * near, .27, rub); gMetal = mix(.82, 1., rub); }
-    else { float off = smoothstep(.70, .74, c), rim = smoothstep(.61, .70, c) * (1. - off); hue *= .84 + .3 * blot; hue = mix(hue, hue * 1.5 + .012, rim * .55); hue = mix(hue, mix(vec3(.045, .043, .04), BARE, smoothstep(.66, .98, c)), off); gRough = mix(.64 + .16 * (f.g - .5), .36, off); gMetal = off * .95; }
+    else { float off = smoothstep(.70, .74, c), rim = smoothstep(.61, .70, c) * (1. - off); hue *= .84 + .3 * blot; hue = mix(hue, hue * 1.5 + .012, rim * .55); hue = mix(hue, mix(vec3(.045, .043, .04), BARE, smoothstep(.66, .98, c)), off); gRough = mix(.64 + .16 * (f.g - .5), .42, off); gMetal = off * .95; }
   } else if (what == 1) { float s = smoothstep(.55, .95, blot) * .5; hue = hue * mix(1. + .22 * (b.r - .5) * near, .42, s) * (1. - .25 * line); hue = mix(hue, BARE * 1.5, edge * .5); gRough = .29 + .16 * s + .12 * (b.r - .5) * near; gMetal = 1. - .15 * s; }
   else if (what == 2) { float rub = smoothstep(.35, 1., edge + (blot - .5) * .5); hue = hue * (.9 + .2 * blot) + rub * .026 + line * .02; gRough = mix(.66, .44, rub) + .1 * (f.g - .5) * near; gMetal = 0.; }
   else if (what == 4) { float w = mix(.52, textureGrad(grain, vLie * vec2(3.1, 1.7), dx * vec2(3.1, 1.7), dy * vec2(3.1, 1.7)).b, .25 + .75 * near), rub = smoothstep(.3, 1., edge + (blot - .5) * .6); hue *= .34 + 1.32 * w; hue = mix(hue, hue * 1.7 + vec3(.03, .018, .009), rub * .6); hue *= 1. - .35 * smoothstep(.7, 1., blot); gRough = mix(.38, .58, w) + rub * .1; gMetal = 0.; }
@@ -125,9 +125,9 @@ const PAINT = `
 // The surface leans where something is cut into it: as three.js does it for its own pictures, only that the heights here are real ones.
 const LEAN = `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float d = dot(sx, r1) * faceDirection; vec3 lean = sign(d) * (gLean.x * r1 + gLean.y * r2); normal = normalize(abs(d) * normal - lean); }`;
 // How bright the three lights of the room are, [over his head, behind it, low], and all of it together. The same for every weapon, see shine().
-const LAMPS = { value: new T.Vector4(6.2, 4.4, 1.5, 1) };
+const LAMPS = { value: new T.Vector4(4.8, 3.8, 1.4, 1) };
 // Somebody who shows a weapon on a stage of its own may have more or less of it. Without numbers it is as everywhere.
-export const shine = (over = 6.2, behind = 4.4, low = 1.5, all = 1) => LAMPS.value.set(over, behind, low, all);
+export const shine = (over = 4.8, behind = 3.8, low = 1.4, all = 1) => LAMPS.value.set(over, behind, low, all);
 
 let metal = null;
 export function gunmetal() {
@@ -149,10 +149,10 @@ export function gunmetal() {
 }
 
 // ---------- how a corner says it ----------
-// Writes onto a piece what it is made of: kind: a name of STUFF, relief: one of RELIEF. edge, dirt: a number for every corner, or one for all of them, or nothing.
+// Writes onto a piece what it is made of: kind: a name of STUFF, relief: one of RELIEF, or who knows it for every corner. edge, dirt: a number for every corner, or one for all of them, or nothing.
 export function skinned(geo, kind, relief = "none", edge = 0, dirt = 0) {
   const n = geo.attributes.position.count, s = new Uint8Array(n * 4), at = (v, i) => max(0, min(255, (typeof v === "number" ? v : v[i] || 0) * 255 + 0.5)) | 0;
-  for (let i = 0; i < n; i++) { s[i * 4] = STUFF[kind]; s[i * 4 + 1] = RELIEF[relief] || 0; s[i * 4 + 2] = at(edge, i); s[i * 4 + 3] = at(dirt, i); }
+  for (let i = 0; i < n; i++) { s[i * 4] = STUFF[kind]; s[i * 4 + 1] = RELIEF[typeof relief === "function" ? relief(i) : relief] || 0; s[i * 4 + 2] = at(edge, i); s[i * 4 + 3] = at(dirt, i); }
   geo.setAttribute("skin", new T.BufferAttribute(s, 4, true));
   return geo;
 }
@@ -171,9 +171,13 @@ export function laid(geo, off = 0) {
 // An old drawing in new stuff: what was grey, orange or brass there is dark here. Returns [what it is made of, its colour].
 const t = new T.Color(), hsl = {};
 export function aged(kind, hex) {
-  t.setHex(hex).getHSL(hsl);
-  if (kind === "wood") return ["oiled", t.setHSL(0.058, min(0.5, hsl.s * 1.15), min(0.2, hsl.l * 0.4)).getHex()];
-  if (kind !== "shiny") return [hsl.l < 0.2 ? "rubber" : hsl.s > 0.25 ? "paint" : "poly", hsl.s > 0.25 ? t.setHSL(hsl.h, hsl.s * 0.72, hsl.l * 0.72).getHex() : hex];
-  if (hsl.s < 0.2) return hsl.l > 0.6 ? ["bare", TONE.bare] : ["steel", t.setHSL(hsl.h, hsl.s * 0.7, max(0.05, hsl.l * 0.46)).getHex()];
-  return hsl.h > 0.04 && hsl.h < 0.14 ? ["brass", hsl.l < 0.45 && hsl.h < 0.07 ? TONE.copper : TONE.brass] : ["paint", t.setHSL(hsl.h, hsl.s * 0.66, hsl.l * 0.7).getHex()];
+  t.setHex(hex).getHSL(hsl, T.SRGBColorSpace);
+  const as = (h, s, l) => t.setHSL(h, s, l, T.SRGBColorSpace).getHex();
+  if (kind === "wood") return ["oiled", as(0.053, min(0.5, hsl.s * 1.2), min(0.15, hsl.l * 0.3))];
+  // Dark lines and holes stay what they are.
+  if (hsl.l < 0.24) return ["poly", as(hsl.h, hsl.s * 0.5, hsl.l * 0.55)];
+  if (kind !== "shiny") return [hsl.s > 0.25 ? "paint" : "poly", hsl.s > 0.25 ? as(hsl.h, hsl.s * 0.72, hsl.l * 0.66) : as(hsl.h, hsl.s, min(0.16, hsl.l * 0.6))];
+  if (hsl.s < 0.2) return hsl.l > 0.62 ? ["bare", 0x6d7274] : ["steel", as(hsl.h, hsl.s * 0.7, max(0.09, hsl.l * 0.36))];
+  if (hsl.s < 0.34 && hsl.h < 0.14) return ["steel", as(hsl.h, hsl.s * 0.8, hsl.l * 0.42)];
+  return hsl.h > 0.04 && hsl.h < 0.14 ? ["brass", hsl.l < 0.45 && hsl.h < 0.07 ? TONE.copper : TONE.brass] : ["paint", as(hsl.h, hsl.s * 0.62, hsl.l * 0.58)];
 }
