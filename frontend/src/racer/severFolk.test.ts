@@ -26,6 +26,8 @@ import * as forage from '../../sever/forage.js'
 // @ts-ignore: plain JS game module
 import { PARTS, START, sync } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
+import { honest } from '../../sever/honest.js'
+// @ts-ignore: plain JS game module
 import * as village from '../../sever/village.js'
 // @ts-ignore: plain JS game module
 import { NODES, SMALL } from '../../sever/nodes.js'
@@ -381,6 +383,19 @@ describe('Sever people who fetch what they need', () => {
       expect([i, (now.log || 0) + (now.plank || 0) - (load.log || 0), (now.birchlog || 0) + (now.birchplank || 0) - (load.birchlog || 0)]).toEqual([i, wood.log, wood.birchlog])
     }
   }, 60000)
+
+  it('travels with the code of a saved game: whatever they are doing at that moment, nothing of it is taken for nonsense', () => {
+    const s = house({}, ALL, { log: 60, birchlog: 20, iron: 40, copper: 20, coal: 30, meat: 12 }), seen = new Set<string>()
+    for (let i = 0; i < 240; i++) {
+      pass(s, 30)
+      if (i % 40 === 20) s.siege = { list: [{ n: 1, k: 'walker', v: 1 }], spots: [], doors: {} }
+      if (i % 40 === 23) s.siege = { list: [], spots: [], doors: {} }
+      for (const w of ALL) seen.add(works.outOf(s, w) ? 'out' : works.busyAt(s, w) ? 'work' : 'free')
+      const text = JSON.stringify(s)
+      expect(JSON.stringify(honest(JSON.parse(text))), 'after ' + i).toBe(text)
+    }
+    expect([...seen].sort()).toEqual(['free', 'out', 'work'])
+  })
 
   it('begins at once in a game that is further already, goes on after a new start, and puts up with a damaged one', () => {
     const old = house({}, ALL) as any
