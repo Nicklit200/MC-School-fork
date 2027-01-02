@@ -291,7 +291,7 @@ export function fewer(rings, off = 0.006, { most = 99, loop = false, full = fals
 }
 // How thick it is where it is thickest: the larger a thing is, the less one sees of what it has lost.
 const thickest = (rings) => max(...rings.map((q) => { const l = plainRing(q), c = center(l); return max(...l.map((p) => hypot(...less(p, c)))); }));
-// While something is drawn for far away the words below prepare less as well: fewer points around, fewer rings. smith() says so before each drawing.
+// While something is drawn for far away the words below prepare less as well: fewer points around, fewer rings. Every brush says so before each drawing, see gunwords().
 let light = false;
 // What a hand has carved, told in cuts across the barrel: [how far along, its upper edge, its lower edge, half of how wide, how square: 2 an egg, 4 nearly a box, so much wider below than
 // above]. Between them it flows. ring(y, grow, lean): once around it there, so much thicker, and so far aslant; it begins below. rings(): many of them from one place to another.
@@ -373,7 +373,8 @@ export const slots = (n, y, pitch, a, b, w, lean = 0, r = 0) => Array.from({ len
 export const plate = (a, b, c, d, r = 0) => [[a, b, r], [c, b, r], [c, d, r], [a, d, r]];
 
 // What one can make out of the other words. So the pen of the blueprint and the coarse brush of the storehouse need not know them, see gunwords().
-export const gunwords = (self) => ({
+// Every brush asks for them as soon as somebody draws with it, and says whether it needs all the corners: less: for far away, see light.
+export const gunwords = (self, less = false) => (light = less, {
   // A rail with teeth to put things on. z: where it stands, high: how far it reaches up from there, or down with under.
   rail(kind, hex, from, to, z, { x = 0, wide = 0.03, high = 0.011, pitch = 0.0172, under = false } = {}) {
     const s = under ? 1 : -1, n = max(1, floor((to - from + pitch * 0.4) / pitch)), o = self(), Z = (a, b) => (s < 0 ? [z - b, z - a] : [z + a, z + b]), [a, b] = Z(-0.002, high * 0.5);
@@ -434,7 +435,6 @@ const straight = (pts, off = 0.0035) => coarser(pts.flatMap((p, i) => { const r 
 // far: the same words, and it says so itself (o.far), but what is smaller than a finger is not there, and its edges are broken wide, so that they shine: a weapon in his hand in the yard is thirty points long.
 export function smith(k, own, top, bent, far = false) {
   let many = 0;
-  light = far;
   const put = (kind, geo, hex, { relief = "none", rub = 1, dirt = 0, soot, down = false, edge, dust } = {}) => {
     if (kind === "glow") { if (top) geo.rotateY(-P / 2); k.add("glow", geo, hex); return t; }
     if (!isStuff(kind)) [kind, hex] = aged(kind, hex);
@@ -490,7 +490,7 @@ export function smith(k, own, top, bent, far = false) {
     ball: (kind, hex, y, z, r, { x = 0, flat: low = 1, ...more } = {}) => put(kind, new T.SphereGeometry(r, r < 0.012 ? 8 : 11, r < 0.012 ? 5 : 7).scale(low, 1, 1).translate(x, y, z), hex, more),
     own, top: () => smith(k, own, true, bent, far),
   };
-  Object.assign(t, gunwords(() => t));
+  Object.assign(t, gunwords(() => t, far));
   const flatMark = t.mark;
   if (far) Object.assign(t, {
     slab(kind, hex, pts, thick, { x = 0, bevel = 0.004, hole = [], side, rub, dirt, soot } = {}) {

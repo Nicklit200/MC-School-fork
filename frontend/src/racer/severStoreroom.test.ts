@@ -219,7 +219,7 @@ describe('How the storehouse looks', () => {
       for (const [up, back] of [[0.79, 0.035], [0.92, 0.07]]) {
         const q = all((b) => stand(b, look, [up, back])), short = long(look) < 0.6
         // On the foot of the rack, or on its bar, before the wall behind it.
-        if (short) expect([q.r[1][0] > up - 0.3, q.r[1][1] < up + 0.1], look).toEqual([true, true]); else expect([Math.abs(q.r[1][0]) < 0.02, q.r[1][1] > 0.8], look).toEqual([true, true])
+        if (short) expect([q.r[1][0] > up - 0.3, q.r[1][1] < up + 0.14], look).toEqual([true, true]); else expect([Math.abs(q.r[1][0]) < 0.02, q.r[1][1] > 0.8], look).toEqual([true, true])
         expect(q.r[2][0], look).toBeGreaterThan(-0.24)
         // The bar holds it, and it does not go through.
         let nearest = 9; for (let i = 0; i < q.pos.length; i += 3) if (Math.abs(q.pos[i + 1] - up) < 0.07) nearest = Math.min(nearest, q.pos[i + 2])

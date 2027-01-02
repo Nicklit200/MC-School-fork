@@ -4,7 +4,7 @@
 import * as T from "three";
 import { Batch } from "./batch.js";
 import { apart, rand } from "./dice.js";
-import { item } from "./models.js";
+import { small } from "./models.js";
 import { tool } from "./handtools.js";
 import { Hand, Puppet, V, against, around } from "./palms.js";
 import { clamp, carry, draw, ease, facing, out, over, press, pull, span, strike, taps, turning, wait } from "./deeds.js";
@@ -398,7 +398,7 @@ export const CHORES = {
   hooks(k, o) {
     const s = spot(k, o.on, 0.002 + wallAt(k.site.W, ...o.on)), g = s.group(), list = o.list || ["pistol", "rifle", "shotgun", "crossbow"], own = o.own || 2, w = o.w || 0.42 * list.length + 0.2, y = o.y ?? 1.5, step = (w - 0.24) / max(1, list.length - 1), x = (i) => -w / 2 + 0.12 + i * step;
     g.add(mesh((b) => { b.box("grain", 0x8a5a38, 0, y, 0.014, w, 0.12, 0.028).box("grain", 0x6a4630, 0, y - 0.012, 0.012, w + 0.03, 0.012, 0.03).box("grain", 0x6a4630, 0, y + 0.12, 0.012, w + 0.03, 0.012, 0.03); list.forEach((_, i) => b.rod("*metal", 0xd0a040, x(i), y + 0.06, 0.02, x(i), y + 0.056, 0.075, 0.0055, 7).rod("*metal", 0xd0a040, x(i), y + 0.056, 0.075, x(i), y + 0.084, 0.085, 0.0055, 7)); }));
-    const guns = list.map((name) => { const m = o.tools ? tool(name) : item(name).mesh(), first = new T.Box3().setFromObject(m).getSize(V());
+    const guns = list.map((name) => { const m = o.tools ? tool(name) : small(name), first = new T.Box3().setFromObject(m).getSize(V());
       // Its broad side looks to him.
       m.visible = true;
       if (first.x < first.z) m.rotation.y = E;
