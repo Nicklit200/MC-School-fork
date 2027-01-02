@@ -541,7 +541,8 @@ function lowered(s) {
   const level = Math.max(+s.estate?.mast || 0, s.site?.id === "mast" ? +s.site.to || 0 : 0), built = Array.isArray(s.built) ? s.built : [], back = Object.entries(MAST).filter(([t], i) => level > i || built.some((b) => b?.t === t)).flatMap(([, cost]) => Object.entries(cost));
   for (const [k, n] of back) for (let rest = n; (rest = put(s.chest, s.chest.length, k, rest)) > 0; ) s.chest.push(null);
   if (back.length) s.news = { ...s.news, mast: true };
-  if (s.step > STEPS.length) Object.assign(s, { step: STEPS.length, base: {} });
+  // Five more steps came behind the fence, from the 43rd on: whoever stood in one of them is through with the story.
+  if ("wave" in s && s.step >= 43) Object.assign(s, { step: 43, base: {} });
   // He has read how it ends already.
   if (s.won) s.count["told:end"] = 1;
   // The dead at his house stay as strong as they were after so many hordes.

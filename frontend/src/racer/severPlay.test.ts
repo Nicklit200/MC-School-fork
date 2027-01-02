@@ -545,7 +545,7 @@ describe('Sever border in the game', () => {
     if (g.panel.mode) g.panel.close(true)
   })
 
-  it('but not out of a fight, not while the yard is attacked, and out there only over the border', () => {
+  it('but not out of a fight, and out there only over the border', () => {
     const line = () => $('#toast').textContent
     stage({ x: 6, z: 9 })
     const f = g.spawn('walker', 9, 9, { alert: true })

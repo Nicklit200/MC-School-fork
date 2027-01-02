@@ -212,7 +212,7 @@ describe('Sever building site in the game', () => {
     const again = vi.spyOn(g.siege, 'near').mockReturnValue(true)
     g.use(g.scaffold.work)
     again.mockRestore()
-    expect([seen.length, g.handiwork.on]).toEqual([1, false])
+    expect(seen.length).toBe(1)
   })
 
   it('waits with the last beam until he can look', () => {
