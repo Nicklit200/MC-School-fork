@@ -201,8 +201,8 @@ export function cook(K, o) {
       // A little over his thumb, so that he sees it. Past the wall it only scrapes along there.
       if (thumb.down && t > (o.talk ? 0.35 : 0.1)) spot = local(k.ray(thumb.x, thumb.y - 30, point(0, 0), UP));
       for (const e of stir(q, dt, spot)) {
-        if (e === "all") { k.later(0.02, () => (L.holds = 0.2)); k.play("cook-clay", 0.4); if (o.talk) k.line("Густеет! Мешайте, а то пригорит"); }
-        else if (e === "swells") { k.play("cook-blub", 0.5, 1); if (o.talk && !told) { told = 1; k.line("Где пыхтит, там и мешайте"); } }
+        if (e === "all") { k.later(0.02, () => (L.holds = 0.2)); k.play("cook-clay", 0.4); K.say("Густеет! Мешайте, а то пригорит"); }
+        else if (e === "swells") { k.play("cook-blub", 0.5, 1); if (!told) { told = 1; K.say("Где пыхтит, там и мешайте"); } }
         else if (e === "sighs") { k.play("porridge-sigh", 0.9); k.buzz(7); const p = point(q.spoon.x, q.spoon.z, 0.01); for (let i = 0; i < 3; i++) K.steam.add(V().copy(p).add(V(rnd(-0.02, 0.02), 0, rnd(-0.02, 0.02))), rnd(0.05, 0.09), rnd(0.35, 0.6), 0, rnd(1, 1.5)); }
         else if (e === "bursts") { const b = q.burst, p = point(b.x, b.z, 0.014); k.play("porridge-puff", 1); k.jolt(0.1, UP); k.buzz(10); K.spit(p, 11, 1.15, [1, 0.74, 0.2]); for (let i = 0; i < 5; i++) K.steam.add(V().copy(p).add(V(rnd(-0.015, 0.015), 0, rnd(-0.015, 0.015))), rnd(0.06, 0.11), rnd(0.5, 0.8), clamp(0.3 + q.burnt * 2), rnd(1.2, 1.8)); }
         else if (e === "slops") slops();
@@ -226,7 +226,7 @@ export function cook(K, o) {
 
   // ---------- the spoon stands ----------
   function* stands() {
-    const c = spoon.g, p0 = V().copy(c.position), goal = point(q.spoon.x * 0.55, q.spoon.z * 0.55, -0.03), a1 = -spoon.stick.rotation.z, side = K.F.q.clone().multiply(EU(0, L.yaw, 0)); L.free = true; L.holds = 0; k.line(null); k.play("porridge-stands", 1); if (o.talk) k.line("Ложка стоит! Каша готова"); K.fire(MAIN, 0.3);
+    const c = spoon.g, p0 = V().copy(c.position), goal = point(q.spoon.x * 0.55, q.spoon.z * 0.55, -0.03), a1 = -spoon.stick.rotation.z, side = K.F.q.clone().multiply(EU(0, L.yaw, 0)); L.free = true; L.holds = 0; k.line(null); k.play("porridge-stands", 1); K.say(gone(q) ? "Пригорела! Снимаем с огня" : "Ложка стоит! Каша готова"); K.fire(MAIN, 0.3);
     // His hand goes, and it trembles until it stands still.
     k.rest(7); k.stand(K.view.give.p, K.view.give.at, 2.6);
     yield* over(0.62, (u, t) => { const w = ease(min(1, u * 2.2)); c.position.lerpVectors(p0, goal, w); c.quaternion.copy(side); spoon.lean(a1 * (1 - w) + 0.1 * w + 0.26 * exp(-t * 7) * sin(t * 31) * w); stir(q, k.dt, null); });
