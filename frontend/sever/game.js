@@ -1571,13 +1571,13 @@ function fire() {
   job = null;
   // Whoever he meant is out of sight before the barrel was up: then it is not kept for the next one.
   // As long as somebody who keeps a post is awake he waits with the barrel up, and it goes off as soon as one of them shows himself.
-  if (!f && kinds.posts.some) {
+  if (!f && kinds.posts.on) {
     const waits = held?.look === looks(g) ? 0 : guns.quick(Object.keys(s.gear).find((p) => s.gear[p] === g));
     if (waits > 0) { lifting = Math.max(lifting, waits); guns.plan(waits, false); }
     gunAt = Math.max(gunAt, 1.9); due = false; out = true; calmed = 0;
     return hold(g);
   }
-  if (!f) { due = false; if (!firing || (it.auto && clock - shotAt < 4)) return; firing = false; return say("Цели не видно. Стреляйте через бойницу или окно"); }
+  if (!f) { due = false; if (!firing || (it.auto && clock - shotAt < 4)) return; firing = false; return say("Цели не видно" + (s.zone ? "" : ". Стреляйте через бойницу или окно")); }
   facing = Math.atan2(f.x - s.x, f.z - s.z);
   eyed = f; eyedAt = 0.14;
   if (it.spin) { gunAt = 2.5; hold(g); if (spun < it.spin) return; }

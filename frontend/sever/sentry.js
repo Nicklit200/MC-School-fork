@@ -323,7 +323,8 @@ export function createSentries(g) {
 
   return {
     act, tick, trail, turn, post,
-    get some() { return some; }, get eye() { return eye; }, get kneels() { return kneels && !up(s); }, get dazed() { return clock < dazed; }, get hidden() { return eye ? !!hid(eye, s) : false; }, get clock() { return clock; },
+    // on: also for a few seconds after the last of them who is near has fallen, while the next one is still on his way.
+    get some() { return some; }, get on() { return some || post.on; }, get eye() { return eye; }, get kneels() { return kneels && !up(s); }, get dazed() { return clock < dazed; }, get hidden() { return eye ? !!hid(eye, s) : false; }, get clock() { return clock; },
     // He has just fired: now they know where he is, and when it was loud all of them do.
     fired(loud) { shotAt = clock; if (loud) this.heard(s); },
     heard(at) { for (const f of g.foes) if (live(f) && f.alert && far(f, at) < AWAY) { spot(f, at); if (f.do === "seek") f.think = 0; } },
