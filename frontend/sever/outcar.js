@@ -256,7 +256,8 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
   let mark = null, kick = 0, flare = 0, last = 1;
   fist.position.set(0, -0.03, 0.03); fist.visible = false; fist.add(muzzle);
   const open = (s) => { const { index } = part("glass").geometry, [from, n] = u.windows[s]; if (index.getX(from + 1) === index.getX(from)) return false; for (let i = from; i < from + n; i++) index.setX(i, 0); index.needsUpdate = true; return true; };
-  if (gun && he) { const q = item(gun).mesh(fist); q.rotation.x = P; muzzle.position.set(0, -new T.Box3().setFromObject(q, true).max.y, 0.02); fist.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } }); open(1); }
+  let piece = null;
+  if (gun && he) { const q = (piece = item(gun).mesh(fist)); q.rotation.x = P; muzzle.position.set(0, -new T.Box3().setFromObject(q, true).max.y, 0.02); fist.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } }); open(1); }
   function aimed(dt, busy) {
     kick = max(0, kick - dt * 6);
     const s = gun && mark && !busy ? -mark.side : 0;
@@ -434,6 +435,8 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
     // from: where a bullet starts, to: where it goes. Both go on with the car.
     muzzle(from, to) { mouth(from); if (to) body.localToWorld(to.copy(chest[last])); },
     disarm() { gun = null; },
+    // The gun in his hand while he aims, and where he aims at, for the light of a laser.
+    barrel: () => (fist.visible && aims[last] > 0.85 ? piece : null), sight: (to) => body.localToWorld(to.copy(chest[last])),
     boil() { dead = 0; shake = 1.6; dive[1] += 1.2; hoodV = -7; for (let i = 0; i < 14; i++) steam(1); },
     get revs() { return revs; }, get fog() { return vapour; },
     // Nothing of it depends on how large the picture is.

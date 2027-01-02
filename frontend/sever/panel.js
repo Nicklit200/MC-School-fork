@@ -6,6 +6,7 @@ import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour,
 import { glyph, mark, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, num, shots, sureOf } from "./guns.js";
+import { jammed, looks, ownOf } from "./gunmods.js";
 import { cuts, might, powered } from "./power.js";
 import * as pit from "./campfire.js";
 import { arrange, barnOf, boxes, loads, many, most, packed, putAll, room, spoils, stow, unload, used, where, wider } from "./stock.js";
@@ -319,7 +320,7 @@ export function createPanel(g) {
     if (!equip(s, list, i, to)) return false;
     const old = list === s.chest && list[i];
     // On full shelves it lies on top: nothing is thrown away.
-    if (old) { list[i] = null; const rest = stow(s, old.k, old.n, old.w); if (rest) s.chest.push({ ...old, n: rest }); }
+    if (old) { list[i] = null; const rest = stow(s, old.k, old.n, ownOf(old)); if (rest) s.chest.push({ ...old, n: rest }); }
     if (!s.zone) arrange(s);
     return true;
   }
@@ -597,7 +598,7 @@ export function createPanel(g) {
   const athome = (where) => ["store", "chest"].includes(where);
   // One thing onto the shelves, or as much of it as finds a place.
   function putAway(ref) {
-    const list = listOf(ref[0]), o = list[ref[1]], rest = tracked(() => { const n = stow(s, o.k, o.n, o.w); list[ref[1]] = n ? { ...o, n } : null; return n; });
+    const list = listOf(ref[0]), o = list[ref[1]], rest = tracked(() => { const n = stow(s, o.k, o.n, ownOf(o)); list[ref[1]] = n ? { ...o, n } : null; return n; });
     play(rest ? "full" : "drop");
     word = rest ? "<b>Склад полон.</b> " + wider(s) + ", и места станет больше." : "";
   }

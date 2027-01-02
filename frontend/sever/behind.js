@@ -6,6 +6,7 @@ import { createFollow } from "./follow.js";
 import { reveal } from "./gearup.js";
 import { hold } from "./grasp.js";
 import { coarsely, dispose, item } from "./models.js";
+import { bare } from "./gunmods.js";
 import { mount, moves, sit, weld } from "./mounts.js";
 import { jolt } from "./people3d.js";
 import { flames, ray } from "./rideglow.js";
@@ -49,7 +50,8 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
   const fist = new T.Group(), muzzle = new T.Object3D(), flash = new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xffd890, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
   fist.position.set(0, -0.03, 0.03); fist.visible = false;
   r.arms[0].hand.add(fist);
-  if (gun) { const q = item(gun).mesh(fist); q.rotation.x = P; muzzle.position.set(0, -new T.Box3().setFromObject(q, true).max.y, 0.02); fist.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; }); }
+  let piece = null;
+  if (gun) { const q = (piece = item(gun).mesh(fist)); q.rotation.x = P; muzzle.position.set(0, -new T.Box3().setFromObject(q, true).max.y, 0.02); fist.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; }); }
   fist.add(muzzle);
   flash.scale.setScalar(0.9); flash.visible = false; flash.renderOrder = 7;
   scene.add(flash);
@@ -155,7 +157,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     kick = max(0, kick - dt * 5);
     aim += (want - aim) * min(1, dt * (want ? 13 : 7));
     if (aim < 0.01) aim = 0;
-    const now = aim > 0.4 ? gun : "";
+    const now = aim > 0.4 ? bare(gun) : "";
     if (now !== drawn) { drawn = now; fist.visible = !!now; reveal(r, now, false); }
     if (!aim) return;
     all.updateMatrixWorld(true);
@@ -214,6 +216,8 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     shot(f, out) { kick = 1; mark = f; aim = max(aim, 0.75); return this.muzzle(out); },
     muzzle(out) { return muzzle.getWorldPosition(out); },
     disarm() { gun = null; },
+    // The gun in his hand while he aims, for the light of a laser.
+    barrel: () => (fist.visible && aim > 0.8 ? piece : null),
     // The plough throws somebody aside: a jolt, and dirt flies. big: one of the heavy ones.
     ram(big) { swing += (random() < 0.5 ? -1 : 1) * (big ? 1.6 : 0.7); for (let i = 0; i < (big ? 12 : 6); i++) { const q = (random() - 0.5) * 2; puffs.add(all.position.x + q * 0.5, 0.2 + random() * 0.5, all.position.z - 1.3, q * 3, 0.8 + random() * 1.4, -3 - random() * 3, 0.45, 2.4, dirt, 0.55, 0.6); bits.add(all.position.x + q * 0.4, 0.2, all.position.z - 1.3, q * 5, 1.5 + random() * 2.5, -6 - random() * 6, 0.04 + random() * 0.05, random() < 0.5 ? 0x5a4630 : 0xb08a48, 0.7); } },
     // He has run into something: over a low thing he hops, a high one stops him.

@@ -18,6 +18,7 @@ import { FACE, fork } from "./galina.js";
 import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { arm, isArm } from "./gunparts.js";
+import { read } from "./gunmods.js";
 import { capOn } from "./kits/bags.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
@@ -609,7 +610,10 @@ const ICONS = { ...RIDES, ...UPRIGHT, ...CURIOS, ...SMALLPARTS };
 // What is drawn elsewhere with the tools of this file, and told here once that is there: the parts of the bicycle, see rigicons.js.
 export const MORE = {};
 // picture: for the windows. Tools and weapons are other models there than those in his hand and in the world, see heldtools.js.
-export function item(k, picture = false) {
+// look: what it is, and for a gun what he has put on it: "smg+silencer", see gunmods.js.
+export function item(look, picture = false) {
+  const { k, mods } = read(look);
+  if (mods.length) return isArm(k) ? arm(look) : { mesh: (at) => { const g = item(k, picture).mesh(at); arm(look).mesh(g.children[0]); return g; } };
   if (MORE[k]) return MORE[k]();
   if (!picture && isTool(k)) return tool(k);
   // What can be hung on the car, for its window.

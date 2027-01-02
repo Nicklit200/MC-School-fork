@@ -12,6 +12,7 @@ import { PILES } from "./smallparts.js";
 import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
 import { make } from "./inventory.js";
+import { fromRow, rowOf, withOwn } from "./gunmods.js";
 import { GOODS12, furniture } from "./stores12.js";
 
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
@@ -267,7 +268,7 @@ export function fill(W, f) {
   if (f.piece) { f.list = lies(W.state, f.piece) ? [{ k: f.piece, n: due(f.piece) }] : []; f.empty = !f.list.length; return f.list; }
   if (f.list) return f.list;
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
-  if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { ...make(k, n), ...(w ? { w } : {}) }; f.at.set(list[i], c); });
+  if (old) (old.s || []).forEach(([k, n, c, ...own], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = withOwn(make(k, n), fromRow(own)); f.at.set(list[i], c); });
   else {
     const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), { held, more } = W.deal || {}, had = new Set(), got = thrown(W, f, held && ((k) => held.get(k)?.id === f.id && !had.has(k) && !!had.add(k)));
     if (held) for (const o of got) if (SPECIAL.includes(o.k)) o.n = held.get(o.k).n;
@@ -331,7 +332,7 @@ export function laid(list) {
 export function remember(W, f, mine) {
   if (f.list) settle(f);
   const place = (W.state.places[W.zone] ??= {}), old = (place.loot ??= {})[f.id], left = (f.list || []).filter(Boolean);
-  place.loot[f.id] = { t: old?.t ?? W.state.time, g: POOLS[f.pool]?.slow ? 3 : tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w ? [o.w] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
+  place.loot[f.id] = { t: old?.t ?? W.state.time, g: POOLS[f.pool]?.slow ? 3 : tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...rowOf(o)]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
   f.empty = !left.length;
   // A gift is given once. It counts as given when its first thing is no longer there.
   if (f.once && !left.some((o) => o.k === Object.keys(f.sure)[0])) W.state.count["once:" + f.once] = 1;

@@ -9,6 +9,8 @@ import { PARTS } from "./table.js";
 import { KITS } from "./kits.js";
 import { brushes, remains } from "./brushes.js";
 import { FABRIC } from "./fabric.js";
+import { read } from "./gunmods.js";
+import { INSTEAD, extra } from "./gunextras.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, sign } = Math;
 const STEEL = 0x434e55, PALE = 0x7e8d95, BRIGHT = 0xb9c5ca, DARK = 0x161b1e, BLACK = 0x2a2f33, BRASS = 0xcf9a45, RED = 0xb83a2c, WALNUT = 0x7d5a3c, OAK = 0x8a6240, BEECH = 0xa27850, RAW = 0xb58a5a, TAPE = 0x2f6fb0, GREEN = 0x4f6339, ROPE = 0xeadfc4;
@@ -575,10 +577,22 @@ export function pieces(k, id) {
   partOf(k, id).draw(tools(main, own));
   return { main, more };
 }
+// The same for what he puts on a gun later, see gunextras.js: one of them by itself, in the places it has on this gun.
+export function added(k, id) {
+  const main = new Kit(), more = [], own = (name, at = [0, 0, 0]) => { const kit = new Kit(); more.push({ name, at, kit }); return tools(kit, own); };
+  extra(tools(main, own), k, id);
+  return { main, more };
+}
+// Everything that can be seen of a weapon with all that is on it, one thing after the other. look: "smg+silencer", see gunmods.js. Whoever
+// draws it with a brush of his own asks here as well.
+export function drawsOf(look) {
+  const { k, mods } = read(look), gone = mods.map((id) => INSTEAD[id]);
+  return [...(isArm(k) ? partsOf(k).filter((id) => !gone.includes(id)).map((id) => partOf(k, id)) : []), ...mods.map((id) => ({ draw: (o) => extra(o, k, id) }))];
+}
 // All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
-export function arm(k) {
-  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
-  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside) p.draw(tools(kit, own)); remains(tools(kit, own), p.then); }
+export function arm(look) {
+  const { k } = read(look), kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
+  for (const p of drawsOf(look)) { if (!p.inside) p.draw(tools(kit, own)); remains(tools(kit, own), p.then); }
   remains(tools(kit, own), KITS[k]?.last);
   // A spear is longer than there is room for on the table: in his hand its shaft goes on for so much more between these two places.
   const { from, to, more } = KITS[k]?.held || {};

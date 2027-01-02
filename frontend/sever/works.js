@@ -13,6 +13,7 @@ import { shotsOf, isGun } from "./guns.js";
 import { burns, all as mines, played, reach, sane as sound, shelve, batch } from "./labor.js";
 import { TIMES, learned } from "./table.js";
 import { knows, seek } from "./prints.js";
+import { ownOf } from "./gunmods.js";
 import { AGAIN, APART, AWAY, HOME, LATE, SMALL, STAY, USUAL, besieged, find, gone, place, self, spare, tight, walks } from "./forage.js";
 
 // ---------- the numbers ----------
@@ -78,7 +79,7 @@ export function inherit(s, b, list) {
   for (const v of list) if (v.t === "gunbench" && v.grade > 1) b.grade = v.grade - 1;
   // For the story it is the same as if he had built the old ones.
   for (const t of BUILDS[b.t].instead) if (!(s.count["build:" + t] > 0)) note(s, "build:" + t);
-  for (const v of list) if (v.store) for (const o of v.store) if (o) shelve(s, o.k, o.n, o.w);
+  for (const v of list) if (v.store) for (const o of v.store) if (o) shelve(s, o.k, o.n, ownOf(o));
   // What lay half done at the old ones is his. The orders go on in the new building by themselves.
   for (const v of list) for (const [k, n] of Object.entries(held(v))) shelve(s, k, n, v.mine.worn?.[k]);
   arrange(s);
@@ -221,7 +222,7 @@ function stocks(s, o, w) {
 // Puts away what is ready. What finds no room waits with him. Returns true when all of it lies there.
 function clear(s, o) {
   if (!o.ready) return true;
-  o.ready = o.ready.map((q) => ({ ...q, n: stow(s, q.k, q.n, q.w) })).filter((q) => q.n);
+  o.ready = o.ready.map((q) => ({ ...q, n: stow(s, q.k, q.n, ownOf(q)) })).filter((q) => q.n);
   if (!o.ready.length) delete o.ready;
   return !o.ready;
 }

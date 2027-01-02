@@ -7,6 +7,7 @@ import * as T from "three";
 import { Cage, bent } from "./heldtools.js";
 import { ITEMS } from "./data.js";
 import { M, dispose, item } from "./models.js";
+import { looks } from "./gunmods.js";
 
 const { PI: P, max, min } = Math;
 const ON_BACK = ["spear", "fork", "pick", "titanpick", "sledge", "chainsaw", "cutter"], BLADES = ["machete", "sabre"], THIGH = ["pistol", "zipgun"], CHEST = ["smg"];
@@ -31,16 +32,17 @@ const strap = (c, pts, w, hex) => { for (let i = 0; i < pts.length - 1; i++) { c
 const sizes = {};
 function size(k, m) {
   if (sizes[k]) return sizes[k];
-  const b = new T.Box3().setFromObject(m, true);
+  const own = m || item(k).mesh(), b = new T.Box3().setFromObject(own, true);
+  if (!m) dispose(own);
   return (sizes[k] = { top: b.max.y, low: b.min.y, wide: max(b.max.x - b.min.x, b.max.z - b.min.z) });
 }
 // A place on him: a joint of his rig, and where it is in the world while he stands with his arms down.
 const HIPS = [0, 0.92, 0], TORSO = [0, 0.92, 0], LEG = [0.095, 0.89, 0];
 function spot(bone, joint, [x, y, z]) { const g = new T.Group(); g.position.set(x - joint[0], y - joint[1], z - joint[2]); bone.add(g); return g; }
 
-// s1: on which side, 1 is the one of his first hand. Returns the group that is shown or hidden.
-function hang(rig, k, s1, { body, back }) {
-  const it = ITEMS[k], holder = new T.Group(), m = item(k).mesh(holder), whole = size(k, m), place = THIGH.includes(k) ? "thigh" : CHEST.includes(k) ? "chest" : it.slot === "gun" ? "rear" : ON_BACK.includes(k) ? "back" : "belt", u = SMALL[place], top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
+// s1: on which side, 1 is the one of his first hand. look: a gun with what is on it. Returns the group that is shown or hidden.
+function hang(rig, k, s1, { body, back }, look = k) {
+  const it = ITEMS[k], holder = new T.Group(), m = item(look).mesh(holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = THIGH.includes(k) ? "thigh" : CHEST.includes(k) ? "chest" : it.slot === "gun" ? "rear" : ON_BACK.includes(k) ? "back" : "belt", u = SMALL[place], top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
   let g;
   m.scale.multiplyScalar(u);
   if (place === "thigh") {
@@ -123,18 +125,18 @@ function inFist(at, k) {
 export const wields = (k) => ITEMS[k]?.slot === "weapon";
 // Everything new: whenever he has changed what he has on him, or himself.
 export function kitOut(rig, { gear }) {
-  const now = [gear.weapon?.k, gear.quick?.k, gear.gun?.k, gear.knife?.k, gear.body?.k, !!gear.back].join();
+  const now = [gear.weapon?.k, gear.quick && looks(gear.quick), gear.gun && looks(gear.gun), gear.knife?.k, gear.body?.k, !!gear.back].join();
   if (rig.kit?.now === now) return;
   for (const o of rig.kit?.list || []) for (const g of [o.hand, o.away]) if (g) { g.removeFromParent(); dispose(g); }
   const on = { body: gear.body?.k, back: !!gear.back }, list = [], { weapon, quick, gun, knife } = gear;
   if (!rig.other) { rig.other = new T.Group(); rig.other.position.set(0, -0.03, 0.03); rig.arms[0].hand.add(rig.other); }
   if (weapon) list.push({ slot: "weapon", k: weapon.k, away: hang(rig, weapon.k, 1, on) });
-  if (gun) list.push({ slot: "gun", k: gun.k, away: hang(rig, gun.k, -1, on) });
+  if (gun) list.push({ slot: "gun", k: gun.k, away: hang(rig, gun.k, -1, on, looks(gun)) });
   if (quick) {
     const { k } = quick, it = ITEMS[k], o = { slot: "quick", k };
     if (it.slot === "gun") { // Two of a kind do not hang in the same place.
       const same = (v) => (THIGH.includes(v) ? 1 : CHEST.includes(v) ? 2 : 3), twin = gun && same(gun.k) === same(k);
-      o.away = hang(rig, k, twin || THIGH.includes(k) ? 1 : -1, on);
+      o.away = hang(rig, k, twin || THIGH.includes(k) ? 1 : -1, on, looks(quick));
       if (twin && same(k) > 1) o.away.visible = false, o.lost = true;
     } else if (wields(k)) {
       o.away = hang(rig, k, -1, on);

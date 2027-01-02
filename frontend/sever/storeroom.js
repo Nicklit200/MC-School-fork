@@ -10,6 +10,7 @@ import { play } from "./sound.js";
 import { WINGS, inside } from "./plot.js";
 import { ORDER, SIZE, createPlaces, planOf, roomOf, scene as contents, single, spotIn } from "./storeplan.js";
 import { baked, clothes, draw, isWorn, scaleOf } from "./storegoods.js";
+import { looks as lookOf, modsOf } from "./gunmods.js";
 
 const P = Math.PI, E = P / 2, { abs, cos, hypot, max, min, sin } = Math, { pick, wob } = kit;
 // Everything stands on the floor of the house.
@@ -262,7 +263,9 @@ function halos(list) {
 
 // ---------- together ----------
 // One number for all that lies there: it is another one as soon as something has come or gone.
-const WORTH = Object.fromEntries(ORDER.map((k, i) => [k, ((i + 1) * 7919) % 99991])), worth = (list) => { let n = 0; for (const o of list) if (o) n += (o.n || 1) * (WORTH[o.k] || 3); return n; };
+const WORTH = Object.fromEntries(ORDER.map((k, i) => [k, ((i + 1) * 7919) % 99991])), worth = (list) => { let n = 0; for (const [i, o] of list.entries()) if (o) { n += (o.n || 1) * (WORTH[o.k] || 3); if (o.mods) for (const id of o.mods) n += (WORTH[id] || 11) * 0.01 * (i + 1); } return n; };
+// What is on his guns is to be seen on the wall: the looks of all of a kind, in the order in which they lie there. Nothing as long as none of them has anything.
+const looksOf = (list) => { const all = new Map(); if (list.some((o) => modsOf(o).length)) for (const o of list) if (o && single(o.k)) all.set(o.k, [...(all.get(o.k) || []), lookOf(o)]); return (k, i) => all.get(k)?.[i] || k; };
 const FLY = 0.46, LAND = 0.2, LEAVE = 0.3;
 const ease = (t) => t * t * (3 - 2 * t);
 // s: the game, W: the house it stands in, root: where it hangs. Returns what the world asks of it: sync() after every change of his things, step()
@@ -277,7 +280,7 @@ export function createStoreroom({ s, W, root, level }) {
   const unitOf = (p) => planOf(level).units.find((q) => q.id === p.unit && (!["deck", "tools", "shelf"].includes(q.id) || abs(q.turn - p.turn) < 0.1)) || planOf(level).units.find((q) => q.id === p.unit);
   const zoneOf = (p) => { const wall = wallOf(unitOf(p)) || (p.form && p.form !== "pile" ? "north" : ""), key = (GROUP[p.unit] || "floor") + wall; if (!zones.has(key)) zones.set(key, { key, list: new Set(), stale: true, at: walls[wall], solid: null, cloth: null }); return zones.get(key); };
   // Worked out once: what one sees of this very piece.
-  const ready = (o) => { if (!o.stamp) { if (isWorn(o.k, o.p)) o.cloth = clothes(o.k, { ...o.p, y: o.p.y + FLOOR }); o.stamp = o.cloth || baked((b) => { b.base = FLOOR; draw(b, o.k, o.i, o.p); }); } return o; };
+  const ready = (o) => { if (!o.stamp) { if (isWorn(o.k, o.p)) o.cloth = clothes(o.k, { ...o.p, y: o.p.y + FLOOR }); o.stamp = o.cloth || baked((b) => { b.base = FLOOR; draw(b, o.k, o.i, o.p, o.look); }); } return o; };
   function weave(z) {
     z.stale = false;
     for (const name of ["solid", "cloth"]) {
@@ -304,8 +307,10 @@ export function createStoreroom({ s, W, root, level }) {
   const looks = () => !s.zone && !(s.l > 0) && inside(s.x, s.z, inHouse);
   function sync(first) {
     seen = worth(s.chest);
-    const next = new Map(contents(s.chest, level, places).map(([k, i, p]) => [k + "#" + i, [k, i, p]])), sees = !first && looks();
+    const next = new Map(contents(s.chest, level, places).map(([k, i, p]) => [k + "#" + i, [k, i, p]])), sees = !first && looks(), look = looksOf(s.chest);
     let any = false;
+    // The gun that hangs there is another one now, or has something else on it.
+    for (const [id, o] of here) if (next.has(id) && o.look !== look(o.k, o.i)) { o.look = look(o.k, o.i); o.stamp = o.cloth = null; o.zone.stale = any = true; }
     for (const [id, o] of here) if (!next.has(id)) {
       here.delete(id); any = true;
       if (single(o.k) || !o.i) places.leave(o.k, o.i);
@@ -315,7 +320,7 @@ export function createStoreroom({ s, W, root, level }) {
       if (sees && going.length < 24) going.push(loose(o));
     }
     for (const [id, [k, i, p]] of next) if (!here.has(id)) {
-      const o = { id, k, i, p, zone: zoneOf(p) };
+      const o = { id, k, i, p, look: look(k, i), zone: zoneOf(p) };
       here.set(id, o); any = true;
       if (first) o.zone.list.add(o); else coming.push(o);
     }

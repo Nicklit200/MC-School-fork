@@ -31,6 +31,9 @@ import * as stray from "./fallen.js";
 import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.js";
 import * as attire from "./sets.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
+import { bare as plainOf, jammed, loadOf, looks, ready as shoots, specOf } from "./gunmods.js";
+import { createBeam, SEEN as GLARE } from "./gunbeam.js";
+import "./gunsound.js";
 import { cutFree, cuts } from "./knives.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
@@ -211,8 +214,10 @@ const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with
 // the front, whatever something is in from above. icon: another turn for this one, or false: it keeps the picture it has.
 const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && KITS[k].icon !== false && !SHEET.includes(k) ? KITS[k] : null);
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
-function icon(k) {
-  if (iconCache[k]) return iconCache[k];
+// look: what it is, and for a gun what is on it, see gunmods.js.
+function icon(look) {
+  if (iconCache[look]) return iconCache[look];
+  const k = plainOf(look);
   // The pump of his well has the same name as the one for petrol.
   if (views[k] && !ITEMS[k]) return views[k]();
   // What he can do is shown by himself: in the middle of a somersault, for the page of the skills.
@@ -231,7 +236,7 @@ function icon(k) {
   if (worn) return (iconCache[k] = framed(worn, 160, 160, 0.7));
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
-  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(k) : item(k, true)).mesh(holder);
+  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(k) : item(look, true)).mesh(holder);
   if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
@@ -248,7 +253,7 @@ function icon(k) {
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   // The body of the car belongs to the one in the yard.
-  return (iconCache[k] = framed(holder, w, h, auto ? 0.4 : 1, !own));
+  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own));
 }
 // Something as large as its picture allows. deep: how much of its depth lies before the camera.
 function framed(holder, w, h, deep = 1, gone = true) {
@@ -337,10 +342,12 @@ function otherHand(toil) {
 }
 // Is there something in it at this moment?
 const full = () => !!hero.kit?.list.some((o) => o.hand?.visible);
-function hold(k = null) {
-  if (held?.k === k) return;
+// look: a gun with everything that is on it, see gunmods.js.
+function hold(look = null) {
+  if (held?.look === look) return;
   if (held?.m) { hero.hold.remove(held.m); dispose(held.m); }
-  held = { k, m: k ? item(k).mesh(hero.hold) : null };
+  const k = plainOf(look);
+  held = { k, look, m: k ? item(look).mesh(hero.hold) : null };
   if (held.m) held.m.rotation.x = ITEMS[k].slot === "gun" ? Math.PI : Math.PI / 2 - 0.25;
 }
 // Whoever has nothing to do stands at ease, and the moment there is something he no longer does.
@@ -360,7 +367,7 @@ function handle(toil) {
 }
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy || sitting.on;
-const inHand = () => taken2() ? null : (gunAt > 0 && s.gear.gun ? s.gear.gun.k : s.gear.weapon?.k);
+const inHand = () => taken2() ? null : (gunAt > 0 && s.gear.gun ? looks(s.gear.gun) : s.gear.weapon?.k);
 // The storehouse shows what lies there, whatever has changed it, see storeroom.js.
 const restock = () => void world?.store?.sync();
 let outfit = "";
@@ -633,11 +640,11 @@ async function renew(i, how = null, spot = null) {
 // A run on foot that is going on, instead of the usual picture.
 let runner = null;
 // What the hero has in his hands for the road: the gun and how often it still fires, the knife on his belt and what
-// heals him. The backpack stays closed while he runs. `spare`: a gun in it.
+// heals him. The backpack stays closed while he runs. `spare`: a gun in it. One that has jammed is no gun for the road: `jam`.
 const remedyOf = () => { const at = remedy(s); return at && at[0][at[1]]; };
 export const hands = () => {
-  const g = s.gear.gun;
-  return { gun: g?.k || null, shots: g?.w || 0, few: low(g), sure: g ? sureOf(s, g.k) : 0, knife: cuts(s.gear.knife), balm: remedyOf(), hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), spare: s.bag[spareGun(s)]?.k || null };
+  const g = shoots(s.gear.gun) ? s.gear.gun : null;
+  return { gun: g?.k || null, look: g && looks(g), jam: jammed(s.gear.gun), shots: g?.w || 0, few: low(g), sure: g ? sureOf(s, g) : 0, knife: cuts(s.gear.knife), balm: remedyOf(), hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), spare: s.bag[spareGun(s)]?.k || null };
 };
 // The places a free road opens, in words.
 const opened = (road) => {
@@ -663,7 +670,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     return fail("Нет связи. Попробуйте ещё раз");
   }
   // On whatever he sits, and where that has broken down he goes on foot, also when he tries once more.
-  const by = trial ? trial.by || "" : s.riding && !(s.riding === "grom" && s.grom.hp <= 0) ? s.riding : "foot", has = hands(), k = trial ? trial.gun : has.gun, it = ITEMS[k], cure = trial ? trial.balm : remedyOf();
+  const by = trial ? trial.by || "" : s.riding && !(s.riding === "grom" && s.grom.hp <= 0) ? s.riding : "foot", has = hands(), k = trial ? trial.gun : has.gun, look = trial ? k : has.look, it = specOf(look || ""), cure = trial ? trial.balm : remedyOf();
   let loads = trial ? trial.shots || 0 : has.shots, cures = cure?.n || 0;
   // Which of the lines on the map he runs along, and whether the backpack he has lost stands beside it, see fallen.js.
   const line = trial ? null : stray.lineOf(s, i, road, goal2);
@@ -678,13 +685,14 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { if (stray.passing(s, s.zone, i, goal2, road) === "then") stray.pickUp(s); bound(i, goal2); save(); } return !!trial || storage; },
-    gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet, punch: it?.dmg,
-    shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife, steel: (!trial && s.gear.knife?.k) || "knife",
+    // A longer barrel sees them nearer than they are, and has to be brought round to each of them.
+    gun: look || null, art: k ? panel.art(look) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet, beam: !!it?.beam, punch: it?.dmg,
+    shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, look, (part * ITEMS[k].range) / it.range) : null, rate: k ? rateOf(s, look, RUN.rate) * (it.lift ? 1.2 : 1) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife, steel: (!trial && s.gear.knife?.k) || "knife",
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), long: skill.tend(s, ITEMS[cure.k].tend || RUN.salve), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: skill.rises(s) && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: by === "bike" ? oiled(s) : by === "foot" ? skill.fleet(s) : 1 }),
-    names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Зачищают выстрелами: возьмите огнестрел" : "Зачищают выстрелами: соберите самопал" },
+    names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Зачищают выстрелами: возьмите огнестрел" : has.jam ? "Зачищают выстрелами: почините оружие" : "Зачищают выстрелами: соберите самопал" },
     // A trained shooter saves some of them: then the gun is as good as before. True: this was such a one.
-    onShot() { if (trial) return void loads--; const had = loads; if (spend(s)) salvage(s, k, true); loads = s.gear.gun?.w || 0; note(s, "shot"); save(); return loads === had; },
+    onShot() { if (trial) return void loads--; const had = loads; if (spend(s) && !s.gear.gun) salvage(s, k, true); loads = s.gear.gun?.w || 0; note(s, "shot"); save(); return loads === had; },
     onHurt(hp, up) { if (trial) return; if (!up) bitten(s.hp - hp); s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
     // He is dead, and from this moment on that is so. how: how far it still was, and to where, see doom.js.
     onLost(how) { if (!trial) doom(fogged(how), perish(true, stray.stretch(runner.run, road, line)), () => runner?.end(false, "lost")); },
@@ -719,7 +727,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     },
   });
   // Leather takes half of a fall from what he rides, and on foot he is as fast as what he wears lets him, see sets.js.
-  if (!trial) { runner.run.soft = attire.cushion(s); if (by === "foot") runner.run.smooth *= attire.paceOf(s); }
+  if (!trial) { runner.run.soft = attire.cushion(s); if (by === "foot") runner.run.smooth *= attire.paceOf(s) * loadOf(s.gear); }
   const lies = trial || tour ? null : stray.beside(s, road, line);
   if (lies) runner.stray(lies, stray.lookOf(s.fallen), () => { stray.pickUp(s); save(); });
   // On a free road he is as good as there: also when the page is loaded again on the way.
@@ -1352,7 +1360,7 @@ const power = createPower({
   lay: (list) => dropped.lay(list), puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long), shake: (v) => (shake = Math.max(shake, v)), fight: () => (combat = 6), shove: (dx, dz) => slide(s, dx, dz, girth(), "hero"),
 });
 // Firearms. The gun has its own slot and button, so the melee weapon stays at hand.
-const gun = () => ITEMS[s.gear.gun?.k];
+const gun = () => specOf(s.gear.gun);
 const sparks = Array.from({ length: 6 }, () => { const m = new T.Mesh(new T.BoxGeometry(0.035, 0.035, 1), new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, depthWrite: false, fog: false, toneMapped: false })); m.visible = false; m.life = 0; scene.add(m); return m; });
 const flash = new T.Sprite(new T.SpriteMaterial({ map: flameTex, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
 flash.visible = false;
@@ -1379,51 +1387,75 @@ function aimAt(range) {
 }
 // Once he hears what to do with nothing to shoot and no workbench for guns.
 function improvise() {
-  if (s.count["once:zipgun"] || s.gear.gun || spareGun(s) >= 0 || built(s, "gunbench")) return;
+  if (s.count["once:zipgun"] || shoots(s.gear.gun) || spareGun(s) >= 0 || built(s, "gunbench")) return;
   s.count["once:zipgun"] = 1;
   // Not under the card that tells him what he brought home, and not into his own words.
   setTimeout(() => speak("Соберу самопал: бревно, гвозди, болт, изолента."), document.querySelector(".brought") || s.zone ? 7000 : 1200);
 }
-// The gun in his hand is used up. If another one is in the backpack, he takes that.
+// Another gun that he has with him and that shoots: in his other hand, in the backpack, at home on the shelves as well. It comes into his hand,
+// and the one that was there lies where this one was. Nothing if there is none.
+function another() {
+  const near = shoots(s.gear.quick), list = near ? s.gear : spareGun(s) < 0 && knows(s) ? s.chest : s.bag, i = near ? "quick" : bestGun(s, list);
+  return (near || i >= 0) && equip(s, list, i);
+}
+// The gun in his hand is used up: it has jammed, and only the one he has nailed together himself is gone, see gunmods.js. If he has another one he
+// goes on with that.
 // The gun that has just broken stays on its button for a moment: the next tap of his thumb is still meant for it, and not
 // for the ground behind.
 let ruin = null;
 function snapped(k) {
-  // At home the shelves are within reach as well.
-  const part = salvage(s, k, !!s.zone, (v) => dropped.lay([[v, 1]])), near = ITEMS[s.gear.quick?.k]?.slot === "gun", list = near ? s.gear : spareGun(s) < 0 && knows(s) ? s.chest : s.bag, i = near ? "quick" : bestGun(s, list);
-  firing = false;
+  const gone = !s.gear.gun, part = gone ? salvage(s, k, !!s.zone, (v) => dropped.lay([[v, 1]])) : null;
+  firing = due = false;
   keys.delete("KeyQ");
   gunAt = 0;
-  play("snap");
-  burst(s.x + Math.sin(facing) * 0.7, 1.25, s.z + Math.cos(facing) * 0.7, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08);
-  if ((near || i >= 0) && equip(s, list, i)) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
-  else { float(s, wanted(k), "warn"); improvise(); ruin = { k, at: clock }; }
+  play(gone ? "snap" : "jam");
+  const x = s.x + Math.sin(facing) * 0.7, z = s.z + Math.cos(facing) * 0.7;
+  if (gone) burst(x, 1.25, z, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08); else for (let i = 0; i < 3; i++) puffs.add(x, 1.3 + i * 0.07, z, 0x8a9094, 0.34, 0.7);
+  if (another()) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
+  else { float(s, wanted(k), "warn"); improvise(); if (gone) ruin = { k, at: clock }; }
   if (part) float(s, "+1 " + ITEMS[part].name, "good", part);
   changed();
 }
-let wideAt = -9;
+// He pulls, and nothing happens. What he has found meanwhile helps him out, and without that one line says what would.
+function stuck() {
+  firing = due = false;
+  if (gunCd > 0) return;
+  gunCd = 0.6;
+  if (another()) { play("equip"); say(ITEMS[s.gear.gun.k].name + " в руках"); return changed(); }
+  play("jam", 0.7);
+  say(wanted(s.gear.gun.k));
+}
+// due: he has pulled, and it goes off as soon as the barrel is up. lifting: so long that still takes. salvo: so many in a row by now, from a
+// magazine that has only so many: then he puts in the next one. REST: after so long a pause he has done that already.
+let wideAt = -9, due = false, lifting = 0, salvo = 0;
+const REST = 0.7, RELOAD = 0.75;
 function fire() {
   const g = s.gear.gun, it = gun();
   if (taken2()) return;
   if (!g || gunCd > 0 || swing > 0 || paused || placing) return;
+  if (jammed(g)) return stuck();
   const f = aimAt(it.range);
   job = null;
   if (!f) { if (!firing || (it.auto && clock - shotAt < 4)) return; firing = false; return say("Цели не видно. Стреляйте через бойницу или окно"); }
   facing = Math.atan2(f.x - s.x, f.z - s.z);
-  if (it.spin) { gunAt = 2.5; hold(g.k); if (spun < it.spin) return; }
+  if (it.spin) { gunAt = 2.5; hold(looks(g)); if (spun < it.spin) return; }
+  if (it.lift) { if (gunAt <= 0) lifting = it.lift; if (lifting > 0) { gunAt = 2.5; due = true; return hold(looks(g)); } }
+  due = false;
   const sure = calm(s, clock - shotAt), fresh1 = sure ? 1.5 : 1, moves = Math.hypot(...going) > 0.1;
+  salvo = clock - shotAt > REST ? 1 : salvo + 1;
   shotAt = clock;
-  gunCd = rateOf(s, g.k);
+  gunCd = rateOf(s, g);
+  if (salvo >= it.burst) { salvo = 0; gunCd = RELOAD; later.push({ t: 0.14, then: () => play("reload") }); }
   gunAt = 2.5;
   recoil = 1;
   shake = it.spread ? 0.22 : it.auto ? 0.06 : it.quiet ? 0.04 : 0.12;
   play(it.sound || (it.spread ? "blast" : "shot"));
-  hold(g.k);
+  hold(looks(g));
   flash.position.set(s.x + Math.sin(facing), 1.32 + floorY, s.z + Math.cos(facing));
   flash.scale.setScalar(it.spread ? 1.5 : 1);
   flash.life = it.quiet ? 0 : it.auto ? 0.04 : 0.06;
   // Everyone in line or in the cone gets a share. A bullet hits or goes past, in the cone everybody has his own luck.
-  const lucky = (o) => sure || Math.random() * 100 < sureOf(s, g.k, dist(o) / it.range, moves, sneaking);
+  const lucky = (o) => sure || Math.random() * 100 < sureOf(s, g, dist(o) / it.range, moves, sneaking);
   const all = [f, ...foes.filter((o) => { if (o === f || o.sleep || hidden(o) || dist(o) > it.range || o.spec.timid) return false; const a = Math.atan2(o.x - s.x, o.z - s.z) - facing, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return off < (it.spread || (it.pierce ? 0.09 : 0)) && !world.between(s, o, true); }).sort((a, b) => dist(a) - dist(b))].slice(0, it.spread ? 4 : it.pierce || 1);
   const hits = it.spread ? all.filter(lucky) : lucky(f) ? all : [];
   if (!hits.length) wide(f, it);
@@ -1467,7 +1499,25 @@ function gunTick(dt) {
   spun = Math.max(0, Math.min(gun()?.spin || 0, spun + (turning ? dt : -dt * 1.5)));
   gunAt -= dt;
   recoil = Math.max(0, recoil - dt * 6);
-  if (firing || keys.has("KeyQ")) fire();
+  lifting -= dt;
+  if (gunAt <= 0) due = false;
+  if (firing || keys.has("KeyQ") || (due && lifting <= 0)) fire();
+}
+// The red light of a laser goes with the gun in his hand: to the one he aims at, or to where the barrel looks. Nothing of it is there without one.
+let beam = null, aimed = null, seek2 = 0;
+function glare(dt) {
+  const on = gunAt > 0 && swing <= 0 && !!gun()?.beam && held?.look === looks(s.gear.gun) && !!held.m;
+  if (!on) return void beam?.off(dt);
+  beam ??= createBeam(scene);
+  if ((seek2 -= dt) < 0 || aimed?.hp <= 0) { seek2 = 0.12; aimed = aimAt(gun().range); }
+  beam.shine(held.m, s.gear.gun.k, aimed ? [aimed.x, foot(aimed) + 1.15 * aimed.spec.size, aimed.z] : openTo(gun().range * 0.75), dt, !!aimed);
+}
+// As far before him as nothing stands in the way.
+function openTo(far) {
+  const n = Math.sin(facing), c = Math.cos(facing);
+  let d = 0.8;
+  while (d < far && !world.blocked(s.x + n * (d + 0.3), s.z + c * (d + 0.3), 0.05, null, s.l || 0)) d += 0.3;
+  return [s.x + n * d, floorY + 1.15, s.z + c * d];
 }
 function kill(f) {
   if (kinds.last(f)) return;
@@ -1687,8 +1737,8 @@ function signal() {
 const battered = () => s.ruins.some((v) => v.mod === "fence") || s.built.some((b) => isFort(b) && b.hp < fortHp(b, s));
 function siren() {
   if (s.wave) return say("Орда уже здесь. Держитесь!");
-  const forts = s.built.filter(isFort), weak = forts.filter((b) => b.hp < fortHp(b, s)).length, gaps = s.ruins.filter((v) => v.mod === "fence").length, arms = [s.gear.gun, ...s.bag.slice(0, inv()), ...(knows(s) ? s.chest : [])].filter((o) => isGun(o?.k)), loads = arms.reduce((a, o) => a + o.w, 0);
-  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому" + (forts.length ? " и будут ломать забор. " + (battered() ? [gaps ? "Проломов: " + gaps : "", weak ? "повреждено секций: " + weak : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) : "Он цел") : ", а забора нет") + ". " + (!loads ? "Огнестрела у вас нет" : !s.gear.gun ? "Возьмите огнестрел в руки" : loads > 60 ? "Оружия хватит" : "Оружия мало, возьмите ещё") + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
+  const forts = s.built.filter(isFort), weak = forts.filter((b) => b.hp < fortHp(b, s)).length, gaps = s.ruins.filter((v) => v.mod === "fence").length, arms = [s.gear.gun, ...s.bag.slice(0, inv()), ...(knows(s) ? s.chest : [])].filter(shoots), loads = arms.reduce((a, o) => a + o.w, 0);
+  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому" + (forts.length ? " и будут ломать забор. " + (battered() ? [gaps ? "Проломов: " + gaps : "", weak ? "повреждено секций: " + weak : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) : "Он цел") : ", а забора нет") + ". " + (!loads ? "Огнестрела у вас нет" : !shoots(s.gear.gun) ? "Возьмите огнестрел в руки" : loads > 60 ? "Оружия хватит" : "Оружия мало, возьмите ещё") + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
@@ -1922,7 +1972,7 @@ function inspect(f) {
 // The first gun of the game: he takes it into his hand, and is told that it does not last for ever.
 function firstGun() {
   const i = spareGun(s);
-  if (s.gear.gun || i < 0 || !equip(s, s.bag, i)) return;
+  if (shoots(s.gear.gun) || i < 0 || !equip(s, s.bag, i)) return;
   play("equip");
   changed();
   setTimeout(() => s.gear.gun && say(ITEMS[s.gear.gun.k].name + " в руках", 5000), 150);
@@ -3050,7 +3100,7 @@ function moveHero(dt) {
     }
   }
   // What he wears carries him or holds him back, see sets.js.
-  pace *= attire.paceOf(s) * (sneaking ? attire.creep(s) : 1);
+  pace *= attire.paceOf(s) * loadOf(s.gear) * (sneaking ? attire.creep(s) : 1);
   const moving = !!(dx || dz), speed = (sneaking ? 2.3 * skill.creep(s) : 4.5 * skill.fleet(s)) * (skill.rushes(s) && clock - rolledAt < skill.RUSH.long ? skill.RUSH.fast : 1) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * skill.stride(s, swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
   going = [dx, dz];
   if (moving) {
@@ -3215,7 +3265,7 @@ function moveFoe(f, dt) {
   const heard = kinds.hears(f, d, dt);
   if (!f.alert) {
     // How near he has to come: see stealth.js, and what he wears hides him, see sets.js. Nobody disturbs two who speak with each other.
-    const range = (patrol.eyes(f) ?? quiet.eyes(f, s, sneaking)) * attire.seenOf(s);
+    const range = (patrol.eyes(f) ?? quiet.eyes(f, s, sneaking)) * attire.seenOf(s) * (beam?.on ? GLARE : 1);
     if (!invite.lull && !cars.hides && !siege.blind(f) && (heard ?? (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
@@ -3515,7 +3565,7 @@ function toBits(k) {
 }
 // With nothing to shoot: first the home made gun, or what is still missing for it. Nothing as long as he has a gun.
 function unarmed() {
-  if (s.gear.gun || spareGun(s) >= 0) return null;
+  if (shoots(s.gear.gun) || spareGun(s) >= 0) return null;
   // Perhaps a real one lies on his shelves.
   const kept = !!s.count["open:chest"] && bestGun(s, s.chest) >= 0;
   if (kept && !s.zone) return { at: shelves(), tip: "Возьмите со склада оружие" };
@@ -3709,10 +3759,10 @@ function hud() {
   const g = s.gear.gun;
   if (g || clock - ruin?.at > 1.5) ruin = null;
   $("fire").hidden = !g && !ruin;
-  $("fire").classList.toggle("spent", !g);
+  $("fire").classList.toggle("spent", !g || jammed(g));
   if (!g && ruin) set($("fire"), panel.art(ruin.k) + "<b>0</b>");
   if (g) {
-    set($("fire"), wearRing(g) + panel.art(g.k));
+    set($("fire"), wearRing(g) + panel.art(looks(g)));
     $("fire").classList.toggle("few", low(g));
   }
   const shut = near?.door?.lock || near?.lock, bar = near?.deed ? circuit.no(near) : shut && !knocks.owns(near) && refusal(shut), usable = near && !(near.empty), needs = (near?.node?.tool && !findTool(s, near.node.tool)) || !!bar || !!near?.node?.siege || (near?.door && knocks.owns(near) && !knocks.able(near)) || (near?.t === "patrol" && !patrol.able) || (!!near?.sill && !!near.node && !!den.site?.lure && patrol.early);
@@ -3902,6 +3952,7 @@ function update(dt) {
   if (auto) advanceAuto();
   if (paused) return;
   gunTick(dt);
+  glare(dt);
   power.tick(dt, (hitting || keys.has("Space")) && swing <= 0 && !firing && !taken2());
   reinforce(dt);
   if (job && !way) {
