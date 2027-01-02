@@ -61,6 +61,7 @@ function coarse(s, to = (v) => v, lost = false) {
     face(A, mid, hex, k); face(B, mid, hex, k);
   };
   const o = {
+    far: true,
     slab(kind, hex, pts, thick, { x = 0, hole = [], pocket = [] } = {}) {
       const line = corners(pts), [[a0, a1], [b0, b1]] = bounds(line);
       if (max(a1 - a0, b1 - b0) < 0.05 || (a1 - a0) * (b1 - b0) < 0.0006) return o;

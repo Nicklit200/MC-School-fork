@@ -167,7 +167,7 @@ describe('Sever: near and far', () => {
       expect(g.isLOD, k).toBe(true)
       // His phone has to draw all of it again for every shadow: these numbers are a promise, whoever draws a weapon anew keeps to them.
       expect(near, k).toBeLessThanOrEqual(9000)
-      expect(far, k).toBeLessThanOrEqual(k === 'minigun' ? 2500 : 1500)
+      expect(far, k).toBeLessThanOrEqual(['pistol', 'zipgun'].includes(k) ? 750 : 1500)
       // In the yard the camera is farther away than that, on the road and at the bench it is nearer.
       expect(g.levels[1].distance).toBe(11)
       // It is the same thing: as long, as high.

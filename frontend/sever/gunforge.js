@@ -431,7 +431,7 @@ function flatPiece(pts, thick, holes, side) {
 }
 // A round corner is a straight one from there, a wide one is cut off once.
 const straight = (pts, off = 0.0035) => coarser(pts.flatMap((p, i) => { const r = p[2] || 0; if (r < 0.014) return [[p[0], p[1]]]; return [pts[(i || pts.length) - 1], pts[(i + 1) % pts.length]].map((q) => { const d = hypot(q[0] - p[0], q[1] - p[1]) || 1, k = min(r * 0.62, d * 0.42) / d; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; }); }), off);
-// far: the same words, but what is smaller than a finger is not there, and its edges are broken wide, so that they shine: a weapon in his hand in the yard is thirty points long.
+// far: the same words, and it says so itself (o.far), but what is smaller than a finger is not there, and its edges are broken wide, so that they shine: a weapon in his hand in the yard is thirty points long.
 export function smith(k, own, top, bent, far = false) {
   let many = 0;
   light = far;
@@ -507,12 +507,19 @@ export function smith(k, own, top, bent, far = false) {
     pin: (kind, hex, y, z, r, thick, { x = 0 } = {}) => (2 * r * thick > SMALL ? put(kind, round2([[0, -thick / 2], [r, -thick / 2], [r, thick / 2], [0, thick / 2]], 6, "none", { cut: 0, few: true }).rotateZ(-P / 2).translate(x, y, z), hex) : t),
     coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => t.rod("bare", hex, from, to, z, R, { x }),
     wire: (kind, hex, pts, r) => (r > 0.004 ? put(kind, wire(coarser(pts, 0.01, false), r, 3), hex) : t),
-    hull(kind, hex, rings, { x = 0, open, loop, rub, dirt, soot } = {}) { const size = [0, 1, 2].map((c) => { const v = rings.flatMap(plainRing).map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a); return size[0] * size[1] > SMALL ? put(kind, moved(skin(fewer(rings, 0.007, { most: 6, loop, even: true }), { crease: 1.1, bevel: 0, open, loop }), x), hex, { rub, dirt, soot }) : t; },
+    hull(kind, hex, rings, { x = 0, open, loop, wrap, over, rub, dirt, soot } = {}) {
+      const all = rings.map(plainRing), R = thickest(rings), long = loop ? 1 : hypot(...less(center(all.at(-1)), center(all[0]))), size = [0, 1, 2].map((c) => { let a = 1e9, b = -1e9; for (const l of all) for (const p of l) { a = min(a, p[c]); b = max(b, p[c]); } return b - a; }).sort((a, b) => b - a);
+      // A thread is not to be seen from there, nor is a cord that goes around something.
+      if (size[0] * size[1] < SMALL || R < 0.004 || (wrap && !over && long * R * 2 < SMALL)) return t;
+      return put(kind, moved(skin(fewer(rings, over ? 0.004 : 0.007, { most: over ? 9 : 6, loop, even: true, over }), { crease: 1.1, bevel: 0, open, loop }), x), hex, { rub, dirt, soot });
+    },
     ball: (kind, hex, y, z, r, { x = 0 } = {}) => (r > 0.016 ? put(kind, new T.SphereGeometry(r, 6, 4).translate(x, y, z), hex) : t),
     rail: (kind, hex, from, to, z, { x = 0, wide = 0.03, high = 0.011, under = false } = {}) => t.slab(kind, hex, plate(from, under ? z - 0.002 : z - high, to, under ? z + high : z + 0.002), wide, { x }),
     mark: (hex, pts, thick, { kind = "shiny", x = 0, both, one } = {}) => (abs(area(pts)) > SMALL ? flatMark(hex, straight(pts), thick + 0.002, { kind, x, both, one }) : t),
     // From so far one sees only that something is wound around it.
-    winding: (kind, hex, turns, more) => t.hull(kind, hex, [...turns[0].slice(0, 2), ...turns.at(-1).slice(-2)], more),
+    winding: (kind, hex, turns, more) => t.hull(kind, hex, [turns[0][0], turns[0][1], turns.at(-1)[2], turns.at(-1)[3]], { ...more, over: true }),
+    // For whoever draws: then a red patch may stand for many small red things.
+    far: true,
     line: () => t, screw: () => t, bolt: () => t, seam: () => t, stamp: () => t, bore: () => t,
   });
   return t;
