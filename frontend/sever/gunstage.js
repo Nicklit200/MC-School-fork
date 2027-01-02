@@ -227,14 +227,14 @@ export function createStage(g, air = null) {
     // dark: how far everything steps back around the place he looks at.
     mood(all, dark = 0) { level.goal = all; level.step = dark; },
     // lum: how bright the gun is painted, from 0 to 1. now: at once.
-    expose(lum, now = false) { open.goal = clamp((0.07 / max(0.004, lum)) ** 0.42, 0.95, 2); if (now) open.gain = open.goal; },
+    expose(lum, now = false) { open.goal = clamp((0.28 / max(0.004, lum)) ** 0.48, 0.9, 2.2); if (now) open.gain = open.goal; },
     // The lamp runs along the gun once.
     gleam(sec = 0.75) { run = sec; gleam.userData.all = sec; },
     // A flash at this point of the world: it lights the gun and the haze for a blink.
     blaze(p, k) { near.userData.at = p.clone(); blaze = k; },
     kick(b, r = 0, t = 0) { jolt.vb += b; jolt.vr += r; jolt.vt += t; },
     shake(k) { if (!g.s?.steady) quake = max(quake, k); },
-    punch(k) { (eye.speed ??= {}).zoom = (eye.speed.zoom || 0) + k; },
+    punch(k) { if (!g.s?.steady) (eye.speed ??= {}).zoom = (eye.speed.zoom || 0) + k; },
     // A point of the world on the glass, and a point of the glass in the plane that goes through p and looks at him.
     glass(p, out = [0, 0]) { v2.copy(p).project(cam); out[0] = ((v2.x + 1) * W) / 2; out[1] = ((1 - v2.y) * H) / 2; return out; },
     ray(x, y) { ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, cam); return ray; },

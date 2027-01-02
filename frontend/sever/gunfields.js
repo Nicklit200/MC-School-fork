@@ -53,7 +53,7 @@ export function arrange({ map, nx, ny }, { w, h, spots, taken }) {
   for (const [at, p] of Object.entries(spots)) {
     let best = null, least = 1e9;
     const [lx, ly] = LIKES[at];
-    for (let y = 13 + half; y <= h - 8 - WORD - half; y += CELL) for (let x = half + 4; x <= w - half - 4; x += CELL) {
+    for (let y = 9 + half; y <= h - 8 - WORD - half; y += CELL) for (let x = half + 4; x <= w - half - 4; x += CELL) {
       const r = [x - half, y - half, x + half, y + half + WORD];
       if (covered(r[0] - CLEAR, r[1] - CLEAR, r[2] + CLEAR, r[3] + CLEAR / 2) || full.some((q) => r[0] < q[2] + APART && r[2] > q[0] - APART && r[1] < q[3] + APART && r[3] > q[1] - APART)) continue;
       let cost = hypot(x - p[0] - lx, y - p[1] - ly);

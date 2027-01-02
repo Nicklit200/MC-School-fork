@@ -100,7 +100,7 @@ export function createGunshop(g) {
     el.innerHTML = '<i class="dim"></i><div class="safe"><header><h1></h1><em><i></i></em></header><div class="rack"></div><div class="bars">' + barsOf().map(([k, name]) => '<div data-k="' + k + '"><span>' + name + "</span><i><b></b><u></u><s></s></i></div>").join("") + '</div><div class="fields"></div>' +
       '<section class="row"><div class="parts"></div><p class="tell"><b></b><span></span></p><button class="do" data-r="do"></button></section><div class="care"></div><button class="try" data-r="try" aria-label="Пристрелять">' + AIM + '</button>' +
       '<p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button></div><i class="ring" hidden>' + TURN + '</i><i class="finger" hidden>' + FINGER + "</i>";
-    const $ = (q) => el.querySelector(q), bar = $(".line"), ringEl = $(".ring"), finger = $(".finger"), safe = $(".safe"), row = $(".row"), fieldsEl = $(".fields");
+    const $ = (q) => el.querySelector(q), bar = $(".line"), ringEl = $(".ring"), finger = $(".finger"), safe = $(".safe"), fieldsEl = $(".fields");
     let wants = "";
     // p: what is missing for it can be made, one tap leads there.
     function line(text, sec = 2.8, p = "", cls = "") { $(".line span").textContent = text; wants = p; $(".line button").hidden = !p; bar.className = "line on " + cls; told = sec; }
@@ -216,20 +216,21 @@ export function createGunshop(g) {
         const c = m.geometry.attributes.color, skin = m.geometry.attributes.skin, { clean, soil, lane, grime } = m.userData, n = c.itemSize;
         for (let i = 0; i < lane.length; i++) { const d = (1 - lanes[lane[i]]) * grime[i], j = i * n; c.array[j] = clean[j] * (1 - 0.8 * d) + 0.02 * d; c.array[j + 1] = clean[j + 1] * (1 - 0.85 * d) + 0.013 * d; c.array[j + 2] = clean[j + 2] * (1 - 0.9 * d) + 0.007 * d; if (soil) skin.array[i * 4 + 3] = max(soil[i * 4 + 3], 255 * d); }
         c.needsUpdate = true;
-        // Steel that knows dirt, see gunmetal.js, is told so as well.
+        // A material that knows what dirt is hears of it as well.
         if (soil) skin.needsUpdate = true;
         m.userData.done = sum === LANES;
       }
     }
 
     // ---------- the fields beside it ----------
-    // at: its place, x, y: where it stands just now in points, tx, ty: where it goes, a: how much one sees of it.
+    // at: its place, x, y: where it stands just now in points, tx, ty: where it goes, see: how much one sees of it, a: and of its line.
     let fields = [], spots = {};
     const pointOf = (where) => { const [y, z, x] = spotOf(o.k, where); return [x, y, z]; };
     // Where a line ends: on the thing that is there, else on the bare steel of its place.
     function endOf(where) {
       const q = [...fitted.values()].find((p) => p.place === where) || (spectre?.place === where ? spectre : null), { muzzle, rail } = SEATS[o.k];
-      if (q) return where === "rail" ? pointOf(where) : [q.c.x, q.c.y, q.c.z];
+      // Of a larger magazine one sees the lower end.
+      if (q) return where === "rail" ? pointOf(where) : [q.c.x, q.c.y + (where === "mag" ? WAY.bigmag[0] * 0.3 * q.long.z : 0), q.c.z + (where === "mag" ? 0.16 * q.long.z : 0)];
       return where === "muzzle" ? [muzzle[0][3], muzzle[0][0] - 0.004, muzzle[0][1]] : where === "rail" ? [rail[2], rail[0] + 0.06, rail[1] - 0.012] : pointOf(where);
     }
     const safeH = () => stage.box.h, safeW = () => stage.box.w;
@@ -242,11 +243,9 @@ export function createGunshop(g) {
       stage.frame(mid.toArray(), k, fresh);
       S = stage.scale * UNIT;
       spots = Object.fromEntries(placesOf(o.k).map((where) => [where, see(endOf(where))]));
-      const map = shade(seen, { w, h, at: mine, S: k }), worn = wantsCare(o) || spent(o), taken = [[0, 0, FREE.left - 6, h], [w - 164, 0, w, 196], [w - 58, 0, w, 52], [0, 0, 158, 46], [0, h - 84, 116, h], worn ? [w - 206, h - 104, w, h] : [w - 78, h - 72, w, h]], found = arrange(map, { w, h, spots, taken });
+      const map = shade(seen, { w, h, at: mine, S: k }), worn = wantsCare(o) || spent(o), taken = [[0, 0, FREE.left - 6, h], [w - 164, 0, w, 70 + barsOf().length * 21], [w - 58, 0, w, 52], [0, 0, 158, 46], [0, h - 84, 116, h], worn ? [w - 206, h - 104, w, h] : [w - 78, h - 72, w, h]], found = arrange(map, { w, h, spots, taken });
       fields = Object.entries(found).map(([where, [tx, ty]]) => { const old = fields.find((q) => q.at === where && q.k === o.k); return Object.assign(old || { at: where, k: o.k, x: tx, y: ty, a: 0, see: 0, size: 1, from: [0, 0], to: [0, 0], end: V() }, { tx, ty }); });
     }
-    // The field of the open place stands at the right below it, out of the way of the gun and near his thumb.
-    const beside = () => [safeW() - FREE.right - 46, safeH() - 152];
     // Seen from its other side the mouth looks to the left: then the fields change sides as well.
     let other2 = false;
     function placeFields(dt) {
@@ -341,7 +340,7 @@ export function createGunshop(g) {
     // So near that what belongs there fills the room above the row, and a good piece of the gun is with it.
     function nearer(pace = 13) {
       const q = spectre || fitted.get(picked) || [...fitted.values()].find((p) => p.place === place), { yaw, roll } = SIDE[place], [x, y, z] = q ? [q.c.x, q.c.y, q.c.z] : pointOf(place), wide = q ? max(0.2, q.long.y) : 0.26, high = q ? max(0.12, q.long.z) : 0.2;
-      stage.look({ yaw, roll, zoom: clamp(min(232 / (wide * S), 158 / (high * S)), 1.3, 3), at: [x, y - (place === "muzzle" ? wide * 0.03 : 0), z - high * 0.08], lift: 22 }, pace);
+      stage.look({ yaw, roll, zoom: clamp(min(232 / (wide * S), 158 / (high * S)), 1.3, 3), at: [x, y - (place === "muzzle" ? wide * 0.03 : 0), z + high * (place === "mag" ? 0.2 : -0.08)], lift: 22 }, pace);
     }
     const home = (pace = 9) => (place ? nearer(pace) : stage.look({}, pace));
     function enter(where, id = "") {
@@ -846,8 +845,10 @@ export function createGunshop(g) {
     load();
     stage.mood(1);
     // Steel needs programs that the yard has not. Until they are there only the dark is to be seen, and the gun comes out of it a moment later.
+    // The ghost has one of its own as well: it shall stand there at the first touch.
     gun.visible = false;
-    const needs = g.R.compile?.(scene, stage.cam), made = () => !needs?.size || [...needs].every((m) => g.R.properties?.get(m)?.currentProgram?.isReady?.() ?? true);
+    const first = [ghost.skin, ghost.hull].map((m) => { const q = new T.Mesh(new T.PlaneGeometry(0.01, 0.01), m); scene.add(q); return q; }), needs = g.R.compile?.(scene, stage.cam), made = () => !needs?.size || [...needs].every((m) => g.R.properties?.get(m)?.currentProgram?.isReady?.() ?? true);
+    first.forEach(clear);
     function appear() { ready = true; gun.visible = true; stage.look({}, 4.2); stage.gleam(1); }
     step(0.0001);
     g.play("smith-open");
