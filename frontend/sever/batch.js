@@ -123,6 +123,8 @@ export class Batch {
     [this.part, this.hung, this.name, this.tall, this.dark, this.vary, this.room, this.veil, this.sinks] = old;
     return this;
   }
+  // Drawn and thrown away: the dice fall as if it stood there, and so nothing else moves.
+  unseen(draw) { const kept = this.squares; this.squares = new Map(); draw(this); this.squares = kept; return this; }
   buffer(type, low = 0) {
     this.over = this.veil ? 2 : this.hung || (this.part && !this.sinks && this.Y - this.base + low * this.K > LOW - 0.12) ? 1 : 0;
     if (type === "solid" && this.tall && (!this.name || this.name === "view" || this.name.startsWith("lvl:"))) type = "tall";
