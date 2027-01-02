@@ -3,4 +3,5 @@
 // into the game of somebody else.
 export const LINK = "/sever/play/", OPEN = (location.pathname + "/").startsWith(LINK);
 const own = "mindcrafti.sever" + (OPEN ? ".play" : "");
-export const KEY = own + ".v3", LAST = own + ".v2", OLD = own + ".v1", BEFORE = own + ".before", TRIP = OPEN ? "sever.play.go" : "sever.go";
+// CLOUD: what this browser knows of the copy on the server, PAGE: which of its windows writes the game down, see cloud.js.
+export const KEY = own + ".v3", LAST = own + ".v2", OLD = own + ".v1", BEFORE = own + ".before", CLOUD = own + ".cloud", PAGE = own + ".page", TRIP = OPEN ? "sever.play.go" : "sever.go";
