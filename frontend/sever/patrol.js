@@ -6,6 +6,7 @@ import { WORDS, heard } from "./people.js";
 import { pose } from "./models.js";
 import { villager } from "./homes.js";
 import { rest } from "./folk3d.js";
+import { sparely } from "./spare.js";
 import { BACK, CAR, CHASE, DOOR, FAINT, FEW, HATCH, HOWL, LISTEN, LOOK, LOW, NEAR, PACE, REST, SHUT, SILL, START, TIMES, TOUCH, YARD, duty, howling, lamp, left, ready, spent } from "./lure.js";
 import { beacon, flash, glow, moved, shine } from "./shop.js";
 import { wail } from "./wail.js";
@@ -194,7 +195,7 @@ export function createPatrol(g) {
       for (const f of crowd) { const d = duty(f.id); Object.assign(f, { lured: { ...d, to: d.home, what: "home", way: null, wait: 0, here: false }, fist: 0.2 + d.i * 0.31, blows: 3, dir: P }); }
       // The page went away in the middle of it: they stand around the car, and it howls on.
       if (howling(s)) { at = LONG; since = HOWL - s.open.howl; for (const f of crowd) { const { car: q } = f.lured; Object.assign(f, { x: q.x, z: q.z, dir: q.look }); Object.assign(f.lured, { to: q, what: "car", here: true }); g.unstick(f); } }
-      her = villager(o.who);
+      her = sparely(() => villager(o.who));
       Object.assign(her, { move: 0, phase: 0, dir: at ? P : 0 });
       w.place.root.add(her.g);
       live(0);

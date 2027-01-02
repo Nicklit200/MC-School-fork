@@ -108,6 +108,7 @@ import { createTurntable, ridden } from "./turntable.js";
 import { both as twoHanded, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
 import { createGleam, createJolt, slam } from "./gleam.js";
 import { createGrain } from "./grain.js";
+import { sparely } from "./spare.js";
 import { blowOf, fight, landed, landsAt, leave, lookOf, stopOf } from "./melee.js";
 import { bleeds, falls, onFours, passes, reel, thrown } from "./reel.js";
 import { armsSoft, keep, lookSoft, takeover, trunkSoft } from "./takeover.js";
@@ -376,7 +377,7 @@ let floorY = 0, lens = 1, fixed = 0, going = [0, 0], tide = null, tideAt = 0, hu
 
 function dressHero() {
   const old = hero;
-  hero = survivor(s);
+  hero = sparely(() => survivor(s));
   scene.add(hero.g);
   // In the middle of a fight he goes on where he was, whatever has just been torn off him.
   if (old) { hero.bout = old.bout; hero.over = old.over; scene.remove(old.g); dispose(old.g); }
@@ -1040,7 +1041,7 @@ function brought({ moved, lack, from = [] }, first) {
 }
 function spawn(kind, x, z, o = {}) {
   // as: he is not quite like the others of his kind, see den in eventprops.js.
-  const spec = o.as ? { ...FOES[kind], ...o.as } : FOES[kind], r = spec.animal ? beast(kind) : infected(kind, o.v), at = { x, z, l: o.l || 0 };
+  const spec = o.as ? { ...FOES[kind], ...o.as } : FOES[kind], r = spec.animal ? beast(kind) : sparely(() => infected(kind, o.v)), at = { x, z, l: o.l || 0 };
   unstick(at);
   scene.add(r.g);
   r.g.scale.setScalar(spec.size);
@@ -1076,7 +1077,7 @@ function noise(r, at = s, soft = r) {
   }
 }
 // Survivors. A freed one walks with the hero and settles at home. As long as the real people are not there, one of balls and tubes.
-const somebody = (o) => living(o) || human(o);
+const somebody = (o) => sparely(() => living(o)) || human(o);
 let mate = null, homeAt = 0;
 // laden: he has come home and has not looked yet at what he brought: so many seconds until he does. As soon as he stands at home he sees it in
 // his backpack: one button puts it all away, or he closes it and keeps everything.

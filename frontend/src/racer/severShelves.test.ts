@@ -84,8 +84,9 @@ describe('Sever shelves', () => {
     expect([rand(), first]).toEqual([second, first])
   })
 
+  // It is the same drawing, but before his eyes it keeps the corners that nobody sees in the yard, see severLight.test.ts.
   it('is a picture of its own in the windows, half full, and what he searches keeps the box', () => {
-    for (const t of KINDS) { const at = new T.Group(), m = item(t).mesh(at); expect([m.parent === at, faces(m)]).toEqual([true, faces(scenery(t, 2, 5))]) }
+    for (const t of KINDS) { const at = new T.Group(), m = item(t).mesh(at); expect([m.parent === at, faces(m) >= faces(scenery(t, 2, 5)), m.children.length]).toEqual([true, true, scenery(t, 2, 5).children.length]) }
     expect(item('crate').mesh().children.length).toBeGreaterThan(0)
   })
 })

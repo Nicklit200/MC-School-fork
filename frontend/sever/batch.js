@@ -6,6 +6,7 @@ import tiles from "./tiles.json";
 import decor from "./decor.json";
 import { rand } from "./dice.js";
 import { SHEET, STENCILS, letter } from "./stencils.js";
+import { around, facesOf, plainer, slim, spare, swell, thick } from "./spare.js";
 
 const SQUARE = 16;
 // Size of one repeat in the world, roughness, and whether the grain follows the long side.
@@ -50,9 +51,13 @@ const rect = (name) => {
 };
 export const shape = (name) => { const r = STENCILS[name] || decor.rects[name]; return r[2] / r[3]; };
 
+// What is smaller than a hand, or lies on the ground, throws no shadow: in metres.
+const HAND = 0.13, FLAT = 0.07, slight = { before: (r, o, c, s, g) => void (g.drawRange.count = g.userData.cast), after: (r, o, c, s, g) => void (g.drawRange.count = Infinity) };
 class Buffer {
   v = 0;
   i = 0;
+  // From which corner to which one something is drawn that throws no shadow, one after the other.
+  shy = [];
   constructor(n = 1536) { this.room = n; this.pos = new Float32Array(n * 3); this.nor = new Int8Array(n * 4); this.uv = new Float32Array(n * 2); this.tint = new Uint8Array(n * 4); this.part = new Uint8Array(n * 4); this.idx = new Uint32Array(n * 2); }
   need(v, i) {
     if (this.v + v > this.room) {
@@ -68,7 +73,19 @@ class Buffer {
     g.setAttribute("uv", new T.BufferAttribute(this.uv.slice(0, n * 2), 2));
     g.setAttribute("tint", new T.BufferAttribute(this.tint.slice(0, n * 4), 4, true));
     g.setAttribute("part", new T.BufferAttribute(this.part.slice(0, n * 4), 4));
-    const idx = this.idx.slice(0, this.i);
+    let idx = this.idx.slice(0, this.i);
+    // All that throws a shadow comes first: for the shadow only that much of it is drawn. where: to which places a piece has gone.
+    if (this.shy.length) {
+      const gaps = [], from = this.idx, all = this.i;
+      for (let k = 0; k < this.shy.length; k += 2) { const a = this.shy[k], b = this.shy[k + 1]; if (gaps.length && gaps.at(-1)[1] === a) gaps.at(-1)[1] = b; else gaps.push([a, b]); }
+      const runs = [], rest = []; let end = 0, at = 0;
+      for (const [a, b] of gaps) { if (a > end) runs.push([end, a]); rest.push([a, b]); end = b; }
+      if (end < all) runs.push([end, all]);
+      g.userData.cast = runs.reduce((v, [a, b]) => v + b - a, 0);
+      idx = new Uint32Array(all);
+      const list = [...runs, ...rest].map(([a, b]) => { const to = at; idx.set(from.subarray(a, b), to); at += b - a; return [a, b, to]; });
+      g.userData.where = (a, b) => list.filter(([p, q]) => p < b && q > a).map(([p, q, to]) => [to + Math.max(a, p) - p, to + Math.min(b, q) - p]);
+    }
     g.setIndex(new T.BufferAttribute(n < 65536 ? new Uint16Array(idx) : idx, 1));
     g.computeBoundingSphere();
     return g;
@@ -93,6 +110,8 @@ export class Batch {
   frames = [];
   R = ID; X = 0; Y = 0; Z = 0; K = 1;
   square = SQUARE; part = 0; hung = 0; dark = 1; vary = 0; name = ""; tall = false; over = 0;
+  // shy: small things in it throw no shadow. For a drawing whose corners nobody counts afterwards.
+  shy = false;
   // `room` hides a thing until its room is open, `veil` marks the dark that lies over closed rooms,
   // `base` is the height of the storey that is being built.
   // `square`: how many metres one square of the drawing is wide.
@@ -157,15 +176,21 @@ export class Batch {
     q.part[w + 3] = this.room;
     return n;
   }
+  // from: where in the index the piece begins that has just been drawn, size: how large it is, top: how high it reaches.
+  cast(q, from, size, top) { if (this.shy && q.i > from && (size * this.K < HAND || this.Y - this.base + top * this.K < FLAT)) q.shy.push(from, q.i); }
   fan(q, a, n) { for (let i = 2; i < n; i++) { q.idx[q.i++] = a; q.idx[q.i++] = a + i - 1; q.idx[q.i++] = a + i; } }
 
   // Box standing on y, turned around its middle.
   box(m, hex, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
     const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), turned = rx || ry || rz, M = turned ? spin(rx, ry, rz) : ID, half = [w / 2, h / 2, d / 2], mid = [x, y + h / 2, z], low = this.Y - this.base + y * this.K < 0.35;
     q.need(24, 36);
+    // Seen from far away a sheet has two sides and no rim, and of the end of a thin bar nothing is to be seen.
+    const few = spare(), from = q.i, seen = few && facesOf([w * this.K, h * this.K, d * this.K]);
     for (let f = 0; f < 6; f++) {
-      if (f === 3 && low && !turned) continue;
-      const [n, U, V, ua, va] = FACES[f], hu = half[ua], hv = half[va], hn = half[f >> 1], a = q.v, flip = k.turn || (k.auto && hu > hv * 1.05);
+      if (f === 3 && low && (few ? !rx && !rz : !turned)) continue;
+      const [n, U, V, ua, va] = FACES[f], hu = half[ua], hv = half[va], hn = half[f >> 1];
+      if (few && !seen.includes(f)) continue;
+      const a = q.v, flip = k.turn || (k.auto && hu > hv * 1.05);
       for (let i = 0; i < 4; i++) {
         const su = i === 1 || i === 2 ? hu : -hu, sv = i > 1 ? hv : -hv, px = n[0] * hn + U[0] * su + V[0] * sv, py = n[1] * hn + U[1] * su + V[1] * sv, pz = n[2] * hn + U[2] * su + V[2] * sv;
         const tu = (mid[ua] + [px, py, pz][ua]) / k.size, tv = (mid[va] + [px, py, pz][va]) / k.size, shade = f === 3 ? 0.6 : f !== 2 && i < 2 && low ? 0.8 : 1;
@@ -174,6 +199,7 @@ export class Batch {
       }
       this.fan(q, a, 4);
     }
+    this.cast(q, from, Math.max(w, h, d), y + h);
     return this;
   }
   // Box between two points, for beams, rails and braces.
@@ -183,12 +209,16 @@ export class Batch {
   }
   // Box with rounded edges: cushions, mattresses, car parts.
   soft(m, hex, x, y, z, w, h, d, r = 0.06, rx = 0, ry = 0, rz = 0) {
+    // An edge as narrow as a finger looks like a sharp one from there, and what it stands on is straight.
+    const few = spare(), flat = few && !rx && !rz, low = flat && this.Y - this.base + y * this.K < 0.35;
+    if (few && Math.min(r, w * 0.45, h * 0.45, d * 0.45) * this.K < 0.028) return this.box(m, hex, x, y, z, w, h, d, rx, ry, rz);
     const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), M = rx || ry || rz ? spin(rx, ry, rz) : ID, H = [w / 2, h / 2, d / 2], my = y + h / 2, a = q.v;
     r = Math.min(r, H[0] * 0.9, H[1] * 0.9, H[2] * 0.9);
     q.need(24, 132);
+    const from = q.i;
     // Three vertices in every corner, one for each face that meets there.
     for (let i = 0; i < 8; i++) for (let f = 0; f < 3; f++) {
-      const s = [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1], p = s.map((v, j) => v * (H[j] - (j === f ? 0 : r))), n = [0, 0, 0];
+      const s = [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1], p = s.map((v, j) => v * (H[j] - (j === f || (flat && j === 1 && v < 0) ? 0 : r))), n = [0, 0, 0];
       n[f] = s[f];
       const u = f === 0 ? p[2] : p[0], v = f === 1 ? p[2] : p[1], flip = k.turn || (k.auto && (f === 0 ? H[2] > H[1] : f === 1 ? H[0] > H[2] : H[0] > H[1]));
       const tu = (u + (f === 0 ? z : x)) / k.size, tv = (v + (f === 1 ? z : my)) / k.size;
@@ -198,20 +228,29 @@ export class Batch {
     const id = (i, f) => a + i * 3 + f, tri = (A, B, C, out) => { q.idx[q.i++] = A; q.idx[q.i++] = out ? B : C; q.idx[q.i++] = out ? C : B; };
     for (let f = 0; f < 3; f++) {
       const u = 1 << ((f + 1) % 3), v = 1 << ((f + 2) % 3), n = 1 << f;
-      for (const s of [0, n]) { tri(id(s, f), id(s | u, f), id(s | u | v, f), !!s); tri(id(s, f), id(s | u | v, f), id(s | v, f), !!s); }
+      for (const s of [0, n]) { if (low && f === 1 && !s) continue; tri(id(s, f), id(s | u, f), id(s | u | v, f), !!s); tri(id(s, f), id(s | u | v, f), id(s | v, f), !!s); }
       // The edge that runs along axis f joins the two other faces.
       const g = (f + 1) % 3, h2 = (f + 2) % 3;
       for (const su of [0, u]) for (const sv of [0, v]) {
         const e = su | sv, out = !!su === !!sv;
+        if (flat && f !== 1 && !(e & 2)) continue;
         tri(id(e, g), id(e | n, g), id(e | n, h2), !out); tri(id(e, g), id(e | n, h2), id(e, h2), !out);
       }
     }
-    for (let i = 0; i < 8; i++) tri(id(i, 0), id(i, 1), id(i, 2), (((i & 1) + ((i >> 1) & 1) + (i >> 2)) & 1) === 1);
+    for (let i = 0; i < 8; i++) if (!flat || i & 2) tri(id(i, 0), id(i, 1), id(i, 2), (((i & 1) + ((i >> 1) & 1) + (i >> 2)) & 1) === 1);
+    this.cast(q, from, Math.max(w, h, d), y + h);
     return this;
   }
   // Round bodies: pairs of radius and height, turned around the upright axis.
   lathe(m, hex, pts, x, y, z, n = 12, rx = 0, ry = 0, rz = 0, sx = 1, sz = 1) {
-    const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), M = rx || ry || rz ? spin(rx, ry, rz) : ID, low = this.Y - this.base + y * this.K < 0.35;
+    const k = kind(m), q = this.buffer("solid", y), c = this.paint(hex), M = rx || ry || rz ? spin(rx, ry, rz) : ID, low = this.Y - this.base + y * this.K < 0.35, few = spare(), from = q.i;
+    if (few) {
+      const wide = Math.max(...pts.map((p) => p[0])) * this.K * Math.max(sx, sz), own = Math.min(n, k.glow ? Math.max(6, around(wide * 1.6)) : around(wide)), f = swell(own, n);
+      pts = plainer(pts, 0.008 / this.K).map(([r, h]) => [r * f, h]);
+      n = own;
+      // What it stands on nobody sees.
+      if (low && M === ID && pts.length > 2 && pts[0][0] < 1e-4 && Math.abs(pts[1][1] - pts[0][1]) < pts[1][0] * 0.1) pts = pts.slice(1);
+    }
     q.need((n + 1) * 2 * pts.length, n * 6 * pts.length);
     const wide = Math.max(...pts.map((p) => p[0])), turns = Math.max(1, Math.round((wide * 6.283) / k.size));
     let run = 0;
@@ -220,6 +259,14 @@ export class Batch {
       // Neighbours with a small angle between them share a soft edge.
       const soft = (j, own) => { const p = pts[j], s = pts[j + 1]; if (!p || !s) return own; const ex = s[0] - p[0], ey = s[1] - p[1], e = Math.hypot(ex, ey) || 1, nx = ey / e, ny = -ex / e; return own[0] * nx + own[1] * ny > 0.72 ? [own[0] + nx, own[1] + ny] : own; };
       const own = [dy / l, -dr / l], A = soft(i - 1, own), B = soft(i + 1, own), al = Math.hypot(...A), bl = Math.hypot(...B), flat = Math.abs(dy) < Math.abs(dr) * 0.2;
+      // A lid needs no middle.
+      if (few && flat && A === own && B === own && Math.min(r1, r2) < 1e-4 && Math.abs(dy) * this.K < 0.01) {
+        const up = r2 < r1, r = up ? r1 : r2, h = up ? y1 : y2;
+        for (let j = 0; j < n; j++) { const t = ((up ? j : n - j) / n) * 6.28319, px = Math.sin(t) * r * sx, pz = Math.cos(t) * r * sz, ny = own[1], U = (x + px) / k.size, V = (z + pz) / k.size; this.vert(q, x + M[0] * px + M[1] * h + M[2] * pz, y + M[3] * px + M[4] * h + M[5] * pz, z + M[6] * px + M[7] * h + M[8] * pz, M[1] * ny, M[4] * ny, M[7] * ny, k.turn ? V : U, k.turn ? U : V, c, k.code, low && h < 0.02 ? 0.8 : 1); }
+        this.fan(q, a, n);
+        run += l;
+        continue;
+      }
       for (let j = 0; j <= n; j++) {
         const t = (j / n) * 6.28319, s = Math.sin(t), o = Math.cos(t);
         for (const [r, h, N, L, v] of [[r1, y1, A, al, run], [r2, y2, B, bl, run + l]]) {
@@ -231,6 +278,7 @@ export class Batch {
       }
       run += l;
     }
+    if (this.shy) { const hs = pts.map((p) => p[1]), high = Math.max(...hs); this.cast(q, from, Math.max(wide * 2 * Math.max(sx, sz), high - Math.min(...hs)), M === ID ? y + high : 9); }
     return this;
   }
   // Cylinder standing on y; turned ones turn around their middle.
@@ -245,11 +293,13 @@ export class Batch {
   }
   ball(m, hex, x, y, z, w, h = w, d = w, n = 10, rows = 6) {
     const pts = [];
+    if (spare()) { const own = Math.min(rows, Math.max(m[0] === "!" ? 4 : 2, Math.round(Math.max(4, around(Math.max(h, Math.max(w, d) * 0.7) * this.K)) / 2))); h *= swell(own * 2, rows * 2); rows = own; }
     for (let i = 0; i <= rows; i++) { const a = (i / rows) * Math.PI; pts.push([Math.sin(a) * w, -Math.cos(a) * h]); }
     return this.lathe(m, hex, pts, x, y, z, n, 0, 0, 0, 1, d / w);
   }
   ring(m, hex, x, y, z, R, r, rx = 0, ry = 0, rz = 0, n = 16, k = 7) {
     const pts = [];
+    if (spare()) { const own = Math.min(k, thick(r * this.K)); r *= swell(own, k); k = own; n = Math.min(n, around(R * this.K)); }
     for (let i = 0; i <= k; i++) { const a = (i / k) * 6.28319 - Math.PI / 2; pts.push([R + Math.cos(a) * r, Math.sin(a) * r]); }
     return this.lathe(m, hex, pts, x, y, z, n, rx, ry, rz);
   }
@@ -285,6 +335,7 @@ export class Batch {
   }
   // Any geometry of three.js, for the odd shape.
   geo(m, hex, g, x = 0, y = 0, z = 0, s = [1, 1, 1], rx = 0, ry = 0, rz = 0, uv = 1) {
+    if (spare()) g = slim(g, s.map((v) => v * this.K));
     const k = kind(m), q = this.buffer("solid"), c = this.paint(hex), M = rx || ry || rz ? spin(rx, ry, rz) : ID, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, a = q.v, I = g.index;
     q.need(P.count, I ? I.count : P.count);
     for (let i = 0; i < P.count; i++) {
@@ -392,6 +443,7 @@ export class Batch {
       m.receiveShadow = type !== "glass";
       m.renderOrder = type === "decal" ? 1 : type === "glass" ? 3 : 0;
       if (type !== "decal" && type !== "glass") m.customDepthMaterial = type === "cut" ? DEPTH.cut : DEPTH.solid;
+      if (m.geometry.userData.cast !== undefined) { m.onBeforeShadow = slight.before; m.onAfterShadow = slight.after; if (!m.geometry.userData.cast) m.castShadow = false; }
       m.matrixAutoUpdate = false;
       m.userData.type = type;
       m.userData.square = this.built + "/" + key;

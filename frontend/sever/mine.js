@@ -2,6 +2,7 @@
 // Only how it looks and moves. What it brings, and when, is a rule: income.js. Where the cart is now is read from that: cart.js.
 import * as T from "three";
 import { LANDED, SPILL, drive, ready } from "./cart.js";
+import { whole } from "./lawn.js";
 import { Kit, M, ball, box, cone, cyl, stones, torus } from "./models.js";
 
 const P = Math.PI, V = (x, y, z) => new T.Vector3(x, y, z);
@@ -268,9 +269,10 @@ function lay(p, u) {
 export function mow(root, { x, z, hw, hd }) {
   const turf = root.children.find((m) => m.isInstancedMesh);
   if (!turf) return;
-  const all = turf.instanceMatrix.array;
-  for (let i = 0; i < turf.count; i++) if (Math.abs(all[i * 16 + 12] - x) < hw && Math.abs(all[i * 16 + 14] - z) < hd) all.fill(0, i * 16, i * 16 + 11);
-  turf.instanceMatrix.needsUpdate = true;
+  const own = whole(turf), all = own.instanceMatrix.array;
+  for (let i = 0; i < own.count; i++) if (Math.abs(all[i * 16 + 12] - x) < hw && Math.abs(all[i * 16 + 14] - z) < hd) all.fill(0, i * 16, i * 16 + 11);
+  own.instanceMatrix.needsUpdate = true;
+  own.changed?.();
 }
 // Called in every frame for the one that stands in the yard. far: how far away the hero is. Returns what has just fallen
 // into the box.

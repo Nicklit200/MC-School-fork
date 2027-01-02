@@ -25,6 +25,7 @@ import { AFIELD, FEEL, chassis as chassis2, coming, loose, ride, seen, spot } fr
 import { bumps } from "./bumper.js";
 import { WHY, still } from "./cycle.js";
 import { beam } from "./mounts.js";
+import { sparely } from "./spare.js";
 
 const { sin, cos, abs, floor, min, max, hypot, atan2, sign, PI: P } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, around = (a) => atan2(sin(a), cos(a));
@@ -96,7 +97,7 @@ export function heaped(all) {
     b.setFromObject(m).getCenter(mid);
     m.position.set(at[0] - mid.x, at[1] - b.min.y, at[2] - mid.z);
   }
-  if (few.length) heap.add(unpack(laid(few), [Infinity]));
+  if (few.length) heap.add(sparely(() => unpack(laid(few), [Infinity])));
   return heap;
 }
 
@@ -140,7 +141,7 @@ export function createCars(g) {
   // It leaves the big drawing of the place and gets a body of its own.
   function wakeUp(c) {
     if (c.model) return;
-    const world = g.world, big = world.place, m = c.torn ? g.strip.body(c) : chassis(c.name, c.o, { seed: c.seed });
+    const world = g.world, big = world.place, m = c.torn ? g.strip.body(c) : sparely(() => chassis(c.name, c.o, { seed: c.seed }));
     big.take(c);
     m.position.set(c.x, c.y, c.z);
     m.rotation.y = c.rot;
@@ -875,7 +876,7 @@ export function createCars(g) {
     // He has taken something off it: from now on it looks like that.
     refit(c) { c.torn = true; if (!c.model) return wakeUp(c); swap(c, g.strip.body(c)); if (c.find) g.world.place.carry(c.find, c.model.userData.body); },
     // After he has put something in: it looks like that out here as well. wake: from now on it runs.
-    dress() { const c = his(); if (c) swap(c, car(shape(s))); },
+    dress() { const c = his(); if (c) swap(c, sparely(() => car(shape(s)))); },
     wake(then) { const c = his(); if (c) { c.is = nature(c, s.zone, true); c.glow = 5; } then?.(); },
     // It looks another way than when the yard was laid out.
     get grom() { return list.find((q) => q.kind === "grom") || null; },

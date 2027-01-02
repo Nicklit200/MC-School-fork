@@ -8,6 +8,7 @@ import { Batch, MAT, U, fading } from "./batch.js";
 import { wallOf } from "./bay.js";
 import { bikewall, enamel } from "./bikewall.js";
 import { apart, rand } from "./dice.js";
+import { whole } from "./lawn.js";
 import { START, plan, stageOf } from "./estate.js";
 import { grounds } from "./estateground.js";
 import { beam as prop, birch, cover, lantern, litter, rafters } from "./leanto.js";
@@ -37,11 +38,12 @@ function lawn(world, [X, Z]) {
   const root = world?.place?.root, list = [], m4 = new T.Matrix4();
   if (!root || world.place.W?.zone) return list;
   for (const m of root.children) {
-    if (m.isInstancedMesh && m.count > 900) {
-      const near = [], a = m.instanceMatrix.array;
-      for (let i = 0; i < m.count; i++) { const dx = a[i * 16 + 12] - X, dz = a[i * 16 + 14] - Z, d = dx * dx + dz * dz; if (d < 230 && !(dx > -0.4 && dx < 4.4 && abs(dz) < 4.2 && (dx > 1.3 || abs(dz) < 1.35))) near.push(i); }
-      const c = new T.InstancedMesh(m.geometry, m.material, near.length), hue = m.instanceColor && new Float32Array(near.length * 3);
-      near.forEach((i, j) => { c.setMatrixAt(j, m4.fromArray(a, i * 16)); if (hue) for (let k = 0; k < 3; k++) hue[j * 3 + k] = m.instanceColor.array[i * 3 + k]; });
+    const all = m.isInstancedMesh && whole(m);
+    if (all && all.count > 900) {
+      const near = [], a = all.instanceMatrix.array;
+      for (let i = 0; i < all.count; i++) { const dx = a[i * 16 + 12] - X, dz = a[i * 16 + 14] - Z, d = dx * dx + dz * dz; if (d < 230 && !(dx > -0.4 && dx < 4.4 && abs(dz) < 4.2 && (dx > 1.3 || abs(dz) < 1.35))) near.push(i); }
+      const c = new T.InstancedMesh(m.geometry, m.material, near.length), hue = all.instanceColor && new Float32Array(near.length * 3);
+      near.forEach((i, j) => { c.setMatrixAt(j, m4.fromArray(a, i * 16)); if (hue) for (let k = 0; k < 3; k++) hue[j * 3 + k] = all.instanceColor.array[i * 3 + k]; });
       if (hue) c.instanceColor = new T.InstancedBufferAttribute(hue, 3);
       c.frustumCulled = false; c.receiveShadow = true; c.userData.mine = true;
       list.push(c);

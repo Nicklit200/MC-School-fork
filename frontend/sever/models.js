@@ -40,6 +40,7 @@ import * as crowd from "./crowd3d.js";
 import { KINDS } from "./crowdkinds.js";
 import { BEASTS } from "./beasts3d.js";
 import { isTool, tool } from "./heldtools.js";
+import { facesOf, slim, spare, sparely } from "./spare.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -174,9 +175,9 @@ for (let i = 0, p = blade.attributes.position; i < p.count; i++) {
   p.setX(i, p.getX(i) * (1 - y * 0.96));
   p.setZ(i, y * y * 0.42);
 }
-function stoneGeo(n) {
+function stoneGeo(n, fine = 1) {
   reseed(n);
-  const g = new T.IcosahedronGeometry(0.5, 1), p = g.attributes.position, seen = {};
+  const g = new T.IcosahedronGeometry(0.5, fine), p = g.attributes.position, seen = {};
   for (let i = 0; i < p.count; i++) {
     const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join();
     const f = (seen[key] ??= 0.8 + rand() * 0.38);
@@ -187,19 +188,37 @@ function stoneGeo(n) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.min(1, Math.max(0, uv.getX(i))), Math.min(1, Math.max(0, uv.getY(i))));
   return g;
 }
-const stones = [3, 41, 95, 377].map(stoneGeo);
+const STONES = [3, 41, 95, 377], stones = STONES.map((n) => stoneGeo(n));
 export { stones };
 const caps = {};
 // Bodies of a crowd are built from coarser pieces: there may be twenty of them in the picture.
 let rough = false;
 const capsule = (r, l) => (caps[r + "/" + l + rough] ??= rough ? new T.CapsuleGeometry(r, l, 2, 7) : new T.CapsuleGeometry(r, l, 4, 10));
 
+// A box that stands on the ground shows nobody its underside, a bar no ends, and a sheet has two sides and no rim: see spare.js. A stone as large as a fist needs fewer planes than a rock,
+// and a blade of grass is one plane.
+const boxes = new Map();
+function walls(size, standing) {
+  const own = facesOf(size, standing), key = own.join("");
+  if (!boxes.has(key)) { const g = new T.BoxGeometry(), all = [...g.index.array]; boxes.set(key, g.setIndex(own.flatMap((f) => all.slice(f * 6, f * 6 + 6)))); }
+  return boxes.get(key);
+}
+const straw = new T.BufferGeometry();
+for (const [name, l, n] of [["position", [-0.5, 0, 0, 0.5, 0, 0, -0.21, 0.6, 0.15, 0.21, 0.6, 0.15, 0, 1, 0.42], 3], ["normal", [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3], ["uv", [0, 0, 1, 0, 0.3, 0.6, 0.7, 0.6, 0.5, 1], 2]]) straw.setAttribute(name, new T.Float32BufferAttribute(l, n));
+straw.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
+const pebbles = apart(0, () => new Map(stones.map((g, i) => [g, stoneGeo(STONES[i], 0)])));
+const LIGHT = [1.7, 1.7, 1.7];
+// Of what shines one sees nothing but its outline: that gets a few corners more.
+const thrifty = (geo, at, size, turn, kind) => (geo === box ? walls(size, !turn[0] && !turn[2] && at[1] - size[1] / 2 < 0.03) : geo === blade ? straw : pebbles.has(geo) ? (Math.max(...size) < 0.6 ? pebbles.get(geo) : geo) : slim(geo, kind === "glow" ? size.map((v, i) => v * LIGHT[i]) : size));
+
 const color = new T.Color(), mat4 = new T.Matrix4(), quat = new T.Quaternion(), euler = new T.Euler();
 export class Kit {
   parts = {};
   add(kind, geo, hex, at = [0, 0, 0], size = [1, 1, 1], turn = [0, 0, 0], uv = 1) {
     if (rough) geo = coarse.get(geo) || geo;
-    const a = geo.index && !rough ? geo.toNonIndexed() : geo.clone(), quad = QUAD[kind];
+    else if (spare()) geo = thrifty(geo, at, size, turn, kind);
+    const a = geo.index && !rough && !spare() ? geo.toNonIndexed() : geo.clone(), quad = QUAD[kind];
+    if (!a.index && spare()) a.setIndex(Array.from({ length: a.attributes.position.count }, (_, i) => i));
     a.applyMatrix4(mat4.compose(new T.Vector3(...at), quat.setFromEuler(euler.set(...turn, "YXZ")), new T.Vector3(...size)));
     color.setHex(hex);
     if (quad) color.multiplyScalar(quad[2]);
@@ -718,16 +737,16 @@ export function item(look, picture = false) {
   if (k === "armypack") g.add("camo", box, 0xffffff, [0, 0.46, 0], [0.82, 1.06, 0.44]).add("camo", ball, 0xffffff, [0, 0.98, 0], [0.84, 0.36, 0.5]).add("camo", box, 0xffffff, [0, 0.3, 0.29], [0.56, 0.46, 0.18]).add("camo", box, 0xffffff, [0, 0.76, 0.27], [0.5, 0.24, 0.12]).add("plain", cyl, 0x5a6b5c, [0, -0.06, 0.06], [0.26, 0.9, 0.26], [0, 0, P / 2]).add("camo", box, 0xffffff, [0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("camo", box, 0xffffff, [-0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("shiny", box, 0x20241f, [0, 0.5, 0.39], [0.12, 0.07, 0.03]).add("plain", box, 0x23281f, [-0.2, 0.62, 0.34], [0.05, 0.62, 0.03]).add("plain", box, 0x23281f, [0.2, 0.62, 0.34], [0.05, 0.62, 0.03]);
   if (k === "bigpack") g.add("plain", ball, 0xc6b98c, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("plain", ball, 0x74774a, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0xa03c2e, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x64402a, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("plain", box, 0x64402a, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
-  if (["furnace", "saw", "gunbench", "loop", "gate", "bike", "moto", "sofa", "table", "chair", "stove", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  if (["furnace", "saw", "gunbench", "loop", "gate", "bike", "moto", "sofa", "table", "chair", "stove", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = standing(k); at?.add(m); return m; } };
   if (DESKS[k]) return { mesh: (at) => { const m = exhibit(k); m.rotation.set(0.34, -0.62, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   if (isBig(k)) return { mesh: (at) => { const m = machine(k, 0, 3); m.rotation.set(0.3, k === "barn" ? -0.62 : -0.5, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "steelfence") return { mesh: (at) => { const m = railing(); at?.add(m); return m; } };
-  if (k === "trunk") return { mesh: (at) => { const m = scenery("bike", 1); at?.add(m); return m; } };
-  if (k === "garage" || k === "grom" || k === "carbay") return { mesh: (at) => { const m = k === "grom" ? scenery("truck") : k === "garage" ? garage(0) : carhall(true); m.rotation.set(k === "grom" ? 0.44 : 0.34, k === "grom" ? -0.72 : k === "carbay" ? -0.9 : -1.12, 0, "XYZ"); at?.add(m); return m; } };
+  if (k === "trunk") return { mesh: (at) => { const m = standing("bike", 1); at?.add(m); return m; } };
+  if (k === "garage" || k === "grom" || k === "carbay") return { mesh: (at) => { const m = k === "grom" ? standing("truck") : k === "garage" ? garage(0) : carhall(true); m.rotation.set(k === "grom" ? 0.44 : 0.34, k === "grom" ? -0.72 : k === "carbay" ? -0.9 : -1.12, 0, "XYZ"); at?.add(m); return m; } };
   // A shelf half full: so one sees at once what it is for.
-  if (SHELVES[k]) return { mesh: (at) => { const m = scenery(k, 2, 5); at?.add(m); return m; } };
+  if (SHELVES[k]) return { mesh: (at) => { const m = standing(k, 2, 5); at?.add(m); return m; } };
   return g;
 }
 
@@ -756,7 +775,8 @@ function broadleaf(kind, v) {
   return g.mesh();
 }
 const card = new T.PlaneGeometry(1, 1);
-export function tree(i, kind = "tree") {
+export const tree = (i, kind) => sparely(() => grown(i, kind));
+function grown(i, kind = "tree") {
   if (kind !== "tree") {
     const key = kind + (i % 3);
     if (!treeCache[key]) {
@@ -827,7 +847,9 @@ export function railing(g = new Kit()) {
   return g.mesh();
 }
 // seed: which of the many shelves of its kind it is.
-export function scenery(t, grade = 0, seed) {
+// It stands in the world: drawn for the camera there. Its picture for a window is taken from the same drawing with all its corners, see item().
+export const scenery = (...a) => sparely(() => standing(...a));
+function standing(t, grade = 0, seed) {
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
   if (t === "pot") return pot(grade);

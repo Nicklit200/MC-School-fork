@@ -8,6 +8,7 @@
 import * as T from "three";
 import { Batch, U, fading } from "./batch.js";
 import { glyph } from "./icons.js";
+import { lend as blades, whole } from "./lawn.js";
 import { assemble, carve, daylight, glimmer, motes, raise } from "./worksite.js";
 import { Hand, Puppet, V, around } from "./palms.js";
 import { tool } from "./handtools.js";
@@ -582,7 +583,7 @@ function borrow(world) {
   const root = world?.place?.root, list = [];
   if (!root || world.place.W?.zone) return list;
   for (const m of root.children) {
-    if (m.isInstancedMesh && m.count > 900) { const c = new T.InstancedMesh(m.geometry, m.material, 1); c.instanceMatrix = m.instanceMatrix; c.instanceColor = m.instanceColor; c.count = m.count; c.frustumCulled = false; c.receiveShadow = true; list.push(c); }
+    if (m.isInstancedMesh && whole(m).count > 900) { const c = blades(m, new T.InstancedMesh(m.geometry, m.material, 1)); c.frustumCulled = false; c.receiveShadow = true; list.push(c); }
     else if (m.isMesh && String(m.material.customProgramCacheKey?.()).startsWith("land")) { const c = new T.Mesh(m.geometry, m.material); c.rotation.copy(m.rotation); c.position.copy(m.position); c.receiveShadow = true; list.push(c); }
   }
   return list;
@@ -610,7 +611,7 @@ function scenery(world, { at: [x, , z], turn = 0, not = [], far = FAR }) {
     if (!many && (hypot(dx, dz) - r > far || aside - r * 1.3 > max(1.6, (ahead + 1.2) * 1.5))) return;
     const o = many ? new T.InstancedMesh(g, q, 1) : new T.Mesh(g, q);
     // Of the grass a part is enough.
-    if (many) { o.instanceMatrix = m.instanceMatrix; o.instanceColor = m.instanceColor; o.count = min(m.count, BLADES); }
+    if (many) blades(m, o, BLADES);
     o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true;
     Object.assign(o, { receiveShadow: m.receiveShadow, renderOrder: m.renderOrder, frustumCulled: !many && m.frustumCulled });
     out.add(o);

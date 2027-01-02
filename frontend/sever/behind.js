@@ -6,7 +6,8 @@ import { createFollow } from "./follow.js";
 import { reveal } from "./gearup.js";
 import { hold } from "./grasp.js";
 import { fitted } from "./inhand.js";
-import { coarsely, dispose, item } from "./models.js";
+import { dispose, item } from "./models.js";
+import { sparely } from "./spare.js";
 import { mount, moves, sit, weld } from "./mounts.js";
 import { jolt } from "./people3d.js";
 import { flames, ray } from "./rideglow.js";
@@ -23,7 +24,7 @@ const A = new T.Vector3(), B = new T.Vector3(), M = new T.Matrix4(), Q = new T.Q
 // figure: makes the hero in his own clothes, with his weapons on him. grade: the box of the bicycle, kit: what hangs on the motorcycle,
 // steel: his knife, soft: the picture of a puff. dirt: the colour of the way, wet: how deep its ruts are.
 export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, steel = "knife", dirt = 0xd2bf9c, wet = 1, steady = false, mild = false }) {
-  const moto = by === "moto", eye = createFollow(by, steady), all = new T.Group(), m = coarsely(() => mount(moto ? "moto" : "bike", grade, kit)), r = figure(), bits = createBits(scene), puffs = createPuffs(scene, soft, mild ? 40 : 72);
+  const moto = by === "moto", eye = createFollow(by, steady), all = new T.Group(), m = sparely(() => mount(moto ? "moto" : "bike", grade, kit)), r = figure(), bits = createBits(scene), puffs = createPuffs(scene, soft, mild ? 40 : 72);
   m.stand?.removeFromParent();
   r.fists?.(true, true);
   r.g.rotation.order = m.g.rotation.order = "YXZ";

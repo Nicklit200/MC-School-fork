@@ -17,6 +17,7 @@ import { KITS, many } from "./outfit.js";
 import { glyph } from "./icons.js";
 import { more } from "./sound.js";
 import { rev } from "./fogsound.js";
+import { sparely } from "./spare.js";
 
 const { sin, cos, abs, min, max, hypot, atan2, random, PI: P } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, trim = (v) => Math.round(v * 1000) / 1000;
@@ -88,7 +89,7 @@ export function createSaddle(g) {
   // The picture that only stands there makes room for the one that moves.
   function take(o) {
     // Against its wall it stands a little turned, and tilted: from there he takes it.
-    const k = o.t, m = mount(k, o.built.grade || 0, o.built.kit), wall = o.leans, q = wall && rest({ wheel: 2, bar: 1, seat: 1, carrier: 1, trunk: o.built.grade > 0 }), body = { x: q ? wall.face + q.gap : o.x, z: o.z, rot: (o.rot || 0) - (q?.yaw || 0), v: 0, w: 0, lean: 0 };
+    const k = o.t, m = sparely(() => mount(k, o.built.grade || 0, o.built.kit)), wall = o.leans, q = wall && rest({ wheel: 2, bar: 1, seat: 1, carrier: 1, trunk: o.built.grade > 0 }), body = { x: q ? wall.face + q.gap : o.x, z: o.z, rot: (o.rot || 0) - (q?.yaw || 0), v: 0, w: 0, lean: 0 };
     on = { k, o, m, body, way: "in", t: 0, far: 0, pedal: 0.6, lift: max(0, o.g.position.y - world().floor(o.x, o.z, 0) - (o.down ? 0.12 : 0)), tip: o.down || (k === "moto" ? 0.055 : q ? -q.tilt : 0), turn: q?.turn || 0, leaned: !!q, stuck: 0, deep: 0, sound: 0, dust: 0, bell: 0, y: world().floor(o.x, o.z, 0), from: { x: s.x, z: s.z }, dir: g.facing, parked: { x: o.x, z: o.z } };
     world().remove(o);
     if (wall) world().lean(o, null);

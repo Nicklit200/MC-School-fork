@@ -6,6 +6,7 @@ import * as T from "three";
 import { dispose } from "./models.js";
 import { car, piece } from "./car.js";
 import { shape } from "./grom.js";
+import { sparely } from "./spare.js";
 
 const { sin, cos, min, max, PI: P, random } = Math, ease = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }, part = (t, a, b) => ease((t - a) / (b - a));
 const SPARKS = [0xfff2c0, 0xffb040, 0xffd880], DUST = 0xd8d0c4;
@@ -29,10 +30,10 @@ export function createFitting(g, swap) {
   // k: a piece of the kit, "paint" or "mend". then: called when the picture is over.
   function begin(c, k, then) {
     end();
-    const how = WAYS[k], root = c.model, u = root.userData, next = car(shape(s)), stage = new T.Group();
+    const how = WAYS[k], root = c.model, u = root.userData, next = sparely(() => car(shape(s))), stage = new T.Group();
     act = { c, k, how, t: 0, knock: 0.25, n: 0, then, next, stage, props: [], base: u.body.position.y, done: false };
     root.add(stage);
-    if (how.slide) for (const v of SHOWS[k] || [k]) { const m = piece(v); stage.add(m); act.props.push(m); }
+    if (how.slide) for (const v of SHOWS[k] || [k]) { const m = sparely(() => piece(v)); stage.add(m); act.props.push(m); }
     g.hush();
     g.play("ratchet");
   }

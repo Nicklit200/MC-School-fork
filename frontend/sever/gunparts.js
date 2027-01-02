@@ -4,6 +4,7 @@
 // As everywhere the muzzle looks along +y and the grip along +z, x goes across. So a side view is drawn like on paper: [along
 // the barrel, down to the grip].
 import * as T from "three";
+import { finely } from "./spare.js";
 import { Kit, stones } from "./models.js";
 import { PARTS } from "./table.js";
 import { KITS } from "./kits.js";
@@ -194,8 +195,10 @@ export function drawsOf(look) {
 // All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
 // A weapon takes its time to be drawn, and he changes what he holds all day: what has been forged once is only copied from then on, the last ones of them are kept.
 // far: with few corners, as one sees it from above. Whoever takes both of them, see arm(), gets that one from FAR on: the renderer itself takes the right one.
+// How many corners it gets is said here alone, and not by the place where he stands just then, see spare.js.
 const forged = new Map(), KEPT = 16, FAR = 11;
-function forge(look, far) {
+const forge = (look, far) => finely(() => hammer(look, far));
+function hammer(look, far) {
   const key = look + (far ? " far" : ""), old = forged.get(key);
   if (old) { forged.delete(key); forged.set(key, old); return old; }
   const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => smith(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn }, far);
@@ -216,7 +219,8 @@ function alone(id, on = "smg") {
   for (const g of Object.values(kit.parts).flat()) g.translate(-x, -y, -z);
   return kit;
 }
-export function arm(look) {
+export const arm = (look) => finely(() => armed(look));
+function armed(look) {
   const { k } = read(look), [id, on] = k.split("@");
   if (isMod(id)) return alone(id, on);
   if (!KITS[k]) {
