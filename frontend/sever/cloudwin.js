@@ -131,15 +131,17 @@ export function createCloudwin({ cloud, say, open, live }) {
     if (card) setTimeout(function look() { if (document.getElementById("keypad")) setTimeout(look, 60); else show(card, "Игра найдена"); }, 60);
     return { ok: !!card, line: line || told(card) };
   }
-  // What was found, and one golden button. stay: he goes on with what is here.
-  function show(card, title, { take = () => cloud.take(card), stay = () => {}, word = "Играть эту игру" } = {}) {
+  // What was found, and one golden button: the first one. stay: he goes on with what is here. ahead: the game here is further than the one that
+  // was found, and then that is the golden one, as on the start page.
+  function show(card, title, { take = () => cloud.take(card), stay = () => {}, word = "Играть эту игру", ahead = false } = {}) {
+    const actions = [[word, async () => { say("Загрузка игры…", 20000); const line = await take(); if (line) say(line, 5000); }], ["Остаться здесь", stay]];
     open({
       title, body: '<p class="found"><b>' + safe(told(card)) + "</b>" + (card.title ? "<span>Глава «" + safe(card.title) + "»</span>" : "") + "</p>",
-      actions: [[word, async () => { say("Загрузка игры…", 20000); const line = await take(); if (line) say(line, 5000); }], ["Остаться здесь", stay]],
+      actions: ahead ? actions.reverse() : actions,
     });
   }
   // Another phone has gone on while he plays, or his old game has come to light: he is asked as soon as nothing else happens.
-  const offer = (card) => card && show(card, TITLE(card), { stay: () => cloud.stay(), word: card.why === "phone" ? "Продолжить оттуда" : undefined });
+  const offer = (card) => card && show(card, TITLE(card), { stay: () => cloud.stay(), word: card.why === "phone" ? "Продолжить оттуда" : undefined, ahead: card.behind });
   return { view, run,
     // The game is there, see join() in cloud.js.
     join(game) { cloud.join({ say, offer, ...game }); if (cloud.state.on) takers.set(12, typed); },

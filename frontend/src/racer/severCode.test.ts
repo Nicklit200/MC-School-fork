@@ -464,6 +464,20 @@ describe('Sever: in the running game', () => {
     expect([each < 6 * ((performance.now() - plain) / 200) + 1, raw.length > 2000]).toEqual([true, true])
   })
 
+  it('another phone has written something, but the game here is further: then staying is the golden button', async () => {
+    const { g } = await open({ step: 15, xp: 3000, id: 'g1' })
+    await put()
+    Object.assign(server.at(server.code), { rev: 9, data: JSON.stringify(game({ step: 7, xp: 40, id: 'g1', line: { zzzzz1111: 400 } })), info: { name: 'Артур', level: 1, title: 'x' } })
+    await rest(50)
+    g.s.xp += 30
+    await put()
+    await until(() => expect($('#overlay').className).toBe('view-dialog'))
+    expect([text('.dialog h1'), [...document.querySelectorAll('.dialog button')].map((b) => b.textContent + ' ' + b.className)]).toEqual(['Игра шла и на другом телефоне', ['Остаться здесь gold', 'Продолжить оттуда ']])
+    await rest(320)
+    tap(named('Остаться здесь'))
+    await until(() => expect(server.game(server.code).step).toBe(15))
+  })
+
   it('another phone goes on meanwhile: he is asked as soon as nothing else happens, and the settings keep the question', async () => {
     const { g } = await open({ step: 7, id: 'g1' })
     await put()
