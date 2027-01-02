@@ -328,7 +328,10 @@ export function createPanel(g) {
   }
   // Packing before an outing, and the box of what he rides beside all he owns, see pack.js.
   const skills = createSkillpage({ s, art, play });
-  const kit = createPack({ g, s, root, art, tracked, render, trip: () => ({ ...chart.trip(place, spot), on: mountOf(s, place) }), hero: (waits) => hero(waits), chosen: (...ref) => (ref.length ? (sel = ref[0]) : sel), eat: (ref) => { const it = ITEMS[at(ref)?.k]; if (!it || it.slot || !(it.food || it.water || it.hp)) return false; eat(ref); return true; } });
+  // He would like to have the third place: the page of the skills opens at the one that opens it.
+  let wished = "";
+  const wish = () => { wished = "hands"; note(s, "third"); };
+  const kit = createPack({ g, s, root, wish, art, tracked, render, trip: () => ({ ...chart.trip(place, spot), on: mountOf(s, place) }), hero: (waits) => hero(waits), chosen: (...ref) => (ref.length ? (sel = ref[0]) : sel), eat: (ref) => { const it = ITEMS[at(ref)?.k]; if (!it || it.slot || !(it.food || it.water || it.hp)) return false; eat(ref); return true; } });
   // His inventory: far from home only what he has with him, at home with the shelves beside it.
   const housed = () => mode === "bag" && !s.zone, kitted = () => mode === "packing" || mode === "boot" || housed();
   function settings() {
@@ -526,7 +529,7 @@ export function createPanel(g) {
     times = Math.max(1, o.times || 1);
     // What was done at an old station is done in the big building that stands in its place.
     if (id === "craft") { part = ""; if (o.tab) tab = STANDS[o.tab] && replaced(s, o.tab) ? STANDS[o.tab][0] : o.tab; if (o.recipe) recipe = o.recipe; }
-    if (id === "skills") skills.open();
+    if (id === "skills") { skills.open(wished); wished = ""; }
     if (id === "journal") page = s.step >= STEPS.length ? CHAPTERS.length - 1 : STEPS[s.step].chapter;
     if (id === "map") { place = o.place ?? s.zone; spot = o.spot || chart.pick(place); g.warm(place); }
     if (id === "look") picked = "", look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
@@ -592,7 +595,7 @@ export function createPanel(g) {
     // A knife has its place on his belt, over which of his hands he lets go of it is the same. What they do not take says why.
     if (HANDS.includes(b[1]) && slotOf(o.k) === "knife") b = ["gear", "knife"];
     const why = b[0] === "gear" && refuses(s, b[1], o.k);
-    if (why) { if (why === SHUT) note(s, "third"); play("full"); g.say(why); return false; }
+    if (why) { if (why === SHUT) wish(); play("full"); g.say(why); return false; }
     tracked(() => {
       if (b[0] === "gear") {
         ok = a[0] === "gear" ? pass(s, a[1], b[1]) : suits(s, b[1], o.k) && equip(s, listOf(a[0]), +a[1], b[1]);
@@ -957,7 +960,7 @@ export function createPanel(g) {
     trash = false;
     word = "";
     // The place he has still to learn says what opens it.
-    if (ref[0] === "gear" && shut(s, ref[1])) { tapped = null; note(s, "third"); play("full"); g.say(SHUT); return; }
+    if (ref[0] === "gear" && shut(s, ref[1])) { tapped = null; wish(); play("full"); g.say(SHUT); return; }
     if (has && tapped && same(tapped.ref, ref) && now - tapped.at < 380) { tapped = null; quick(ref); }
     else { tapped = { ref, at: now }; sel = has ? ref : null; play("click"); }
     render();

@@ -67,7 +67,8 @@ export function createSkillpage({ s, art, play }) {
       won = "";
       return html;
     },
-    open() { at = ""; },
+    // k: the one he has just been told about.
+    open(k = "") { at = k; },
     pick(k) { if (SKILLS[k]) at = k; play("click"); },
     learn(k) { if (!learn(s, k)) return play("full"); at = won = k; play(SKILLS[k].marks[rank(s, k)] ? "level" : "task"); },
   };

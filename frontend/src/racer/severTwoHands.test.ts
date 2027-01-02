@@ -427,6 +427,10 @@ describe('Sever two hands in the game', () => {
       tap('gear:quick')
       expect([s.count.third, (zone ? said() : $('.own .no')?.textContent)]).toEqual([1, hand.SHUT])
       g.panel.close(true)
+      // The page of the skills opens at the one he has just been told about, once.
+      const at = () => { g.panel.open('skills'); const k = ($('#overlay .skill.on') as HTMLElement).dataset.op; g.panel.close(true); return k }
+      s.count.struck = 999
+      expect([at(), at()]).toEqual(['skill:hands', 'skill:roll'])
       has(three('axe'), [], { hands: 1 }); g.panel.open('bag')
       expect(column()).toEqual(['weapon', 'gun', 'quick', 'knife', 'back'])
       g.panel.close(true)

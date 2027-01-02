@@ -3,7 +3,7 @@
 // lies on top of it and stays, only the shelves below it change with the tabs. First the rules without a screen, so that tests can cover
 // them, then the window.
 import { ITEMS, RAGS, WEARS } from "./data.js";
-import { KIN, POCKETS, findTool, leftOf, note, packSize, pass, put, shift, slotCount, placeFor, slotOf, suits as lies, sumOf } from "./inventory.js";
+import { KIN, POCKETS, findTool, leftOf, packSize, pass, put, shift, slotCount, placeFor, slotOf, suits as lies, sumOf } from "./inventory.js";
 import { HANDS, SHUT, fights, freeFor, inHands, kindOf, opened, refuses } from "./inhand.js";
 import { arrange, attempt, boxes, forgot, room, stow, used } from "./stock.js";
 import { isGun, shots, sureOf } from "./guns.js";
@@ -207,8 +207,9 @@ const KNOWN = "hint:pack";
 export const HOUSE = "hint:house";
 // What it gets from panel.js: art draws, tracked wraps whatever moves his things, render draws the window anew. trip: the way he has chosen
 // on the map, { road, on }: a road that is not free, or nothing, and what he sets out on. hero draws him with what he wears, chosen: what he has
-// touched last in his inventory at home, eat: into his mouth or onto his wounds with it, if it is good for that.
-export function createPack({ g, s, root, art, tracked, render, trip, hero, chosen, eat }) {
+// touched last in his inventory at home, eat: into his mouth or onto his wounds with it, if it is good for that, wish: he has touched the place he has
+// still to learn.
+export function createPack({ g, s, root, art, tracked, render, trip, hero, chosen, eat, wish }) {
   // cls: the tab he has open. box: whose box it is, as long as that is what he looks into. glow: an empty place he has touched. said: a name
   // or two words. seen: where everything lies on the left: what has gone leaves a hole, so that nothing moves under a quick finger. rolled:
   // how far the right side is rolled down, anew: another tab begins at its top.
@@ -279,7 +280,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     return true;
   }
   // What is still locked says what opens it.
-  const locked = (p) => { if (!shut(s, p)) return false; glow = ""; note(s, "third"); no(SHUT); return true; };
+  const locked = (p) => { if (!shut(s, p)) return false; glow = ""; wish(); no(SHUT); return true; };
   // An empty place on him has been touched: the tab opens in which such things lie, and what fits there glows.
   function show(p) {
     if (locked(p)) return;
