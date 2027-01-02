@@ -61,6 +61,9 @@ describe('Sever: the ragout, the rules', () => {
     const none = cooks({ speed: 0 }); expect([none.q.phase, none.on[0], none.skill, none.q.burnt]).toEqual(['gone', 'catches', -0.6, 1]); expect(none.stirs).toBeGreaterThan(9); expect(none.stirs).toBeLessThan(20)
     // A few seconds he may look at it, after eleven it is not right any more.
     expect(cooks({ waits: 3 }).skill).toBe(1); expect(cooks({ waits: 11 }).skill).toBeLessThan(0)
+    // A spoon that only stands there scrapes its own place, and whatever he does it comes to an end by itself.
+    const still = R.begin({ dice: die(5) }); still.phase = 'stew'; for (let t = 0; t < 2; t += DT) R.stews(still, DT, [40, 0]); const under = W.SQUARES.filter(([, x, z]: number[]) => Math.hypot(x! - 40, z!) < 14); expect(under.every(([n]: number[]) => still.f[n!] < 0.15)).toBe(true); let t = 2; for (; t < 40 && still.phase === 'stew'; t += DT) R.stews(still, DT, [40, 0]); expect(t).toBeLessThan(20)
+    const half = R.begin({ dice: die(5) }); half.phase = 'stew'; for (t = 0; t < 40 && half.phase === 'stew'; t += DT) R.stews(half, DT, t < 2.5 ? [80 * Math.cos(t * 6), 80 * Math.sin(t * 6)] : null); expect([half.phase === 'stew', R.worth(half) < 0, t < 20]).toEqual([false, true, true])
     // Slowly is a small mistake, or none.
     expect(cooks({ speed: 260 }).skill).toBeGreaterThanOrEqual(0)
   })

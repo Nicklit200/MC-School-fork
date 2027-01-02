@@ -79,22 +79,24 @@ export function stews(q, dt, spoon) {
   const on = [], { pool, f, b, c, s: soot, age } = q; if (q.phase !== "stew" && q.phase !== "ready") return on;
   const x0 = pool.x, z0 = pool.z, was = pool.in, far = stir(pool, dt, spoon, q.brown); q.t += dt;
   if (q.phase === "stew" && q.on) {
-    const reach = FOND.digs * (1 + 0.55 * (1 - q.brief)), dig = spoon && was && far > 0.2, l2 = far * far; let left = 0, sum = 0, coal = 0, catches = false;
+    // A spoon that stands still turns on its place, and scrapes there as well.
+    const reach = FOND.digs * (1 + 0.55 * (1 - q.brief)), dig = spoon && was, l2 = far * far, goes = max(min(far, 40), 48 * dt); let left = 0, sum = 0, coal = 0, catches = false;
     for (const [n, x, z] of SQUARES) {
       age[n] += dt;
       if (dig) {
         // Everything its way has touched, however quick it is.
-        const u = l2 ? clamp(((x - x0) * (pool.x - x0) + (z - z0) * (pool.z - z0)) / l2) : 1, d = hypot(x - x0 - (pool.x - x0) * u, z - z0 - (pool.z - z0) * u);
-        if (d < reach) { const w = 1 - (d / reach) ** 2, up = f[n] * (1 - exp((-min(far, 40) / FOND.scrapes) * w)); f[n] -= up; b[n] += up * 1.12; if (c[n]) { const v = c[n] * 0.9 * w * min(1, far / 20); c[n] -= v; soot[n] += v; } if (w > 0.25) age[n] = min(age[n], 0); }
+        const u = l2 > 0.01 ? clamp(((x - x0) * (pool.x - x0) + (z - z0) * (pool.z - z0)) / l2) : 1, d = hypot(x - x0 - (pool.x - x0) * u, z - z0 - (pool.z - z0) * u);
+        if (d < reach) { const w = 1 - (d / reach) ** 2, up = f[n] * (1 - exp((-goes / FOND.scrapes) * w)); f[n] -= up; b[n] += up * 1.12; if (c[n]) { const v = c[n] * 0.9 * w * min(1, goes / 20); c[n] -= v; soot[n] += v; } if (w > 0.25) age[n] = min(age[n], 0); }
       }
       // What lies there for too long catches, and then it is coal.
       if (f[n] > 0.3 && age[n] > FOND.holds * (q.soft ? 1.5 : 1)) { const k = c[n]; c[n] = min(1, k + dt / FOND.chars); if (!k) catches = true; if (c[n] > 0.25 && k <= 0.25) q.coal = (q.coal || 0) + 1; }
-      left += f[n]; sum += min(1.3, b[n]); coal += c[n];
+      // What is coal does not come up any more: nobody has to wait for it.
+      if (c[n] < 0.97) left += f[n]; sum += min(1.3, b[n]); coal += c[n];
     }
     carries(pool, b, dt, 1.6); if (q.coal) carries(pool, soot, dt, 0.5);
     q.left = left / q.all; q.brown = clamp(sum / SQUARES.length); q.burnt = (q.coal || 0) / SQUARES.length; q.chars = coal / SQUARES.length;
     if (catches && !q.told) { q.told = true; on.push("catches"); }
-    if (q.left < FOND.left) { q.phase = "ready"; on.push("ready"); } else if (q.chars > 0.7) { q.phase = "gone"; on.push("gone"); }
+    if (q.chars > 0.7) { q.phase = "gone"; on.push("gone"); } else if (q.left < FOND.left) { q.phase = "ready"; on.push("ready"); }
   } else { const e = exp(-dt * 4); for (const [n] of SQUARES) f[n] *= e; carries(pool, b, dt, 3); }
   drifts(pool, q.swims, dt, 7 - 3 * q.brown);
   return on;
