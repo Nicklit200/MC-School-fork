@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
@@ -78,6 +78,14 @@ describe('Sever what goes into the box of what he rides', () => {
     // The first pile of them covers what he had taken along. Apples and corn are his harvest, the roast is his meal, and of his harvest one pile
     // stays with him: there is nothing else to drink.
     expect([names(s.bag), names(box)]).toEqual([['apple20', 'axe1', 'bandage10', 'roast3'].sort(), ['bandage4', 'corn20', 'med1', 'meat4'].sort()])
+  })
+
+  it('loses nothing and doubles nothing when the box gets full in the middle of it', () => {
+    const s = game([one('axe'), one('iron', 15), one('cloth', 4), one('nails', 9), one('vest', 1, 12), one('tape', 3)]), box = [one('iron', 9), one('coal', 2), null, null] as Thing[], had = tally(s.bag, box)
+    expect(stock.putAll(s, box, stock.keeps(s))).toBe(false)
+    expect([names(box), names(s.bag), tally(s.bag, box)]).toEqual([['cloth4', 'coal2', 'iron20', 'iron4'].sort(), ['axe1', 'nails9', 'tape3', 'vest1'].sort(), had])
+    // Nothing more goes in: to him that is as good as no box at all.
+    expect([stock.lighter(s, box), s.bag.find((o: Thing) => o?.k === 'vest').w]).toEqual([null, 12])
   })
 
   it('tells beforehand what his backpack would be like, and moves nothing for that', () => {
@@ -456,6 +464,11 @@ describe('Sever automatic mode with what he has come on near by', () => {
     g.setAuto(true)
     run(1)
     expect([g.auto, said(), [s.x, s.z], box('bike').some(Boolean), s.truck.some(Boolean)]).toEqual([false, 'Склад и рюкзак полны. Улучшите склад', was, false, false])
+  })
+
+  it('has a button that glows as long as it is on: nothing else in the game moves by that name', () => {
+    const css = readdirSync(resolve(process.cwd(), 'sever')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(resolve(process.cwd(), 'sever', f)).toString()).join('')
+    expect([css.match(/@keyframes glow\b/g)?.length, /#auto\.on \{[^}]*animation: glow /.test(css)]).toEqual([1, true])
   })
 
   it('has short lines without long dashes', () => {

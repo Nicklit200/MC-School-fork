@@ -2061,16 +2061,16 @@ function reap({ node }) {
   // more: one on top, because he knows how to do it.
   const [k] = node.gives, more = skill.lucky(s) ? 1 : 0, n = yieldOf(node) + more, had = sumOf(s.bag, k), got = n - pluck(s, k, n);
   if (got) return { n: got, home: sumOf(s.bag, k) === had, more: more && got === n };
-  stuffed();
+  stuffed(nowhere());
   return null;
 }
 const nowhere = () => (knows(s) ? "Склад и рюкзак полны. " + wider(s) : "Ваш инвентарь полон");
 // No room for all of it. When he works by himself that is the end, unless what he has come on stands here with its box: then he sees to that, see
 // advanceAuto().
-function stuffed() {
+function stuffed(text = "Ваш инвентарь полон") {
   if (auto && ferry.box()) return;
   setAuto(false);
-  fail(nowhere());
+  fail(text);
 }
 function chop(o) {
   const n = o.node, tool = findTool(s, n.tool);
@@ -2785,6 +2785,7 @@ function unjam() {
   const { o, to, then, tries = 0 } = way, c = world.centre(s);
   if (tries > 3) { if (o && !o.spec) passBy(o); way = null; return; }
   walkTo(to, o);
+  if (!way) return;
   Object.assign(way, { tries: tries + 1, then });
   if (!world.blocked(c.x, c.z, girth(), "hero", s.l || 0)) way.list.unshift(c);
 }
@@ -2814,8 +2815,8 @@ const ferry = createFerry({
   s, saddle, cars, play, say, changed, walkTo, wayTo, shuns: (o) => wary.shuns(o), stop(text) { setAuto(false); fail(text); },
   get world() { return world; }, get way() { return way; }, set job(j) { job = j; }, set facing(a) { facing = a; },
 });
-// Is there room in such a backpack for what this gives him, with more: for all of it, or a part of it is lost? What lies in something he has not looked
-// into he does not know: for that it takes a free place.
+// Is there room in such a backpack for what this gives him? more: for all of it, or what finds no place is lost. What lies in something he has not
+// looked into he does not know: for that it takes a free place.
 const kindOf = (o) => o.node?.gives?.[0] || o.piece || (o.t === "wreck" && o.fill.wait && o.fill.got) || "", fitsIn = (list, k, n = 1) => list.reduce((a, v) => a + (!v ? 99 : v.k === k ? (ITEMS[k].max || 1) - v.n : 0), 0) >= n;
 function holds(bag, o, more) {
   const k = kindOf(o), list = (o.seen || s.rests[o.id]) && (o.loot || o.store?.list || o.list), [, n = 1, lucky] = o.node?.gives || [];

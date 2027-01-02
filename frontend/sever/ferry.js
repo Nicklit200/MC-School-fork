@@ -32,6 +32,7 @@ export function createFerry(g) {
     if (g.way) g.way.then = then;
     return true;
   }
+  // At either end of the stairs there is nothing to be done.
   const rest = () => {};
   // Does nothing stand on these stairs? Half way up he changes from the lower storey to the other one, see step() in places.js.
   function clear({ a, b, x0, z0, x1, z1 }) {
@@ -99,6 +100,6 @@ export function createFerry(g) {
       if (now) g.say("Рюкзак полон, иду к " + WORDS[kind()].to);
     },
     // Why he stops although not everything here is his yet.
-    why: () => (g.shuns(box()) ? danger() : lighter(s, Array(99).fill(null)) ? "Рюкзак и " + WORDS[kind()].into + " полны" : "В рюкзаке только нужное, места нет"),
+    why() { const b = box(); return g.shuns(b) ? danger() : b.list.every(Boolean) ? "Рюкзак и " + WORDS[kind()].into + " полны" : "В рюкзаке только нужное, места нет"; },
   };
 }
