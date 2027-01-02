@@ -264,8 +264,8 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   let feet = ready || strikes ? stance.feet : REST, hurry = 0, u = 0, more = 0;
   if (strikes) {
     const b = st.blow;
-    // Something has stopped him: he makes up for it with double speed.
-    if (st.stop > 0) { st.stop -= dt; st.late += dt; } else st.late = max(0, st.late - dt);
+    // Something has stopped him: he stands as he stood when it hit, and makes up for it with double speed.
+    if (st.stop > 0) { st.stop -= dt; st.late = max(0, (1 - lands) * long - swing); } else st.late = max(0, st.late - dt);
     const v = clamp(1 - (swing + st.late) / long), per = (v < lands ? lands / STRIKE : (1 - lands) / (1 - STRIKE)) * long;
     u = v < lands ? (v / lands) * STRIKE : STRIKE + ((v - lands) / (1 - lands)) * (1 - STRIKE);
     if (st.left) { mirror(st.flip, st.from); moment(goal, b, st.flip, u); mirror(s, goal); } else moment(s, b, st.from, u);
