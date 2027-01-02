@@ -218,7 +218,7 @@ export function cook(K, o) {
     log: () => ({ slices: q.slices.length, lumps: +q.lumps.toFixed(2), burnt: +q.burnt.toFixed(3) }),
     now: { q, falls, swim, tray, brew: broth2 },
     *own() {
-      k.swap = "both"; holds(FROM + edge(q) * M, 0); lays(0);
+      holds(FROM + edge(q) * M, 0); lays(0);
       yield* cuts();
       yield* pushes();
       yield* stirs();

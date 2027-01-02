@@ -227,6 +227,14 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
         expect([g.crafts.on, told?.skill, has().at(-1), shouts]).toEqual([false, 1, labor.yieldOf(5, 1), []]); expect(sec).toBeLessThan(o.sec[1] * 1.3); if (g.panel.mode) g.panel.close(true)
       }
     })
+    it('lets him cook while his palm or his other thumb lies on the glass, whichever of them was there first', () => {
+      for (const late of [0, 3]) {
+        home(for2(9), 2); starts(5); const el = now().el; let there = false, told: any, t = 0
+        const palm = () => { there = true; el.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { clientX: 48, clientY: H - 44, bubbles: true, cancelable: true }), { pointerId: 77, pointerType: 'touch', isPrimary: !late })) }; if (!late) palm()
+        const sec = play(good, 90, () => { t += 1 / 60; if (!there && t > late) palm(); const q = now()?.k.log?.[0]; if (q?.skill !== undefined) told = q; return false }); console.info(k, 'with a palm on the glass', sec.toFixed(1) + ' s', JSON.stringify(told))
+        expect([late, g.crafts.on, told?.skill, shouts]).toEqual([late, false, 1, []]); expect(sec).toBeLessThan(o.sec[1] * 1.3); if (g.panel.mode) g.panel.close(true)
+      }
+    })
     it('leaves nothing behind: no drawing, no class, no finger', () => {
       home(for2(9), 2); starts(7)
       const own = new Set<any>(), gone = new Set<any>(), lent = new Set<any>(); g.scene.traverse((m: any) => m.geometry && lent.add(m.geometry))

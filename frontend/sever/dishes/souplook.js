@@ -221,7 +221,7 @@ export function cook(K, o) {
     log: () => ({ cubes: q.cubes.length, crushed: q.crushed, lost: q.lost }),
     now: { q, tray, halves, brew: soup, cubes },
     *own() {
-      k.swap = "both"; gap = 0; cracks(0); chops(0);
+      gap = 0; cracks(0); chops(0);
       yield* knocks();
       yield* dices();
       yield* pours();

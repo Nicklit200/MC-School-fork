@@ -225,8 +225,6 @@ export function cook(K, o) {
     log: () => ({ throws: q.throws, black: +q.black.toFixed(3), bitter: +q.bitter.toFixed(3) }),
     now: { q, L, pan, meat, berries, juice, flesh },
     *own() {
-      // A palm that touches the glass does not take the pan out of his hand.
-      k.swap = "both";
       // Raw meat meets hot iron. A trained hand has done that already.
       if (q.good < 1) { tip(q); let t = 0; tips(0.001); k.later(0.5, () => k.play("roast-lay", 0.9)); k.alive.push((_, dt) => { if (t > 1.2) return; if ((t += dt) < 1.2) tips(t / 1.15); else { wood.visible = false; k.rest(9); k.busy(k.right); } }); }
       pose(); lay(); let told = 0;

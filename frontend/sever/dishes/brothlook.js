@@ -251,7 +251,6 @@ export function cook(K, o) {
     log: () => ({ dull: +(q.dull || 0).toFixed(3), over: +q.over.toFixed(2), spilt: +q.spilt.toFixed(3) }),
     now: { q, L },
     *own() {
-      k.swap = "both";
       yield* skims();
       yield* serves();
       return worth(q);
