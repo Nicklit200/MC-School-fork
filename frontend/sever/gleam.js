@@ -2,7 +2,7 @@
 // picture when something heavy comes down. One small mesh for everybody who strikes, and nothing at all while nobody does.
 import * as T from "three";
 
-const { exp, max, min, sin } = Math;
+const { cos, exp, max, min, sin } = Math;
 // So many can strike at once, so many places of a blade are remembered, and so long one sees them.
 const MOST = 3, ROWS = 44, LIFE = 0.15;
 export function createGleam(scene) {
@@ -61,4 +61,11 @@ export function createGleam(scene) {
 export function createJolt() {
   let t = 9, much = 0;
   return { hit(v) { t = 0; much = v; }, step(dt) { t += dt; }, get y() { return t > 0.45 ? 0 : -much * sin(t * 26) * exp(-t * 11); } };
+}
+
+// Something heavy has come down on the ground: dust all around, and a few crumbs fly. at: where, high: how high the ground is there. puff, burst: as in the game.
+const DUST = 0xa89a80, CRUMBS = [0x6e5a44, 0x8a765a];
+export function slam({ x, z }, high, puff, burst) {
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + x; puff(x + sin(a) * 0.3, high + 0.08, z + cos(a) * 0.3, DUST, 0.8, 0.5, 0.2); }
+  burst(x, 0.1, z, CRUMBS, 7, 0.9, 0.07);
 }

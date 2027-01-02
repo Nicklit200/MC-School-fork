@@ -103,7 +103,7 @@ import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
 import { both as twoHanded, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
-import { createGleam, createJolt } from "./gleam.js";
+import { createGleam, createJolt, slam } from "./gleam.js";
 import { blowOf, fight, landed, landsAt, leave, lookOf, stopOf } from "./melee.js";
 import { falls, passes, reel, thrown } from "./reel.js";
 import { living } from "./folk3d.js";
@@ -420,9 +420,8 @@ function strikeOut(k, other, toil, dt) {
   if (b.whoosh) play("swing", sly && !node ? 0.35 : node ? 0.7 : 1, heavy ? 1.7 : 1);
   if (b.flies && !sly) b.tips.forEach((tip, i) => gleam.add(hero, b.roots[i], tip, floorY));
   // It comes down on the ground and everything jumps.
-  if (b.thud) { for (let i = 0; i < 5; i++) { const a = i * 1.26 + clock; puffs.add(b.down.x + Math.sin(a) * 0.3, floorY + 0.08, b.down.z + Math.cos(a) * 0.3, JUNK_DUST, 0.8, 0.5, 0.2); } burst(b.down.x, 0.1, b.down.z, [0x6e5a44, 0x8a765a], 7, 0.9, 0.07); if (!s.steady) nod.hit(0.16); }
+  if (b.thud) { slam(b.down, floorY, puffs.add, burst); if (!s.steady) nod.hit(0.16); }
 }
-const JUNK_DUST = 0xa89a80;
 // The blow carries him a hand's breadth nearer to whom he strikes at, but into nobody and through no wall.
 function stepIn(dt) {
   const f = swingAt, u = 1 - swing / swingLen;

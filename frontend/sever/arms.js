@@ -2,7 +2,7 @@
 // seen and heard of it. The first moment (moment.js) and the way out (ally.js) both use it.
 import { item, pose } from "./models.js";
 import { FOLK } from "./data.js";
-import { lance, rest, second } from "./folk3d.js";
+import { lance, rest } from "./folk3d.js";
 import { fight } from "./melee.js";
 import { brace, spin } from "./saw.js";
 import { hush, more, throttle } from "./sound.js";
@@ -36,8 +36,6 @@ export function arm(m) {
 }
 
 // ---------- how he holds it ----------
-// So far along it is his other hand.
-const GRIP = { sledge: 0.24, wrench: 0.16, crowbar: 0.2 };
 // k: from low before his belly, to the shoulder.
 function level(r, mesh, k, kick) {
   const lean = r.torso.rotation.x * (1 - 0.6 * k), [left, right] = r.arms;
@@ -54,13 +52,12 @@ function level(r, mesh, k, kick) {
   }
   return 1;
 }
-// k: from the shoulder, where he carries it, to both hands. u: how far the blow is, from 0 to 1: up behind his head, down
+// For the old figures of balls and tubes. k: from the shoulder, where he carries it, to both hands. u: how far the blow is, from 0 to 1: up behind his head, down
 // with his whole weight at one half, and slowly up again.
 function heave(r, k, u) {
   const [left, right] = r.arms, up = ease(u / 0.4) * (1 - ease((u - 0.45) / 0.09)), hit = ease((u - 0.45) / 0.09) * (1 - ease((u - 0.76) / 0.24)), both = Math.max(k, up, hit);
   const a = mix(mix(mix(-0.3, -0.92, k), -2.75, up), -0.66, hit), b = mix(mix(mix(-1.98, -1.1, k), -1, up), -0.1, hit);
-  // Before the middle of him, where his other hand can reach it as well.
-  right.up.rotation.set(a, 0, mix(0.16, r.fists ? -0.42 : -0.05, both));
+  right.up.rotation.set(a, 0, mix(0.16, -0.05, both));
   right.low.rotation.set(b, 0, 0);
   left.up.rotation.set(mix(left.up.rotation.x, a + 0.04, both), 0, mix(left.up.rotation.z, 0.5, both));
   left.low.rotation.x = mix(left.low.rotation.x, b - 0.12, both);
@@ -89,7 +86,6 @@ function thrust(r, mesh, k, u) {
   r.hips.position.z = -0.14 * back + 0.34 * hit;
   // How steep it stands: over the shoulder, or level.
   mesh.rotation.x = P / 2 - mix(1.2, mix(0.06, -0.04, hit), both) - r.torso.rotation.x - right.up.rotation.x - right.low.rotation.x;
-  if (r.fists) { r.torso.rotation.y += 0.4 * both; lance(r, mesh, [0.17 - 0.06 * hit, 1.13 + 0.05 * hit, -0.04 - 0.16 * back + 0.36 * hit], [-0.2 + 0.16 * hit, -0.02, 1], 0.42, both); }
   return both;
 }
 // His whole posture. ready: somebody is near. act: how far his blow is, from 0 to 1.
@@ -107,7 +103,6 @@ export function bear(m, dt, { ready = false, act = 0, crouch = 0 } = {}) {
   // Both his hands are on it as soon as he needs them: k, how much of the other one.
   const k = a.way === "gun" ? level(r, a.mesh, ease(a.up), a.kick) : a.way === "cleave" ? heave(r, ease(a.up), act) : a.way === "thrust" ? thrust(r, a.mesh, ease(a.up), act) : 1;
   r.fists?.(true, k > 0.5);
-  if (a.way === "cleave") second(r, a.mesh, GRIP[a.k] ?? 0.2, k);
   if (a.way !== "saw") return;
   // The saw: it sweeps from one side to the other, and he turns with it from the hips.
   const l = a.look, run = a.on === "run";
