@@ -883,7 +883,7 @@ export function createPanel(g) {
   const trail = (x, y) => { drag.ghost.style.transform = "translate(" + x + "px," + y + "px) translate(-50%,-60%)"; names(x, y); };
   // Over a place on him a line above the thing says which one that is, or why it does not go there.
   function names(x, y) {
-    const c = drag.far && document.elementFromPoint?.(x, y)?.closest?.('[data-slot^="gear:"]'), p = c && c.dataset.slot.slice(5), { k } = at(drag.ref) || {}, why = p && k ? refuses(s, p, k) : "", text = why || (p && k && suits(s, p, k) ? SLOTS[p] : "");
+    const c = drag.far && document.elementFromPoint?.(x, y)?.closest?.('[data-slot^="gear:"]'), p = c && c.dataset.slot.slice(5), { k } = at(drag.ref) || {}, why = !p || !k ? "" : kitted() ? kit.why(p, k) : refuses(s, p, k), text = why || (p && k && suits(s, p, k) ? SLOTS[p] : "");
     if (drag.over === c) return;
     drag.over?.classList.remove("over");
     drag.over = c;

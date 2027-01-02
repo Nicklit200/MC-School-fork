@@ -451,6 +451,21 @@ describe('Sever two hands in the game', () => {
       g.panel.close(true)
     }
   })
+  it('before an outing the line over the minigun says that it stays at home, and in the house his hand takes it', () => {
+    has(three('axe'))
+    s.chest.fill(null)
+    s.chest[0] = m('minigun')
+    g.panel.open('bag')
+    expect([drag('chest:0', 'gear:gun'), keys(s)]).toEqual(['Вторая рука', ['axe', 'minigun', '']])
+    g.panel.close(true)
+    g.panel.open('map', { place: 1 })
+    ;($('#overlay [data-op="go"]') as HTMLElement).click()
+    // Packing lays it onto the shelves by itself.
+    const at0 = s.chest.findIndex((o: any) => o?.k === 'minigun')
+    expect([g.panel.mode, keys(s), at0 >= 0]).toEqual(['packing', ['axe', '', ''], true])
+    expect([drag('chest:' + at0, 'gear:gun'), $('.kit .no')?.textContent, keys(s)]).toEqual(['Слишком тяжёлый', 'Слишком тяжёлый', ['axe', '', '']])
+    g.panel.close(true)
+  })
   it('two taps put it into the hand that is free, and with both of them full in the place of its own kind', () => {
     s.zone = 1
     has(three('axe'), [m('nailbat'), m('machete'), m('smg')])

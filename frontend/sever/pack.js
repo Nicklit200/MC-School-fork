@@ -279,6 +279,8 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     for (const [v, i] of got.to) moved.push({ k: got.k, from, to: v === "home" ? null : v + ":" + i });
     return true;
   }
+  // Why something does not go there on him, as one line: what his hands do not take, and before an outing also what is too heavy for the way.
+  const why = (p, k) => (isHeavy(k) && !house && !s.zone ? WHY.heavy : refuses(s, p, k));
   // What is still locked says what opens it.
   const locked = (p) => { if (!shut(s, p)) return false; glow = ""; wish(); no(SHUT); return true; };
   // An empty place on him has been touched: the tab opens in which such things lie, and what fits there glows.
@@ -421,5 +423,5 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     return box ? home() + trunk() : (s.zone ? '<section class="hero"><div class="figure"></div></section>' : home()) + self();
   }
   // word: what there is to say about his things, for a moment.
-  return { begin, undo, tap, move, run, hover, after, view, say(word) { said = word; } };
+  return { begin, undo, tap, move, run, hover, why, after, view, say(word) { said = word; } };
 }
