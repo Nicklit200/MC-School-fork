@@ -66,8 +66,9 @@ export function sit(r, q, t, k, seed = 0) {
 }
 
 // ---------- the hero ----------
-// How long it takes him to sit down and to get up, and how much nearer the camera comes.
-const DOWN = 0.62, UP = 0.24, NEAR = 0.84, REACH = 1.2;
+// How long it takes him to sit down and to get up, and how much nearer the camera comes. From how far the hand shows a seat: a sofa is seen
+// from across the rug.
+const DOWN = 0.62, UP = 0.24, NEAR = 0.84, REACH = 1.55, reach = (q) => (q.soft ? REACH : 1.2);
 // Nobody leans back with a backpack on. Where he puts it down, as he sees it: beside him, before that side of the seat, or behind it.
 const BESIDE = [[0.47, 0.14], [-0.47, 0.14], [0.42, 0.6], [-0.42, 0.6], [0.47, 0.32], [-0.47, 0.32], [0.22, -0.56], [-0.22, -0.56]], packs = new Map();
 // The one he wears, as it stands on the floor and looks along +z: its bottom at the height of the ground.
@@ -92,14 +93,14 @@ export function createSitting(g) {
   let best = null, looked = -9;
   function nearest() {
     if (on) return on.way === "sit" ? on.thing : null;
-    if (g.clock() - looked < 0.15 && (!best || far(best, s) < REACH + 0.3)) return best;
+    if (g.clock() - looked < 0.15 && (!best || far(best, s) < reach(best) + 0.3)) return best;
     looked = g.clock();
     best = null;
     let bd = 9;
     for (const q of places()) {
       if (q.l !== (s.l || 0) || abs(q.x - s.x) > REACH || abs(q.z - s.z) > REACH) continue;
       const d = far(q, s) - cos(atan2(q.x - s.x, q.z - s.z) - g.facing) * 0.25;
-      if (d < bd && far(q, s) < REACH && open(s, q) && !g.taken(q) && spots(q, fits, open).length) { bd = d; best = q; }
+      if (d < bd && far(q, s) < reach(q) && open(s, q) && !g.taken(q) && spots(q, fits, open).length) { bd = d; best = q; }
     }
     return best;
   }
