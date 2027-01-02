@@ -193,6 +193,24 @@ describe('Sever: from a blow to a shot and back', () => {
     }
   })
 
+  it('a tool that lies in his backpack comes out of it over his shoulder, and the knife out of its sheath', () => {
+    for (const back of [true, false]) {
+      field('pistol', '', 3)
+      if (!back) { s.gear.back = null; g.changed(true); tick(5) }
+      const axe = new T.Group(); g.hero().hold.add(axe); g.guns.plan(0.3, false)
+      g.guns.change(null, { k: 'axe', look: 'axe', p: '', m: axe, o: null })
+      // Without a backpack there is no place on him it could come from: then it is in his hand.
+      expect([g.guns.sling.draw?.place, axe.visible]).toEqual(back ? ['back', false] : [undefined, true])
+      g.changed(true)
+    }
+    const f = field('bat', '', 0.95); s.gear.knife = { k: 'knife', n: 1 }; g.changed(true); g.setSneak(true); tick(30)
+    Object.assign(f, { alert: false, calm: 0, dir: 0, stun: 0 }); f.spec.sight = 0; g.attack()
+    expect([g.held().k, g.guns.sling.draw?.k, g.guns.sling.draw?.place]).toEqual(['knife', 'knife', 'belt'])
+    tick(60, () => g.blowAt() >= 0.4)
+    expect(g.guns.draws).toBe(false)
+    g.setSneak(false)
+  })
+
   it('the strap before his chest is there as long as the gun hangs on it, and does not stick out into the air without it', () => {
     field('axe', 'smg', 2.4)
     const o = g.hero().kit.list.find((v: any) => v.k === 'smg'), strap = o.away.userData.on.userData.strap

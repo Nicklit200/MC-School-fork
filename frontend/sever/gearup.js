@@ -131,6 +131,8 @@ function sheath(rig, body, k) {
   c.body([box(-0.085, 0.046, 0.02), box(-0.055, 0.046, 0.02)], STEEL);
   solid(c, g);
   g.rotation.set(-0.06, 0.35, 0.22);
+  // For the hand that draws it, see hang().
+  Object.assign(g.userData, { thing: m, place: "belt", side: 1, low: -0.1, top: 0.3 });
   return g;
 }
 // What heals him has a pouch of its own, and a second thing of that kind one beside it.

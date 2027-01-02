@@ -40,7 +40,7 @@ export function createSling() {
     // brings the old one back. done: the old mesh is no longer needed.
     change(r, was, now, { sec = 0.8, hands = true, done } = {}) {
       // What was just going back comes again from where it is, and what has not come yet has never left its place.
-      const again = old && now?.away && old.away === now.away ? max(REACH, old.v) : REACH, came = fresh?.mesh !== was?.mesh || fresh?.v > 0;
+      const again = old && now?.away && old.away === now.away && old.k === now.k ? max(REACH, old.v) : REACH, came = fresh?.mesh !== was?.mesh || fresh?.v > 0;
       back();
       const ghost = came && was?.mesh && was.away?.userData.thing && r.g;
       if (ghost) {

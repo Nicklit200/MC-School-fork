@@ -29,7 +29,9 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
   // fires: it has just gone off, and its flash is still to come, now that one knows where the gun is, and as soon as he has it up, see takeover.js. tick: how long this picture is.
   let now = null, plan = null, fires = false, tick = 0;
   // What hangs on him for it. Two things have perhaps just changed their places: then the thing itself counts, and not where it was.
-  const awayOf = (h) => { const list = hero().kit?.list || [], same = (o) => (o.look || o.k) === h?.look; return (list.find((o) => o.of && o.of === h?.o) || list.find((o) => o.slot === h?.p && same(o)) || list.find(same))?.away || null; };
+  const awayOf = (h) => { const list = hero().kit?.list || [], same = (o) => (o.look || o.k) === h?.look; return (list.find((o) => o.of && o.of === h?.o) || list.find((o) => o.slot === h?.p && same(o)) || list.find(same))?.away || (h?.m && s.gear.back ? bag(hero()) : null); };
+  // What does not hang on him, an axe for the next tree, comes out of his backpack over his shoulder, and goes back into it.
+  const packs = new WeakMap(), bag = (r) => { let o = packs.get(r); if (!o && r.load) packs.set(r, (o = { userData: { thing: r.load, place: "back", side: 1 } })); return o || null; };
   const isLive = (mesh) => !!mesh?.userData.live;
   // of: the thing itself. Two pistols of the same kind are two things: one of them goes back while the other one comes.
   function mesh(look, of) {
