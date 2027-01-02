@@ -5,7 +5,7 @@
 import * as T from "three";
 
 const MOST = 40, BALLS = 110;
-// BEAM: narrow where it comes from and wide where it goes to, own: how long it is in metres. SPOT: where it ends.
+// BEAM: narrow where it comes from and wide where it goes to, own: how long it is in metres, fill: 1: it gets lost on its way, as a lamp does. SPOT: where it ends.
 export const RING = 0, LINE = 1, PUDDLE = 2, WAVE = 3, BEAM = 4, SPOT = 5;
 export function createOmens(scene) {
   const plane = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), tint = new T.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), state = new T.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
@@ -43,7 +43,7 @@ export function createOmens(scene) {
         } else if (vState.x > 3.5) {
           float u = vAt.y * .5 + .5, metres = u * vState.w, broad = mix(.16, .86, u), side = abs(vAt.x) / broad, dust = .78 + .44 * soft(vec2(vAt.x * 3., metres * 2.3 - time * 1.3));
           float glow = exp(-side * side * 2.6), core = exp(-side * side * 42.);
-          a = (glow * mix(.5, .4, u) * dust + core * mix(.62, .3, u)) * smoothstep(0., .5, metres) * (1. - smoothstep(.985, 1., u));
+          a = (glow * mix(.5, .4, u) * dust + core * mix(.62, .3, u) * (1. - fill * .6)) * smoothstep(0., .5, metres) * (1. - smoothstep(mix(.985, .35, fill), 1., u));
           c = mix(c, vec3(1.), core * .35);
         } else {
           float w = max(.02, (.16 - vState.w) * (1. - fill)); a = smoothstep(fill - w, fill, r) * (1. - smoothstep(fill, fill + e, r)) * (1. - smoothstep(.97, 1., r));

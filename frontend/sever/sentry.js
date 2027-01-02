@@ -20,6 +20,8 @@ export const RED = 0xff2a22, PALE = 0xfff0c8;
 export const LEAN = 3.2, WIDE = 1.15, AWAY = 15;
 // So far he may look out from behind something before they see him.
 const EDGE = 0.18;
+// So far his lamp reaches in the dark.
+const LIGHT = 9.5;
 const STAY = { go: null, speed: 0 }, KIND = "sentry";
 // What flies when something is hit.
 const CHIPS = { stone: [0xd6d0c4, 0xa8a298, 0x8c867c], sand: [0xdcc89e, 0xbda87e, 0xe6d8b0], wood: [0xc89a68, 0x8f6843, 0xdcb88c], iron: [0xffe2a4, 0xffb454, 0xfff4d8] }, SOIL = [0x9a8a70, 0x7a6c56, 0xb5a78c];
@@ -39,7 +41,7 @@ export function createTrail() {
 // glass(f): is this one whole in the picture, slow(sec): everything gets slow for a moment, halt(text): he does nothing by himself any more, streak(f, x, y, z, long): the trace of a bullet from his
 // barrel, cleared(big, more): the last one of them has fallen.
 export function createSentries(g) {
-  const { s } = g, trail = createTrail(), other = createTrail(), turn = { who: null, at: 0 }, mine = blank(), cut = blank(), post = { on: false, hits: 0, xp: 0, n: 0, quiet: 0 }, lean = { x: 0, z: 0, k: 0 };
+  const { s } = g, trail = createTrail(), other = createTrail(), turn = { who: null, at: 0 }, mine = blank(), cut = blank(), post = { on: false, begun: false, hits: 0, xp: 0, n: 0, quiet: 0 }, lean = { x: 0, z: 0, k: 0 };
   let clock = 0, dazed = -9, shotAt = -9, eye = null, kneels = false, covered = 0, some = false, waits = 0;
   const flat = (o) => o.l || 0, far = (a, b) => (flat(a) === flat(b) ? hypot(a.x - b.x, a.z - b.z) : 99), kit = (f) => (f.mild ? FIRST : POST), turned = (a) => atan2(sin(a), cos(a));
   const begin = (f, what) => Object.assign(f, { do: what, n: 0, u: 0, act: 0, aim: 0 }), is = (f) => f.kind === KIND && f.hp > 0, live = (f) => is(f) && !f.sleep && !g.hidden(f);
@@ -144,7 +146,8 @@ export function createSentries(g) {
   }
 
   // ---------- at his post ----------
-  // He has noticed nobody: he looks along the road, slowly to one side and slowly to the other, and stands still at both ends, so that one can wait for it.
+  // He has noticed nobody: he looks along the road, slowly to one side and slowly to the other, and stands still at both ends, so that one can wait for it. In the dark he has a light: whoever
+  // stands in it is seen, whatever he wears, and whoever is hidden behind something is not. The first one of his life finds him with it for certain, where there is something to hide behind.
   function calm(f, dt) {
     f.woke = f.sees = f.sits = false;
     f.spot = null;
@@ -154,8 +157,13 @@ export function createSentries(g) {
     const back = far(f, f.home);
     // He has been away to look for somebody: back to where he belongs.
     if (back > 0.5 && !(f.lost7 > 3)) return stride(f, f.home, dt, 0.6);
-    f.face = (f.face ?? f.dir) + max(-1.1 * dt, min(1.1 * dt, turned(f.watch7 + 0.85 * max(-1, min(1, 1.5 * sin(f.idle * 0.42))) - (f.face ?? f.dir))));
+    const d = far(f, s), first = !!f.keeps?.first, a = atan2(s.x - f.x, s.z - f.z);
+    if ((f.peek = (f.peek || 0) - dt) <= 0) { f.peek = 0.12; f.seen7 = d < (first ? 14 : LIGHT) && !g.hides && !stop(g.world, f, s, !g.sneaking, cut); }
+    const to = first && f.seen7 ? a : f.watch7 + 0.85 * max(-1, min(1, 1.5 * sin(f.idle * 0.42))), pace = first && f.seen7 ? 2.4 : 1.1;
+    f.face = (f.face ?? f.dir) + max(-pace * dt, min(pace * dt, turned(to - (f.face ?? f.dir))));
     f.dir = f.face;
+    f.lit7 = f.seen7 && (first || g.night > 0.2) && abs(turned(a - f.dir)) < 0.1 + 0.45 / max(1, d) ? (f.lit7 || 0) + dt : 0;
+    if (f.lit7 > 0.3) { f.alert = true; f.lit7 = 0; g.cry("attack", f, 1.4); g.float(f, "!", "spot"); }
     return STAY;
   }
   // On his own feet to a place, around whatever stands in the way.
@@ -244,15 +252,15 @@ export function createSentries(g) {
       return STAY;
     }
     if (f.blind > K.seek && f.rest <= 0 && !g.foes.some((o) => o !== f && live(o) && (o.do === "seek" || o.do === "stare"))) { begin(f, "seek"); f.lost7 = 0; f.think = 0; return STAY; }
-    // Down behind his bags, until it is his turn.
-    f.sits = true;
+    // Down behind his bags, until it is his turn. Only as long as nobody has fired yet he stands there and looks for him.
+    f.sits = post.begun;
     face(f, f.spot || prey, dt, 5);
     return STAY;
   }
 
   // How far somebody looks who has noticed nothing: to the next thing in his way.
   function glance(f) {
-    if ((f.glimpse = (f.glimpse || 0) - 1) <= 0) { f.glimpse = 6; const c = cos(f.dir), n = sin(f.dir), e = stop(g.world, f, at3(f.x + n * 7.5, f.z + c * 7.5, flat(f)), true, cut); f.glow = e ? max(1.4, e.far) : 7.5; }
+    if ((f.glimpse = (f.glimpse || 0) - 1) <= 0) { f.glimpse = 6; const c = cos(f.dir), n = sin(f.dir), e = stop(g.world, f, at3(f.x + n * LIGHT, f.z + c * LIGHT, flat(f)), true, cut); f.glow = e ? max(1.4, e.far) : LIGHT; f.hits7 = !!e; }
     return f.glow;
   }
 
@@ -283,13 +291,14 @@ export function createSentries(g) {
     const t = turn.who;
     if (t && (!live(t) || !(t.do === "hold" || t.do === "burst"))) { turn.who = null; turn.at = max(turn.at, clock + kit(t).gap); }
     some = g.foes.some(wakes);
-    if (!some) { eye = null; kneels = false; covered = 0; if (post.on && (waits += dt) > 8) Object.assign(post, { on: false, hits: 0, xp: 0, n: 0 }); return; }
+    if (!some) { eye = null; kneels = false; covered = 0; if (post.on && (waits += dt) > 8) Object.assign(post, { on: false, begun: false, hits: 0, xp: 0, n: 0 }); return; }
     waits = 0;
     post.on = true;
     if (!turn.who && clock >= turn.at) {
       const f = next(true);
       if (f) {
         turn.who = f;
+        post.begun = true;
         f.had = clock;
         begin(f, "hold");
         g.cry("sentry-bolt", f, 1.4);
@@ -342,11 +351,11 @@ export function createSentries(g) {
       for (const o of rest) if (f.mild && !g.hidden(o)) { o.alert = true; o.sleep = false; spot(o, s); o.blind = POST.seek; o.glass = 0; }
       if (rest.length) return;
       g.cleared(post.hits ? "" : "Ни одной пули", post.hits ? 0 : round(post.xp / 2));
-      Object.assign(post, { on: false, hits: 0, xp: 0, n: 0 });
+      Object.assign(post, { on: false, begun: false, hits: 0, xp: 0, n: 0 });
     },
     // Is he the first one of his life?
     mild: (f) => !!f.mild || !!f.keeps?.first || !s.count["kill:" + KIND],
-    clear() { trail.clear(); other.clear(); Object.assign(turn, { who: null, at: 0 }); Object.assign(post, { on: false, hits: 0, xp: 0, n: 0 }); eye = null; kneels = some = false; covered = 0; dazed = shotAt = -9; lean.x = lean.z = lean.k = 0; mine.of = null; },
+    clear() { trail.clear(); other.clear(); Object.assign(turn, { who: null, at: 0 }); Object.assign(post, { on: false, begun: false, hits: 0, xp: 0, n: 0 }); eye = null; kneels = some = false; covered = 0; dazed = shotAt = -9; lean.x = lean.z = lean.k = 0; mine.of = null; },
     // ---------- the picture ----------
     show(omens, dt) { for (const q of holes) if (q.t < 2.2) { q.t += dt; omens.put(omens.SPOT, 0x120c06, q.x, q.y, q.z, 0.27, { light: 0.95 * min(1, (2.2 - q.t) * 1.4) }); } },
     // The beam lies on the ground from his barrel to where his bullets would end: on the hero, or on what he is behind. In the dark a pale one shows where somebody looks who has noticed nothing.
@@ -354,8 +363,8 @@ export function createSentries(g) {
       const on = f.do === "hold";
       if (!on && !(g.night > 0.2 && !f.alert && f.hp > 0)) return;
       const to = on ? f.sees && f.prey8 ? f.prey8 : f.spot : null, end = to && (f.sees && f.prey8 ? hid(f, to) : stop(g.world, f, to, false, cut)), d = end ? end.far : to ? far(f, to) : glance(f), from = min(1.05, d * 0.5), a = to ? atan2(to.x - f.x, to.z - f.z) : f.dir, u = (from + d) / 2, light = on ? min(1, f.n / 0.12) : 0.5 * g.night;
-      omens.put(omens.BEAM, on ? RED : PALE, f.x + sin(a) * u, y, f.z + cos(a) * u, on ? 0.55 : 1.15, { light, long: (d - from) / 2, turn: a, own: d - from });
-      omens.put(omens.SPOT, on ? RED : PALE, f.x + sin(a) * d, y, f.z + cos(a) * d, on ? (end ? 0.6 : 0.95) : 1.5, { light: light * (on ? 1 : 0.7) });
+      omens.put(omens.BEAM, on ? RED : PALE, f.x + sin(a) * u, y, f.z + cos(a) * u, on ? 0.6 : 1.3, { light, long: (d - from) / 2, turn: a, own: d - from, fill: on ? 0 : 1 });
+      if (on || f.hits7) omens.put(omens.SPOT, on ? RED : PALE, f.x + sin(a) * d, y, f.z + cos(a) * d, on ? (end ? 0.6 : 0.95) : 1.4, { light: light * (on ? 1 : 0.55) });
     },
     // Once for every picture: it leans over to all of them who are awake, softly, and softly back.
     sway(dt) {
