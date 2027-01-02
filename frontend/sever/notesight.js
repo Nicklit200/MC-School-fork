@@ -54,7 +54,8 @@ export function finish(tale, { errors = [], fps = 0, trail = [] } = {}) {
 // A picture of the glass. The game draws and then its canvas is empty again, so this waits for the next time it has drawn: whoever asks
 // between two pictures comes right after the game in the same one. Behind a window the world is not drawn (only the big map is a world
 // of its own), there only what the window shows on canvases is seen, and where it has none there is no picture: its words say it.
-export const picture = (g, wait = 300) => new Promise((done) => {
+// wait: a phone that stutters may need a second for its next picture. It is made while he speaks, so nobody waits for it.
+export const picture = (g, wait = 1500) => new Promise((done) => {
   const late = setTimeout(done, wait, null);
   requestAnimationFrame(() => {
     clearTimeout(late);
