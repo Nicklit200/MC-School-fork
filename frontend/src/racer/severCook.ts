@@ -54,7 +54,7 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
     let g: any, s: any, W = 852, H = 393
     const cost = RECIPES[k].cost as Record<string, number>, now = () => g.crafts.now, pan = () => now()?.k.cook
     const size = ([w, h]: At) => { [W, H] = [w, h]; Object.assign(window, { innerWidth: w, innerHeight: h }) }
-    const { at, good, clumsy, fresh } = thumbs(() => now(), () => [W, H])
+    const { at, good, clumsy, stays, fresh } = thumbs(() => now(), () => [W, H])
     // Places to touch lie free on the glass, away from the cross.
     const free = (p: any, what: string) => { const [x, y] = at(p), said = what + ' at ' + [x, y].map(Math.round) + ' of ' + W + ' ' + H; for (const [v, max] of [[x, W], [y, H]]) { expect(v, said).toBeGreaterThan(18); expect(v, said).toBeLessThan(max - 12) } expect(x > W - 56 && y < 56, said + ' under the cross').toBe(false) }
     const seen = () => { const w = now()?.want; if (w) for (const p of w.how === 'swipe' ? w.path : w.how === 'drag' ? [w.from, w.to] : [w.at]) free(p, w.how + ' ' + (w.kind || '')) }
@@ -220,6 +220,12 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
         size([393, 852]); run(0.1); if (!g.crafts.on) break; expect(now().cam.aspect).toBeCloseTo(393 / 852, 3); size([852, 393]); run(0.05); dispatchEvent(new Event('blur')); g.crafts.frame(60)
       }
       play(good); expect([g.crafts.on, (has().at(-1) ?? 0) >= 6, shouts]).toEqual([false, true, []])
+    })
+    it('comes out as well for somebody who never lifts his thumb', () => {
+      for (const times of [0, 2]) {
+        home(for2(9), times); starts(5); let told: any; const sec = play(stays, 90, () => { const q = now()?.k.log?.[0]; if (q?.skill !== undefined) told = q; return false }); console.info(k, 'without lifting the thumb', sec.toFixed(1) + ' s', JSON.stringify(told))
+        expect([g.crafts.on, told?.skill, has().at(-1), shouts]).toEqual([false, 1, labor.yieldOf(5, 1), []]); expect(sec).toBeLessThan(o.sec[1] * 1.3); if (g.panel.mode) g.panel.close(true)
+      }
     })
     it('leaves nothing behind: no drawing, no class, no finger', () => {
       home(for2(9), 2); starts(7)

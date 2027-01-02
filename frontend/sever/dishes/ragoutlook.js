@@ -138,7 +138,8 @@ export function cook(K, o) {
     K.say("Режьте: пальцем вверх и вниз");
     for (;;) {
       const dt = yield; t += dt;
-      if (saws(h, dt, t > lead ? thumb : none)) {
+      // After the last stroke the blade comes up by itself, also when his thumb stays where it is.
+      if (saws(h, dt, t > lead && q.phase === "cut" ? thumb : none)) {
         const on = chops(q); on.forEach((s) => fell(s)); const n = q.slices.length - first; if (on.length) { k.play("ragout-chop", 0.9, min(1, n / 13)); k.buzz(9); k.jolt(0.11, UP); K.spit(tray.localToWorld(at.set(x, ON + 0.03, -0.03)), 3, 0.5, [1, 0.62, 0.2]); }
         if (!told && q.lumps > 0.3 && n > 2) { told = true; K.say("Чаще: куски выйдут тоньше"); }
       }
@@ -163,8 +164,8 @@ export function cook(K, o) {
     for (const v of falls) v.s.lies = (v.x + v.slide) * 1000 + 200; cutting = false; sweeping = true; k.rest(10); k.play("hand-lift", 0.6); k.stand(wide.p, wide.at, 4.5);
     yield* over(0.5, (u) => { const w = ease(u); tray.position.lerpVectors(p0, over2, w).addScaledVector(UP, 0.1 * sin(w * P)); tray.quaternion.slerpQuaternions(r0, tipped, w); carried(); scrapes(blade2, 0.05 * (1 - w), 30); });
     k.play("hand-board", 0.5); K.say("Сдвиньте всё в кастрюлю");
-    // A thumb that still lies there from cutting pushes nothing before it goes on.
-    const gain = 330 / (k.W * 0.38); x0 = thumb.x; base = goal;
+    // A thumb that still lies there from cutting pushes nothing before it goes on, and what he has drawn while the board was on its way counts.
+    const gain = 330 / (k.W * 0.38); x0 = thumb.down ? thumb.x0 : thumb.x; base = goal;
     for (let t = 0; ; ) {
       const dt = yield; t += dt; if (thumb.hit) { x0 = thumb.x; base = goal; since = t; } if (thumb.down) goal = clamp(max(goal, base + (thumb.x - x0) * gain), blade2, 404);
       // A short tap pushes it a good piece on as well.

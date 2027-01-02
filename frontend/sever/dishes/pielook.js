@@ -296,7 +296,7 @@ export function cook(K, o) {
   function* pushes() {
     const { thumb } = k; let t = 0, u = 0, top = thumb.y; K.say("В печь: толкните от себя"); k.stand(SHOVE.p, SHOVE.at, 5);
     for (;;) {
-      const dt = yield; t += dt; if (thumb.hit || !thumb.down) top = thumb.y + u * 84; const want = thumb.down ? clamp((top - thumb.y) / 84) : 0; u += clamp(want - u, -dt * 3, dt * 7); serving.position.copy(K.at(0, HOT.y + 0.05 * (1 - ease(min(1, u * 2.4))), BEFORE - (BEFORE - HOT.c) * 0.45 * u)); both(44);
+      const dt = yield; t += dt; if (thumb.hit || !thumb.down) top = thumb.y + u * 84; else top = max(top, thumb.y); const want = thumb.down ? clamp((top - thumb.y) / 84) : 0; u += clamp(want - u, -dt * 3, dt * 7); serving.position.copy(K.at(0, HOT.y + 0.05 * (1 - ease(min(1, u * 2.4))), BEFORE - (BEFORE - HOT.c) * 0.45 * u)); both(44);
       const a = k.safe(serving.position, 0, -100); k.want = { how: "pull", kind: "in", at: a, dir: [0, -1], long: 96, free: t > 0.12, quiet: K.hush };
       if (u > 0.62 || t > 30) break;
     }

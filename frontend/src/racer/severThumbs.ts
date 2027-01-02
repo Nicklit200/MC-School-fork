@@ -44,7 +44,19 @@ export function thumbs(now: () => any, size: () => At) {
     else if (w.how === 'turn') { const c = at(w.at); q.an = (q.an || 0) + dt * (die() < 0.12 ? -6 : 7); put(q.down ? 'pointermove' : 'pointerdown', [c[0] + Math.cos(q.an) * w.r * (0.7 + die() * 0.6), c[1] + Math.sin(q.an) * w.r * (0.7 + die() * 0.6)]) }
     else if (w.how === 'swipe') { const p = at(w.next); if (!q.down) put('pointerdown', [p[0] + off(14), p[1] + off(14)]); else { const k = Math.min(1, dt * 6); put('pointermove', [q.p[0] + (p[0] - q.p[0]) * k + off(4), q.p[1] + (p[1] - q.p[1]) * k + off(4)]); if (die() < 0.015) up() } }
   }
+  // One who never lifts his thumb: from one thing to the next he draws it over the glass, and where there is nothing to do it lies still.
+  function stays(dt: number) {
+    const w = now().want; if (!w) return
+    const to = (p: At, k = 9) => { const s = Math.min(1, dt * k); q.p = q.down ? [q.p[0] + (p[0] - q.p[0]) * s, q.p[1] + (p[1] - q.p[1]) * s] : p; finger(q.down ? 'pointermove' : 'pointerdown', q.p); q.down = true }, there = (p: At) => q.down && Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) < 6
+    const what = w.how + (w.kind || ''); if (q.what !== what) { q.what = what; q.u = 0 }
+    if (w.how === 'swipe') to(at(w.next))
+    else if (w.how === 'turn') { const c = at(w.at); q.an = (q.an || 0) + dt * (w.speed || 9); to([c[0] + Math.cos(q.an) * w.r, c[1] + Math.sin(q.an) * w.r], 30) }
+    else if (w.how === 'pull' || w.how === 'drag') {
+      if (!q.u) { const a = at(w.how === 'pull' ? w.at : w.from); to(a); if (there(a)) { q.u = 0.001; q.a = a } return }
+      const b: At = w.how === 'pull' ? [q.a[0] + w.dir[0] * w.long * 1.2, q.a[1] + w.dir[1] * w.long * 1.2] : at(w.to); q.u += dt / 0.6; to([q.a[0] + (b[0] - q.a[0]) * Math.min(1, q.u), q.a[1] + (b[1] - q.a[1]) * Math.min(1, q.u)], 30); if (q.u > 1.6) q.u = 0
+    }
+  }
   // Before every scene: nothing is held. die: the same run every time.
   const fresh = (die2?: number) => { q = {}; if (die2 !== undefined) seed = die2 }
-  return { at, finger, good, clumsy, fresh }
+  return { at, finger, good, clumsy, stays, fresh }
 }
