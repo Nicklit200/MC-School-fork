@@ -37,7 +37,7 @@ export const ZIPGUN = {
       o.hull("steel", 0x3a4045, band(flowing(at3([[0, 94, 38.6], [0, 88, 41.6], [0, 85, 52], [0, 84, 76], [0, 74, 92], [0, 50, 95.5], [0, 26, 88], [0, 20, 90]]), 4), 13 * M, 1.6 * M), { bevel: 0.0004, crease: 0.9, worn: 0.8 });
       for (const a of [91]) nail(o, [0, a, 42.6], [0, a, 30], 1.9);
       // A rag around the grip, and string around the rag.
-      for (const l of wound([[78, 17, 2, 1.2], [90, 18, -2.5, 1.4], [103, 17, 2.5, 1.2], [115, 18, -1, 1.5], [127, 14, 1.5, 1.2]], grip)) o.hull("tape", RAG, l, { wrap: true, open: true, fine: 1.5, dirt: 0.25 });
+      o.winding("tape", RAG, wound([[78, 17, 2, 1.2], [90, 18, -2.5, 1.4], [103, 17, 2.5, 1.2], [115, 18, -1, 1.5], [127, 14, 1.5, 1.2]], grip), { wrap: true, open: true, fine: 1.5, dirt: 0.25 });
       for (const b of [83, 130]) o.hull("cord", 0x6d5f42, [[b, 1.6], [b + 0.6, 4.4], [b + 5.4, 4.4], [b + 6, 1.6]].map(([u, g]) => grip(u, g)), { wrap: true, open: true });
       // Burnt in with the same hot nail.
       o.stamp("НЕ ТРЯСТИ", Y(99.5), Z(21.5), 7.4 * M, WIDE * 2 * M, { kind: "poly", hex: 0x120a06, fat: 0.2 });
@@ -67,7 +67,7 @@ export const ZIPGUN = {
     sound: "tape", act: "wind", from: [0, -0.02], lie: "flat",
     // Loose it is a roll, in its place it is wound around pipe and wood, twice.
     draw(o) {
-      for (const [a, b, turns] of [[0.13, 0.19, [[62, 15, 1.5, 0.8], [71, 16, -1.5, 1], [80, 16, 1, 0.9]]], [0.31, 0.375, [[164, 15, -1, 0.8], [172, 16, 2, 1], [181, 12, 0, 0.9]]]]) { const q = o.own("band" + a, [(a + b) / 2, 0.075, 0]); for (const l of wound(turns, around)) q.hull("tape", BLUE, l, { wrap: true, open: true, fine: 2.2 }); }
+      for (const [a, b, turns] of [[0.13, 0.19, [[62, 15, 1.5, 0.8], [71, 16, -1.5, 1], [80, 16, 1, 0.9]]], [0.31, 0.375, [[164, 15, -1, 0.8], [172, 16, 2, 1], [181, 12, 0, 0.9]]]]) { const q = o.own("band" + a, [(a + b) / 2, 0.075, 0]); q.winding("tape", BLUE, wound(turns, around), { wrap: true, open: true, fine: 2.2 }); }
       const r = o.own("_roll", [0.25, 0, 0]);
       // Its face shows that it is wound: a few fine grooves. Inside of it is a ring of cardboard.
       const wall = [[0.0505, 0], ...[0.0555, 0.0605, 0.0655, 0.0705].flatMap((v) => [[v, 0], [v + 0.0006, 0.0011], [v + 0.0012, 0]]), [0.0735, 0], [0.075, 0.0015, 0.5]], full = [...wall, ...[...wall].reverse().map(([v, t, e]) => [v, 0.05 - t, e || 0])];

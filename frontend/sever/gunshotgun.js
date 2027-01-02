@@ -37,8 +37,8 @@ export const hand = (y, grow) => girdle([pair((y - Y(0)) / M, thickAt((y - Y(0))
 
 // ---------- shells ----------
 // One of them: brass below with its rim, red above with the folded star. from, to: the line it lies on, its rim first.
-const shell = (o, from, to) => o.hull("brass", CASE, shaft(from, to, [[0, 0.5 * M], [3 * M, 0.5 * M], [3.3 * M, 0, 0.3], [11.1 * M, 0, 0.7], [11.5 * M, 0.5 * M, 0.9], [11.5 * M, 1.5 * M, 0.9], [10.5 * M, 1.9 * M, 0, 0.5], [10.4 * M, 15.5 * M, 0.3], [10 * M, 16 * M]], 14), { open: true, crease: 0.5 })
-  .hull("poly", SHELL, shaft(from, to, [[10 * M, 15 * M, 0, 0.5], [10 * M, 17 * M, 0, 0.1], [10.05 * M, 55 * M], [9.5 * M, 57 * M, 0.5], [8.2 * M, 57.6 * M, 0.5], [3 * M, 55.6 * M, 0, 0.5], [0, 55.2 * M, 0, 0.8]], 14), { open: true, crease: 0.8, wrap: true });
+const shell = (o, from, to) => o.hull("brass", CASE, shaft(from, to, [[0, 0], [11.2 * M, 0, 0.6], [11.5 * M, 1.5 * M, 0.9], [10.4 * M, 2 * M, 0.2, 0.5], [10.3 * M, 16 * M, 0.3]], 9), { open: true, crease: 0.5 })
+  .hull("poly", SHELL, shaft(from, to, [[10 * M, 15.5 * M, 0, 0.3], [10.05 * M, 55.5 * M, 0.3], [8.6 * M, 57.6 * M, 0.5], [0, 55.2 * M, 0, 0.8]], 9), { open: true, crease: 0.8, wrap: true });
 // Where the five of them sit in the cuff: the middle of each, along the stock.
 const SPARE = [-385, -362, -339, -316, -293], LOW = 82, OUT = -32.6, TIP = 0.1;
 const HAMMER = [[-46.5, 16, 5], [-45, 4, 12], [-35.5, -8, 9], [-29, -11.5, 3], [-20.5, -9.5, 1.4], [-19.5, -19, 2.4], [-28, -27.5, 7], [-41, -32, 6], [-52, -40, 9], [-60, -50.5, 1.8], [-63.5, -47.5, 1.8], [-58, -34.5, 9], [-46, -23.5, 9], [-45.5, -14, 9], [-56, 2, 12], [-62.5, 12, 7], [-61, 21.5, 7], [-52, 23.5, 7]];
@@ -52,7 +52,7 @@ export const SHOTGUN = {
       o.hull("steel", TONE.black, ribs(-426.4, -428.6, 1, 0.5), { bevel: 0.0006 }).hull("rubber", TONE.rubber, [[-428.4, 0.4], [-430.5, 0.9], [-437.5, 0.7], [-440, -1.2], [-440.8, -4]].map(([a, g]) => STOCK.ring(Y(a), g * M, slope(-430))), { bevel: 0.001, worn: 0.3, crease: 0.8 });
       // The cuff: a wide band of leather, sewn together on the other side, and five loops with a shell in each.
       o.hull("hide", LEATHER, [[-403, 1], [-402, 2], [-278, 2], [-277, 1]].map(([a, g]) => STOCK.ring(Y(a), g * M, slope(a))), { wrap: true, bevel: 0.0006, worn: 0.5, crease: 0.9 });
-      for (const a of [-399, -281]) o.hull("cord", 0x6a5a3e, Array.from({ length: 22 }, (_, i) => STOCK.ring(Y(a), 2.2 * M, slope(a))[i]).map((p, i, l) => { const q = l[(i + 1) % l.length]; return shaft(p, q, [[0.8 * M, 0]], 4)[0]; }), { loop: true });
+      for (const a of [-399, -281]) o.hull("cord", 0x6a5a3e, STOCK.ring(Y(a), 2.2 * M, slope(a)).map((p, i, l) => { const q = l[(i + 1) % l.length]; return shaft(p, q, [[0.8 * M, 0]], 4)[0]; }), { loop: true });
       const eye = (i, s) => { const b = 50 + i * 13, a = -340 + s * 11; return [(20.1 + 2.6 - abs(i - 2.6) * 0.42) * M, Y(a + (b - 82) * 0.06), Z(b)]; };
       for (let i = 0; i < 5; i++) for (const s of [-1, 1]) o.wire("cord", 0x7a6a48, [eye(i, s), eye(i + 0.5, 0).map((v, c) => v + (c ? 0 : 0.0016 + s * 0.0008)), eye(i + 1, -s)], 1 * M, 5);
       for (const s of [-1, 1]) o.hull("hide", 0x1c120c, [[-1, 0.4], [0, 1], [4.6, 1], [5.6, 0.4]].map(([d, g]) => Array.from({ length: 2 }, (_, j) => [0, 1, 2, 3, 4, 5].map((i) => { const [x, y, z] = eye(j ? 5 - i : i, s); return [x - (j ? 2.4 : 1.4 - g) * M, y + (d - 2.3) * M, z]; })).flat()), { bevel: 0, crease: 0.9, wrap: true });
@@ -82,7 +82,7 @@ export const SHOTGUN = {
         for (const [a, b, r, way, turn] of [[-27, 25.5, 8.5, 1, 0.6], [-76, 26, 7, -1, 2.4], [-93, 25.4, 3.6, 1, 0.3]]) at(Array.from({ length: 15 }, (_, i) => { const w = turn + way * i * 0.62, k = r * (1 - i / 16.5); return [a + cos(w) * k * 1.25, b + sin(w) * k]; }), 0.5);
         for (const [a, b, r] of [[-20, 31, 3.2], [-99, 24.8, 3]]) o.bolt(Y(a), Z(b), r * M, 45.8 * M, { drive: "slot", turn: a, side: s, high: 0.0006 });
         // The hammer: it bends inwards to the pin, and its spur stands up behind, rough for his thumb.
-        o.slab("steel", TONE.graphite, mm(HAMMER), 6.6 * M, { x: s * 26 * M, bevel: 0.0034, steps: 2 }).slab("steel", TONE.graphite, mm([[-31, -12, 1], [-20, -9.3, 1], [-19, -20.5, 2], [-29, -27.5, 3]]), 11 * M, { x: s * 20.5 * M, bevel: 0.0026 });
+        o.slab("steel", TONE.graphite, mm(HAMMER), 6.6 * M, { x: s * 26 * M, bevel: 0.0034 }).slab("steel", TONE.graphite, mm([[-31, -12, 1], [-20, -9.3, 1], [-19, -20.5, 2], [-29, -27.5, 3]]), 11 * M, { x: s * 20.5 * M, bevel: 0.0026 });
         o.slab("steel", TONE.black, mm([[-50, -39.6, 1], [-60.3, -51.6, 1], [-61.8, -50, 0.5], [-51.4, -38, 0.5]]), 8 * M, { x: s * 26 * M, bevel: 0.0008, band: 0, relief: "ribs" }).bolt(Y(-54), Z(14), 4.8 * M, 60.5 * M, { kind: "bare", hex: 0x5d6264, drive: "slot", turn: 0.5 + s * 0.3, side: s, high: 0.001 });
       }
       // The lever his thumb pushes aside to open it, and the long tongue that lies on the wood behind.
@@ -99,7 +99,7 @@ export const SHOTGUN = {
     },
   },
   spring: {
-    sound: "spring", act: "spring", from: [0.1, -0.04],
+    sound: "spring", act: "spring", from: [0.1, -0.04], inside: true,
     draw(o) { o.coil(0xb9c5ca, Y(6), Y(82), Z(6), 6.4 * M, 1.5 * M, 9).lathe("bare", 0x6d7274, [[0, 1], [7.8, 1], [8.4, 1.6], [8.4, 5.4], [7.8, 6], [3.2, 6.4], [3.2, 60], [0, 60]].map(([r, a]) => [r * M, Y(a)]), Z(6), { seg: 14 }); },
   },
   barrels: {
@@ -119,7 +119,7 @@ export const SHOTGUN = {
       // A sight that has been put on again after the saw: a small blade, and a band of steel that holds it.
       o.hull("steel", TONE.graphite, [[LONG - 22, 0.5], [LONG - 21.5, 1.1], [LONG - 12.5, 1.1], [LONG - 12, 0.5]].map(([a, g]) => pair(a, MOUTH, g)), { wrap: true, bevel: 0.0004, crease: 0.9 }).slab("steel", TONE.black, mm([[LONG - 23, -14], [LONG - 19, -19.5, 0.8], [LONG - 14.5, -20.5, 0.8], [LONG - 11.5, -14]]), 3.4 * M, { bevel: 0.001 }).ball("brass", 0xc08a3c, Y(LONG - 15), Z(-20), 1.9 * M);
       // And tape, where he takes hold of it when the wood gets hot.
-      for (const turn of wound([[300, 17, 2], [312, 18, 1], [325, 17, -2], [337, 19, 2.5], [351, 17, 0]], (a, g, lean) => pair(a, thickAt(a), g, lean))) o.hull("tape", 0x2a2823, turn, { wrap: true, open: true, fine: 1.7 });
+      o.winding("tape", 0x2a2823, wound([[300, 17, 2], [312, 18, 1], [325, 17, -2], [337, 19, 2.5], [351, 17, 0]], (a, g, lean) => pair(a, thickAt(a), g, lean)), { wrap: true, open: true, fine: 1.7 });
     },
   },
   fore: {
@@ -131,7 +131,7 @@ export const SHOTGUN = {
       // Diamonds cut into both sides of it.
       for (const s of [-1, 1]) o.hull("oiled", 0x2a170b, FORE.field(Y(112), Y(258), 12, (u) => { const k = 1 - max(0, abs(u - 0.5) * 2 - 0.72) / 0.5, c = s * 0.335 * P, w = 0.135 * P * k; return [c - w, c + w]; }, 0.5 * M), { relief: "checker", bevel: 0.0005, worn: 0.4, crease: 0.9 });
       // The iron that runs on the joint, and the catch below.
-      o.slab("steel", LOCK, mm([[81, 13.5], [97, 13.5], [97, 41, 4], [86, 50.5, 6], [76, 54, 1.5], [75, 51.3], [79.6, 48], [82.6, 43], [83, 37], [81.6, 30.5], [80, 24]]), 40 * M, { bevel: 0.0042, steps: 2 });
+      o.slab("steel", LOCK, mm([[81, 13.5], [97, 13.5], [97, 41, 4], [86, 50.5, 6], [76, 54, 1.5], [75, 51.3], [79.6, 48], [82.6, 43], [83, 37], [81.6, 30.5], [80, 24]]), 40 * M, { bevel: 0.003 });
       o.slab("steel", TONE.graphite, mm([[176, 38.5], [218, 38, 2], [216, 43.2, 2.5], [180, 44.2, 3]]), 15 * M, { bevel: 0.0032 });
     },
   },

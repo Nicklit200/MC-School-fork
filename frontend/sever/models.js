@@ -614,6 +614,8 @@ const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); 
 const ICONS = { ...RIDES, ...UPRIGHT, ...CURIOS, ...SMALLPARTS };
 // What is drawn elsewhere with the tools of this file, and told here once that is there: the parts of the bicycle, see rigicons.js.
 export const MORE = {};
+// A thing as one sees it from above in the yard, a gun with few corners: for his back, for a boot, for the hands of others.
+export const small = (look, at) => { const { k } = read(look), q = item(look); return isArm(k) && q.small ? q.small(at) : q.mesh(at); };
 // picture: for the windows. Tools and weapons are other models there than those in his hand and in the world, see heldtools.js.
 // look: what it is, and for a gun what he has put on it: "smg+silencer", see gunmods.js.
 export function item(look, picture = false) {

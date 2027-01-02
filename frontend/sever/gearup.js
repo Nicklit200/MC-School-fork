@@ -7,7 +7,7 @@ import * as T from "three";
 import { Cage, bent } from "./heldtools.js";
 import { ITEMS } from "./data.js";
 import { HANDS, fitted, grips, kindOf, sizeOf, wields } from "./inhand.js";
-import { M, dispose, item } from "./models.js";
+import { M, dispose, item, small as simple } from "./models.js";
 import { looks, read } from "./gunmods.js";
 import { HOLD } from "./gunmoves.js";
 
@@ -34,7 +34,7 @@ const strap = (c, pts, w, hex) => { for (let i = 0; i < pts.length - 1; i++) { c
 const sizes = {};
 function size(k, m) {
   if (sizes[k]) return sizes[k];
-  const own = m || item(k).mesh(), b = new T.Box3().setFromObject(own, true);
+  const own = m || simple(k), b = new T.Box3().setFromObject(own, true);
   if (!m) dispose(own);
   return (sizes[k] = { top: b.max.y, low: b.min.y, wide: max(b.max.x - b.min.x, b.max.z - b.min.z) });
 }
@@ -66,7 +66,7 @@ const inWay = ([where, side], taken) => taken.includes((where === "belt" ? "thig
 // On which side: see above, 0 is the middle. look: a gun with what is on it. Returns the thing that is shown or hidden. Its userData: on: what stays on him without it, the leather
 // and the strap, place and side: where, for the hand that gets it from there, see gunhold.js, low, top: how long it is below and above the place where he holds it.
 function hang(rig, k, [where, s1], { body, back }, look = k) {
-  const it = ITEMS[k], holder = new T.Group(), m = item(look).mesh(holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = where === "back" && it.slot === "gun" ? "rear" : where, u = SMALL[place] * sizeOf(k), top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
+  const it = ITEMS[k], holder = new T.Group(), m = simple(look, holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = where === "back" && it.slot === "gun" ? "rear" : where, u = SMALL[place] * sizeOf(k), top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
   let g;
   m.scale.multiplyScalar(u);
   if (place === "thigh") {

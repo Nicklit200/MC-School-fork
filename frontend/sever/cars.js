@@ -12,7 +12,7 @@ import { hash } from "./loot.js";
 import { laid, tiny } from "./finds.js";
 import { sizeOf } from "./inhand.js";
 import { ITEMS } from "./data.js";
-import { item, dispose, unpack } from "./models.js";
+import { item, dispose, small, unpack } from "./models.js";
 import { looks as lookOf } from "./gunmods.js";
 import { more } from "./sound.js";
 import { horn } from "./parking.js";
@@ -88,7 +88,7 @@ export function heaped(all) {
   const heap = new T.Group(), size = new T.Vector3(), mid = new T.Vector3(), b = new T.Box3(), few = [];
   let n = 0, l = 0;
   for (const o of all) {
-    const gun = ITEMS[o.k].slot === "gun", long = gun || ITEMS[o.k].slot === "weapon", at = long ? [0, floor(l / 3) * 0.08, 0.01 + [0, -0.19, 0.19][l++ % 3]] : [0.45 - (n % 4) * 0.3, 0, n++ > 3 ? 0.24 : -0.15], m = long || !tiny(o.k) ? item(lookOf(o)).mesh(heap) : null;
+    const gun = ITEMS[o.k].slot === "gun", long = gun || ITEMS[o.k].slot === "weapon", at = long ? [0, floor(l / 3) * 0.08, 0.01 + [0, -0.19, 0.19][l++ % 3]] : [0.45 - (n % 4) * 0.3, 0, n++ > 3 ? 0.24 : -0.15], m = long || !tiny(o.k) ? small(lookOf(o), heap) : null;
     if (!m || b.setFromObject(m).isEmpty()) { few.push([o, ...at]); continue; }
     if (gun) m.rotation.set(0, 0.06, -P / 2, "YXZ"); else if (long) m.rotation.set(P / 2, 0, 1.35, "YXZ");
     b.setFromObject(m).getSize(size);

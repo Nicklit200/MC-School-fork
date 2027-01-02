@@ -84,7 +84,7 @@ function coarse(s, to = (v) => v, lost = false) {
     },
     // What is carved or sewn: few rings with six points.
     hull(kind, hex, rings, { x = 0, loop } = {}) {
-      const all = fewer(rings, 6, 0.012, loop).map((l) => l.map(([a, b, c]) => [a + x, b, c])), flat = all.flat(), wide = [0, 1, 2].map((c) => { const v = flat.map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a), k = code(kind), mid = (l) => [0, 1, 2].map((c) => l.reduce((m, p) => m + p[c], 0) / l.length);
+      const all = fewer(rings, 0.008, { most: 6, loop }).map((l) => l.map(([a, b, c]) => [a + x, b, c])), flat = all.flat(), wide = [0, 1, 2].map((c) => { const v = flat.map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a), k = code(kind), mid = (l) => [0, 1, 2].map((c) => l.reduce((m, p) => m + p[c], 0) / l.length);
       if (wide[0] < 0.05 || wide[0] * wide[1] < 0.0012) return o;
       hex = hue(kind, hex);
       for (let r = 1; r < all.length + (loop ? 1 : 0); r++) { const A = all[r - 1], B = all[r % all.length], m = mid([...A, ...B]); A.forEach((_, i) => { const j = (i + 1) % A.length; face([A[i], A[j], B[j], B[i]], m, hex, k); }); }
@@ -120,7 +120,7 @@ const ROUGH = new Map(), SPAN = new Map();
 // look: what it is, and what is on it if he has worked on it.
 export function rough(look) {
   let s = ROUGH.get(look);
-  if (!s) { s = new Soup(); const brush = coarse(s); for (const p of drawsOf(look)) if (!p.inside) p.draw(brush); ROUGH.set(look, s); }
+  if (!s) { s = new Soup(); const brush = coarse(s); for (const p of drawsOf(look)) if (!p.inside) p.draw(brush, true); ROUGH.set(look, s); }
   return s;
 }
 // From where to where it reaches: across, along the barrel, down to the grip.

@@ -240,7 +240,7 @@ export function createTable(g) {
       if (string) { pull.wave = 0; strung(); }
       restate(true);
       lines.add(strip(rings(mask(seated(parts, () => shadowOf(parts)), cell, 5.5 / S)), 3.4, y, chalk));
-      for (const q of parts) if (!q.spec.inside || ["pistol", "rifle"].includes(k)) lines.add(strip(rings(mask(seated([q], () => shadowOf([q])), cell, q.spec.sound === "spring" ? 6 / S : 0)), 1.7, y, dots));
+      for (const q of parts) if (!q.spec.inside || ["pistol", "rifle", "smg", "shotgun"].includes(k)) lines.add(strip(rings(mask(seated([q], () => shadowOf([q])), cell, q.spec.sound === "spring" ? 6 / S : 0)), 1.7, y, dots));
       restate();
       hinge.rotation.x = swing;
       if (string) { pull.wave = wave; strung(); }
