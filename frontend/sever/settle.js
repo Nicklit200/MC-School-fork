@@ -37,6 +37,7 @@ export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
   if (at.tells) return at.tells;
   if (at.id === "table") return "Ест за общим столом";
   if (at.id === "meal") return "Ест у костра";
+  if (at.id === "company") return "Сидит рядом с вами";
   if (at.id === "chat") { const who = p.pal?.k || at.pal?.k; return who ? "Болтает: " + nameOf(who) : "Болтает с соседом"; }
   // He has an order, or in a big building nothing to do yet, and tidies up.
   const seat = at.id === "work" && works.busyAt(s, k), job = seat && works.hands(s, k);

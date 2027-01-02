@@ -284,7 +284,7 @@ export function work(s) {
     // One thing after the other: at his bench, out for what it needs, and at his bench again.
     for (let i = 0; i < 9999; i++) {
       if (o.out) {
-        if (besieged(s)) { o.out.till = Math.max(o.out.till, end + HOME); break; }
+        if (besieged(s) && !o.out.laid) { o.out.till = Math.max(o.out.till, end + HOME); break; }
         // What an order of his was waiting for lies there now: he comes home for it.
         if (lacking(s, o).some((l) => !l.length)) o.out.till = Math.min(o.out.till, end + HOME);
         // As long as he is seen with it in the yard it waits until he puts it down, see life.js.
@@ -309,9 +309,9 @@ export function work(s) {
   }
   return got;
 }
-// Whoever is out. And he puts down what he has brought before our eyes: from now on it lies there.
+// Whoever is out. And he puts down what he has brought before our eyes: from now on it lies there, whoever has come to the house meanwhile.
 export const outOf = (s, w) => s.orders?.[w]?.out || null;
-export function lay(s, w) { const q = outOf(s, w); if (q) { q.till = Math.min(q.till, s.time); delete q.here; } }
+export function lay(s, w) { const q = outOf(s, w); if (q) { Object.assign(q, { till: Math.min(q.till, s.time), laid: 1 }); delete q.here; } }
 // Before he was through the gate somebody has come to the house: he has not been out, and tries again later.
 export function stay(s, w) { const o = s.orders?.[w]; if (!o?.out) return; delete o.out; o.walk = Math.max(0, (o.walk || 0) - 1); o.next = s.time + AGAIN; }
 // What was made and brought while he was out, for the card at home. Asked once: then it is told.
@@ -446,7 +446,8 @@ export function sane(s) {
     const load = arr(o.out?.load).filter((q) => ITEMS[q?.[0]] && fine(q[1]) && q[1] >= 1).map(([k, n]) => [k, Math.min(20, Math.floor(n))]), out = load.length && fine(o.out.at) && fine(o.out.till) ? { at: Math.min(o.out.at, s.time), till: Math.min(o.out.till, s.time + AWAY), load } : null;
     s.orders[w] = { at: fine(o.at) ? Math.min(o.at, s.time) : s.time, jobs, ...(extra?.now ? { extra } : {}), ...(ready.length ? { ready } : {}), ...(o.made ? { made: bag(o.made) } : {}), ...(o.found ? { found: bag(o.found) } : {}), ...(out ? { out } : {}), ...(fine(o.next) ? { next: Math.min(o.next, s.time + AWAY + STAY) } : {}), ...(fine(o.walk) && o.walk > 0 ? { walk: Math.floor(o.walk) } : {}) };
   }
-  s.keep = Object.fromEntries(Object.entries(obj(s.keep)).filter(([k, n]) => piles(k) && fine(n) && (n >= 1 || (n === 0 && Object.values(USUAL).some((q) => q[k])))).map(([k, n]) => [k, Math.min(MOST, Math.floor(n))]));
+  // As many as he keeps by himself is no word of the hero's, see hoard(): the first version wrote it down when he switched it on again.
+  s.keep = Object.fromEntries(Object.entries(obj(s.keep)).filter(([k, n]) => piles(k) && fine(n) && ((n >= 1 && Math.floor(n) !== usual(s, k)) || (n === 0 && Object.values(USUAL).some((q) => q[k])))).map(([k, n]) => [k, Math.min(MOST, Math.floor(n))]));
   return s;
 }
 // For the page about the work and for tests: what is missing for so many of it, at the price of an order.

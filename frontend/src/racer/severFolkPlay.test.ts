@@ -85,6 +85,7 @@ describe('Sever people who go out and come home, in the game', () => {
     quiet()
     empty()
   }
+  const wood = () => of('log') + of('plank') + (works.dutyOf(s, 'carpenter').extra?.now?.took?.log || 0) + works.jobsOf(s, 'carpenter').reduce((a: number, q: any) => a + (q.now?.took?.log || 0), 0)
   const go = async (zone: number) => { g.travel(zone); for (let i = 0; i < 900 && (s.zone !== zone || g.paused); i++) await new Promise((r) => setTimeout(r, 10)); expect(s.zone).toBe(zone) }
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -154,6 +155,89 @@ describe('Sever people who go out and come home, in the game', () => {
     expect(p.gone).toBe(false)
   }, 60000)
 
+  it('turns around for an order as long as he has not been away yet, in the yard and on the grass outside, and goes when he is through with it', () => {
+    for (const where of ['yard', 'grass']) {
+      home(['carpenter'], {}, { log: 40 })
+      const p = him()
+      expect(run(60, () => (where === 'yard' ? p.trip === 'out' && !p.off && p.o.z > 4 : p.off && p.o.z > 20.5)), where).toBeLessThan(59)
+      const had = wood()
+      let last = [p.o.x, p.o.z], most = 0
+      g.panel.open('craft', { tab: 'sawmill', recipe: 'plank' })
+      ;($('[data-op="order:put"]') as HTMLButtonElement).click()
+      g.panel.close()
+      expect([p.trip, works.outOf(s, 'carpenter'), works.dutyOf(s, 'carpenter').walk], where).toEqual(['', null, 0])
+      // He walks back on his own feet, and nothing has come of it.
+      const t = run(60, () => { most = Math.max(most, Math.hypot(p.o.x - last[0], p.o.z - last[1])); last = [p.o.x, p.o.z]; return !works.jobsOf(s, 'carpenter').length && p.o.z < 17 })
+      expect([t < 59, most < 0.3, wood() - had, p.gone], where).toEqual([true, true, 0, undefined])
+      expect(run(60, () => p.trip === 'out'), where).toBeLessThan(59)
+    }
+  }, 60000)
+
+  it('stays at home as long as one of them is loose in the yard, and what he would have found does not come by itself', () => {
+    home(['carpenter'], {}, { log: 12 })
+    const p = him(), had = wood()
+    Object.assign(s, { x: -3, z: -8 })
+    g.spawn('walker', 4, 9, { alert: true })
+    let most = 0, away = 0
+    run(260, () => { for (const f of g.foes) Object.assign(f, { x: 4, z: 9, alert: true, hp: 99 }); most = Math.max(most, wood()); away += +!!p.gone; return false }, true)
+    expect([p.inside, most - had, away, works.outOf(s, 'carpenter'), works.dutyOf(s, 'carpenter').walk]).toEqual([true, 0, 0, null, 0])
+    empty()
+    expect(run(90, () => p.gone)).toBeLessThan(89)
+  }, 60000)
+
+  it('gets up from beside the hero when it is time to go, and nobody who is on his way sits down with him', () => {
+    for (const from of ['home', 'back']) {
+      home(['carpenter'], {}, { log: 11 })
+      const p = him(), seat = g.world.place.W.seats.find((q: any) => !q.l && q.kind === 'sofa')
+      // He is on his way home with the logs when the hero sits down.
+      if (from === 'back') expect(run(220, () => p.trip === 'back' && p.at?.id === 'store')).toBeLessThan(219)
+      Object.assign(s, { x: seat.x + Math.sin(seat.dir) * 0.7, z: seat.z + Math.cos(seat.dir) * 0.7 })
+      g.sitting.sit(seat)
+      let sat = 0, late = 0, lost = 0
+      const t = run(420, () => {
+        const out = works.outOf(s, 'carpenter')
+        if (p.seat) sat += DT
+        if (p.seat && out) late += DT
+        if (p.trip && (p.seat || p.at?.id === 'company')) lost++
+        return works.dutyOf(s, 'carpenter').walk > (from === 'home' ? 1 : 2) && p.gone
+      })
+      expect([t < 419, sat > 20, late < 6, lost, g.sitting.sits], from + ' ' + [t, sat, late, lost].join()).toEqual([true, true, true, 0, true])
+      // Everything he has brought he has carried home himself.
+      expect(wood() + of('birchlog') + of('birchplank') - 11, from).toBe((from === 'home' ? [5] : [5, 6]).reduce((a, n) => a + n, 0))
+      g.sitting.drop()
+    }
+  }, 60000)
+
+  it('loses nothing of it when the hero drives off, dies out there, or begins the game anew while somebody is on his way', async () => {
+    home(['carpenter'], {}, { log: 10 })
+    const back = () => { const p = him(); return p.trip === 'back' && p.at?.id === 'store' && p.o.z < 12 }, pass = (sec: number) => { for (let t = 0; t < sec; t += 2) { s.time += 2; works.work(s) } }
+    expect(run(220, back)).toBeLessThan(219)
+    expect(wood()).toBe(10)
+    await go(1)
+    pass(30)
+    expect([wood(), works.dutyOf(s, 'carpenter').found]).toEqual([15, { log: 5 }])
+    await go(0)
+    expect([...document.querySelectorAll('.brought .deeds li')].map(text).join()).toMatch(/Егор/)
+    quiet()
+    // He is out again, and the hero falls out there.
+    await go(1)
+    pass(forage.STAY)
+    expect(works.outOf(s, 'carpenter').load).toEqual([['log', 4], ['birchlog', 2]])
+    g.hurtHero(900)
+    expect(s.zone).toBe(0)
+    ;([...document.querySelectorAll('#overlay button')].find((e) => /Домой/.test(text(e))) as HTMLButtonElement).click()
+    for (let i = 0; i < 200 && g.paused; i++) await new Promise((r) => setTimeout(r, 10))
+    expect([him().gone, works.outOf(s, 'carpenter').load.length, wood()]).toEqual([true, 2, 15])
+    expect(run(200, back)).toBeLessThan(199)
+    // The page is loaded anew in this moment: it lies there, and he comes home.
+    const next = inv.restore(JSON.stringify(s), null) as any
+    expect(next.orders.carpenter.out.load).toEqual([['log', 4], ['birchlog', 2]])
+    s.orders = next.orders
+    g.load()
+    expect(run(120, () => !him().gone && !him().come && !him().trip && !works.outOf(s, 'carpenter'))).toBeLessThan(119)
+    expect([wood(), of('birchlog') + of('birchplank')]).toEqual([19, 2])
+  }, 60000)
+
   it('runs home with it when the horde comes, and brings it to the storehouse afterwards', () => {
     home(['carpenter'])
     const p = him()
@@ -203,7 +287,7 @@ describe('Sever people who go out and come home, in the game', () => {
 
   it('says it himself once when it begins, as soon as the hero sees him', () => {
     home(['carpenter'], { carpentry: 2 }, { log: 60 })
-    delete s.count['self:carpenter']
+    for (const k of ['self:', 'goes:']) delete s.count[k + 'carpenter']
     const p = him(), said = vi.spyOn(g.bubble, 'say'), heard = () => said.mock.calls.map((c: any[]) => c[1]).filter((v: any) => forage.BEGINS.carpenter.includes(v))
     Object.assign(s, { x: 15, z: 15 })
     run(12)
@@ -213,13 +297,13 @@ describe('Sever people who go out and come home, in the game', () => {
     expect([heard(), s.count['self:carpenter']]).toEqual([[forage.BEGINS.carpenter[0]], 1])
     s.estate.carpentry = 3
     run(40, () => { if (!p.gone) Object.assign(s, { x: p.o.x + 2.5, z: p.o.z + 1 }); return heard().length > 1 })
-    expect(heard()).toEqual(forage.BEGINS.carpenter)
+    expect([heard(), s.count['goes:carpenter']]).toEqual([forage.BEGINS.carpenter, 1])
     said.mockRestore()
   }, 60000)
 
   it('says as well what he needs when there is nothing to begin with, and the windows say it in pictures', () => {
     home(['carpenter'], { carpentry: 2 }, { log: 9 })
-    delete s.count['self:carpenter']
+    for (const k of ['self:', 'goes:']) delete s.count[k + 'carpenter']
     s.count['get:log'] = 9
     const p = him(), said = vi.spyOn(g.bubble, 'say'), heard = () => said.mock.calls.map((c: any[]) => c[1]).filter((v: any) => forage.BEGINS.carpenter.includes(v) || /Мне бы|Нужно:/.test(v))
     run(60, () => { Object.assign(s, { x: p.o.x + 1.5, z: p.o.z + 1 }) })
@@ -247,7 +331,7 @@ describe('Sever people who go out and come home, in the game', () => {
     ;($('[data-op="order:keep"]') as HTMLButtonElement).click()
     expect([s.keep, $('.card.on .keeps')]).toEqual([{ plank: 0 }, null])
     ;($('[data-op="order:keep"]') as HTMLButtonElement).click()
-    expect([s.keep.plank, text($('.keep'))]).toEqual([60, '60держит'])
+    expect([s.keep, text($('.keep'))]).toEqual([{}, '60держит'])
     ;($('[data-op="order:put"]') as HTMLButtonElement).click()
     expect(works.outOf(s, 'carpenter').till - s.time).toBeLessThanOrEqual(forage.HOME)
     expect($('#overlay').textContent).not.toMatch(/[–—]|undefined|NaN/)

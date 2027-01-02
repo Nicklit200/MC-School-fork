@@ -245,7 +245,7 @@ export function createLife(g) {
   // Has somebody this place already, or is he on his way to it?
   const seated = (q) => list.some((p) => [p.seat, p.at?.seat].some((v) => v && Math.hypot(v.x - q.x, v.z - q.z) < 0.35));
   // The hero sits somewhere: after a while whoever is free comes and sits down beside him, at the same table, on the same sofa or at the fire.
-  // He stays as long as the hero does, and has a word to say.
+  // He stays as long as the hero does, or until his work calls him, and has a word to say. Nobody comes who is on his way out or home.
   let asked = 0;
   const LOGS = ["log", "plank"], together = (a, b) => { const d = far(a, b); return LOGS.includes(a.kind) && LOGS.includes(b.kind) ? d < 5 : a.top && b.top ? d < 2.1 : d < (a.kind === b.kind ? 1.7 : 2.6); };
   function join() {
@@ -253,7 +253,7 @@ export function createLife(g) {
     asked = now + 0.5;
     const sat = g.sat?.(), mates = list.filter((p) => p.at?.id === "company");
     for (const p of mates) {
-      if (!sat || busy(p.k) || !together(p.at.seat.q, sat.q)) { p.left = Math.min(p.left, p.seat ? 0.6 + dice() * 2.4 : -1); if (!p.seat) p.at = p.way = null; continue; }
+      if (!sat || busy(p.k) || trip(p) || !together(p.at.seat.q, sat.q)) { p.left = Math.min(p.left, p.seat ? 0.6 + dice() * 2.4 : -1); if (!p.seat) p.at = p.way = null; continue; }
       if (!p.seat) continue;
       p.left = Math.max(p.left, 4);
       if (p.said || word || p.sit < 0.95 || p.t < 1.4) continue;
@@ -264,7 +264,7 @@ export function createLife(g) {
     if (!sat || alarm || council || sat.q.l || mates.length > 1 || sat.since < (mates.length ? 24 : 6)) return;
     const seats = (g.world.place?.W.seats || []).filter((q) => q !== sat.q && !q.l && far(q, sat.q) > 0.4 && together(q, sat.q) && !seated(q)).map((q) => [q, far(q, sat.q) + (sat.pack && far({ x: q.x + Math.sin(q.dir) * 0.5, z: q.z + Math.cos(q.dir) * 0.5 }, sat.pack) < 0.4 ? 0.8 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, 5).map(([q]) => q);
     if (!seats.length) return;
-    const who = list.filter((p) => !guest(p) && !p.inside && !p.out && !p.seat && !p.aside && !busy(p.k) && p.at?.id !== "company" && !["table", "meal", "hide"].includes(p.at?.id) && !talk?.who.includes(p) && far(p.o, s) < 24).sort((a, b) => far(a.o, s) - far(b.o, s)).slice(0, 2);
+    const who = list.filter((p) => !guest(p) && !p.inside && !p.out && !p.seat && !p.aside && !busy(p.k) && !trip(p) && !p.trip && !p.come && p.at?.id !== "company" && !["table", "meal", "hide"].includes(p.at?.id) && !talk?.who.includes(p) && far(p.o, s) < 24).sort((a, b) => far(a.o, s) - far(b.o, s)).slice(0, 2);
     for (const p of who) for (const q of seats) {
       const to = spots(q, (v) => free(v), (v) => !g.world.place?.parted(v, q, 0)).find((v) => g.world.joined(p.o, v, "hero"));
       if (!to) continue;

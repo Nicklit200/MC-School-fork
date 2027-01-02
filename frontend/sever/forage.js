@@ -117,8 +117,8 @@ export const BEGINS = {
   mechanic: ["Бензин теперь на мне. Мотор любит порядок.", "Детали теперь сниму сам, с любой развалины."],
   farmer: ["Обеды теперь на мне, цыплятки.", "За ягодами теперь хожу сама. И за семенами."],
 };
-// How far his room is, as a number with one bit for each of the two, and what he has told of it already: Галина may go out before she cooks.
-const steps = (s, w) => +self(s, w) + 2 * walks(s, w);
-// He has not said it yet. Whoever can do both already says only the last of it.
-export const news = (s, w) => { const left = steps(s, w) & ~(s.count["self:" + w] || 0); return left ? BEGINS[w][left > 1 ? 1 : 0] : ""; };
-export const told = (s, w) => { s.count["self:" + w] = steps(s, w); };
+// Which of the two he has told of already. In the first version of this it was one number, and 2 stood for both of them.
+const TOLD = ["self:", "goes:"], heard = (s, w, i) => s.count[TOLD[i] + w] > 0 || s.count["self:" + w] > 1;
+// He has not said it yet. Whoever can do both already says only the last of it, and Галина may go out before she cooks.
+export const news = (s, w) => { const i = [1, 0].find((n) => far(s, w, n) && !heard(s, w, n)); return i === undefined ? "" : BEGINS[w][i]; };
+export const told = (s, w) => TOLD.forEach((id, i) => { if (far(s, w, i) && !heard(s, w, i)) s.count[id + w] = 1; });
