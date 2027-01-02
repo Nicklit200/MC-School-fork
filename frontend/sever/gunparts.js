@@ -164,22 +164,23 @@ export const brushOf = (k) => (!KITS[k] ? smith : isMod(k) ? bolted : tools);
 export const brush = (kit, own = () => tools(kit, own)) => tools(kit, own);
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
 // only there as long as the part lies loose, one with a plus only once it is in its place.
-export function pieces(k, id) {
-  const main = new Kit(), more = [], with2 = brushOf(k), own = (name, at = [0, 0, 0], drawn = 0) => { const kit = new Kit(); more.push({ name, at, kit, drawn }); return with2(kit, own); };
-  partOf(k, id).draw(with2(main, own));
+// far: with few corners, for whoever sees it from above in the yard and not in front of his eyes.
+export function pieces(k, id, far = false) {
+  const main = new Kit(), more = [], with2 = brushOf(k), own = (name, at = [0, 0, 0], drawn = 0) => { const kit = new Kit(); more.push({ name, at, kit, drawn }); return with2(kit, own, false, undefined, far); };
+  partOf(k, id).draw(with2(main, own, false, undefined, far));
   return { main, more };
 }
 // The same for what he puts on a gun later, see gunextras.js: one of them by itself, in the places it has on this gun.
-export function added(k, id) {
-  const main = new Kit(), more = [], own = (name, at = [0, 0, 0]) => { const kit = new Kit(); more.push({ name, at, kit }); return smith(kit, own); };
-  extra(smith(main, own), k, id);
+export function added(k, id, far = false) {
+  const main = new Kit(), more = [], own = (name, at = [0, 0, 0]) => { const kit = new Kit(); more.push({ name, at, kit }); return smith(kit, own, false, undefined, far); };
+  extra(smith(main, own, false, undefined, far), k, id);
   return { main, more };
 }
 // A gun without some of its parts, and nothing for one that is drawn elsewhere.
-export function bodyOf(k, without = []) {
+export function bodyOf(k, without = [], far = false) {
   if (!Object.hasOwn(GUNS, k)) return null;
-  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => smith(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
-  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside && !without.includes(id)) p.draw(smith(kit, own)); }
+  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => smith(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn }, far);
+  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside && !without.includes(id)) p.draw(smith(kit, own, false, undefined, far)); }
   return kit;
 }
 // Everything that can be seen of a weapon with all that is on it, one thing after the other. look: "smg+silencer", see gunmods.js. Whoever

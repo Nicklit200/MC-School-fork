@@ -32,39 +32,40 @@ function cord(on, hex) {
 function pinch() { const kit = new Kit(); brush(kit).rod("shiny", 0x59636a, -0.05, 0.05, 0, 0.02, { seg: 9 }); return kit; }
 
 // look: what it is and what is on it, see gunmods.js. Returns the gun as a group in the axes of the drawings. Its userData.live: what can be asked and moved.
-export function live(look) {
+// far: as he is seen in the yard, from above and small: the same gun with few corners. All its corners are only for the table, for the bench and for his own eyes.
+export function live(look, far = false) {
   const { k, mods } = read(look), g = new T.Group(), body = new Kit(), gone = mods.map((id) => INSTEAD[id]), drawn = isArm(k), own = drawn ? partsOf(k) : [], moving = (MOVING[k] || []).filter((id) => own.includes(id)), part = {}, h = HOLD[k] || {};
   const put = (kit, on, shade = true) => { if (!filled(kit)) return null; const m = kit.mesh(on); if (!shade) m.traverse((o) => { o.castShadow = false; }); return m; };
   // What he has put on it sits on the barrels when these move.
   const onto = new Kit();
-  for (const id of mods) if (id !== "bigmag") { const { main, more } = added(k, id); pour(onto, main); for (const o of more) pour(onto, o.kit); }
+  for (const id of mods) if (id !== "bigmag") { const { main, more } = added(k, id, far); pour(onto, main); for (const o of more) pour(onto, o.kit); }
   let string = null;
   if (drawn) {
-    pour(body, bodyOf(k, [...moving, ...gone.filter(Boolean)]));
+    pour(body, bodyOf(k, [...moving, ...gone.filter(Boolean)], far));
     // ---------- what slides ----------
-    for (const id of ["slide", "bolt"]) if (moving.includes(id)) { const { main, more } = pieces(k, id); for (const o of more) pour(main, o.kit); part[id] = joint(g, [0, h.mouth[1]]); put(main, part[id].userData.inner, id === "slide"); }
+    for (const id of ["slide", "bolt"]) if (moving.includes(id)) { const { main, more } = pieces(k, id, far); for (const o of more) pour(main, o.kit); part[id] = joint(g, [0, h.mouth[1]]); put(main, part[id].userData.inner, id === "slide"); }
     // ---------- the magazine ----------
-    if (moving.includes("mag")) { const { main, more } = mods.includes("bigmag") ? added(k, "bigmag") : pieces(k, "mag"); for (const o of more) pour(main, o.kit); part.mag = new T.Group(); g.add(part.mag); put(main, part.mag); }
+    if (moving.includes("mag")) { const { main, more } = mods.includes("bigmag") ? added(k, "bigmag", far) : pieces(k, "mag", far); for (const o of more) pour(main, o.kit); part.mag = new T.Group(); g.add(part.mag); put(main, part.mag); }
     // ---------- barrels that break open ----------
     if (moving.includes("barrels") && h.hinge) {
       const all = new Kit(), on = (part.hinge = joint(g, h.hinge));
-      for (const id of ["barrels", "fore"]) pour(all, pieces(k, id).main);
+      for (const id of ["barrels", "fore"]) pour(all, pieces(k, id, far).main);
       put(pour(all, onto), on.userData.inner);
       part.round = new T.Group(); on.userData.inner.add(part.round);
-      put(pieces(k, "shells").main, part.round, false);
+      put(pieces(k, "shells", far).main, part.round, false);
       onto.parts = {};
     }
     // ---------- the bow ----------
     if (moving.includes("bow")) {
-      const { main, more } = pieces(k, "bow");
+      const { main, more } = pieces(k, "bow", far);
       pour(body, main);
       part.limbs = more.map((o) => { const l = joint(g, o.at); put(o.kit, l.userData.inner); l.userData.side = o.drawn; return l; });
       string = cord(g, ROPE);
       part.round = new T.Group(); g.add(part.round);
-      put(pieces(k, "arrow").main, part.round);
+      put(pieces(k, "arrow", far).main, part.round);
     }
     // ---------- barrels that turn ----------
-    if (k === "minigun") { part.spin = []; for (const id of moving) for (const o of [...pieces(k, id).more]) { const q = joint(g, o.at); put(o.kit, q.userData.inner); part.spin.push(q); } }
+    if (k === "minigun") { part.spin = []; for (const id of moving) for (const o of [...pieces(k, id, far).more]) { const q = joint(g, o.at); put(o.kit, q.userData.inner); part.spin.push(q); } }
     put(pour(body, onto), g);
   } else {
     // Drawn elsewhere, in one piece. For its picture it lies a little turned, in his hand it does not.

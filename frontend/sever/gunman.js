@@ -10,7 +10,7 @@ import { fitted } from "./inhand.js";
 // r: his figure, look: the gun and what is on it. It hangs in his hand from now on. Before step() his figure has been posed, as in every picture.
 // fx: what casings and flashes come from, see gunfx.js, play(name, loud): for his sounds. Without them nothing is to be seen or heard of that.
 export function createGunman(r, look = "smg") {
-  const k = bare(look), { mag = 0, fill = 0 } = specOf(look) || ITEMS[k], mesh = fitted(live(look), look), moves = createMoves();
+  const k = bare(look), { mag = 0, fill = 0 } = specOf(look) || ITEMS[k], mesh = fitted(live(look, true), look), moves = createMoves();
   mesh.rotation.x = Math.PI;
   r.hold.add(mesh);
   moves.take(k, mesh.scale.x);
