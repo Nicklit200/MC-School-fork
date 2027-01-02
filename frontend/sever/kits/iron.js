@@ -1,7 +1,7 @@
 // What he forges, files and drives together at the bench: see kits.js. The first number goes along the handle, the second down to him.
 // Everything is drawn as it is when it is done, show(0) takes it back: what glows is clay in his hands, see knead() in shapes.js.
 import { ARMYKNIFE, rough, whet } from "../bladeknife.js";
-import { CROWBAR, END, SPLIT, TIP, claw as cold, curl, deep, notch, width } from "../bladecrowbar.js";
+import { CROWBAR, END, SPLIT, TIP, WHEEL, WRENCH, claw as cold, curl, deep, notch, rust, width } from "../bladecrowbar.js";
 import { M0, M1, MACHETE, MBACK, MBELLY, steel, tang } from "../blademachete.js";
 import { beat, clay, die, ends, flash, gone, hard, knead, mix, on, out, place, rings, sheen, smooth, span, star } from "./shapes.js";
 
@@ -64,10 +64,6 @@ function shape(c, u, q, cold = 0) {
   c.come(c.own("+steel"), cold, COLD); c.go(c.own("iron"), cold, COLD);
   knead(c.own("_heat"), claw(u, (k, i) => (warm(k, i, q) > 0.09 ? 0.0013 : -0.0026)), (k, i, j, up) => times(glow(warm(k, i, q)), 0.76 + 0.3 * abs(up)));
 }
-
-// ---------- the wrench ----------
-const BODY = [[-0.122, -0.012, 0.02], [-0.105, -0.044, 0.03], [0, -0.042, 0.05], [0.2, -0.033, 0.1], [0.4, -0.042, 0.06], [0.462, -0.088, 0.05], [0.53, -0.128, 0.05], [0.64, -0.138, 0.06], [0.755, -0.112, 0.05], [0.8, -0.066, 0.02], [0.796, -0.036, 0.006], [0.64, -0.028, 0.006], [0.626, -0.01, 0.01], [0.626, 0.118, 0.02], [0.585, 0.142, 0.03], [0.5, 0.128, 0.04], [0.45, 0.082, 0.04], [0.4, 0.044, 0.05], [0.2, 0.034, 0.1], [0, 0.044, 0.05], [-0.105, 0.046, 0.03], [-0.122, 0.014, 0.02]];
-const JAW = [[0.6, 0, 0.004], [0.79, -0.004, 0.004], [0.806, 0.018, 0.014], [0.78, 0.06, 0.03], [0.71, 0.096, 0.03], [0.65, 0.112, 0.012], [0.6, 0.112, 0.006]], WHEEL = [0.532, 0.061], WIDE = 0.085, holes = () => [circle(-0.082, 0, 0.017, 18), box(0.49, 0.016, 0.574, 0.106, 0.008)];
 
 // ---------- the knife of the army ----------
 // Its parts are those he carries afterwards, see bladeknife.js. Here are five places along the edge, which he grinds himself.
@@ -190,41 +186,29 @@ export const KIT = {
       {
         id: "body", name: "Корпус", at: [-104, 116, -2], from: [0, 0.06], sound: "steel", act: "settle",
         draw(o) {
-          o.slab("shiny", 0x8d9aa2, BODY, 0.062, { hole: holes(), bevel: 0.0115, steps: 3, fine: 0.03, worn: 0.95, ink: sheen2(1) });
-          o.mark(0x232a2e, box(0.082, -0.0235, 0.398, 0.0235, 0.016), 0.062).mark(0xa9311f, box(0.088, -0.0175, 0.392, 0.0175, 0.012), 0.0624).mark(0xd05a3c, box(0.1, -0.013, 0.38, -0.009, 0.002), 0.0628);
-          scratches(o, 9, [0.53, -0.105, 0.72, -0.055], 0.0624, 3); scratches(o, 5, [-0.04, -0.027, 0.07, 0.027], 0.0624, 8);
-          // The jaw that never moves has teeth where it bites.
-          for (let i = 0; i < 9; i++) o.line(0x3d484f, [0.652 + i * 0.016, -0.031 - i * 0.0005], [0.652 + i * 0.016, -0.041 - i * 0.0005], 0.0035, 0.0624);
-          o.own("_crust").slab("metal", 0x44586a, BODY.map(([a, b, r]) => [a + (a < 0 ? -0.002 : 0.002), b * 1.03, r]), 0.068, { hole: holes(), bevel: 0.012, steps: 3 });
+          WRENCH.body(o);
+          // The rust of all the winters in which nobody needed it.
+          rust(o.own("_crust", [0.2, 0, 0]));
         },
-        then: { do: "rub", text: "Зачистите корпус", tool: "file", path: [[-0.07, 0], [0.62, 0]], times: 2, show(u, c) { const far = min(1, u * 1.6); c.go(c.own("_crust"), far, [[-0.12, 0], [0.8, 0]]); gone(c, "_crust", far >= 1); if (c.tool) { c.sparks(...c.tool, 1); c.chip(...c.tool, 1, 0x4a5a66, { size: 3 }); } } },
+        then: { do: "rub", text: "Зачистите корпус", tool: "file", path: [[-0.1, 0], [0.56, 0.02]], times: 2, show(u, c) { const far = min(1, u * 1.6); c.go(c.own("_crust"), far, [[-0.2, 0], [0.62, 0]]); gone(c, "_crust", far >= 1); if (c.tool) { c.sparks(...c.tool, 1); c.chip(...c.tool, 1, 0x4a5a66, { size: 3 }); } } },
       },
       {
-        id: "jaw", name: "Челюсть", at: [232, 110, 4], from: [0, 0.16], sound: "steel", act: "slip",
-        draw(o) {
-          const q = o.own("jaw", [0.7, 0.05, 0]);
-          q.slab("shiny", 0xaab6bc, JAW, 0.05, { bevel: 0.009, steps: 3, fine: 0.024, worn: 0.95, ink: sheen2(4, { turn: -0.6, many: 21 }) });
-          for (let i = 0; i < 9; i++) q.line(0x3d484f, [0.632 + i * 0.0175, 0.0035], [0.632 + i * 0.0175, 0.0135], 0.0035, 0.0504);
-          scratches(q, 4, [0.65, 0.03, 0.74, 0.06], 0.0504, 5);
-          for (let i = 0; i < 5; i++) q.slab("shiny", 0x8f9ba2, [[0.602, 0.011 + i * 0.0205], [0.574, 0.0165 + i * 0.0205, 0.003], [0.574, 0.0235 + i * 0.0205, 0.003], [0.602, 0.029 + i * 0.0205]], 0.036, { bevel: 0.003 });
-        },
+        id: "jaw", name: "Челюсть", at: [222, 92, 4], from: [0.2, 0], sound: "steel", act: "slip",
+        draw: WRENCH.jaw,
       },
       {
-        id: "wheel", name: "Колёсико", at: [118, 128, 0], from: [0, -0.1], sound: "click", act: "press",
-        draw(o) {
-          const n = 16, rows = Array.from({ length: 29 }, (_, i) => { const b = mix(-0.041, 0.041, i / 28), shut = i && i < 28 ? 1 : 0; return Array.from({ length: n + 1 }, (_, j) => { const w = P * 1.5 - (2 * P * (j % n)) / n, v = (b / 0.0205 + w / (2 * P) + 9) % 1, r = shut * (0.0385 - 0.0065 * (1 - abs(v * 2 - 1))) * (i < 2 || i > 26 ? 0.88 : 1); return [WHEEL[0] - cos(w) * r, WHEEL[1] + b, sin(w) * r]; }); });
-          o.own("wheel", [...WHEEL, 0]).skin("shiny", BRASS, rows, { worn: 0.4, fade: 0, tone: (i, j) => { const b = mix(-0.041, 0.041, i / 28), w = P * 1.5 - (2 * P * (j % n)) / n, v = (b / 0.0205 + w / (2 * P) + 9) % 1; return 0.45 + 0.9 * abs(v * 2 - 1); } });
-          o.pin("shiny", 0x9aa6ac, 0.532, 0.012, 0.007, 0.064).pin("shiny", 0x9aa6ac, 0.532, 0.11, 0.007, 0.064);
-        },
+        id: "wheel", name: "Колёсико", at: [92, 132, 0], from: [0, -0.1], sound: "click", act: "press",
+        draw: WRENCH.wheel,
       },
     ],
     last: {
       do: "turn", text: "Покрутите колёсико", tool: "hand", on: "wheel", at: WHEEL, r: 0.05, turns: 2, sound: "iron-wheel",
       show(u, c) {
         if (ends(c, u)) return;
-        c.spin(c.own("wheel"), u * 4 * P, "down");
-        c.slide(c.part("jaw").own("jaw"), 0, u >= 1 ? 0 : 0.012 + (WIDE - 0.012) * sin(P * span(u, 0, 1)));
-        if (c.live && u >= 1) { c.play("iron-bite"); c.quake(0.8); c.push(0, -60, 0.1); c.sparks(0.7, -0.015, 12); }
+        // The jaw runs up and comes back, until it bites.
+        c.spin(c.own("wheel"), u * 4 * P, "along");
+        c.slide(c.part("jaw").own("jaw"), u >= 1 ? 0 : 0.01 + 0.042 * sin(P * span(u, 0, 1)), 0);
+        if (c.live && u >= 1) { c.play("iron-bite"); c.quake(0.8); c.push(-60, 0, 0.1); c.sparks(0.65, 0.03, 12); }
       },
     },
   },
