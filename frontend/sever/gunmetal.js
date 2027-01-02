@@ -107,7 +107,7 @@ const PAINT = `
     if (what == 0) { float rub = smoothstep(.58, 1.04, c); hue = mix(hue * (.84 + .32 * blot), BARE, rub * .86); gRough = mix(.43 + .15 * (blot - .5) + .1 * (b.r - .5) * near, .27, rub); gMetal = mix(.82, 1., rub); }
     else { float off = smoothstep(.70, .74, c), rim = smoothstep(.61, .70, c) * (1. - off); hue *= .84 + .3 * blot; hue = mix(hue, hue * 1.5 + .012, rim * .55); hue = mix(hue, mix(vec3(.045, .043, .04), BARE, smoothstep(.66, .98, c)), off); gRough = mix(.64 + .16 * (f.g - .5), .42, off); gMetal = off * .95; }
   } else if (what == 1) { float s = smoothstep(.55, .95, blot) * .5; hue = hue * mix(1. + .22 * (b.r - .5) * near, .42, s) * (1. - .25 * line); hue = mix(hue, BARE * 1.5, edge * .5); gRough = .29 + .16 * s + .12 * (b.r - .5) * near; gMetal = 1. - .15 * s; }
-  else if (what == 2) { float rub = smoothstep(.35, 1., edge + (blot - .5) * .5); hue = hue * (.9 + .2 * blot) + rub * .026 + line * .02; gRough = mix(.66, .44, rub) + .1 * (f.g - .5) * near; gMetal = 0.; }
+  else if (what == 2) { float rub = smoothstep(.35, 1., edge + (blot - .5) * .5); hue = hue * (.93 + .14 * blot) + rub * .018 + line * .005; gRough = mix(.72, .46, rub) + .06 * (f.g - .5) * near; gMetal = 0.; }
   else if (what == 4) { float w = mix(.52, textureGrad(grain, vLie * vec2(3.1, 1.7), dx * vec2(3.1, 1.7), dy * vec2(3.1, 1.7)).b, .25 + .75 * near), rub = smoothstep(.3, 1., edge + (blot - .5) * .6); hue *= .34 + 1.32 * w; hue = mix(hue, hue * 1.7 + vec3(.03, .018, .009), rub * .6); hue *= 1. - .35 * smoothstep(.7, 1., blot); gRough = mix(.38, .58, w) + rub * .1; gMetal = 0.; }
   else if (what == 5) { hue = hue * (.85 + .3 * blot) + smoothstep(.4, 1., edge + (blot - .5) * .6) * .03; gRough = .88 - .1 * edge; gMetal = 0.; }
   else if (what == 6 || what == 9) { hue *= .72 + .5 * blot; hue = mix(hue, hue * 1.7 + .02, edge * .6); hue *= mix(1., .62 + .38 * clamp(h0 / (what == 6 ? .0004 : .0024), 0., 1.), carved); gRough = .96; gMetal = 0.; }
@@ -119,7 +119,7 @@ const PAINT = `
   // What is rubbed smooth stands highest: where diamonds and points have been cut, their tips are bare or pale.
   if (how > 0 && how < 4) { float t = smoothstep(.35, 1., h0 / (how == 1 ? .0013 : how == 2 ? .0007 : .0012)); hue *= mix(1., .55 + .8 * t, carved); }
   if (what == 0 || what == 1) { h0 += (b.r * .00006 - line * .00022); hx += n.x * .00006 - line * .00022; hy += n.y * .00006 - line * .00022; }
-  else if (what == 2 || what == 5 || what == 10) { float m = what == 10 ? .0007 : .0003; h0 += f.g * m; hx += n.z * m; hy += n.w * m; }
+  else if (what == 2 || what == 5 || what == 10) { float m = what == 10 ? .0007 : what == 2 ? .00006 : .0003; h0 += f.g * m; hx += n.z * m; hy += n.w * m; }
   gLean = vec2(hx - h0, hy - h0) * near;
   diffuseColor.rgb = hue;`;
 // The surface leans where something is cut into it: as three.js does it for its own pictures, only that the heights here are real ones.

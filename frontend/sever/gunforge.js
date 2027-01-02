@@ -135,17 +135,19 @@ export function forge(pts, thick, { bevel = 0.004, steps = bevel > 0.0055 ? 2 : 
   // A flat face with pockets in it. lines: its border and its holes, [along, down].
   const face = (heap, lines, x, s, pockets, wet) => {
     const cuts = pockets.filter(({ q }) => !q.side || q.side === s);
-    for (const c of cuts) { if (!lines.every((l, i) => c.L.a.every((p) => holds(l, p) === !i))) MISFITS.push(c.q.pts); const room2 = min(...lines.map((l) => gap(c.L.a, l)), ...cuts.map((o) => (o === c ? 1 : gap(c.L.a, o.L.a) / 2))), more = c.tiny ? 0 : min(0.0035, room2 * 0.9); c.bare = more < 0.0012; ready(c.L, c.bare ? 0 : more, c.run); }
+    for (const c of cuts) { if (!lines.every((l, i) => c.L.a.every((p) => holds(l, p) === !i))) MISFITS.push(c.q.pts); const room2 = min(...lines.map((l) => gap(c.L.a, l)), ...cuts.map((o) => (o === c ? 1 : gap(c.L.a, o.L.a) / 2))), more = c.tiny ? 0 : min(0.0035, room2 * 0.6); c.bare = more < 0.0009; ready(c.L, c.bare ? 0 : more, c.run); }
     for (const t of fill([...lines, ...cuts.map(({ L }) => L.b)])) heap.tri(...t.map((p) => [[x, p[0], p[1]], [s, 0, 0], 0, wet]));
     for (const { q, L, rim, run, bare } of cuts) {
       const deep = q.deep ?? 0.005, low = x - s * deep, mine = q.kind || q.hex !== undefined || q.relief ? new Heap() : heap, soil = q.dirt ?? 0.62, up = [s, 0, 0];
+      // How steep its rim is: nearly upright where something has been cut, hardly so where it is only pressed in, and then nobody rubs it. k: 0 the face, 1 the rim, 2 upright.
+      const fall = min(rim, deep), steep = atan2(fall, rim), sharp = min(1, max(0, (fall / rim - 0.45) * 2.5)), slope = (k) => { const w = k < 1 ? steep * k : steep + (P / 2 - steep) * (k - 1); return { c: sin(w), q: cos(w) }; };
       if (mine !== heap) out.push([mine, q]);
       for (let i = 0; i < L.n; i++) {
         const j = (i + 1) % L.n, ring = (to, a, b) => to.quad(...[[i, a], [j, a], [j, b], [i, b]].map(([v, [u, h, n, e, d]]) => [at(L, v, u, h), n.length ? n : tilt(L, v, i, s, n.c, n.q), e, d]));
-        if (!bare) ring(heap, [2, x, up, 0, wet], [1, x, up, 0.6, wet]);
-        ring(heap, [1, x, { c: 0.5, q: 0.87 }, 0.85, 0], [0, x - s * rim, { c: 0.87, q: 0.5 }, 0.75, 0.1]);
+        if (!bare) ring(heap, [2, x, up, 0, wet], [1, x, up, 0.6 * sharp, wet]);
+        ring(heap, [1, x, slope(0.5), 0.85 * sharp, 0], [0, x - s * fall, deep > rim ? slope(1.5) : slope(0.5), 0.75 * sharp, 0.1]);
         if (deep > rim) ring(heap, [0, x - s * rim, { c: 1, q: 0 }, 0.1, 0.2], [0, low, { c: 1, q: 0 }, 0, 0.85]);
-        if (run) ring(mine, [0, low, up, 0, 0.9], [-1, low, up, 0, soil * 0.3]);
+        if (run) ring(mine, [0, low, up, 0, min(0.9, soil * 1.5)], [-1, low, up, 0, soil * 0.3]);
       }
       if (!q.open) face(mine, [run ? L.c : L.l.map((p) => p.slice(0, 2))], low, s, near((q.pocket || []).map((z) => (Array.isArray(z) ? { pts: z } : z))), run ? soil * 0.3 : soil);
     }
@@ -192,13 +194,16 @@ export function turned(pts, seg = 18, { cut = 0.0016, unit = 0 } = {}) {
 // corners as the others. Corners are broken by "bevel", both ends as well. open: no lid at the ends.
 export function drawn(rows, { bevel = 0.0025, open = false, dirt = 0 } = {}) {
   const h = new Heap(), B = 0.005;
-  // Around one cut: where it goes, which way it looks, how much it is rubbed.
+  // Around one cut: where it goes, which way it looks, how much it is rubbed. What kind of corner each of them is the first row says for all of them, so that every
+  // row has the same corners, also where the thing grows thinner.
+  const turnOf = (en, i) => { const a = en[(i || en.length) - 1], c = en[i]; return atan2(a[0] * c[1] - a[1] * c[0], a[0] * c[0] + a[1] * c[1]); }, loop = (sec) => { const s = area(sec) > 0 ? sec : [...sec].reverse(), n = s.length; return { s, n, en: s.map((p, i) => { const q = s[(i + 1) % n], d = hypot(q[0] - p[0], q[1] - p[1]) || 1e-9; return [(q[1] - p[1]) / d, (p[0] - q[0]) / d, d]; }) }; };
+  const plan = (({ n, en }) => en.map((c, i) => { const w = turnOf(en, i), a = en[(i || n) - 1]; return w > 0.35 ? { out: 1, before: a[2] > 0.006, after: c[2] > 0.006 } : w < -0.35 ? { in: 1 } : {}; }))(loop(rows[0][1]));
   const cut = (sec) => {
-    const s = area(sec) > 0 ? sec : [...sec].reverse(), n = s.length, en = s.map((p, i) => { const q = s[(i + 1) % n], d = hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / d, (p[0] - q[0]) / d, d]; }), out = [];
+    const { s, n, en } = loop(sec), out = [];
     s.forEach((p, i) => {
-      const a = en[(i || n) - 1], c = en[i], w = atan2(a[0] * c[1] - a[1] * c[0], a[0] * c[0] + a[1] * c[1]), q = s[(i + 1) % n], o = s[(i || n) - 1], on = (to, d, v) => [p[0] + ((to[0] - p[0]) * v) / d, p[1] + ((to[1] - p[1]) * v) / d];
-      if (w > 0.35) { const v = min(bevel * (p[2] ?? 1), a[2] * 0.3, c[2] * 0.3), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], l = hypot(...m); if (a[2] > 3.4 * B) out.push([on(o, a[2], v + B), a, 0, a]); out.push([on(o, a[2], v), a, 0.6, [m[0] / l, m[1] / l]], [on(q, c[2], v), c, 0.6, c]); if (c[2] > 3.4 * B) out.push([on(q, c[2], v + B), c, 0, c]); }
-      else if (w < -0.35) out.push([p, a, 0, c, 0.6]);
+      const a = en[(i || n) - 1], c = en[i], k = plan[i], q = s[(i + 1) % n], o = s[(i || n) - 1], on = (to, d, v) => { const u = min(0.45, v / d); return [p[0] + (to[0] - p[0]) * u, p[1] + (to[1] - p[1]) * u]; };
+      if (k.out) { const v = min(bevel * (p[2] ?? 1), a[2] * 0.3, c[2] * 0.3), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], l = hypot(...m) || 1; if (k.before) out.push([on(o, a[2], v + min(B, a[2] * 0.2)), a, 0, a]); out.push([on(o, a[2], v), a, 0.6, [m[0] / l, m[1] / l]], [on(q, c[2], v), c, 0.6, c]); if (k.after) out.push([on(q, c[2], v + min(B, c[2] * 0.2)), c, 0, c]); }
+      else if (k.in) out.push([p, a, 0, c, 0.6]);
       else { const m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], l = hypot(...m) || 1; out.push([p, [m[0] / l, m[1] / l], 0, [m[0] / l, m[1] / l]]); }
     });
     return out;

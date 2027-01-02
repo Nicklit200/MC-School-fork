@@ -287,7 +287,7 @@ function icon(look) {
 // lies: for its picture the lamps are turned up, and it gets a thin pale edge.
 function framed(holder, w, h, deep = 1, gone = true, dark = false) {
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
-  if (dark) shine(11, 9, 3.5, 1.7);
+  if (dark) shine(8.5, 11, 0.4, 1.35);
   shoot(holder, c, w, h, () => {
     studioCam.position.set(mid.x, mid.y, mid.z + (size.z / 2) * deep + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);

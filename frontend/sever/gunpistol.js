@@ -1,100 +1,126 @@
-// His pistol, part by part: a black slide with slanted windows through which one sees the bronze barrel, a slim frame, a grip of dark walnut with diamonds cut
-// into it and cloth tape around its foot. Drawn with the brush of gunforge.js: [along the barrel, down to the grip], x is across, his right side is minus.
-// The slide is a shell and not a block: two walls, a roof and a back, so that one can look through its openings, also when it lies alone on the table.
+// His pistol, part by part, and one is meant to know it at first sight: one long straight block of a slide with broad grooves only behind, a frame of black polymer, a
+// square guard, a grip that stands at a slant with three places for his fingers. Nothing on it is round, and nothing sticks out behind. Drawn with the brush of gunforge.js.
+// Everything here is told in millimetres from the upper rear corner of the slide, [forward, down]: so one can lay a ruler on it. M: so long one of them is in our world.
+// What is stamped on it is ours. The slide is a shell and not a block: two walls, a roof in which the port is open, a plate behind and one in front.
 import { TONE } from "./gunmetal.js";
-import { disc, plate, slots, within } from "./gunforge.js";
+import { disc, within } from "./gunforge.js";
 
-const AXIS = -0.024, WALL = 0.01, HALF = 0.03, BRONZE = 0x7d5f36;
-// How the magazine leans in the grip: along and down from its own middle.
-const leans = (a, b) => [0.044 - (b - 0.06) * 0.262 + a, b], inGrip = (l) => l.map(([a, b, ...more]) => [...leans(a, b), ...more]);
-export { leans as LEAN };
-// Two rounds look out at the top of a magazine.
-export const rounds = (o) => { for (const [a, b] of [[0.003, 0.064], [0.003, 0.079]]) { const [y, z] = leans(a, b); o.rod("brass", TONE.brass, y - 0.022, y + 0.014, z, 0.0085, { seg: 12 }).lathe("brass", TONE.copper, [[0.0079, y + 0.013], [0.0072, y + 0.02], [0.005, y + 0.027], [0.0022, y + 0.031], [0, y + 0.032]], z, { seg: 12 }); } };
+const M = 0.002473, { cos, sin } = Math;
+export const Y = (a) => -0.074 + a * M, Z = (b) => -0.0524 + b * M;
+// Corners in millimetres: [forward, down, how round, how wide the edge is broken that begins here].
+export const mm = (l) => l.map(([a, b, r = 0, w]) => [Y(a), Z(b), r * M, ...(w === undefined ? [] : [w * M])]);
+// The bore, the seam between slide and frame, half of how wide the slide is, and the slope along both its upper edges.
+export const BORE = 11.5;
+const SEAM = 23.5, HALF = 12.6 * M, SLOPE = 4.5, AXIS = Z(BORE), SLIDE = 0x31383e, FRAME = 0x14181b, PANEL = 0x111417, THICK = 28 * M;
+// The grip leans by 22 degrees: its front and its back at a height, and so much further out.
+const LEAN = 0.404, front = (b, out = 0, r = 0, w) => [71.5 - LEAN * (b - 63) + out, b, r, ...(w === undefined ? [] : [w])], back = (b, out = 0, r = 0, w) => [16.5 - LEAN * (b - 63) - out, b, r, ...(w === undefined ? [] : [w])];
+// Along the magazine: a forward, b down from its upper end.
+export const slant = (a, b) => [56 + a * cos(0.384) - b * sin(0.384), 30 + a * sin(0.384) + b * cos(0.384)];
+// A round lies in the lips of the magazine, parallel to the barrel, and under it the next one.
+export const rounds = (o) => { for (const [a, b] of [[47.5, 20.6], [46, 28.4]]) o.rod("brass", TONE.brass, Y(a), Y(a + 17), Z(b), 4.3 * M, { seg: 14 }).lathe("brass", TONE.copper, [[4 * M, Y(a + 16.8)], [3.8 * M, Y(a + 19.5)], [2.9 * M, Y(a + 23)], [1.4 * M, Y(a + 25.4)], [0, Y(a + 26)]], Z(b), { seg: 14 }); };
+// A straight box of thin black steel with its lips, and round holes through which one sees how full it is. cut: where it ends in front and behind.
+export const straight = (o, cut, holes) => o.slab("steel", TONE.black, mm([[41.4, 19.5, 0.8], [55, 19.5, 1.5], [59, 25, 1.5], [75.8, 25, 1], [...slant(16.5, cut[0]), 0], [...slant(-17.5, cut[1]), 0]]), 21.5 * M, { bevel: 0.0068, steps: 2, pocket: holes.map((b) => ({ pts: disc(...mm([slant(-8.5, b)])[0].slice(0, 2), 2.7 * M, 12), deep: 0.004, rim: 0.0008, kind: "brass", hex: TONE.brass, dirt: 0.45, plain: true })) });
+// The thin plate under a magazine, so far down along it, and on it the thin stripe he paints on all his magazines: half of it is gone.
+export function sole(o, far = 0) {
+  const at = (l) => mm(l.map(([a, b, r]) => [a - far * sin(0.384), b + far * cos(0.384), r]));
+  return o.slab("poly", FRAME, at([[-13.5, 124.8, 1.4], [49.5, 130.3, 1.6], [51.5, 135.2, 2.2], [-13.2, 131.4, 2.2]]), 27 * M, { bevel: 0.0042, steps: 2 }).slab("paint", TONE.ochre, at([[-8, 127.5, 0.3], [44, 132, 0.3], [44.3, 133.5, 0.3], [-7.9, 129.2, 0.3]]), 27.5 * M, { bevel: 0.0004, band: 0.0016, rub: 1.1 });
+}
+
+// The outline of the frame: along the seam, down in front, back under the barrel, down the grip with its three places for his fingers, up again behind.
+const FRAMED = [
+  [0.5, SEAM, 0, 0.7], [182, SEAM, 0.8, 1.6], [181, 37.8, 1.4, 1.9], [164.5, 37.8, 0.3, 0.7], [164.5, 35.3, 0.3, 0.7], [158.5, 35.3, 0.3, 0.7], [158.5, 37.8, 0.3, 1.9], [80, 38.3, 3], [76, 44, 4], [73.6, 57, 5, 5],
+  front(66, 2, 4, 5), front(75, -1.3, 11, 5), front(84, 1.9, 4, 5), front(93, -1.3, 11, 5), front(102, 1.9, 4, 5), front(111, -1, 11, 5), front(120, 1.6, 5, 4), front(129, 2.2, 2, 1.4),
+  back(124, 2.4, 3, 4), back(113, 3.8, 8, 6), back(101, 4, 12, 6), back(86, 1.6, 14, 6), back(70, 0.4, 12, 6), back(58, 1.6, 8, 5), [16.6, 47, 9, 4], [11, 37, 9, 3], [1, 32, 4, 2], [-2, 29.6, 1.4, 1.2], [-2, 26, 1.2, 0.7],
+];
+// Where the palm lies and where the fingers close: a rough field on both sides, along with the grip.
+const FIELD = [front(62.5, -10, 3), front(121, -8.5, 2.5), back(117.5, -6.5, 2.5), back(100, -5, 8), back(84, -7, 8), back(64, -9, 3)];
 
 export const PISTOL = {
   grip: {
     sound: "wood", from: [0, 0.05],
-    // The frame on which everything sits, the ring for the finger, the wood on both sides of it.
+    // The frame with the guard for his finger and the grip: one piece of polymer, and in it a few small things of steel.
     draw(o) {
-      // Thin in front, with a rail for what one hangs under it, and behind a tail that lies over his hand.
-      o.slab("steel", TONE.slate, [[-0.044, 0.0185], [0.388, 0.0185, 0.002], [0.4045, 0.026, 0.006], [0.4045, 0.0385, 0.008], [0.376, 0.0465, 0.004], [0.246, 0.0465, 0.006], [0.226, 0.064, 0.014], [-0.03, 0.066], [-0.05, 0.052, 0.012], [-0.073, 0.0365, 0.006], [-0.071, 0.029, 0.006]], 0.05, { bevel: 0.0045, pocket: [
-        { pts: [[0.214, 0.027, 0.003], [0.372, 0.027, 0.003], [0.363, 0.0375, 0.003], [0.226, 0.0375, 0.003]], deep: 0.0028 },
+      o.slab("poly", FRAME, mm(FRAMED), THICK, { bevel: 0.0082, steps: 3, rub: 0.85, pocket: [
+        // A groove along both sides for what hangs below, and a hollow where his thumb lies.
+        { pts: mm([[132.5, 28.9, 0.8], [178.5, 28.9, 0.8], [178.5, 31.7, 0.8], [132.5, 31.7, 0.8]]), deep: 0.0034, rim: 0.001 },
+        { pts: mm([[60, 42.5, 4], [62.5, 49.5, 4], [43, 56, 8], [28.5, 54, 4], [29.5, 45.5, 4]]), deep: 0.0016, rim: 0.0052, dirt: 0 },
       ] });
-      o.rail("steel", TONE.graphite, 0.268, 0.372, 0.0458, { under: true, wide: 0.034, high: 0.0125, pitch: 0.0205 });
-      o.stamp("0417", 0.285, 0.0293, 0.0062, 0.0445, { kind: "bare" }).stamp("0417", 0.303, 0.0293, 0.0062, 0.0445, { side: 1 });
-      // The ring, flat in front where the other hand may lie on it.
-      o.slab("steel", TONE.slate, [[0.06, 0.058], [0.236, 0.058, 0.004], [0.243, 0.076, 0.012], [0.2325, 0.1195, 0.014], [0.21, 0.1275, 0.014], [0.116, 0.1335, 0.03], [0.074, 0.116, 0.012], [0.06, 0.09]], 0.021, { bevel: 0.0045, hole: [[[0.094, 0.066, 0.008], [0.2265, 0.066, 0.008], [0.2305, 0.078, 0.008], [0.2225, 0.11, 0.012], [0.206, 0.1165, 0.012], [0.12, 0.122, 0.024], [0.094, 0.106, 0.014]]] });
-      o.slab("steel", TONE.black, [[0.137, 0.058], [0.16, 0.058], [0.1525, 0.076, 0.02], [0.1605, 0.1075, 0.003], [0.15, 0.109, 0.003], [0.1375, 0.08, 0.024]], 0.0125, { bevel: 0.0026, rub: 0.8, pocket: [{ pts: [[0.1435, 0.066], [0.151, 0.066], [0.148, 0.079], [0.1435, 0.079]], deep: 0.002 }] });
-      // The steel of the grip, rough in front and behind, the wood lies on it.
-      o.slab("steel", TONE.graphite, [[0.088, 0.06], [0.0835, 0.09, 0.03], [0.0625, 0.146, 0.05], [0.0655, 0.238, 0.008], [-0.0635, 0.2265, 0.01], [-0.0445, 0.156, 0.05], [-0.033, 0.104, 0.04], [-0.052, 0.06]], 0.044, { bevel: 0.009, relief: "stipple" });
-      const wood = [[0.0745, 0.0735, 0.01], [0.072, 0.096, 0.03], [0.0505, 0.15, 0.05], [0.0545, 0.229, 0.012], [-0.0535, 0.2185, 0.012], [-0.0345, 0.157, 0.05], [-0.023, 0.106, 0.04], [-0.0335, 0.077, 0.012]];
-      for (const s of [-1, 1]) {
-        o.slab("oiled", TONE.walnut, wood, 0.0145, { x: s * 0.0272, side: s, bevel: 0.0075, steps: 3, down: true, pocket: [
-          { pts: within(wood, 0.0118, 0.1125, 0.186), deep: 0.0012, rim: 0.0009, kind: "oiled", hex: 0x2a170e, relief: "checker", dirt: 0.25 },
-          { pts: disc(0.0185, 0.0945, 0.0092), deep: 0.0032, rim: 0.0008, plain: true },
-        ] });
-        o.bolt(0.0185, 0.0945, 0.0066, 0.06, { kind: "bare", hex: 0x6d7274, drive: "slot", turn: 0.7 * s + 0.4, side: s, high: 0.0022 });
-      }
-      // Cloth tape around the foot, wound twice, and not quite straight.
-      o.slab("tape", TONE.tape, [[0.0625, 0.1935, 0.006], [0.0665, 0.2135, 0.006], [-0.0575, 0.2105, 0.006], [-0.0535, 0.1905, 0.006]], 0.0705, { bevel: 0.012, steps: 3, down: true }).slab("tape", 0x1c1b19, [[0.0635, 0.2085, 0.006], [0.0685, 0.2295, 0.006], [-0.0635, 0.2205, 0.006], [-0.0585, 0.1995, 0.006]], 0.0725, { bevel: 0.0125, steps: 3, down: true });
-      for (const [y, z] of [[0.205, 0.0535], [-0.02, 0.0445]]) o.bolt(y, z, 0.0052, 0.05, { kind: "bare", hex: 0x595e60, drive: "none", high: 0.0006 });
-      // What strikes: it looks out behind the slide, with a hole in it, so that his thumb can hold it.
-      o.slab("steel", TONE.graphite, [[-0.046, -0.002], [-0.0555, -0.0245, 0.006], [-0.0715, -0.0305, 0.007], [-0.0775, -0.0165, 0.008], [-0.0665, -0.0055, 0.008], [-0.057, 0.0185, 0.004], [-0.044, 0.024]], 0.0135, { bevel: 0.0026, hole: [disc(-0.0655, -0.0185, 0.0052, 10)] });
+      // The guard: flat in front and below, its corner nearly square, and in front fine ribs for the other hand.
+      o.slab("poly", FRAME, mm([[127, 35], [127.4, 47, 8], [130.6, 60, 1.8], [129.2, 64.8, 2.2], [83, 64.4, 6], [71.5, 61.5, 5], [66, 55], [70, 35]]), 15.5 * M, { bevel: 0.0052, steps: 2, rub: 0.85, hole: [mm([[121.2, 41.4, 3.2], [124, 59.2, 3.8], [85.5, 59.2, 7], [78, 54, 5], [77.5, 45.5, 4], [80.5, 41.4, 3]])] });
+      o.slab("poly", FRAME, mm([[125.5, 42.5], [127.8, 42.5, 0.5], [128.1, 48.5, 5], [130.6, 58.6, 0.5], [126.5, 58.6]]), 11.5 * M, { bevel: 0.0012, band: 0, relief: "ribs", dirt: 0.15 });
+      // Rough all along the back of his hand as well.
+      o.slab("poly", PANEL, mm([back(66, 0.9, 4), back(71, 0.9, 10), back(86, 2.1, 12), back(101, 4.5, 12), back(113, 4.3, 6), back(118, 3.4, 2), back(118, -4), back(66, -4)]), 14 * M, { bevel: 0.0022, band: 0, relief: "stipple", dirt: 0.1 });
+      for (const s of [-1, 1]) o.slab("poly", PANEL, mm(FIELD), 4 * M, { x: s * (THICK / 2 - 1.3 * M), side: s, bevel: 0.0016, band: 0.0026, pocket: [{ pts: within(mm(FIELD), 1.9 * M), deep: 0.0008, rim: 0.0007, kind: "poly", hex: PANEL, relief: "stipple", dirt: 0.12 }] });
+      // The trigger: a bent blade, and in its middle the second small one.
+      o.slab("poly", 0x212120, mm([[83.5, 36], [91.5, 36], [89.8, 45, 8], [93.4, 56.6, 1.2], [90.2, 58, 1.2], [84.8, 47, 9]]), 7.5 * M, { bevel: 0.0026, steps: 1 }).slab("steel", 0x3a4045, mm([[88, 42], [92.2, 42, 0.8], [91.2, 46.5, 5], [94, 54.6, 0.6], [90, 54.6]]), 2.2 * M, { bevel: 0.0008, band: 0 });
+      // Pins, the small bar that holds the slide, the button for the magazine.
+      for (const [a, b, r] of [[97.6, 28.2, 1.9], [18.5, 39, 1.8]]) o.pin("steel", 0x343a3f, Y(a), Z(b), r * M, THICK + 0.5 * M, { seg: 12 });
+      o.slab("steel", 0x2c3237, mm([[103.4, 25, 0.5], [108.8, 25, 0.5], [108.8, 30.6, 0.5], [103.4, 30.6, 0.5]]), THICK + 1.5 * M, { bevel: 0.001, band: 0, relief: "ribs", down: true });
+      o.slab("poly", 0x222221, mm([[63.4, 50, 1.6], [69.6, 50, 1.6], [69.2, 57, 1.6], [63, 57, 1.6]]), THICK + 2.4 * M, { bevel: 0.0024, relief: "ribs", dirt: 0.1 });
+      // A little plate with a number.
+      o.slab("steel", 0x3a4045, mm([[136, 33.4, 0.4], [155.5, 33.4, 0.4], [155.5, 36.2, 0.4], [136, 36.2, 0.4]]), THICK + 0.2 * M, { bevel: 0.0005, band: 0 });
+      // As long as there is no slide on it: the four rails it runs on, the bar behind the trigger, the blade that throws the empty ones out.
+      for (const [a, b] of [[17, 29], [84, 96]]) o.slab("bare", 0x6d7274, mm([[a, 20.8, 0.5], [b, 20.8, 0.5], [b, 25], [a, 25]]), 19 * M, { bevel: 0.0008, band: 0 });
+      o.slab("steel", TONE.slate, mm([[28, 21.8, 0.6], [84, 21.8, 0.6], [84, 25], [28, 25]]), 15 * M, { bevel: 0.0008, band: 0 }).slab("bare", 0x6d7274, mm([[43, 15, 1], [47.5, 15, 1], [51, 25], [41.5, 25]]), 2 * M, { x: 4 * M, bevel: 0.0006, band: 0 });
+      // In front one looks into the channel where the spring lies.
+      o.bore(Y(182), Z(29.6), 5 * M);
     },
   },
   barrel: {
     sound: "steel", from: [0.09, -0.03],
-    // Bronze in front, where it slides, and a block of bare steel behind: that one is seen in the window of the slide.
+    // A plain dark tube, and behind it the block that is seen in the port: bare steel, as high as the slide.
     draw(o) {
-      o.lathe("brass", BRONZE, [[0.0178, 0.15], [0.0178, 0.386], [0.0192, 0.389], [0.0192, 0.4235], [0.0178, 0.428], [0.0118, 0.428], [0.0104, 0.4245]], AXIS, { seg: 22, soot: [0.4, 0.428, 0.5] }).bore(0.4245, AXIS, 0.0106, 0, 0.05);
-      o.slab("bare", 0x74797b, [[0.058, -0.052, 0.004], [0.108, -0.052], [0.1085, -0.0605, 0.002], [0.2105, -0.0605, 0.002], [0.2105, -0.006, 0.006], [0.15, 0.0005], [0.128, 0.013, 0.006], [0.094, 0.013, 0.006], [0.078, 0.0005], [0.058, -0.006, 0.006]], 0.036, { bevel: 0.003, steps: 1, pocket: [{ pts: plate(0.066, -0.043, 0.1, -0.012, 0.003), deep: 0.003 }] });
-      o.stamp("9-12", 0.118, -0.0535, 0.0085, 0.036, { kind: "steel", hex: TONE.dark, fat: 0.16 }).line(TONE.dark, [0.1275, -0.0375], [0.2045, -0.0375], 0.0016, 0.036, { kind: "steel" });
+      o.lathe("bare", 0x54595b, [[6.9 * M, Y(95)], [6.9 * M, Y(186.8)], [6.2 * M, Y(187.6)], [5 * M, Y(187.6)], [4.5 * M, Y(186.6)]], AXIS, { seg: 24, soot: [Y(172), Y(187.6), 0.5] }).bore(Y(186.6), AXIS, 4.5 * M, 0, 0.05);
+      const wide = 10.4 * M, cut = [[-wide, Z(3.4)], [-wide + 3 * M, Z(0.3)], [8.2 * M, Z(0.3)], [8.2 * M, Z(20)], [-wide, Z(20)]];
+      o.bar("bare", 0x6f7577, Y(62.1), Y(97.9), cut, { bevel: 0.0014 });
+      o.slab("steel", TONE.slate, mm([[64, 17], [97, 17], [97, 21.5], [91, 24, 1], [86.5, 31.4, 1.6], [74.5, 31.4, 1.6], [72, 25, 2], [64, 22, 1]]), 12 * M, { bevel: 0.002, steps: 1 });
+      o.stamp("9-12", Y(66), Z(6.2), 3.3 * M, 2 * wide, { kind: "steel", hex: TONE.dark, fat: 0.17 });
     },
   },
   spring: {
     sound: "spring", act: "spring", from: [0.12, 0], inside: true,
     // Under the barrel, on a rod that leads it.
-    draw(o) { o.coil(0xb9c5ca, 0.172, 0.384, 0.0025, 0.0098, 0.0024, 15).lathe("bare", 0x6d7274, [[0, 0.16], [0.0125, 0.16], [0.0125, 0.168], [0.0058, 0.17], [0.0058, 0.394], [0, 0.394]], 0.0025, { seg: 14 }); },
+    draw(o) { o.coil(0xb9c5ca, Y(101), Y(177), Z(27), 4.3 * M, 1 * M, 15).lathe("poly", FRAME, [[0, Y(97)], [5.4 * M, Y(97)], [5.4 * M, Y(100)], [2.5 * M, Y(100.6)], [2.5 * M, Y(182)], [0, Y(182)]], Z(27), { seg: 14 }); },
   },
   slide: {
     sound: "slide", act: "rack", from: [0.1, -0.03], back: 0.085,
     draw(o) {
-      const teeth = [...slots(7, -0.0335, 0.0118, -0.0445, 0.0065, 0.0058, 0.0105), ...slots(5, 0.3125, 0.0118, -0.0445, 0.0065, 0.0058, 0.0105)].map((pts) => ({ pts, deep: 0.0028, rim: 0.0011 }));
-      // Two windows that lean forward: behind them shines the barrel.
-      const windows = slots(2, 0.2285, 0.0335, -0.043, -0.0085, 0.0215, 0.0125, 0.0035), groove = { pts: [[0.0665, 0.0005, 0.002], [0.3, 0.0005, 0.002], [0.296, 0.0075, 0.002], [0.0625, 0.0075, 0.002]], deep: 0.0022, rim: 0.001 };
-      const roof = [[0.3685, -0.0605, 0.006, 0.0115], [0.4035, -0.0525, 0.01, 0.0035], [0.411, -0.038, 0.01], [0.411, -0.006, 0.004], [0.3945, 0.0165, 0.006], [-0.0465, 0.0165, 0.003], [-0.05, -0.0125, 0.008], [-0.0385, -0.0605, 0.005, 0.0115]];
-      // His right wall: where the empty ones fly out it is open up to the roof.
-      o.slab("steel", TONE.black, [[0.2145, -0.0605, 0, 0.0115], ...roof, [0.1055, -0.0605, 0, 0.002], [0.1055, -0.0265, 0.004, 0.002], [0.2145, -0.0265, 0.004, 0.002]], WALL, { x: WALL / 2 - HALF, bevel: 0.0068, steps: 2, hole: windows, pocket: [...teeth, groove].map((q) => ({ ...q, side: -1 })), soot: [0.33, 0.43, 0.3] });
-      o.slab("steel", TONE.black, [...roof], WALL, { x: HALF - WALL / 2, bevel: 0.0068, steps: 2, hole: windows, pocket: [...teeth, groove].map((q) => ({ ...q, side: 1 })), soot: [0.33, 0.43, 0.3] });
-      // The roof: flat, with fine lines along it so that it does not dazzle, and half of it over the window.
-      const top = (a, b, l = -0.0215, r = 0.0215) => o.bar("steel", TONE.black, a, b, [[l, -0.0565], [l + 0.0035, -0.0632], [r - 0.0035, -0.0632], [r, -0.0565], [r, -0.05], [l, -0.05]], { bevel: 0.0012, relief: "flutes", rub: 0.9 });
-      top(-0.0345, 0.1055); top(0.1055, 0.2145, 0.0005); top(0.2145, 0.3745);
-      // Its back, and the ring in front in which the barrel lies.
-      o.slab("steel", TONE.graphite, [[-0.0482, 0.0145], [-0.051, -0.0125, 0.008], [-0.0395, -0.0575, 0.004], [-0.012, -0.0575], [-0.012, 0.0145]], 0.041, { bevel: 0.002, steps: 1 }).rod("bare", 0x6d7274, -0.0535, -0.04, -0.0165, 0.0062, { seg: 12 });
-      o.lathe("steel", TONE.graphite, [[0.0192, 0.384], [0.0225, 0.384], [0.0225, 0.4125], [0.0198, 0.4125], [0.0192, 0.384]], AXIS, { seg: 22 }).slab("steel", TONE.black, [[0.384, -0.005], [0.4095, -0.005], [0.4095, 0.0005], [0.394, 0.0145], [0.384, 0.0145]], 0.042, { bevel: 0.0015, steps: 1, band: 0 }).rod("bare", 0x6d7274, 0.39, 0.4115, 0.0025, 0.0058, { seg: 12 });
-      // Sights: a blade in front, a notch behind, and three pale points to put in a row.
-      o.slab("steel", TONE.black, [[0.3445, -0.062], [0.3625, -0.0795, 0.002], [0.3725, -0.0795, 0.002], [0.3765, -0.062]], 0.0105, { bevel: 0.0018, steps: 1, band: 0 }).ball("paint", TONE.chalk, 0.3575, -0.0735, 0.0028);
-      const notch = (k) => [[-0.0185, -0.061], [-0.0165 * k, -0.061 - 0.0165 * k], [-0.0048, -0.061 - 0.0165 * k], [-0.0048, -0.0692], [0.0048, -0.0692], [0.0048, -0.061 - 0.0165 * k], [0.0165 * k, -0.061 - 0.0165 * k], [0.0185, -0.061]];
-      o.bar("steel", TONE.black, [[-0.0305, notch(1)], [-0.0175, notch(1)], [-0.0015, notch(0.62)]], { bevel: 0.0012 });
-      for (const s of [-1, 1]) o.ball("paint", TONE.chalk, -0.0302, -0.0725, 0.0029, { x: s * 0.0104 });
-      o.stamp("СЕВЕР", 0.207, -0.0475, 0.0115, 0.0601, { side: 1, kind: "bare", hex: 0x565b5d, fat: 0.14 });
+      const wall = [[0, SEAM - 0.3, 0.3, 0.7], [0, SLOPE, 0, 0.3], [186, SLOPE, 0, 2.1], [186, SEAM - 0.3, 0.8, 0.8]], port = [[0, SEAM - 0.3, 0.3, 0.7], [0, SLOPE, 0, 0.3], [62, SLOPE, 0, 0.6], [62, 14.2, 0.5, 0.6], [98, 14.2, 0.5, 0.6], [98, SLOPE, 0, 0.3], [186, SLOPE, 0, 2.1], [186, SEAM - 0.3, 0.8, 0.8]];
+      // Seven broad grooves behind, really cut, and the rest of it is smooth.
+      const grooves = Array.from({ length: 7 }, (_, i) => ({ pts: mm([[5.4 + i * 4.05, 6.1], [7.7 + i * 4.05, 6.1], [7.7 + i * 4.05, 21.9], [5.4 + i * 4.05, 21.9]]), deep: 0.0036, rim: 0.0011 }));
+      const t = 4 * M;
+      for (const [s, line] of [[-1, port], [1, wall]]) o.slab("steel", SLIDE, mm(line), t, { x: s * (HALF - t / 2), bevel: 0.0036, steps: 1, pocket: grooves.map((q) => ({ ...q, side: s })), soot: [Y(150), Y(190), 0.35] });
+      // The roof: flat, with a slope along both edges. It is open over the port, and only the slope on the far side goes through.
+      const k = HALF - 4.5 * M, low = Z(SLOPE + 1.2), near = (d = 0) => [[-HALF + d, Z(SLOPE) + d * 0.5], [-k + d * 0.5, Z(0) + d], [k, Z(0) + d], [k, low], [-HALF + 0.003 + d, low]], far = (d = 0) => [[k, Z(0) + d], [HALF - d, Z(SLOPE) + d * 0.5], [HALF - 0.003 - d, low], [k, low]], nose = 2 * M, more = { bevel: 0.0011, soot: [Y(150), Y(190), 0.3] };
+      o.bar("steel", SLIDE, Y(0), Y(62), near(), more).bar("steel", SLIDE, [[Y(98), near()], [Y(184), near()], [Y(186), near(nose * 0.9)]], more).bar("steel", SLIDE, [[Y(0), far()], [Y(184), far()], [Y(186), far(nose * 0.9)]], more);
+      // The plate behind with its seam, and the one in front with the two holes: above the barrel, below it the end of the rod on which the spring sits.
+      const inner = (d, bottom) => [[-HALF + d, Z(SLOPE) + d * 0.45], [-k + d * 0.45, Z(0) + d], [k - d * 0.45, Z(0) + d], [HALF - d, Z(SLOPE) + d * 0.45], [HALF - d, Z(bottom)], [-HALF + d, Z(bottom)]];
+      o.bar("steel", 0x1f2326, Y(-0.5), Y(3), inner(2 * M, 23), { bevel: 0.001 }).bar("steel", SLIDE, Y(176), Y(185.4), inner(1.8 * M, 23.2), { bevel: 0.001, soot: [Y(150), Y(190), 0.5] });
+      o.bar("steel", SLIDE, Y(170), Y(184.6), [[-7.2 * M, Z(22)], [7.2 * M, Z(22)], [7.2 * M, Z(28.5)], [4.6 * M, Z(32)], [-4.6 * M, Z(32)], [-7.2 * M, Z(28.5)]], { bevel: 0.0014 });
+      o.lathe("steel", TONE.black, [[7.2 * M, Y(185)], [7.2 * M, Y(185.9)], [8.3 * M, Y(185.9)], [8.3 * M, Y(185)]], AXIS, { seg: 24 }).bore(Y(185.5), AXIS, 7.4 * M).bore(Y(184.6), Z(27), 4.4 * M).lathe("bare", 0x5d6264, [[0, Y(185.7)], [2.9 * M, Y(185.7)], [3.5 * M, Y(185.1)], [3.5 * M, Y(184)]].reverse(), Z(27), { seg: 16 });
+      // The claw that pulls the empty ones out, behind the port.
+      o.slab("steel", 0x363d42, mm([[45, 10, 0.5], [61.9, 10, 0.3], [61.9, 13.3, 0.3], [45, 13.3, 0.5]]), 1.6 * M, { x: -HALF + 0.3 * M, bevel: 0.0009, band: 0 });
+      // Low sights: behind a square block with a notch, in front a small one. White points to put in a row.
+      const notch = (u) => [[-9.6, 0.6], [-9.6, -4 * u], [-2.1, -4 * u], [-2.1, -1.5 * u], [2.1, -1.5 * u], [2.1, -4 * u], [9.6, -4 * u], [9.6, 0.6]].map(([x, b]) => [x * M, Z(b)]);
+      o.bar("steel", TONE.black, [[Y(2.6), notch(1)], [Y(9.6), notch(1)], [Y(11.4), notch(0.62)]], { bevel: 0.0011, rub: 0.55 }).slab("steel", TONE.black, mm([[171, 0.6], [172.4, -3.9, 0.5], [176.4, -3.9, 0.8], [179.4, 0.6]]), 3.8 * M, { bevel: 0.0012, band: 0 });
+      for (const s of [-1, 1]) o.ball("paint", TONE.chalk, Y(2.8), Z(-2.3), 1.15 * M, { x: s * 5.8 * M });
+      o.ball("paint", TONE.chalk, Y(172.3), Z(-2), 1.25 * M);
+      for (const s of [-1, 1]) o.stamp("СЕВЕР", Y(s < 0 ? 146 : 167), Z(11.8), 4.1 * M, 2 * HALF, { side: s, kind: "bare", hex: 0x4c5254, fat: 0.14 });
     },
   },
   latch: {
-    sound: "click", act: "turn", from: [0, 0, -0.06], turn: 1.35, pivot: [0.078, 0.036, -0.0315],
-    // A lever with its pin: it goes in upright and is turned down over the edge.
+    sound: "click", act: "turn", from: [0, 0, -0.06], turn: 1.35, pivot: [Y(88.2), Z(30.6), -0.0355],
+    // What holds the slide back: a slim lever with its pin. It goes in upright and is turned down over the edge.
     draw(o) {
-      o.slab("steel", TONE.graphite, [[0.0605, 0.0265, 0.01], [0.0955, 0.0245, 0.012], [0.128, 0.0305, 0.02], [0.1675, 0.0255, 0.004], [0.1725, 0.0325, 0.004], [0.166, 0.0415, 0.006], [0.126, 0.041, 0.02], [0.096, 0.0485, 0.012], [0.0605, 0.0465, 0.01]], 0.0085, { x: -0.0295, bevel: 0.0026, pocket: slots(3, 0.1385, 0.0066, 0.0322, 0.0378, 0.0032, 0.0014).map((pts) => ({ pts, deep: 0.0018, rim: 0.0007, side: -1 })) });
-      o.pin("bare", TONE.bare, 0.078, 0.036, 0.0074, 0.013, { x: -0.0295 }).pin("bare", 0x6d7274, 0.078, 0.036, 0.005, 0.05, { x: -0.012 }).pin("steel", TONE.dark, 0.078, 0.036, 0.0026, 0.0136, { x: -0.0295 });
+      const x = -THICK / 2 - 0.3 * M;
+      o.slab("steel", 0x252b30, mm([[56.5, 20.7, 0.8], [65.5, 20.7, 1], [68.5, 24.9, 1.6], [85.8, 27.7, 2.4], [89.6, 27.9, 1.8], [91.2, 30.6, 2], [89.2, 33.4, 2], [84.8, 32.4, 2.4], [68.5, 28.3, 2.4], [56.5, 26.8, 0.8]]), 1.9 * M, { x, bevel: 0.0013, band: 0.002, pocket: [0, 1, 2].map((i) => ({ pts: mm([[58.1 + i * 2.5, 22.1], [59.2 + i * 2.5, 22.1], [59.2 + i * 2.5, 25.4], [58.1 + i * 2.5, 25.4]]), deep: 0.0014, rim: 0.0006, side: -1 })) });
+      o.pin("bare", 0x6d7274, Y(88.2), Z(30.6), 1.8 * M, 20 * M, { x: x + 8.6 * M }).pin("steel", 0x3a4045, Y(88.2), Z(30.6), 2 * M, 2.3 * M, { x });
     },
   },
   mag: {
-    sound: "mag", act: "slam", from: [-0.035, 0.135],
-    draw(o) {
-      rounds(o);
-      // Thin steel with a fold along it, and long holes through which one sees how full it is.
-      o.slab("steel", TONE.slate, inGrip([[-0.0255, 0.0765, 0.003], [0.0255, 0.0725, 0.003], [0.0255, 0.243], [-0.0255, 0.243]]), 0.031, { bevel: 0.006, pocket: [{ pts: inGrip(plate(-0.0135, 0.1, -0.006, 0.228, 0.002)), deep: 0.0018 }, ...[0, 1, 2, 3].map((i) => ({ pts: inGrip(plate(0.0045, 0.108 + i * 0.03, 0.0125, 0.126 + i * 0.03, 0.0035)), deep: 0.005, kind: "brass", hex: TONE.brass, dirt: 0.5 }))] });
-      o.slab("poly", TONE.poly, inGrip([[-0.0365, 0.24, 0.004], [0.034, 0.24, 0.004], [0.0455, 0.2505, 0.006], [0.0425, 0.2625, 0.006], [-0.0355, 0.2625, 0.008]]), 0.056, { bevel: 0.006, pocket: [{ pts: inGrip(plate(-0.018, 0.2492, 0.02, 0.2542, 0.0015)), deep: 0.0022 }] });
-    },
+    sound: "mag", act: "slam", from: [-0.055, 0.135],
+    draw(o) { rounds(o); straight(o, [99.8, 110.8], [24, 37, 50, 63, 76]); sole(o); },
   },
 };
+// How large it is, from the measures of the real thing: for the tests and for whoever puts something on it.
+export const MEASURES = { M, long: 186 * M, high: 139.2 * M, slide: SEAM * M, wide: THICK };
