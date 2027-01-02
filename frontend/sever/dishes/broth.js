@@ -43,7 +43,8 @@ export function simmer(q, dt, ladle = null, off = q.off) {
   // It is driven from the middle to the wall, goes round a little, and clots cling to each other.
   const e = 1 - exp(-dt * 5), out = 30 * q.boil, turn = 15 * q.spin;
   for (const c of q.clots) {
-    c.age += hot; if (c.held) continue;
+    // A trained hand has less foam before it, and no less time for it; while it rises nobody can draw it off.
+    c.age += dt * q.pace ** 0.35 * (q.rage > 0 ? 0.3 : 1); if (c.held) continue;
     const r = hypot(c.x, c.z) || 1, k = out * (1 - (r / WIDE) ** 2) * (0.6 + r / WIDE); let ax = (c.x / r) * k - (c.z / r) * turn * (r / WIDE) + 9 * sin(c.z * 0.05 + q.t * 0.7), az = (c.z / r) * k + (c.x / r) * turn * (r / WIDE) + 9 * cos(c.x * 0.047 - q.t * 0.6);
     for (const v of q.clots) if (v !== c && !v.held) { const dx = c.x - v.x, dz = c.z - v.z, d2 = dx * dx + dz * dz; if (d2 > 1500) continue; const d = sqrt(d2) || 1, s = d < FOAM.size ? (FOAM.size - d) * 5 : -(38 - d) * 0.34; ax += (dx / d) * s; az += (dz / d) * s; }
     c.vx += (ax - c.vx) * e; c.vz += (az - c.vz) * e;

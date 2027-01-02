@@ -133,6 +133,18 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
         expect([document.querySelector('#hands'), document.body.classList.contains('handmade')]).toEqual([null, false])
       })
     }
+    // How sure is it? MANY=40 cooks it so often, every time with other dice, and says what has come of it: a good hand should never fail, a clumsy one now and then.
+    const MANY = Number((globalThis as any).process?.env?.MANY || 0)
+    it.runIf(MANY)('many times over', async () => {
+      for (const [who, thumb] of [['good', good], ['clumsy', clumsy]] as const) for (const times of [0, 2, 7]) {
+        const list: string[] = [], why: string[] = []
+        for (let i = 0; i < MANY; i++) {
+          let dice = 1000 + i * 77 + times; vi.spyOn(Math, 'random').mockImplementation(() => (dice = (dice * 16807) % 2147483647) / 2147483647)
+          home(for2(4), times); fresh(i * 31 + times); starts(3); let told: any; const sec = play(thumb, 150, () => { const q = now()?.k.log?.[0]; if (q?.skill !== undefined) told = q; return false }); list.push(told.skill + ''); if (told.skill < 1) why.push(JSON.stringify({ i, ...told, in: +sec.toFixed(1) })); if (g.panel.mode) g.panel.close(true); await new Promise((r) => setTimeout(r, 0))
+        }
+        console.info(['MANY', k, who, times].join(' '), JSON.stringify(list.reduce((m: any, v) => ((m[v] = (m[v] || 0) + 1), m), {})), why.slice(0, 6).join(' '))
+      }
+    })
     it('costs nothing when he leaves before it is off the fire, and afterwards all of it is his, whenever he goes', () => {
       let before = 0, after = 0
       for (let i = 0; i < 20; i++) {

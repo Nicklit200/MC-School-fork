@@ -180,7 +180,7 @@ export function cook(K, o) {
       for (const e of on) {
         if (e === "takes" && (skim -= 1) < 0) { skim = 2; k.play("broth-skim", 0.8); k.buzz(4); }
         else if (e === "empties") { L.empty = 1; L.toss = 0; }
-        else if (e === "rises") { k.play("broth-rise"); k.line(null); if (o.talk) k.line("Убегает! Сдвиньте кастрюлю с огня"); L.empty = 0; q.ladle.in = false; }
+        else if (e === "rises") { k.play("broth-rise"); k.line(null); if (o.talk) k.line("Убегает! Сдвиньте кастрюлю с огня"); }
         else if (e === "over") { k.play("broth-over"); k.jolt(0.5, UP); k.buzz(30); runs(); }
         else if (e === "calm") { k.play("broth-calm", 0.8); if (o.talk && told !== "calm") { told = "calm"; k.line("Успокоился. Снимите, что осталось"); } }
         else if (e === "sinks") k.play("cook-blub", 0.5, 1);
@@ -190,10 +190,10 @@ export function cook(K, o) {
     }
     k.want = null;
   }
-  // The ladle waits beside the wall; what was in it falls into the little bowl.
+  // The ladle waits beside the wall; what was in it falls into the little bowl, as soon as the pot does not need him.
   function rests(dt) {
     const e = 1 - exp(-dt * 13);
-    if (L.empty > 0) { L.toss += dt / 0.34; const w = clamp(L.toss), p = V().copy(BIN).sub(g.position), x = p.dot(K.F.u) * 1000 + 30, z = p.dot(K.F.h) * 1000; L.x += (x - L.x) * e * 1.3; L.z += (z - L.z) * e * 1.3; L.lift += (0.045 - L.lift) * e; L.tip = 1.5 * sin(clamp(w * 1.15 - 0.3) * P); L.empty = 1 - clamp(w * 2 - 0.85); if (L.empty < 0.5 && !L.fell) { L.fell = true; k.play("broth-foam"); } if (w >= 1) { L.empty = 0; L.tip = 0; L.fell = false; } return; }
+    if (L.empty > 0 && q.rage <= 0) { L.toss += dt / 0.34; const w = clamp(L.toss), p = V().copy(BIN).sub(g.position), x = p.dot(K.F.u) * 1000 + 30, z = p.dot(K.F.h) * 1000; L.x += (x - L.x) * e * 1.3; L.z += (z - L.z) * e * 1.3; L.lift += (0.045 - L.lift) * e; L.tip = 1.5 * sin(clamp(w * 1.15 - 0.3) * P); L.empty = 1 - clamp(w * 2 - 0.85); if (L.empty < 0.5 && !L.fell) { L.fell = true; k.play("broth-foam"); } if (w >= 1) { L.empty = 0; L.tip = 0; L.fell = false; } return; }
     L.fell = false; L.tip *= 1 - e; L.x += (88 - L.x) * e * 0.6; L.z += (62 - L.z) * e * 0.6; L.lift += (0.062 + 0.004 * sin(k.clock() * 1.7) - L.lift) * e;
   }
   // His left hand has it by its ear.
