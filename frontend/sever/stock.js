@@ -8,6 +8,7 @@ import { atHome } from "./fallen.js";
 import { knows as drawn } from "./prints.js";
 import { leftOf } from "./table.js";
 import { twins } from "./skills.js";
+import { freeFor, gunPlace, holding, kindOf } from "./inhand.js";
 
 // ---------- the shelves ----------
 export const isShelf = (b) => !!BUILDS[b?.t]?.shelf;
@@ -48,7 +49,7 @@ export function stow(s, k, n = 1, w) {
 }
 // What he works with outside. The first one he gets stays with him, or he would stand before the next vein without it.
 const WORK = ["axe", "pick", "crowbar"], ARMS = ["weapon", "gun", "knife"];
-const without = (s, k) => WORK.includes(k) && ![s.gear.weapon, s.gear.quick, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k);
+const without = (s, k) => WORK.includes(k) && !holding(s, k) && !s.bag.slice(0, slotCount(s)).some((o) => o?.k === k);
 const into = (s, ways, k, n, w) => { for (const way of ways) if (n) n = way(s, k, n, w); return n; };
 // Something new that he has made, or that somebody gives him. At home it lies on the shelves among its kind: there he looks for it when he
 // packs. What finds no room there goes into the backpack, and the first axe, pick or crowbar goes there first. Away from home there is only
@@ -100,9 +101,9 @@ export function packed(s, fn) {
 }
 export function unload(s, all = false) {
   const moved = {}, list = s.bag, keep = { ...s.took }, lack = new Set();
-  let gun = !!s.gear.gun;
+  let gun = !!gunPlace(s);
   for (const o of held(s)) keep[o.k] = Math.max(0, (keep[o.k] || 0) - o.n);
-  for (const k of WORK) if (s.gear.weapon?.k !== k && s.gear.quick?.k !== k) keep[k] = Math.max(1, keep[k] || 0);
+  for (const k of WORK) if (!holding(s, k)) keep[k] = Math.max(1, keep[k] || 0);
   const away = (from, i, n, part = "bag") => {
     const o = from[i], rest = stow(s, o.k, n, o.w), gone = n - rest;
     if (gone) moved[o.k] = (moved[o.k] || 0) + gone;
@@ -153,7 +154,7 @@ export const putAll = (s, list, stays = (o) => ["weapon", "gun"].includes(ITEMS[
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.
-export const forgot = (s, tools = []) => tools.filter((k) => s.chest.some((o) => o?.k === k) && ![s.gear.weapon, s.gear.quick, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k));
+export const forgot = (s, tools = []) => tools.filter((k) => s.chest.some((o) => o?.k === k) && !holding(s, k) && !s.bag.slice(0, slotCount(s)).some((o) => o?.k === k));
 // Puts them into the backpack: the best one of several, and a handful of what is used up. Returns what found no room.
 export function carry(s, list) {
   return list.filter((k) => {
@@ -188,11 +189,13 @@ export function produce(s, k, times = 1, w) {
   let hand = false;
   const batch = (lots) => attempt(s, () => {
     for (const [i, c] of Object.entries(r.cost)) take(s, i, c * lots);
-    // The first knife goes to his belt and the first gun into his hand, there they are ready for the road.
-    if ((slot === "knife" || slot === "gun") && !s.gear[slot]) { s.gear[slot] = { ...make(k), ...(w ? { w } : {}) }; return (hand = true); }
+    // The first knife goes to his belt and the first gun into a hand that is free, there they are ready for the road.
+    const to = slot === "knife" ? (s.gear.knife ? "" : "knife") : slot === "gun" && !gunPlace(s) ? freeFor(s, k) : "";
+    if (to) { s.gear[to] = { ...make(k), ...(w ? { w } : {}) }; return (hand = true); }
     let rest = bring(s, k, lots * (r.n || 1), w);
-    // What heals finds a place on him, when his pockets are full and he has nothing of it at hand.
-    if (rest && ITEMS[k].quick && !s.gear.quick && rest <= ITEMS[k].max) { s.gear.quick = { k, n: rest }; rest = 0; hand = true; }
+    // What heals finds a place on him, when his pockets are full and one of his hands is free.
+    const at = rest && kindOf(k) === "cure" ? freeFor(s, k) : "", had = s.gear[at]?.n || 0;
+    if (at && had + rest <= ITEMS[k].max) { s.gear[at] = { k, n: had + rest }; rest = 0; hand = true; }
     if (!s.zone) arrange(s);
     return !rest;
   });

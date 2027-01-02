@@ -29,7 +29,7 @@ export const worn = (k, worst = isGun(k) ? 0.15 : 0.4, best = isGun(k) ? 0.4 : 0
 export const low = (o) => !!o && o.w < ITEMS[o.k].wear / 5;
 export const broke = (k) => ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался");
 export const wanted = (k) => broke(k) + (ITEMS[k].she ? ". Нужна новая" : ". Нужен новый");
-// The next gun in a list: the one that is good for the most hits, a dozen is enough for a fight.
+// The next gun in a list: the one that is good for the most hits, a dozen is enough for a fight. What he has in his hands already comes before any of these, see inhand.js.
 export function bestGun(s, list) {
   let at = -1, best = 0;
   list.forEach((o, i) => { const v = isGun(o?.k) ? Math.min(12, o.w) * sureOf(s, o.k) : 0; if (v > best) { best = v; at = i; } });

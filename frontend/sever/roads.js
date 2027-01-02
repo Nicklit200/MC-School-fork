@@ -417,7 +417,7 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   // A shot comes first: then he lets go of it.
   if (run.cure && shoot && armed > 0) run.cure = null;
   if (run.cure && (run.cure.t += dt) >= run.cure.long) { run.hp = Math.min(run.max, run.hp + run.cure.hp); run.balm = RUN.salve; run.cure = null; say(run, out, "heal"); }
-  run.gait += ((run.cure ? RUN.tend : 1) - run.gait) * Math.min(1, dt * 6);
+  run.gait += ((run.cure && !run.nimble ? RUN.tend : 1) - run.gait) * Math.min(1, dt * 6);
   const tell = (t, f) => say(run, out, t, f);
   // One accepted shot is one shot less in the gun. A hit is one zombie, and whoever was missed just keeps coming.
   if (shoot && armed > 0 && run.wait <= 1e-9) {
@@ -440,7 +440,7 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   const most = feel.strafe * (car && feel.car ? Math.min(1, 0.25 + run.pace) : run.quick) * run.smooth, drag = feel.drag || 0.55, want = dir * most * (run.slow > 0 ? drag : run.cure ? RUN.duck : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
   run.vx += Math.max(-push, Math.min(push, want - run.vx));
   run.x += run.vx * dt;
-  if (feel.engine) run.pace += ((run.slow > 0 && !feel.car ? drag : run.cure && !feel.car ? RUN.tend : hot ? break8.FAST : run.board ? slowed(run) : 1) - run.pace) * Math.min(1, dt * ((run.slow > 0 || run.cure) && !feel.car ? 6 : feel.gear * (hot ? 2.4 : 1)));
+  if (feel.engine) run.pace += ((run.slow > 0 && !feel.car ? drag : run.cure && !run.nimble && !feel.car ? RUN.tend : hot ? break8.FAST : run.board ? slowed(run) : 1) - run.pace) * Math.min(1, dt * ((run.slow > 0 || (run.cure && !run.nimble)) && !feel.car ? 6 : feel.gear * (hot ? 2.4 : 1)));
   run.m += feel.speed * run.smooth * (feel.engine ? run.pace : run.slow > 0 ? 0.42 : run.gait) * dt;
   // At the edge something grows or lies that lets nobody through.
   if (Math.abs(run.x) > W) { const s = Math.sign(run.x); run.x = s * W; if (run.vx * s > 0) { if (run.vx * s > 2) say(run, out, "edge"); run.vx = 0; } }
