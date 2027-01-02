@@ -91,6 +91,7 @@ beforeEach(() => {
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1 })
   s.bag.fill(null)
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
+  s.skills = {}
   g.setAuto(false)
   g.update(0.1)
 })
@@ -478,7 +479,7 @@ describe('Sever inventory at home', () => {
     g.panel.open('bag')
     const glows = () => $$('.fits').map((e) => e.getAttribute('aria-label')!.split(',')[0]).sort()
     tap('gear:weapon')
-    expect([glows(), $('.waits')?.dataset.slot, cls('arms').classList.contains('on')]).toEqual([['Бита', 'Копьё'], 'gear:weapon', true])
+    expect([glows(), $('.waits')?.dataset.slot, cls('arms').classList.contains('on')]).toEqual([['Бита', 'Копьё', 'Пистолет'], 'gear:weapon', true])
     tap('bag:0')
     expect([s.gear.weapon?.k, glows(), $('.waits')]).toEqual(['bat', [], null])
     tap('gear:head')
@@ -692,8 +693,8 @@ describe('Sever packing before an outing', () => {
     // The first tab shows everything in one grid, kind after kind.
     expect([g.panel.mode, $$('.goods h3').map((e) => e.textContent), shown()]).toEqual(['packing', ['Все'], ['Пистолет', 'Пистолет', 'Мачете', 'Копьё', 'Бинт, 7', 'Топор', 'Бронежилет', 'Кепка', 'Консервы, 4', 'Сосновое бревно, 12']])
     expect([list('arms'), $('.goods h3').textContent, list('cure'), list('wear'), list('raw')]).toEqual([['Пистолет', 'Пистолет', 'Мачете', 'Копьё'], 'Оружие', ['Бинт, 7'], ['Бронежилет', 'Кепка'], ['Сосновое бревно, 12']])
-    // Hands, holster, belt, clothes, backpack: cells with pictures and the same pale signs as in the inventory, no words and no figures.
-    expect($$('.kit [data-slot]').slice(0, 9).map((e) => e.dataset.slot)).toEqual(['gear:weapon', 'gear:quick', 'gear:gun', 'gear:knife', 'gear:head', 'gear:body', 'gear:legs', 'gear:feet', 'gear:back'])
+    // Both hands, the place beside them with its lock, belt, clothes, backpack: cells with pictures and the same pale signs as in the inventory, no words and no figures.
+    expect($$('.kit [data-slot]').slice(0, 9).map((e) => e.dataset.slot)).toEqual(['gear:weapon', 'gear:gun', 'gear:quick', 'gear:knife', 'gear:head', 'gear:body', 'gear:legs', 'gear:feet', 'gear:back'])
     expect([$$('.kit .ghost').length, $$('.kit [data-slot^="bag:"]').length, text('.kit'), $$('.hoard button').some((e) => /урон|точность|защит|%/.test(e.textContent!))]).toEqual([8, 15, 'ИнвентарьРюкзакБежать', false])
     // Nothing about the way, no advice, and only one button below.
     expect([$$('#overlay footer button').map((e) => e.textContent), $('.goods .note'), $('.leave'), op('kit:best'), op('kit:heal'), op('kit:make:knife'), op('tomap')]).toEqual([['Бежать'], null, null, null, null, null, null])
@@ -708,30 +709,32 @@ describe('Sever packing before an outing', () => {
     // The one in the boot has the sign of the car, and comes along as well.
     expect(wares().map((e) => !!e.querySelector('u'))).toEqual([false, false, true])
     tap('grom:4')
-    expect([s.truck[4], names(s.bag)]).toEqual([null, ['zipgun1']])
+    // One of his hands is still free.
+    expect([s.truck[4], s.gear.weapon?.k, names(s.bag)]).toEqual([null, 'zipgun', []])
   })
 
   it('takes a thing with one tap, more of a pile with the next one, and puts it back with a tap on the right', () => {
     fill(s.chest, { bandage: 12, pistol: 1, crossbow: 1, can: 5 })
+    s.gear.weapon = g.make('bat'); s.skills = { hands: 1 }
     pack()
-    take('arms')
-    expect([s.gear.gun.k, said()]).toEqual(['crossbow', 'Арбалет'])
-    // Worse than what he holds: into the backpack.
-    take('arms')
-    expect([names(s.bag), said()]).toEqual([['pistol1'], 'Пистолет'])
     take('cure')
     expect([s.gear.quick, sum(s.chest, 'bandage'), said()]).toEqual([{ k: 'bandage', n: 5 }, 7, 'Бинт, 5'])
     take('cure')
     expect([s.gear.quick.n, sum(s.chest, 'bandage')]).toEqual([10, 2])
     take('cure')
-    expect([s.gear.quick.n, names(s.bag), sum(s.chest, 'bandage')]).toEqual([10, ['pistol1', 'bandage2'], 0])
+    expect([s.gear.quick.n, s.gear.gun, names(s.bag), sum(s.chest, 'bandage')]).toEqual([10, null, ['bandage2'], 0])
+    take('arms')
+    expect([s.gear.gun.k, said()]).toEqual(['crossbow', 'Арбалет'])
+    // Worse than what he holds: into the backpack.
+    take('arms')
+    expect([names(s.bag), said()]).toEqual([['bandage2', 'pistol1'], 'Пистолет'])
     take('food')
-    expect([names(s.bag), sum(s.chest, 'can')]).toEqual([['pistol1', 'bandage2', 'can3'], 2])
+    expect([names(s.bag), sum(s.chest, 'can')]).toEqual([['bandage2', 'pistol1', 'can3'], 2])
     // Back home, from his hand and out of the backpack.
     tap('gear:gun')
     expect([s.gear.gun, sum(s.chest, 'crossbow'), said()]).toEqual([null, 1, 'Арбалет'])
     tap('bag:' + at(s.bag, 'can'))
-    expect([sum(s.chest, 'can'), names(s.bag)]).toEqual([5, ['pistol1', 'bandage2']])
+    expect([sum(s.chest, 'can'), names(s.bag)]).toEqual([5, ['bandage2', 'pistol1']])
   })
 
   it('has the box of what he rides below his backpack: he puts something there, and a full backpack overflows into it', () => {
@@ -774,6 +777,11 @@ describe('Sever packing before an outing', () => {
     fill(s.chest, { pistol: 1, crossbow: 1, bandage: 3, spear: 1, log: 2 })
     s.gear.weapon = g.make('bat')
     pack()
+    // The third place is locked as long as he has not learnt it.
+    tap('gear:quick')
+    expect([said(), $('.chosen'), $$('.ware.fits').length]).toEqual(['Третье место откроет навык «Ловкие руки»', null, 0])
+    s.skills = { hands: 1 }
+    pack()
     const glows = () => $$('.ware.fits').map((e) => e.getAttribute('aria-label')!.split(',')[0])
     tap('gear:quick')
     expect([cell('gear:quick').classList.contains('chosen'), glows(), cls('cure').classList.contains('on')]).toEqual([true, ['Бинт'], true])
@@ -794,25 +802,26 @@ describe('Sever packing before an outing', () => {
     // The better gun first. Then the worse one straight into his hand: what he chose himself counts.
     drag('chest:' + at(s.chest, 'pistol'), $('.kit header'))
     drag('chest:' + at(s.chest, 'zipgun'), cell('gear:gun'))
-    expect([s.gear.gun.k, names(s.bag)]).toEqual(['zipgun', ['pistol1']])
+    expect([s.gear.gun.k, names(s.bag), sum(s.chest, 'pistol')]).toEqual(['zipgun', [], 1])
+    drag('chest:' + at(s.chest, 'pistol'), cell('bag:0'))
     // Into the seventh cell, and from there onto the pistol: they change places.
     drag('chest:' + at(s.chest, 'can'), cell('bag:7'))
     drag('bag:7', cell('bag:0'))
     expect([s.bag[0], s.bag[7].k]).toEqual([{ k: 'can', n: 3 }, 'pistol'])
     // On a place that is not meant for it nothing happens.
     drag('chest:' + at(s.chest, 'bandage'), cell('gear:head'))
-    expect([s.gear.quick, s.gear.head, sum(s.chest, 'bandage')]).toEqual([null, null, 9])
-    drag('chest:' + at(s.chest, 'bandage'), cell('gear:quick'))
-    expect(s.gear.quick).toEqual({ k: 'bandage', n: 5 })
+    expect([s.gear.weapon, s.gear.head, sum(s.chest, 'bandage')]).toEqual([null, null, 9])
+    drag('chest:' + at(s.chest, 'bandage'), cell('gear:weapon'))
+    expect(s.gear.weapon).toEqual({ k: 'bandage', n: 5 })
     // Out of the backpack into his hand, from his hand into the backpack.
     drag('bag:7', cell('gear:gun'))
     drag('gear:gun', cell('bag:4'))
-    expect([s.gear.gun, s.bag[4]?.k, names(s.bag)]).toEqual([null, 'pistol', ['can3', 'zipgun1', 'pistol1']])
+    expect([s.gear.gun, s.bag[4]?.k, names(s.bag).sort()]).toEqual([null, 'pistol', ['can3', 'pistol1', 'zipgun1']])
     // Home, wherever he lets go of it on the left. Beside everything nothing happens.
     drag('bag:4', $('.classes'))
-    drag('gear:quick', $('.goods h3'))
+    drag('gear:weapon', $('.goods h3'))
     drag('bag:0', null)
-    expect([s.gear.quick, names(s.bag), sum(s.chest, 'pistol'), sum(s.chest, 'bandage')]).toEqual([null, ['can3', 'zipgun1'], 1, 9])
+    expect([s.gear.weapon, names(s.bag), sum(s.chest, 'pistol'), sum(s.chest, 'bandage')]).toEqual([null, ['can3', 'zipgun1'], 1, 9])
     expect(document.querySelectorAll('.drag').length).toBe(0)
   })
 
@@ -841,6 +850,7 @@ describe('Sever packing before an outing', () => {
   it('moves nothing under a quick finger: what has gone leaves a hole, and two quick taps are meant for one thing', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => (now += 100))
     fill(s.chest, { crossbow: 1, pistol: 1, machete: 1, bandage: 12 })
+    s.skills = { hands: 1 }
     pack()
     take('arms')
     expect(shown()).toEqual(['', 'Пистолет', 'Мачете'])
@@ -955,7 +965,7 @@ describe('Sever packing before an outing', () => {
       if (JSON.stringify(Object.entries(now).sort()) !== JSON.stringify(Object.entries(have).sort())) expect({ after: log.slice(-4), now }).toEqual({ after: log.slice(-4), now: have })
       for (const o of lists()) if (o && !(o.n > 0 && o.n <= (ITEMS[o.k].max || 1))) throw new Error(log.slice(-3).join(', ') + ': ' + JSON.stringify(o))
       if (s.bag.slice(10 + (s.gear.back ? ITEMS[s.gear.back.k].cells : 0)).some(Boolean)) throw new Error('beyond the backpack after ' + log.slice(-3).join(', '))
-      for (const [p, o] of Object.entries(s.gear) as any[]) if (o && p !== 'quick' && ITEMS[o.k].slot !== p) throw new Error(o.k + ' is no ' + p + ' after ' + log.slice(-3).join(', '))
+      for (const [p, o] of Object.entries(s.gear) as any[]) if (o && (['weapon', 'gun'].includes(p) ? !(['weapon', 'gun'].includes(ITEMS[o.k].slot) || ITEMS[o.k].quick || ITEMS[o.k].food || ITEMS[o.k].water || ITEMS[o.k].carry) : p === 'quick' || ITEMS[o.k].slot !== p)) throw new Error(o.k + ' is no ' + p + ' after ' + log.slice(-3).join(', '))
       if (box.some((o: any) => o && ITEMS[o.k].heavy)) throw new Error('too heavy for the box after ' + log.slice(-3).join(', '))
     }
   }, 30000)
@@ -970,9 +980,9 @@ describe('Sever packing before an outing', () => {
     expect(s.gear.gun).toBeNull()
     // A tap takes it into his hand, another one puts it back.
     tap('bag:0')
-    expect([s.gear.quick, names(s.bag)]).toEqual([{ k: 'bandage', n: 1 }, ['can2']])
-    tap('gear:quick')
-    expect([s.gear.quick, names(s.bag)]).toEqual([null, ['bandage1', 'can2']])
+    expect([s.gear.gun, names(s.bag)]).toEqual([{ k: 'bandage', n: 1 }, ['can2']])
+    tap('gear:gun')
+    expect([s.gear.gun, names(s.bag)]).toEqual([null, ['bandage1', 'can2']])
     // Food stays where it is, he only hears what it is.
     tap('bag:1')
     expect([names(s.bag), said()]).toEqual([['bandage1', 'can2'], 'Консервы'])

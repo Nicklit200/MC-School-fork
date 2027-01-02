@@ -76,9 +76,11 @@ describe('Sever what goes into the box of what he rides', () => {
     const gun = (k: string, part: number) => one(k, 1, Math.max(1, Math.round(ITEMS[k].wear * part)))
     // The same gun as the one in his hand, which is nearly through. A new one goes when his own is as good.
     expect([left(gun('pistol', 0.01), gun('pistol', 0.8)), left(gun('pistol', 0.7), gun('pistol', 0.8))]).toEqual([['pistol 80'], []])
-    // A rare one with hardly a shot left in his hand: then there is a plain one for when it breaks. Of two rare ones he has found one goes.
+    // A rare one with hardly a shot left in his hand: then there is a plain one for when it jams. Of two rare ones he has found one goes.
     expect(left(gun('rifle', 0.03), gun('pistol', 0.8), gun('zipgun', 1))).toEqual(['pistol 80'])
     expect([left(gun('pistol', 0.7), gun('smg', 0.15), gun('smg', 0.8)), left(gun('pistol', 0.7), gun('smg', 0.8), gun('rifle', 0.7))]).toEqual([['smg 80'], ['rifle 70']])
+    // One that has jammed is no gun: it waits in the box until he is at his bench.
+    expect(left(gun('pistol', 0.7), { k: 'smg', n: 1, w: 0, mods: ['laser'] } as any)).toEqual([])
     // What the Commandant takes, see armed() in vault.js, is still with him when he comes back from there.
     expect(left(gun('rifle', 0.3), gun('smg', 0.8))).toEqual(['smg 80'])
     // A sabre with one blow in it is no better than his machete, a whole one is.

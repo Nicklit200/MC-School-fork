@@ -12,6 +12,7 @@ import { PILES } from "./smallparts.js";
 import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
 import { make } from "./inventory.js";
+import { fromRow, rowOf, withOwn } from "./gunmods.js";
 import { GOODS12, furniture } from "./stores12.js";
 
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
@@ -91,6 +92,12 @@ const LOOSE = {
   platecarrier: (b) => { b.soft("fabric", 0x4a5240, 0, 0, 0, 0.42, 0.44, 0.16, 0.05); for (const x of [-0.12, 0, 0.12]) b.soft("fabric", 0x5c6650, x, 0.05, 0.1, 0.1, 0.16, 0.06, 0.015); },
   tacpants: (b) => b.soft("fabric", 0x4c5444, 0, 0, 0, 0.34, 0.1, 0.26, 0.03).soft("*plain", 0x23282a, 0.07, 0.09, 0, 0.13, 0.04, 0.16, 0.015),
   assault: (b) => { for (const s of [-1, 1]) b.soft("plain", 0x5a5240, s * 0.07, 0, 0, 0.1, 0.09, 0.27, 0.03).soft("plain", 0x5a5240, s * 0.07, 0.06, -0.07, 0.1, 0.2, 0.12, 0.03).box("plain", 0x1c1e1c, s * 0.07, 0, 0, 0.11, 0.03, 0.29); },
+  // What goes on a gun, as it lies there: see gunextras.js for how it looks where it belongs.
+  silencer: (b) => { b.rod("*metal", 0x262d32, -0.12, 0.045, 0, 0.14, 0.045, 0, 0.044, 10).rod("*metal", 0xa9b5bb, -0.15, 0.045, 0, -0.12, 0.045, 0, 0.036, 9); for (const x of [-0.04, 0.02, 0.08]) b.rod("plain", 0x101416, x, 0.045, 0, x + 0.014, 0.045, 0, 0.0465, 10); },
+  longbarrel: (b) => b.rod("*metal", 0xa3b0b6, -0.15, 0.03, 0, 0.13, 0.03, 0, 0.018, 8).rod("*metal", 0xd6a850, -0.17, 0.03, 0, -0.12, 0.03, 0, 0.031, 8).rod("*metal", 0x6d7a82, 0.11, 0.03, 0, 0.18, 0.03, 0, 0.027, 8).rod("plain", 0x161b1e, 0.135, 0.03, 0, 0.15, 0.03, 0, 0.0285, 8),
+  laser: (b) => b.box("*metal", 0x39434a, -0.01, 0, 0, 0.18, 0.075, 0.075).box("*metal", 0x5c6a72, -0.02, 0.075, 0, 0.1, 0.02, 0.06).box("plain", 0xd8361f, 0.045, 0.02, 0.0385, 0.03, 0.03, 0.003).rod("*metal", 0xc9d4d9, 0.08, 0.04, 0, 0.11, 0.04, 0, 0.026, 9).rod("!plain", 0xff2a1c, 0.108, 0.04, 0, 0.114, 0.04, 0, 0.018, 9),
+  foregrip: (b) => b.box("grain", 0xb4875a, 0.02, 0, 0, 0.17, 0.06, 0.066).box("plain", 0x2b2e32, 0.115, -0.002, 0, 0.026, 0.066, 0.076).box("*metal", 0x5c6a72, -0.085, -0.004, 0, 0.05, 0.07, 0.1).rod("*metal", 0xd6a850, -0.085, 0.032, -0.055, -0.085, 0.032, 0.055, 0.015, 7),
+  bigmag: (b) => b.box("*metal", 0x59666e, -0.07, 0, -0.012, 0.16, 0.055, 0.085, 0, 0.16).box("*metal", 0x4e5b63, 0.07, 0, 0.02, 0.17, 0.055, 0.085, 0, -0.2).box("plain", 0x2a2f33, 0.155, -0.003, 0.038, 0.022, 0.062, 0.1, 0, -0.2).rod("*metal", 0xd6a850, -0.19, 0.03, -0.03, -0.14, 0.03, -0.022, 0.011, 6).rod("*metal", 0xd6a850, -0.19, 0.03, -0.006, -0.14, 0.03, 0.002, 0.011, 6),
   nightglass: (b) => { b.box("plain", 0x1c2020, 0, 0.02, 0, 0.14, 0.05, 0.05); for (const s of [-1, 1]) b.cyl("plain", 0x23282a, s * 0.045, 0.045, -0.03, 0.035, 0.12, 11, 0.035, E).cyl("!plain", 0x4ae07a, s * 0.045, 0.045, 0.088, 0.027, 0.006, 11, 0.027, E); },
   pistol: (b) => b.box("*metal", 0x2c3236, 0, 0.02, 0, 0.24, 0.045, 0.035).box("grain", 0x6a4a34, -0.08, 0.01, 0.05, 0.05, 0.035, 0.1, 0, 0.3),
   shotgun: (b) => b.rod("*metal", 0x3c464c, -0.05, 0.03, 0, 0.5, 0.03, 0, 0.018, 7).box("grain", 0x8a6240, -0.24, 0.0, 0, 0.34, 0.06, 0.05).box("grain", 0x9b7048, 0.2, 0.0, 0, 0.18, 0.045, 0.045),
@@ -267,7 +274,7 @@ export function fill(W, f) {
   if (f.piece) { f.list = lies(W.state, f.piece) ? [{ k: f.piece, n: due(f.piece) }] : []; f.empty = !f.list.length; return f.list; }
   if (f.list) return f.list;
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
-  if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { ...make(k, n), ...(w ? { w } : {}) }; f.at.set(list[i], c); });
+  if (old) (old.s || []).forEach(([k, n, c, ...own], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = withOwn(make(k, n), fromRow(own)); f.at.set(list[i], c); });
   else {
     const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), { held, more } = W.deal || {}, had = new Set(), got = thrown(W, f, held && ((k) => held.get(k)?.id === f.id && !had.has(k) && !!had.add(k)));
     if (held) for (const o of got) if (SPECIAL.includes(o.k)) o.n = held.get(o.k).n;
@@ -331,7 +338,7 @@ export function laid(list) {
 export function remember(W, f, mine) {
   if (f.list) settle(f);
   const place = (W.state.places[W.zone] ??= {}), old = (place.loot ??= {})[f.id], left = (f.list || []).filter(Boolean);
-  place.loot[f.id] = { t: old?.t ?? W.state.time, g: POOLS[f.pool]?.slow ? 3 : tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...(o.w ? [o.w] : [])]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
+  place.loot[f.id] = { t: old?.t ?? W.state.time, g: POOLS[f.pool]?.slow ? 3 : tierOf(f), ...(left.length ? { s: left.map((o) => [o.k, o.n, f.at.get(o) ?? 0, ...rowOf(o)]) } : {}), ...(f.kind.lock || f.o.lock ? { u: 1 } : {}), ...((mine ?? old?.k) && left.length ? { k: 1 } : {}) };
   f.empty = !left.length;
   // A gift is given once. It counts as given when its first thing is no longer there.
   if (f.once && !left.some((o) => o.k === Object.keys(f.sure)[0])) W.state.count["once:" + f.once] = 1;

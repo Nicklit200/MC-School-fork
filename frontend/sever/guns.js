@@ -1,5 +1,7 @@
-// Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture.
+// Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture. What he has put on
+// a gun counts everywhere here, see gunmods.js: wherever a gun is asked for it may be the gun itself, or only what it is.
 import { ITEMS, RECIPES } from "./data.js";
+import { JAM, fullOf, lasts, specOf } from "./gunmods.js";
 import { give, rank, slotCount } from "./inventory.js";
 import { steady } from "./sets.js";
 import { eye, solid } from "./skills.js";
@@ -13,11 +15,11 @@ export const LEAST = 35, MOST = 97;
 export const within = (v) => Math.max(LEAST, Math.min(MOST, Math.round(v)));
 // How sure a shot is, out of a hundred. part: how far away, as a part of the range. Near is surer. On the move a little
 // less, crouched a little more. Without the last three it is the number in the windows: that of half the range.
-export const slope = (k, part) => 8 - (8 + (ITEMS[k].fade ?? 14)) * Math.max(0, Math.min(1, (part - 0.2) / 0.8));
-export const sureOf = (s, k, part = null, moves = false, crouched = false) => within(ITEMS[k].aim + eye(s) + steady(s) + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (crouched ? 8 : 0));
+export const slope = (gun, part) => 8 - (8 + (specOf(gun).fade ?? 14)) * Math.max(0, Math.min(1, (part - 0.2) / 0.8));
+export const sureOf = (s, gun, part = null, moves = false, crouched = false) => within(specOf(gun).aim + eye(s) + steady(s) + (part === null ? 0 : slope(gun, part)) + (moves && !specOf(gun).steady ? -8 : 0) + (crouched ? 8 : 0));
 // A trained shooter fires faster, and after a pause his first shot always hits.
 // least: nobody aims quicker than that while he runs. The skill counts on top of it.
-export const rateOf = (s, k, least = 0) => Math.max(least, ITEMS[k].rate) * (rank(s, "shoot") >= 5 ? 0.8 : 1);
+export const rateOf = (s, gun, least = 0) => Math.max(least, specOf(gun).rate) * (rank(s, "shoot") >= 5 ? 0.8 : 1);
 export const PAUSE = 4;
 export const calm = (s, pause) => rank(s, "shoot") >= 10 && pause >= PAUSE;
 // A gun that he makes himself: a trained hand gets more shots out of it.
@@ -26,13 +28,14 @@ export const shotsOf = (s, k) => Math.round(ITEMS[k].wear * solid(s));
 // well. Nothing for other things.
 export const worn = (k, worst = isGun(k) ? 0.15 : 0.4, best = isGun(k) ? 0.4 : 0.75) => (isGun(k) || ITEMS[k].def ? Math.max(1, Math.round(ITEMS[k].wear * (worst + Math.random() * (best - worst)))) : undefined);
 // Less than a fifth is left.
-export const low = (o) => !!o && o.w < ITEMS[o.k].wear / 5;
-export const broke = (k) => ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался");
-export const wanted = (k) => broke(k) + (ITEMS[k].she ? ". Нужна новая" : ". Нужен новый");
-// The next gun in a list: the one that is good for the most hits, a dozen is enough for a fight.
+export const low = (o) => !!o && o.w < fullOf(o) / 5;
+// The last shot is gone. A real gun has jammed and can be mended, what he has nailed together is in pieces.
+export const broke = (k) => (lasts(k) ? (ITEMS[k].she ? ITEMS[k].name.replace(/а$/, "у") : ITEMS[k].name) + " заклинило" : ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался"));
+export const wanted = (k) => (lasts(k) ? JAM : broke(k) + (ITEMS[k].she ? ". Нужна новая" : ". Нужен новый"));
+// The next gun in a list: the one that is good for the most hits, a dozen is enough for a fight. One that has jammed is none.
 export function bestGun(s, list) {
   let at = -1, best = 0;
-  list.forEach((o, i) => { const v = isGun(o?.k) ? Math.min(12, o.w) * sureOf(s, o.k) : 0; if (v > best) { best = v; at = i; } });
+  list.forEach((o, i) => { const v = isGun(o?.k) ? Math.min(12, o.w) * sureOf(s, o) : 0; if (v > best) { best = v; at = i; } });
   return at;
 }
 // In his backpack.

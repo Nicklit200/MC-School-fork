@@ -3,7 +3,9 @@
 // lies on top of it and stays, only the shelves below it change with the tabs. First the rules without a screen, so that tests can cover
 // them, then the window.
 import { ITEMS, RAGS, WEARS } from "./data.js";
-import { KIN, POCKETS, findTool, leftOf, packSize, pass, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
+import { KIN, POCKETS, findTool, leftOf, packSize, pass, put, shift, slotCount, placeFor, slotOf, suits as lies, sumOf } from "./inventory.js";
+import { HANDS, SHUT, fights, freeFor, inHands, kindOf, opened, refuses } from "./inhand.js";
+import { jammed, looks, ownOf, withOwn } from "./gunmods.js";
 import { arrange, attempt, boxes, forgot, room, stow, used } from "./stock.js";
 import { isGun, shots, sureOf } from "./guns.js";
 import { cuts, powered } from "./power.js";
@@ -26,10 +28,10 @@ export const listOf = (s, where) => (isBox(where) ? boxes(s)[where] : { chest: s
 // How good something is in its place. A gun: the hits it is good for, a dozen of them is enough for a road. A blade that is
 // about to break is no good any more, and what was made for fighting comes before a tool.
 // Clothes hold off as much as ever until they are through, but of two of a kind the one in rags is the worse one.
-export function worth(s, { k, w }) {
-  const it = ITEMS[k], slot = slotOf(k);
+export function worth(s, o) {
+  const { k, w } = o, it = ITEMS[k], slot = slotOf(k);
   if (it.def) return it.def + 0.9 * Math.min(1, leftOf({ k, w }) / RAGS);
-  if (slot === "gun") return Math.min(12, w) * sureOf(s, k);
+  if (slot === "gun") return Math.min(12, w) * sureOf(s, o);
   if (slot === "weapon") return it.dmg * Math.min(1, w / 8) * (TOOLS.includes(k) ? 0.5 : 1);
   return (slot === "back" ? it.cells : it.hp) || 0;
 }
@@ -64,8 +66,8 @@ export function goods(s, cls, on = "") {
     });
   return sorted(s, out);
 }
-// Could this lie in that place on him? His second hand takes anything that is of use on the way.
-export const fits = (slot, k) => !isHeavy(k) && (slotOf(k) === slot || (slot === "quick" && slotOf(k) !== "knife" && ["arms", "tools", "food"].includes(classOf(k))));
+// Could this lie in that place on him, on the way? Both his hands take anything that is of use there, and the third place as well when it is open.
+export const fits = (s, slot, k) => !isHeavy(k) && lies(s, slot, k);
 // The tools for his task that lie at home while he has nothing with him that does the same work.
 export const needs = (s, tools = []) => (s.zone ? [] : forgot(s, tools).filter((k) => !findTool(s, k)));
 
@@ -73,16 +75,16 @@ export const needs = (s, tools = []) => (s.zone ? [] : forgot(s, tools).filter((
 // One tap takes so much of a pile, the next tap as much again.
 const LOT = { bandage: 5, med: 2, kit: 1 };
 export const lot = (k) => LOT[k] || (high(k) < 2 ? 1 : (ITEMS[k].food || ITEMS[k].water) && high(k) <= 10 ? 3 : 5);
-// What is of use in the backpack as well: a spare gun, more to heal with, tools. Everything else he puts down goes home.
-const spare = (k) => ["gun", "quick"].includes(slotOf(k)) || TOOLS.includes(k);
-const same = (o, n) => ({ k: o.k, n, ...(o.w === undefined ? {} : { w: o.w }) });
+// What is of use in the backpack as well: a spare gun, more to heal with, food, tools. Everything else he puts down goes home.
+const spare = (k) => (kindOf(k) && kindOf(k) !== "weapon") || TOOLS.includes(k);
+const same = (o, n) => withOwn({ k: o.k, n }, ownOf(o));
 // Everything he carries into the first cells, for a smaller backpack or none.
 function squeeze(s, limit) {
-  for (let i = limit; i < s.bag.length; i++) { const o = s.bag[i]; s.bag[i] = null; if (o && put(s.bag, limit, o.k, o.n, o.w)) return false; }
+  for (let i = limit; i < s.bag.length; i++) { const o = s.bag[i]; s.bag[i] = null; if (o && put(s.bag, limit, o.k, o.n, ownOf(o))) return false; }
   return true;
 }
 // Home with it. On full shelves it lies on top: nothing is thrown away.
-function shelve(s, o) { const rest = stow(s, o.k, o.n, o.w); if (rest) s.chest.push(same(o, rest)); }
+function shelve(s, o) { const rest = stow(s, o.k, o.n, ownOf(o)); if (rest) s.chest.push(same(o, rest)); }
 // So much of it out of where it lies. heap: of a pile on the shelves from its end, out of as many places as it takes.
 function out(from, i, n, heap) {
   const { k } = from[i];
@@ -93,20 +95,32 @@ function into(list, limit, o, j, side, to) {
   const was = Array.from({ length: limit }, (_, i) => list[i]?.n || 0), cell = list[j];
   let left = o.n;
   if (j >= 0 && j < limit && (!cell || (high(o.k) > 1 && cell.k === o.k))) { const add = Math.min(left, high(o.k) - (cell?.n || 0)); if (add > 0) { list[j] = same(o, (cell?.n || 0) + add); left -= add; } }
-  if (left) left = put(list, limit, o.k, left, o.w);
+  if (left) left = put(list, limit, o.k, left, ownOf(o));
   was.forEach((n, i) => (list[i]?.n || 0) > n && to.push([side, i]));
   return left;
 }
-// Takes something along, from the shelves, out of a box or out of the backpack. It goes into its place when
-// that is empty or holds something worse, otherwise into the backpack. to: the side and the very place he let go of it over. stays: he is not
-// about to leave, at home he may have the heaviest gun in his hands.
+// Where one tap puts it: what he wears in its own place, what he fights and heals himself with into a hand that is free. With both of them full it
+// drives out something worse of its kind. Has he none of its kind at all a gun takes the place of the worse one of two blades, and both take
+// that of what he does not fight with. Nothing: into the backpack.
+function goes(s, o) {
+  const { k } = o, kind = kindOf(k), better = (p) => { const q = s.gear[p]; return !q || (q.k === k && high(k) > 1 ? q.n < high(k) : worth(s, o) > worth(s, q)); };
+  if (!kind) return slotOf(k) && better(slotOf(k)) ? slotOf(k) : "";
+  if (["food", "tool"].includes(kind)) return "";
+  const open = HANDS.filter((p) => opened(s, p)), free = freeFor(s, k);
+  if (free || !fights(k)) return free;
+  const of = (v) => open.filter((p) => kindOf(s.gear[p].k) === v).sort((a, b) => worth(s, s.gear[a]) - worth(s, s.gear[b])), same = of(kind), blades = of("weapon");
+  return same.length ? same.find(better) || "" : kind === "gun" && blades.length > 1 ? blades[0] : open.reverse().find((p) => !fights(s.gear[p].k)) || "";
+}
+// Takes something along, from the shelves, out of a box or out of the backpack. to: the side and the very place he let go of it over, there it
+// changes places with what lies there. stays: he is not about to leave, at home he may have the heaviest gun in his hands.
 // Returns { k, n, to: [[side, place]], old }, or in one word why nothing happened.
 export function grab(s, where, i, [side, spot] = [], stays = false) {
   const from = listOf(s, where), o = from?.[i];
   if (!o) return "gone";
   if (isHeavy(o.k) && !s.zone && !stays) return "heavy";
-  const { k } = o, slot = side === "gear" && spot === "quick" ? spot : slotOf(k), pile = high(k) > 1, own = where === "bag", heap = pile && !own && !isBox(where), old = s.gear[slot];
-  const hand = !!slot && (side === "gear" || own || (side !== "bag" && (!old || (pile && old.k === k ? old.n < high(k) : worth(s, o) > worth(s, old)))));
+  const { k } = o, aimed = side === "gear" && HANDS.includes(spot), slot = aimed ? (lies(s, spot, k) ? spot : slotOf(k) === "knife" ? "knife" : "") : side === "bag" ? "" : goes(s, o) || (side === "gear" || where === "bag" ? placeFor(s, k) : "");
+  if (aimed && !slot) return refuses(s, spot, k);
+  const pile = high(k) > 1, own = where === "bag", heap = pile && !own && !isBox(where), old = s.gear[slot], hand = !!slot;
   let got = "full";
   attempt(s, () => {
     // Out of its place first: of a pile on the shelves one portion.
@@ -126,9 +140,10 @@ export function grab(s, where, i, [side, spot] = [], stays = false) {
     if (left === want) return false;
     // What found no room stays where it was.
     if (left) put(from, from.length, k, left);
-    // What came out of his hands: into the backpack if it is of use there, otherwise home.
+    // What came out of his hands: where the other thing was if he has said so himself, else into the backpack if it is of use there, otherwise home.
     let home = 0;
-    if (off) { home = spare(off.k) || s.zone ? put(s.bag, slotCount(s), off.k, off.n, off.w) : off.n; if (home) { if (s.zone) return false; shelve(s, same(off, home)); } }
+    if (off && aimed && (own || isBox(where)) && !from[i]) from[i] = off;
+    else if (off) { home = (spare(off.k) && !(aimed && where === "chest")) || s.zone ? put(s.bag, slotCount(s), off.k, off.n, ownOf(off)) : off.n; if (home) { if (s.zone) return false; shelve(s, same(off, home)); } }
     if (!s.zone) arrange(s);
     got = { k, n: want - left, to, ...(off ? { old: { k: off.k, n: off.n, home: home > 0 } } : {}) };
     return true;
@@ -148,7 +163,7 @@ export function giveBack(s, side, spot, j) {
     const to = inside ? [] : [["home"]];
     // What he takes off needs a cell of its own, what comes out of a box lies down beside its kind.
     const at = side !== "gear" ? +j : s.bag[+j] || !(j >= 0) ? s.bag.findIndex((v, i) => !v && i < slotCount(s)) : +j;
-    const rest = !inside ? stow(s, o.k, o.n, o.w) : side === "gear" && at < 0 ? o.n : into(s.bag, slotCount(s), o, at, "bag", to);
+    const rest = !inside ? stow(s, o.k, o.n, ownOf(o)) : side === "gear" && at < 0 ? o.n : into(s.bag, slotCount(s), o, at, "bag", to);
     if (rest === o.n) return false;
     if (rest) from[spot] = same(o, rest);
     if (!s.zone) arrange(s);
@@ -170,7 +185,7 @@ export function stash(s, where, i, box, j = -1) {
     if (where === "gear" && i === "back" && !squeeze(s, POCKETS)) { got = "back"; return false; }
     const left = into(to, to.length, same(o, want), +j, box, cells);
     if (left === want) return false;
-    if (left) { if (where === "gear") from[i] = same(o, left); else put(from, from.length, o.k, left, o.w); }
+    if (left) { if (where === "gear") from[i] = same(o, left); else put(from, from.length, o.k, left, ownOf(o)); }
     if (!s.zone) arrange(s);
     got = { k: o.k, n: want - left, to: cells };
     return true;
@@ -179,11 +194,13 @@ export function stash(s, where, i, box, j = -1) {
 }
 
 // ---------- the window ----------
-// Why something stays where it is, in two words.
+// Why something stays where it is, in two words. What his hands do not take says so itself, see inhand.js.
 const WHY = { heavy: "Слишком тяжёлый", full: "Места нет", tight: "Не поместится", back: "Сначала освободите рюкзак", shelf: "Склад полон" };
-// The places on him as they stand in the inventory, with the same pale signs: what is in his hands, in the holster and at his belt, and
-// what he wears.
-const HANDS = [["weapon", "fist"], ["quick", "hand"], ["gun", "gun"], ["knife", "knife"]], WORN = [["head", "hair"], ["body", "shield"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]];
+// The pale signs of the places on him, and how they stand in the inventory: what is in his hands and beside them, at his belt, and what he wears.
+export const PALE = { weapon: "hand", gun: "hand", quick: "pouch", knife: "knife", back: "pack", head: "hair", body: "shield", legs: "craft", feet: "sneak" };
+const HELD = [...HANDS, "knife"], WORN = ["head", "body", "legs", "feet", "back"];
+// Has he still to learn this one? Then a small lock lies on it.
+export const shut = (s, p) => !opened(s, p) && !s.gear[p];
 // The tab with everything.
 const ALL = "all";
 // He has packed before: nobody has to tell him how. The same for his inventory at home.
@@ -191,8 +208,9 @@ const KNOWN = "hint:pack";
 export const HOUSE = "hint:house";
 // What it gets from panel.js: art draws, tracked wraps whatever moves his things, render draws the window anew. trip: the way he has chosen
 // on the map, { road, on }: a road that is not free, or nothing, and what he sets out on. hero draws him with what he wears, chosen: what he has
-// touched last in his inventory at home, eat: into his mouth or onto his wounds with it, if it is good for that.
-export function createPack({ g, s, root, art, tracked, render, trip, hero, chosen, eat }) {
+// touched last in his inventory at home, eat: into his mouth or onto his wounds with it, if it is good for that, wish: he has touched the place he has
+// still to learn.
+export function createPack({ g, s, root, art, tracked, render, trip, hero, chosen, eat, wish }) {
   // cls: the tab he has open. box: whose box it is, as long as that is what he looks into. glow: an empty place he has touched. said: a name
   // or two words. seen: where everything lies on the left: what has gone leaves a hole, so that nothing moves under a quick finger. rolled:
   // how far the right side is rolled down, anew: another tab begins at its top.
@@ -200,15 +218,15 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
   let cls = ALL, anew = false, box = "", glow = "", said = "", moved = [], fresh = [], last = null, seen = {}, rolled = 0, slid = 0, house = false;
   // Whose box stands on the right.
   const on = () => (house ? "" : box || trip().on || ""), mine = (side) => (box ? side === box : side === "gear" || side === "bag" || (side === on() && isBox(side)));
-  const label = (o) => ITEMS[o.k].name + (o.n > 1 ? ", " + o.n : "") + (isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? ", цело на " + share(o) + "%" : "");
+  const label = (o) => ITEMS[o.k].name + (o.n > 1 ? ", " + o.n : "") + (jammed(o) ? ", заклинило" : isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? ", цело на " + share(o) + "%" : "");
   // A cell as it is everywhere. more: what else is to be seen of it, pale: what stands in an empty one, u: a small sign in its corner.
-  const cell = (ref, o, { more = "", pale = "", u = "" } = {}) => '<button class="cell' + (o ? "" : " none") + (house && chosen()?.join(":") === ref ? " chosen" : "") + more + (fresh.includes(ref) ? " pop" : "") + '" data-slot="' + ref + '" aria-label="' + (o ? label(o) : "Пусто") + '">' + (o ? art(o.k) + (high(o.k) > 1 || o.n > 1 ? "<b>" + o.n + "</b>" : "") + lineOf(o) + (u && "<u>" + u + "</u>") : pale && '<span class="ghost">' + glyph(pale) + "</span>") + "</button>";
+  const cell = (ref, o, { more = "", pale = "", u = "" } = {}) => '<button class="cell' + (o ? "" : " none") + (house && chosen()?.join(":") === ref ? " chosen" : "") + more + (fresh.includes(ref) ? " pop" : "") + '" data-slot="' + ref + '" aria-label="' + (o ? label(o) : "Пусто") + '">' + (o ? art(looks(o)) + (high(o.k) > 1 || o.n > 1 ? "<b>" + o.n + "</b>" : "") + lineOf(o) + (u && "<u>" + u + "</u>") : pale && '<span class="ghost">' + glyph(pale) + "</span>") + "</button>";
 
   // ---------- on the left ----------
   const sign = (c, name, icon, off, task) => '<button data-op="kit:class:' + c + '" aria-label="' + name + '" aria-pressed="' + (c === cls) + '"' + (c === cls ? ' class="on"' : "") + (off ? " disabled" : "") + ">" + glyph(icon) + (task ? '<i class="task"></i>' : "") + "</button>";
   const part = (name, cells, drop = "") => '<div class="sect"' + (drop && ' data-drop="' + drop + '"') + "><h3>" + name + '</h3><div class="cells">' + cells + "</div></div>";
   // At home the heaviest gun has its place on him as well.
-  const suits = (p, k) => fits(p, k) || (house && isHeavy(k) && slotOf(k) === p);
+  const suits = (p, k) => fits(s, p, k) || (house && isHeavy(k) && lies(s, p, k));
   // What the open tab shows, everything or one kind.
   const listing = (c = cls) => (c === ALL ? Object.keys(CLASSES) : [c]).flatMap((v) => goods(s, v, on()));
   function home() {
@@ -232,10 +250,10 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
 
   // ---------- on the right ----------
   const shelf = (name, cells, more = "", drop = "") => '<div class="shelf' + more + '"' + (drop && ' data-drop="' + drop + '"') + ">" + (name && "<label>" + name + "</label>") + '<div class="cells">' + cells + "</div></div>";
-  const places = (list) => list.map(([p, pale]) => cell("gear:" + p, s.gear[p], { pale, more: " at-" + p + (glow === p ? " chosen" : "") })).join("");
+  const places = (list) => list.map((p) => cell("gear:" + p, s.gear[p], { pale: shut(s, p) ? "lock" : PALE[p], more: " at-" + p + (shut(s, p) ? " shut" : "") + (glow === p ? " chosen" : "") })).join("");
   function self() {
     const { road } = trip(), by = on(), list = by && listOf(s, by);
-    return '<section class="mine huge kit" data-drop="bag"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + said + '</span></header><div class="bags">' + shelf("", places(HANDS), " hands") + shelf("", places(WORN)) +
+    return '<section class="mine huge kit" data-drop="bag"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + said + '</span></header><div class="bags">' + shelf("", places(HELD), " hands") + shelf("", places(WORN)) +
       shelf(s.gear.back ? "Рюкзак" : "Карманы", s.bag.slice(0, slotCount(s)).map((o, i) => cell("bag:" + i, o)).join("")) + (list ? shelf(BOXES[by], list.map((o, i) => cell(by + ":" + i, o)).join(""), " box", by) : "") +
       '</div><footer><button data-op="depart" class="gold wide">' + (by ? "Ехать" : road ? "Бежать" : "В путь") + "</button></footer></section>";
   }
@@ -246,11 +264,13 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
 
   // ---------- what a finger does ----------
   const at = (ref) => root.querySelector('[data-slot="' + ref + '"]'), spot = (ref) => at(ref)?.getBoundingClientRect();
+  // A whole line takes the place of the name of the window, so that nothing beside it moves.
+  const no = (why) => { said = '<b class="no' + (why.length > 24 ? " long" : "") + '">' + why + "</b>"; play("full"); };
   // One thing has gone from here to there: its name for a moment, its sound, and it flies. Or nothing has happened, and why.
   function act(ref, fn) {
     const from = spot(ref), [side0, i0] = ref.split(":"), o = !mine(side0) && listOf(s, side0)?.[i0], own = o && listing().find((v) => v.where === side0 && v.i === +i0), got = tracked(fn);
     glow = "";
-    if (typeof got === "string") { if (WHY[got]) { said = '<b class="no">' + WHY[got] + "</b>"; play("full"); } return false; }
+    if (typeof got === "string") { const why = WHY[got] || (got.includes(" ") ? got : ""); if (why) no(why); return false; }
     const [side] = got.to[0];
     said = '<b class="named ' + gradeOf(got.k) + '">' + ITEMS[got.k].name + (got.n > 1 ? ", " + got.n : "") + "</b>";
     s.count[KNOWN] = 1;
@@ -260,8 +280,13 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     for (const [v, i] of got.to) moved.push({ k: got.k, from, to: v === "home" ? null : v + ":" + i });
     return true;
   }
+  // Why something does not go there on him, as one line: what his hands do not take, and before an outing also what is too heavy for the way.
+  const why = (p, k) => (isHeavy(k) && !house && !s.zone ? WHY.heavy : refuses(s, p, k));
+  // What is still locked says what opens it.
+  const locked = (p) => { if (!shut(s, p)) return false; glow = ""; wish(); no(SHUT); return true; };
   // An empty place on him has been touched: the tab opens in which such things lie, and what fits there glows.
   function show(p) {
+    if (locked(p)) return;
     const list = Object.keys(CLASSES), c = (p === "quick" ? ["cure", ...list] : list).find((v) => goods(s, v, on()).some((o) => suits(p, o.k))), own = house && s.bag.some((o) => o && suits(p, o.k));
     glow = glow === p || !(c || own) ? "" : p;
     play(c || own ? "click" : "full");
@@ -281,7 +306,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
   function carry() {
     const [side, i] = chosen() || [], o = side && listOf(s, side)?.[i], id = side + ":" + i;
     if (!o) return;
-    const pile = !mine(side) && high(o.k) > 1 && listing().find((v) => v.where === side && v.i === +i), p = slotOf(o.k), free = side !== "bag" || !p ? "" : !s.gear[p] ? p : ["weapon", "gun"].includes(p) && !s.gear.quick ? "quick" : "";
+    const pile = !mine(side) && high(o.k) > 1 && listing().find((v) => v.where === side && v.i === +i), p = slotOf(o.k), free = side !== "bag" || !p ? "" : kindOf(o.k) ? freeFor(s, o.k) : !s.gear[p] ? p : "";
     chosen(null);
     if (mine(side)) act(id, () => (free ? grab(s, side, +i, ["gear", free], true) : giveBack(s, side, side === "gear" ? i : +i)));
     else act(id, () => grab(s, side, +i, [], true));
@@ -297,14 +322,14 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     last = { id, at: now, k };
     said = "";
     if (house) { look(side, i, k); return render(); }
-    if (!k) { if (side === "gear" && !s.zone) show(i); else glow = ""; }
+    if (!k) { if (side === "gear" && (!s.zone || shut(s, i))) show(i); else glow = ""; }
     else if (box) act(id, () => (side === box ? giveBack(s, side, +i) : stash(s, side, +i, box)));
     // Far from home one tap puts it on or takes it off.
     else if (s.zone && side === "bag") { if (slotOf(k)) act(id, () => grab(s, side, +i)); else said = '<b class="named ' + gradeOf(k) + '">' + ITEMS[k].name + "</b>"; }
     else if (mine(side)) act(id, () => giveBack(s, side, side === "gear" ? i : +i));
     else {
       // What fits into the empty place he has touched before goes there. Without room in the backpack it goes into the box.
-      const to = glow && fits(glow, k) ? ["gear", glow] : [], by = on();
+      const to = glow && fits(s, glow, k) ? ["gear", glow] : [], by = on();
       act(id, () => { const got = grab(s, side, +i, to); return got === "full" && by ? stash(s, side, +i, by) : got; });
     }
     render();
@@ -317,8 +342,9 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     said = "";
     if (house) { chosen(null); s.count[HOUSE] = 1; }
     if (to === "gear") {
-      const place = j === "quick" ? j : slotOf(o.k);
-      if (side === "gear") { if (j && tracked(() => pass(s, i, j))) play("equip"); } else if (place && (j === undefined || j === place)) act(id, () => grab(s, side, n, ["gear", place], house)); else if (!(house && j === undefined && eat(a))) play("full");
+      // Over one of his hands it lies there, and with a word why not if it does not. Anywhere else over him it goes where it belongs.
+      const hand = HANDS.includes(j), place = hand ? j : slotOf(o.k);
+      if (side === "gear") { if (j && shut(s, j)) locked(j); else if (j && tracked(() => pass(s, i, j))) play("equip"); } else if (hand || (place && (j === undefined || j === place))) act(id, () => grab(s, side, n, hand ? ["gear", j] : ["gear"], house)); else if (!(house && j === undefined && eat(a))) play("full");
     } else if (to === "bag") {
       if (side === "bag") { if (j !== undefined && tracked(() => shift(s.bag, n, s.bag, +j))) play("drop"); }
       else if (mine(side)) act(id, () => giveBack(s, side, n, j === undefined ? -1 : +j)); else act(id, () => grab(s, side, n, j === undefined ? (box || house ? ["bag"] : []) : ["bag", +j], house));
@@ -379,15 +405,15 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
   function begin(k = "", home = false) {
     box = k; house = home; cls = ALL; anew = true; glow = said = ""; last = null; moved = []; seen = {}; rolled = slid = 0; heavy = null;
     if (k || house) return;
-    heavy = isHeavy(s.gear.gun?.k) ? { ...s.gear.gun } : null;
+    heavy = inHands(s).find((o) => isHeavy(o.k)) || null;
     const left = tracked(() => lighten(s));
     if (left?.length) said = '<b class="no">' + ITEMS[left[0]].name + " остаётся дома</b>";
   }
   // He goes back and stays at home: what was too heavy to come along is in his hands again, for the dead may be near.
   function undo() {
-    const i = heavy && !s.zone && !s.gear.gun ? s.chest.findIndex((o) => o?.k === heavy.k && o.w === heavy.w) : -1;
+    const i = heavy && !s.zone ? s.chest.findIndex((o) => o?.k === heavy.k && o.w === heavy.w && looks(o) === looks(heavy)) : -1, to = i < 0 ? "" : freeFor(s, heavy.k);
     heavy = null;
-    if (i >= 0) tracked(() => { s.gear.gun = s.chest[i]; s.chest[i] = null; arrange(s); });
+    if (to) tracked(() => { s.gear[to] = s.chest[i]; s.chest[i] = null; arrange(s); });
   }
   function view() {
     fresh = moved.map((v) => v.to).filter(Boolean);
@@ -398,5 +424,5 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     return box ? home() + trunk() : (s.zone ? '<section class="hero"><div class="figure"></div></section>' : home()) + self();
   }
   // word: what there is to say about his things, for a moment.
-  return { begin, undo, tap, move, run, hover, after, view, say(word) { said = word; } };
+  return { begin, undo, tap, move, run, hover, why, after, view, say(word) { said = word; } };
 }

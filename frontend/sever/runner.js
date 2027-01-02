@@ -14,6 +14,8 @@ import { break8 } from "./ramming.js";
 import "./howls.js";
 import "./flaresound.js";
 import { num } from "./guns.js";
+import { ITEMS } from "./data.js";
+import { HEARD } from "./gunbeam.js";
 import { fleet } from "./skills.js";
 import { room, stand } from "./wayside.js";
 
@@ -21,14 +23,23 @@ import { room, stand } from "./wayside.js";
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
 
 // hp, max, armor, rise, quick: the hero as he is. retry: he may start again at once, for trying a road.
-// balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. gun: its key or null, shots(): how often it still fires, few: below that
-// the number turns red, aim, rate and calm: see startRun, sound: how it fires. knife: how often his knife cuts him free, steel: which one it is. onShot and onStab take a shot and
+// balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. nimble: it does not slow him down. gun: its key with what is on it, see gunmods.js, or null, beam: it has a laser.
+// shots(): how often it still fires, few: below that the number turns red, aim, rate and calm: see startRun, sound: how it fires. arms(): every gun he has in his hands as it is now, the one in
+// front first, each of them with all of that and with of: which one it is. onSwap(): the second one comes to the front, swap: so many seconds until it can fire. packed: what
+// would help him lies in his backpack, by its name. knife: how often his knife cuts him free, steel: which one it is. onShot and onStab take a shot and
 // one of these away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. hung: what hangs on the motorcycle. car: how that one is, { hp, kit, look }, onDent(hp)
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
-export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
-  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, punch, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, arms = null, swap = 0.8, onSwap, packed = "", nimble = false, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+  // What he shoots with right now. All of it changes with the gun.
+  const all = arms || (() => (gun ? [one] : []));
+  let one = arms ? all()[0] || { gun: null, art: "", quiet: false, punch: 40, rate: 0, calm: 0 } : { gun, art, sound, punch, quiet, beam, few, aim, rate, calm, broke: names?.broke };
+  ({ gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, few = 0, aim = null, rate = 0, calm = 0 } = one);
+  // What of a shot is heard, and the light of a laser gives him away a little farther.
+  const loud = () => (quiet ? 5 : 13) + (beam ? HEARD : 0);
+  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, punch, calm, noisy: loud(), car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, guns: all().map((o) => o.gun), quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+  run.nimble = nimble;
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -44,12 +55,26 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   const marks = (back ? [...road.groups].reverse() : road.groups).map((g) => ({ g, m: back ? road.length - g.at : g.at }));
   box.id = "run";
   box.className = (feel.car ? "driving" : engine ? "riding" : "") + (wheels && !feel.car ? " outer" : "") + (tour ? " tour" : "");
-  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b><i></i></b></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46"/></svg></button><div class="combo" hidden></div><div class="kit"><span class="blade"></span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте!</b></div><div class="slip" hidden></div>';
+  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b><i></i></b></button><button class="swap" data-run="swap" hidden></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46"/></svg></button><div class="combo" hidden></div><div class="kit"><span class="blade"></span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте!</b></div><div class="slip" hidden></div>';
   document.body.append(box);
   const doing = createDoing(box);
   const $ = (q) => box.querySelector(q), dots = [...box.querySelectorAll(".way u")];
   const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
   const armed = () => (gun ? shots() : 0);
+  // Another gun is in front now: his eyes, his ears and the button know it, and it takes him a moment until it can fire.
+  function bear(o) {
+    one = o;
+    ({ gun, art = "", sound = "shot", punch = 40, quiet = false, beam = false, few = 0, aim = null, rate = 0, calm = 0 } = o);
+    Object.assign(run, { aim, punch, calm, rate: rate || RUN.rate, noisy: loud(), wait: Math.max(run.wait, swap) });
+    view.arm(gun, quiet);
+    const b = $(".fire"), t = document.createElement("template");
+    t.innerHTML = art || glyph("bullet");
+    b.firstElementChild.replaceWith(t.content.firstElementChild);
+    b.style.setProperty("--draw", swap + "s");
+    b.classList.remove("draws"); void b.offsetWidth; b.classList.add("draws");
+    wantShot = null;
+    dry = false;
+  }
   // A word about somebody new, once.
   const teach = (k, text, sec = 4) => { const c = s?.count; if (!c || c["met:run:" + k]) return false; c["met:run:" + k] = 1; say(text, sec); return true; };
   // On the bicycle and on the motorcycle they come after him: what his thumbs do then is told by chaseglass.js.
@@ -74,7 +99,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   // The browser makes a click only of a tap with a single finger. So a touch counts at once, and the click behind it
   // is left out. A card that has only just come up does not take a finger that was already on its way.
   let touched = -1e9, shown = -1e9;
-  const press = (b) => { if (!["fire", "heal", "boost"].includes(b.dataset.run)) play("click"); act(b.dataset.run); };
+  const press = (b) => { if (!["fire", "heal", "boost", "swap"].includes(b.dataset.run)) play("click"); act(b.dataset.run); };
   // The nearest one who can be hit. Nobody can aim at a small figure while he runs, so every shot goes for him.
   // Somebody beside the way is no danger: who stands in front of him comes first.
   function target() {
@@ -120,6 +145,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     else if (on && !e.repeat && seated() && ["Space", "KeyF", "KeyE"].includes(e.code)) { if ($(".slip").hidden) act(e.code === "Space" && gun && run.board ? "fire" : "boost"); else $(".slip button:focus")?.click(); }
     else if (on && !e.repeat && ["Space", "KeyF", "KeyE"].includes(e.code)) { if (run.held) wantStab = true; else if (e.code !== "Space" && torch()) act("boost"); else if (e.code === "Space") { if ($(".slip").hidden) act("fire"); else $(".slip button:focus")?.click(); } }
     else if (on && !e.repeat && e.code === "KeyH") act("heal");
+    else if (on && !e.repeat && e.code === "KeyG") act("swap");
     else if (on && !e.repeat && e.code === "Escape") { if (!over) pause(!paused); }
     // The game behind the run hears nothing.
     else return e.stopImmediatePropagation();
@@ -146,6 +172,11 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       else if (run.cure) return;
       else if (run.hp >= run.max) say("Здоровье полное", 1);
       else wantHeal = true;
+    } else if (k === "swap") {
+      // The second gun comes to the front. In the middle of a grip his hands are not free for that.
+      if (paused || over || tour || run.held || run.cure || !all()[1] || !onSwap?.()) return;
+      play("equip");
+      bear(all()[0]);
     } else if (k === "pause") pause(true);
     else if (k === "on") pause(false);
     else if (k === "quit") end(false, "quit");
@@ -242,7 +273,10 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       play(sound);
       setTimeout(() => play(e.t === "hit8" ? "attack" : hit ? "die" : "miss", 1, undefined, pan * 0.5), hit ? 90 : 50);
       if (!hit) miss(f);
-      if (!armed()) { dry = true; view.disarm(); setTimeout(() => play("snap"), 160); say(names.broke + ". Уклоняйтесь", 2.6); }
+      // Used up. With another one in his hands he goes on with that at once.
+      const next = all()[0];
+      if (next?.of && next.of !== one.of) { const was = one.broke; setTimeout(() => play("snap"), 160); bear(next); say(was + ". В руках " + ITEMS[gun].name.toLowerCase(), 2.2); }
+      else if (!armed()) { dry = true; view.disarm(); setTimeout(() => play("snap"), 160); say((one.broke || names.broke) + ". Уклоняйтесь", 2.6); }
     }
     else if (e.t === "cure") { wound = 0; play("bandage"); }
     // Nothing is used up before it is on.
@@ -253,7 +287,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     else if (e.t === "stab") { view.stab(); onStab?.(); play("slash", 1); setTimeout(() => play("die"), 90); if (e.left) say("Нож выдержит ещё раз", 1.6); else { setTimeout(() => play("snap"), 260); say("Нож сломан", 1.6); } box.classList.remove("cut"); void box.offsetWidth; box.classList.add("cut"); }
     // They have him. There is nothing to be done any more: their hands, and then it is dark.
     else if (e.t === "caught") { seized(); ride?.drop(); view.seize(f, Math.sign(pan), true); play("grasp", 1, undefined, pan * 0.5); play("maul", 1); }
-    else if (e.t === "hurt") { onHurt?.(run.hp); view.hurt(); play("hurt"); lose(e.n); }
+    else if (e.t === "hurt") { onHurt?.(run.hp); view.hurt(); play("hurt"); lose(e.n); if (packed && run.hp < run.max * 0.6) teach("packed", packed + " в рюкзаке. Держите в руке", 3.5); }
     else if (e.t === "lost") {
       const left = Math.ceil(road.length - run.m);
       over = true;
@@ -405,6 +439,10 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     const mark = n && !run.held && !over && !run.cure ? target() : null, fire = $(".fire"), blaze = torch();
     view.aim(mark);
     fire.hidden = !gun || over || !!run.off || (inside && !run.board) || tour;
+    // The gun behind it, as long as it still fires.
+    const spare = $(".swap"), behind = fire.hidden ? null : all()[1];
+    spare.hidden = !behind;
+    if (behind && spare.of !== behind.of) { spare.of = behind.of; spare.innerHTML = behind.art; spare.setAttribute("aria-label", "Взять: " + ITEMS[behind.gun].name.toLowerCase()); }
     const hot = $(".boost");
     hot.hidden = over || !blaze;
     if (!hot.hidden) { const { boost, cool } = blaze; hot.classList.toggle("on", !cool); hot.classList.toggle("burns", boost > 0); hot.querySelector(".v").style.strokeDashoffset = String(289 * (boost > 0 ? 1 - boost / break8.FIRE : cool / (break8.FIRE + (inside ? break8.COOL : FIRE.cool)))); }

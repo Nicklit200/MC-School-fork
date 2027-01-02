@@ -18,7 +18,7 @@ export const SORTS = {
   metal: "stone iron copper coal titan lead sulfur plate ingot copperbar steel titanbar dural",
   iron: "section armorplate cararmor",
   soft: "rope cloth fiber hide kevlar plastic rubber",
-  parts: "nails bolts tape spring tube receiver powder seeds chip nightglass wire bulb fuse plug gold gem gasket spoke lever hose bearing belt filter jet float valve cog piston",
+  parts: "nails bolts tape spring tube receiver powder seeds chip nightglass silencer longbarrel laser foregrip bigmag wire bulb fuse plug gold gem gasket spoke lever hose bearing belt filter jet float valve cog piston",
   big: "fuel motor engine battery wheel chain bikeframe bikebar bikeseat pedals carrier frame gastank tyre block v8 radiator gearbox pump bigwheel airradio plan plan2 plan3 gnome flamingo owl",
 };
 const HOME = Object.fromEntries(Object.entries(SORTS).flatMap(([id, l]) => l.split(" ").map((k, i) => [k, [id, i]])));

@@ -3,6 +3,7 @@
 // places, so everything else in the game finds them as before. Rules without a screen, so that tests can cover them. Where it all
 // stands: plot.js, how it looks: wings.js and estateground.js, the window: basewin.js, how it grows before his eyes: growth.js.
 import { BUILDS, FOLK, GRADES, ITEMS } from "./data.js";
+import { ownOf } from "./gunmods.js";
 import { HEARTS, built, count, fortHp, isFort, missing, note, put, take } from "./inventory.js";
 import { ARRIVE, AT, BAGS, CHAMBERS, CLEAR, GARDEN, LINE, PASSAGES, WINGS, inside, passages } from "./plot.js";
 import { lives } from "./people.js";
@@ -177,7 +178,7 @@ export function sync(s) {
     now.push(b);
   }
   // What lay in them, and what lay half done on them, is his. The orders belong to the master and go on by themselves.
-  for (const b of left) for (const o of [...(b.store || []), ...Object.entries(held(b)).map(([k, n]) => ({ k, n, w: b.mine.worn?.[k] }))]) if (o) shelve(s, o.k, o.n, o.w);
+  for (const b of left) for (const o of [...(b.store || []), ...Object.entries(held(b)).map(([k, n]) => ({ k, n, w: b.mine.worn?.[k] }))]) if (o) shelve(s, o.k, o.n, ownOf(o));
   // What he rides stays where he has left it, unless a wall stands there now.
   for (const b of s.built) if (b.loose && s.riding !== b.t && [WINGS.house, ...walls].some((r) => inside(b.x, b.z, r, 0.8))) delete b.loose;
   // What he has bought for his garden stands where it stood.
