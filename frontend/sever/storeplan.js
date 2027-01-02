@@ -144,7 +144,7 @@ function plan(level) {
   rows(arms, L + third * 1.5, third, v, k, big ? [[2.08, ["carbine#0"]], [1.74, ["sabre#0"]], [1.52, ["sabre#1"]], [1.16, ["crossbow#0"]], [0.6, ["minigun#0"]]] : [[2, ["carbine#0"]], [1.68, ["sabre#0"]], [1.28, ["crossbow#0"]], [0.66, ["minigun#0"]]]);
   rows(arms, L + third * 2.5, third, v, k, big ? [[2.12, ["rifle#0"]], [1.83, ["rifle#1"]], [1.57, ["shotgun#0"]], [1.34, ["shotgun#1"]], [1.1, ["smg#0"]], [0.73, ["pistol#0", "pistol#1", "pistol#2"]]] : [[2.03, ["rifle#0"]], [1.74, ["shotgun#0"]], [1.47, ["smg#0"]], [1.08, ["zipgun#0", "pistol#0"]], [0.78, ["pistol#1", "pistol#2"]]]);
   if (big) rows(arms, L + third * 2.5, third, v, k, [[0.46, ["zipgun#0", "zipgun#1"]]]);
-  hung(tools, 0, R.tools * 0.96, v, k, big ? [[1.42, ["titanpick"]], [0.5, ["axe", "axe", "crowbar"]]] : [[1.36, ["titanpick"]], [0.5, ["axe", "crowbar", "crowbar"]]]);
+  hung(tools, 0, R.tools * 0.96, v, k, big ? [[1.42, ["titanpick"]], [0.5, ["crowbar", "axe", "axe"]]] : [[1.36, ["titanpick"]], [0.5, ["crowbar", "crowbar", "axe"]]]);
   hung(side, 0, R.tools * 0.96, v, k, big ? [[1.44, ["pick", "chainsaw"]], [0.5, ["cutter", "crowbar"]]] : [[1.44, ["pick", "crowbar"]], [0.5, ["cutter"]]]);
   // Small things on hooks of their own, between the others.
   give("disc", place(side, R.tools * 0.3, v, big ? 1.14 : 1.1, { form: "pile", w: 0.3, small: true })); give("bluecard", place(side, -R.tools * 0.34, v, 1.3, { form: "pile", w: 0.3 })); give("redcard", place(side, -R.tools * 0.14, v, 1.3, { form: "pile", w: 0.3 }));
