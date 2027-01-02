@@ -29,6 +29,7 @@ import { createMannequin } from "./mannequin.js";
 import { createStoreroom } from "./storeroom.js";
 import { blade as leaf, nearby } from "./lawn.js";
 import { sparely } from "./spare.js";
+import { createHerd } from "./herd.js";
 import { seatsOf } from "./seats.js";
 import { SEATS as BENCHES, SIT } from "./pot.js";
 import { villager } from "./homes.js";
@@ -620,7 +621,11 @@ function laid(scene, s, arrive) {
     if (c.solid) place.shift(c.solid, x, z, rot);
     if (c.thing) sized(Object.assign(c.thing, { x, z, rot }));
   }
+  // What stands still is drawn together. Whoever walks about, and a gate, are never still for long.
+  const herd = scene.isScene ? createHerd(scene, objects) : null;
+  if (herd) scene.onBeforeRender = (r, q, cam) => herd.step(cam);
   return {
+    herd,
     cars, roll, set dread(f) { dread = f; },
     // The ways around a car are looked at again, where it was and where it is.
     parked(...at) { grids = {}; solid = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
@@ -686,6 +691,7 @@ function laid(scene, s, arrive) {
       });
     },
     clear() {
+      if (herd) { herd.clear(); scene.onBeforeRender = () => {}; }
       scene.remove(root);
       root.traverse((m) => { if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
       land?.dispose();
