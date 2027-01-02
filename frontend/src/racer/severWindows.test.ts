@@ -569,7 +569,7 @@ describe('Sever station windows', () => {
     // A dish that still cooks by itself, as long as there is one, see dishes.js.
     const dish = ['skewer', 'ragout', 'porridge', 'soup', 'pie'].find((k) => !cooked(k))
     if (dish) {
-      fill(s.chest, Object.fromEntries(Object.keys(RECIPES[dish].cost).map((k) => [k, 9])))
+      fill(s.chest, Object.fromEntries(Object.entries(RECIPES[dish].cost as Record<string, number>).map(([k, n]) => [k, n * 3])))
       g.panel.open('craft', { tab: 'stove', recipe: dish, times: 3 })
       expect(text('[data-op="make"]')).toMatch(new RegExp(', 3' + labor.ownOf(dish) * 3 + ' с$'))
       op('make').click()
