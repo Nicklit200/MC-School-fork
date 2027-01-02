@@ -32,6 +32,20 @@ export const SPLINE = `vec4 spline(sampler2D s, vec2 uv, float n) {
     vec2 a = (p - .5 + w1 / g0) / n, b = (p + 1.5 + w3 / g1) / n;
     return (texture2D(s, a) * g0.x + texture2D(s, vec2(b.x, a.y)) * g1.x) * g0.y + (texture2D(s, vec2(a.x, b.y)) * g0.x + texture2D(s, b) * g1.x) * g1.y;
   }`;
+// The inside of his pan: old iron with fat on it, up to the rim, and where something lies in the fat it boils around its edge. NET: four numbers for a place in it: how much lies there in
+// millimetres, two that the dish keeps for itself, and how high it is with its ground. Without it the iron is bare. lies: the function that reads them, or nothing.
+export const grease = (name, net = "", lies = "vec4 lies(vec2 p) { return vec4(0.); }") => dye(name, {
+  uni: { sheet: null, fizz: 1 }, vertex: "varying vec3 vP;", place: "vP = position;", head: "uniform float fizz; varying vec3 vP; float oily = 0.; " + (net || lies),
+  paint: `
+    vec2 p = vP.xz; float r = length(p), wall = smoothstep(.138, .15, r); vec4 A = lies(p * (1. - wall)), G = texture2D(hills, p / .17 + .4 + vec2(.004, .003) * sin(t * 1.3)), H = texture2D(hills, p / .17 * 2.3 + .2); float ground = A.a - A.r, rim = (smoothstep(.3, 1.6, ground) * smoothstep(9.4, 5., ground) + smoothstep(.004, .1, A.r) * smoothstep(.9, .2, A.r)) * (1. - wall), pool = smoothstep(.2, .6, G.r * .75 + H.g * .25) * (1. - wall * .6);
+    vec3 c = mix(${lin(0x0d0b0a)}, ${lin(0x1f1813)}, H.r * .7 + H.g * .3); c = mix(c, ${lin(0x3c2410)}, pool * .5 * (1. - wall)); c = mix(c, ${lin(0x15110f)} * (.8 + .4 * H.r), wall);
+    vec4 o = beads(p, .0066, clamp(rim * fizz * 1.1, 0., 1.), 1.7), o2 = beads(p + .03, .0039, clamp(rim * fizz * 1.15 + .03 * fizz * pool, 0., 1.), 2.3); float k = max(o.w, o2.w); vec2 d = o.w > o2.w ? o.xy : o2.xy; float l = length(d);
+    c = mix(c, mix(${lin(0x94621e)}, ${lin(0xf6dc9c)}, smoothstep(.4, .95, l)) * mix(.45, 1., smoothstep(-.8, .8, d.x * .6 - d.y * .5)), k * .85);
+    vec2 s = (texture2D(slopes, p / .17 * .6 + vec2(.006, .008) * sin(t * .9)).rg - .5) * .09 + (H.ba - .5) * .05; lie = vec3(s.x, 0., s.y) * (1. - wall) + vec3((texture2D(slopes, vec2(atan(p.x, p.y) * 1.2, r * 9.)).rg - .5) * .14, 0.).xzy * wall - vec3(d.x, 0., d.y) * .8 * k; gloss = mix(mix(.5, .16, pool), .56, wall); oily = max(pool * .9 * (1. - wall), k); diffuseColor = vec4(c, 1.);`,
+  light: "totalEmissiveRadiance += mirror(normal, eye, mix(.55, .08, oily)) * sheen(normal, eye, .045) * mix(.12, 1., oily);",
+});
+// Its shape: from the middle of the floor up to the rim, y = 0 is the iron inside. See PAN in cookware.js.
+export const inside = (mat) => { const m = new T.Mesh(new T.LatheGeometry([[0, 0], [0.07, 0], [0.139, 0], [0.1455, 0.0025], [0.151, 0.0085], [0.1655, 0.0345], [0.1695, 0.0403]].map(([r, y]) => new T.Vector2(r, y)), 64), mat); m.receiveShadow = true; m.position.y = 0.0006; return m; };
 // The net itself as a small picture: put(i, four numbers), then done().
 export function net(n) {
   const data = new Uint16Array(n * n * 4), tex = new T.DataTexture(data, n, n, T.RGBAFormat, T.HalfFloatType), half = T.DataUtils.toHalfFloat;
@@ -50,7 +64,7 @@ export function dye(name, { head = "", vertex = "", place = "", paint, light = "
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, all);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + vertex).replace("#include <begin_vertex>", "#include <begin_vertex>\n" + place);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WET + head).replace("#include <map_fragment>", "float gloss = .5; vec3 lie = vec3(0.), up = vec3(0., 1., 0.);\n" + paint).replace("#include <roughnessmap_fragment>", "float roughnessFactor = gloss;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WET + head).replace("#include <map_fragment>", "float gloss = .5; vec3 lie = vec3(0.);\n" + paint + "\n#ifdef USE_INSTANCING_COLOR\n diffuseColor.rgb *= vColor;\n#endif").replace("#include <roughnessmap_fragment>", "float roughnessFactor = gloss;")
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + (flat || "normal = normalize(normal - normalMatrix * lie);")).replace("#include <emissivemap_fragment>", "vec3 eye = normalize(vViewPosition);\n" + light);
   };
   const key = JSON.stringify([name, paint.length]);

@@ -24,7 +24,7 @@ export function blaze(n = 2) {
   const mat = paint("blaze", {
     transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { t: { value: 0 } },
     // Its columns say how wide it is at its tips, how high, and how wide at its foot.
-    vertexShader: "attribute vec3 way; uniform float t; varying vec3 q; varying vec3 c; void main() { q = way; c = instanceColor; float a = way.x * 6.28318 + .05 * sin(t * 2.3 + way.x * 25. + c.y * 9.) * way.y, v = way.y, r1 = instanceMatrix[0].x, r0 = instanceMatrix[2].z, r = way.z < .5 ? mix(r0, r1, pow(v, .8)) : way.z < 1.5 ? mix(r0 - .004, mix(r0, r1, .62), pow(v, 1.2)) : mix(r0 * .9, r1 * 1.55, v), y = way.z < 1.5 ? v * instanceMatrix[1].y * (way.z < .5 ? .8 : 1.) : .0015; gl_Position = projectionMatrix * modelViewMatrix * vec4(instanceMatrix[3].xyz + vec3(sin(a) * r, y, cos(a) * r), 1.); }",
+    vertexShader: "attribute vec3 way; uniform float t; varying vec3 q; varying vec3 c; void main() { q = way; c = instanceColor; float a = fract(way.x) * 6.2831853 + .05 * sin(t * 2.3 + fract(way.x) * 25.1327412 + c.y * 9.) * way.y, v = way.y, r1 = instanceMatrix[0].x, r0 = instanceMatrix[2].z, r = way.z < .5 ? mix(r0, r1, pow(v, .8)) : way.z < 1.5 ? mix(r0 - .004, mix(r0, r1, .62), pow(v, 1.2)) : mix(r0 * .9, r1 * 1.55, v), y = way.z < 1.5 ? v * instanceMatrix[1].y * (way.z < .5 ? .8 : 1.) : .0015; gl_Position = projectionMatrix * modelViewMatrix * vec4(instanceMatrix[3].xyz + vec3(sin(a) * r, y, cos(a) * r), 1.); }",
     fragmentShader: `uniform float t; varying vec3 q, c; ${RUNS}
       void main() {
         if (c.x < .01) discard;
@@ -36,8 +36,8 @@ export function blaze(n = 2) {
           float f = smoothstep(1.06, .16, u + (m - .5) * .8) * smoothstep(0., .1, q.y + .03);
           vec3 k = mix(vec3(.72, .1, .01), vec3(1., .36, .04), smoothstep(.06, .4, f)); k = mix(k, vec3(1., .74, .24), smoothstep(.4, .78, f)); k = mix(k, vec3(1., .95, .7), smoothstep(.78, 1., f));
           // Right at the coals it is a little blue.
-          k = mix(k, vec3(.28, .36, .9), smoothstep(.2, .0, q.y) * .3 * f);
-          float a = smoothstep(.04, .34, f) * .94; if (a < .012) discard;
+          k = mix(k, vec3(.62, .24, .05), smoothstep(.34, .0, q.y) * .62); k = mix(k, vec3(.2, .3, .85), smoothstep(.16, .0, q.y) * .35);
+          float a = smoothstep(.04, .34, f) * mix(.72, .94, smoothstep(.0, .3, q.y)); if (a < .012) discard;
           gl_FragColor = vec4(k, a);
         }
         #include <colorspace_fragment>

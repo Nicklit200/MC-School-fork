@@ -27,14 +27,15 @@ export const lid = ({ hex = 0x2f6478, edge = 0x1c313b } = {}) => mesh((b) => b.l
 
 // ---------- what he eats from ----------
 // deep: how high its inside lies, wide: how far its flat part goes.
-export const PLATE = { r: 0.168, deep: 0.009, wide: 0.118 };
-export const plate = ({ hex = 0x7d4630, glaze = 0x2e5f62, line = 0xe2c795 } = {}) => mesh((b) => b.lathe("concrete", hex, [[0, 0], [0.084, 0], [0.09, 0.0025], [0.12, 0.0085], [0.163, 0.021], [0.168, 0.0235]], 0, 0, 0, 64).lathe("*plain", line, [[0.168, 0.0235], [0.1685, 0.0262], [0.1655, 0.0278], [0.161, 0.027]], 0, 0, 0, 64).lathe("*plain", glaze, [[0.161, 0.027], [0.126, 0.0155], [0.117, 0.0105], [0.108, PLATE.deep], [0, PLATE.deep]], 0, 0, 0, 64));
+export const PLATE = { r: 0.185, deep: 0.009, wide: 0.135 };
+// n: so many corners it has around: fewer for those that stand farther away.
+export const plate = ({ hex = 0x7d4630, glaze = 0x2e5f62, line = 0xe2c795, n = 64 } = {}) => mesh((b) => b.lathe("concrete", hex, [[0, 0], [0.098, 0], [0.104, 0.0025], [0.137, 0.0085], [0.18, 0.021], [0.185, 0.0235]], 0, 0, 0, n).lathe("*plain", line, [[0.185, 0.0235], [0.1855, 0.0262], [0.1825, 0.0278], [0.178, 0.027]], 0, 0, 0, n).lathe("*plain", glaze, [[0.178, 0.027], [0.144, 0.0155], [0.135, 0.0105], [0.126, PLATE.deep], [0, PLATE.deep]], 0, 0, 0, n));
 // deep: how high the soup stands in it, and how wide it is there.
 export const BOWL = { r: 0.116, bed: 0.012, high: 0.076, deep: 0.05, wide: 0.0985 };
-export const bowl = ({ hex = 0x94543a, glaze = 0xe9dabd, line = 0x6a3d2a } = {}) => mesh((b) => {
-  b.lathe("concrete", hex, [[0, 0], [0.05, 0], [0.054, 0.0045], [0.058, 0.008], [0.083, 0.024], [0.105, 0.047], [0.114, 0.066]], 0, 0, 0, 60).lathe("*plain", line, [[0.114, 0.066], [0.1165, 0.072], [0.1155, 0.0765], [0.1115, 0.0775], [0.108, 0.0745]], 0, 0, 0, 60).lathe("*plain", glaze, [[0.108, 0.0745], [0.1, 0.053], [0.082, 0.033], [0.058, 0.019], [0.034, 0.0135], [0, BOWL.bed]], 0, 0, 0, 60);
+export const bowl = ({ hex = 0x94543a, glaze = 0xe9dabd, line = 0x6a3d2a, n = 60 } = {}) => mesh((b) => {
+  b.lathe("concrete", hex, [[0, 0], [0.05, 0], [0.054, 0.0045], [0.058, 0.008], [0.083, 0.024], [0.105, 0.047], [0.114, 0.066]], 0, 0, 0, n).lathe("*plain", line, [[0.114, 0.066], [0.1165, 0.072], [0.1155, 0.0765], [0.1115, 0.0775], [0.108, 0.0745]], 0, 0, 0, n).lathe("*plain", glaze, [[0.108, 0.0745], [0.1, 0.053], [0.082, 0.033], [0.058, 0.019], [0.034, 0.0135], [0, BOWL.bed]], 0, 0, 0, n);
   // A line that was scratched into it while it was soft.
-  b.lathe("concrete", line, [[0.0985, 0.0392], [0.1003, 0.0407], [0.1016, 0.0426]], 0, 0, 0, 60);
+  b.lathe("concrete", line, [[0.0985, 0.0392], [0.1003, 0.0407], [0.1016, 0.0426]], 0, 0, 0, n);
 });
 // For what nobody eats: a small one of plain clay.
 export const SLOP = { r: 0.074, high: 0.058, deep: 0.034, wide: 0.06 };

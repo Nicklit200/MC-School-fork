@@ -2,19 +2,23 @@
 // there, the light of the evening from the window to his right, steam, fat that jumps, and in the end his table with the dish on it. What a dish does with all that is written in
 // dishes/, how to write one: see cooking.js. The stove: hob.js, pans and bowls: cookware.js, the sounds: cooksound.js, the door: crafts.js.
 import * as T from "three";
-import { U } from "./batch.js";
-import { clamp, ease, out, over, span, tempo } from "./deeds.js";
+import { Batch, U } from "./batch.js";
+import { clamp, ease, tempo } from "./deeds.js";
 import { apart, rand } from "./dice.js";
 import { stoveAt } from "./estate.js";
 import { voice } from "./craftsound.js";
-import { FIRES, LUG, RING, STAND, TOP, blaze, coals, cover, stove } from "./hob.js";
+import { FIRES, TOP, blaze, coals, cover, stove } from "./hob.js";
 import { EU, frame, mesh } from "./layers.js";
 import { halos } from "./molten.js";
-import { V, around } from "./palms.js";
+import { Hand, V, around } from "./palms.js";
+import { mug } from "./cookware.js";
 import { clouds, embers } from "./roasting.js";
 import { motes } from "./worksite.js";
+import "./cooksound.js";
 
-const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, exp, hypot, floor } = Math, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
+const P = Math.PI, E = P / 2, { sin, cos, max, min, exp, hypot, atan2 } = Math, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
+// As over() in deeds.js, but he may cut it short.
+export function* over(sec, fn, done) { let t = 0; while (t < sec && !done?.()) { t += (yield) * tempo.of; fn(min(1, t / sec), t); } }
 // The crown of flames around what stands on a fire: how wide at its foot, at its tips, and how high.
 const CROWN = { pan: [0.15, 0.226, 0.066], pot: [0.136, 0.19, 0.125], none: [0.05, 0.098, 0.13] };
 // The fire he cooks on, and the other one.
@@ -108,18 +112,107 @@ export function kitchen(k, o) {
     if ((crackle -= dt) < 0) { crackle = rnd(0.7, 2); if (burns[0].u + burns[1].u > 0.2) k.play("hand-crackle", 0.35); }
   });
 
+  // ---------- his table ----------
+  // The real one, without what is laid on it otherwise. In the end the dish stands there, at the corner from which he comes. places: where the others of his order find room, the nearest first.
+  const old = k.site.items.filter((q) => q.name === "table").sort((a, b) => hypot(a.home.x - x0, a.home.z - z0) - hypot(b.home.x - x0, b.home.z - z0))[0], dine = (() => {
+    const [x, z] = old ? [old.home.x, old.home.z] : [x0 - 2, z0 + 2.4], turn = old?.turn || 0, top = F.base + (old?.q.cloth ? 0.7845 : 0.7705), c = cos(turn), s2 = sin(turn), cols = max(2, Math.round(((old?.q.w || 1.5) - 0.02) / 0.42)), step = ((old?.q.w || 1.5) - 0.02) / cols, deep = (old?.q.d || 0.9) / 4, world = (a, b) => V(x + a * c + b * s2, top, z - a * s2 + b * c);
+    if (old) { old.used = true; const b = new Batch(); b.on({ name: "thing" }, () => { b.at(0, 0); k.site.draw("table", b, { ...old.q, set: 0 }); }); const m = b.mesh(); m.position.copy(old.home); m.rotation.y = old.turn; put(m); }
+    // Two rows of places, and between four of them there is always room for bread and for a mug.
+    const grid = Array.from({ length: cols * 2 }, (_, i) => world(((i >> 1) - (cols - 1) / 2) * step, (i % 2 ? 1 : -1) * deep)), gaps = Array.from({ length: cols - 1 }, (_, i) => world((i + 1 - cols / 2) * step, 0)), home = V(x0, top, z0), near = (p, list) => list.sort((a, b) => a.distanceTo(p) - b.distanceTo(p)), main = near(home, grid).shift(), n = V().copy(home).sub(main).normalize(), side = V(n.z, 0, -n.x);
+    return { main, n, side, top, turn: atan2(n.x, n.z), places: near(main, grid), gaps: near(main, gaps), at: (a, c2, h = 0) => V().copy(main).addScaledVector(side, a).addScaledVector(n, c2).addScaledVector(UP, h) };
+  })();
+  // What lies beside it: a fork, a spoon, black bread on a little board, a mug.
+  const lies = (m, p, turn) => { m.position.copy(p); m.rotation.y = turn; return put(m); }, steel = 0xb4bec4;
+  lies(mesh((b) => {
+    b.frame(-0.226, 0, 0.02, 0, 0.06, 0, () => { b.soft("*metal", steel, 0, 0.0015, 0.05, 0.009, 0.0028, 0.13, 0.0012).soft("*metal", steel, 0, 0.0015, -0.03, 0.021, 0.0028, 0.034, 0.0012); for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) b.soft("*metal", steel, x, 0.0018, -0.064, 0.003, 0.0024, 0.042, 0.001); });
+    b.frame(0.23, 0, 0.02, 0, -0.05, 0, () => b.soft("*metal", steel, 0, 0.0015, 0.045, 0.009, 0.0028, 0.14, 0.0012).ball("*metal", steel, 0, 0.0045, -0.05, 0.0185, 0.0042, 0.028, 16, 8));
+  }), dine.main, dine.turn);
+  lies(mesh((b) => { b.soft("grain", 0xb98a54, 0, 0, 0, 0.2, 0.013, 0.125, 0.005); for (const [x, r, t] of [[-0.03, 0.1, 0.05], [0.035, -0.12, -0.02]]) b.frame(x, 0.014, 0.004, 0.06, r, t, () => b.soft("concrete", 0x4a2c1a, 0, 0, 0, 0.088, 0.014, 0.096, 0.006).soft("plain", 0x7c4f30, 0, 0.0035, 0, 0.076, 0.0118, 0.084, 0.004)); }), dine.gaps[0], dine.turn + 0.5);
+  lies(mug(), dine.gaps[1] || dine.at(0.3, -0.3), dine.turn + 0.7);
+  k.glows.push(lampOf(dine.at(-0.25, 0.1, 0.6), () => 0.85 * S.serve, 2.6, 0xffc07a));
+
   // ---------- where he looks ----------
   const look = (a, c, [side, up, near], [da, db, dc] = [0, 0, 0]) => ({ p: F.at(a + side, TOP + up, c + near), at: F.at(a + da, TOP + db, c + dc), n: F.h });
   const view = {
     // He comes to it: all of his stove and the wall behind it.
     come: look(0, 0, [-0.1, 0.62, 0.82], [0.03, 0.04, -0.12]),
-    pan: look(FIRES[0], 0, [-0.02, 0.315, 0.285], [0.018, 0.018, 0.012]),
+    pan: look(FIRES[0], 0, [-0.02, 0.315, 0.285], [0.018, 0.018, 0.012]), egg: look(FIRES[0], 0, [-0.02, 0.37, 0.335], [0.03, 0.03, 0.03]),
     pot: look(FIRES[0], 0, [-0.02, 0.5, 0.32], [0.01, 0.1, -0.01]),
   };
-  return { k, o, s, F, S, view, look, put, stands, spit, steam, soft, burns, lids, room, level, at: F.at,
+
+  // ---------- his hands ----------
+  // Around a handle: p: where he holds it, ax: where his thumb points.
+  const grab = (h, p, ax, stiff = 30, pose = "fist") => { k.busy(h); h.stiff = stiff; h.aim(...around(p, ax, h.elbow, h.side, 0.028, 0.03), pose); };
+  // Otherwise: where the middle of his hand is, where his fingers point, where its back looks.
+  const lay = (h, p, fingers, back, pose = "claw", stiff = 24) => { k.busy(h); h.stiff = stiff; h.aim(p, Hand.turn(fingers, back), pose); };
+  // By the edge of a plate or a bowl, from below, his thumb on top. s: from which side, -1 left, turned a little to him. r: how wide it is.
+  const PLATED = { bend: [[0.5, 0.28, 0.14], [0.5, 0.28, 0.14], [0.52, 0.3, 0.16], [0.56, 0.34, 0.18]], fan: 0.14, thumb: [[-0.5, 0.52, -0.69], [-0.2, 0.5, -0.84], [0.02, 0.1, -0.99]] };
+  const holds = (h, p, r, s2 = h.side, stiff = 30, u = F.u, c = F.h) => lay(h, V().copy(p).addScaledVector(u, s2 * (r + 0.022)).addScaledVector(UP, -0.02).addScaledVector(c, 0.055), V().addScaledVector(u, -s2 * 0.88).addScaledVector(UP, 0.1).addScaledVector(c, -0.44), V().addScaledVector(u, s2 * 0.24).addScaledVector(UP, -0.94).addScaledVector(c, 0.2), PLATED, stiff);
+  const say = (text) => { if (o.talk) k.line(text); };
+
+  // ---------- the end ----------
+  // He takes it to his table, and there it stands. dish: see cooking.js, r: what crafts.js says has come of it, skill: how well he has done it. He may go as soon as he likes: it is his already.
+  function* serve(dish, r, skill) {
+    const { g, r: wide = 0.185 } = dish, from = g.position.clone(), q0 = g.quaternion.clone(), goal = V().copy(dine.main), q1 = new T.Quaternion().setFromAxisAngle(UP, dine.turn), p = V(), hand = V(), many = min(6, max(0, r.good + r.more - 1)), bad = min(2, r.bad), none = many + bad;
+    const rest = Array.from({ length: min(none, dine.places.length) }, (_, i) => ({ at: dine.places[i], turn: dine.turn + 0.7 * sin(i * 2.3 + 1), bad: i >= many, gold: i < many && i >= many - r.more, u: 0 }));
+    dish.copies?.(rest);
+    k.play("hand-lift", 0.7); S.fog = 1; burns.forEach((v) => (v.to *= 0.5)); k.line(null);
+    const e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), eye = V(), look2 = V(), far = dine.at(0.015, 0.4, 0.44), aim = dine.at(0, 0, 0.005), near = dine.at(0.01, 0.325, 0.345), u2 = V(), h2 = V(); let moved = false;
+    // His head goes ahead, and his hands bring it after.
+    yield* over(0.95, (u) => {
+      const w = ease(u), v = ease(min(1, u * 1.25)); eye.lerpVectors(e0, far, w); eye.y += 0.16 * sin(u * P); look2.lerpVectors(a0, aim, v); k.stand(eye, look2, 60);
+      hand.subVectors(look2, eye).normalize().multiplyScalar(0.43).add(eye); hand.y = max(hand.y - 0.07, dine.top + 0.05);
+      const c = ease(clamp(u / 0.3)), d = ease(clamp((u - 0.62) / 0.38)); p.lerpVectors(from, hand, c).lerp(goal, d); g.position.copy(p); g.quaternion.slerpQuaternions(q0, q1, v); S.serve = w;
+      // The light of the window goes with him.
+      if (!moved && u > 0.45) { moved = true; sun.target.position.copy(dine.main); sun.target.updateMatrixWorld(); sun.position.copy(dine.main).addScaledVector(light.dir, 2.4); }
+      h2.copy(k.front); u2.set(h2.z, 0, -h2.x); for (const h of k.hands) holds(h, p, wide, h.side, 60, u2, h2);
+    });
+    g.position.copy(goal); g.quaternion.copy(q1); k.rest(6);
+    k.play("cook-clay", 1); k.jolt(0.25, UP); k.buzz(10); k.play("cook-served"); k.line(r.line);
+    const sec = rest.length ? clamp(0.25 + rest.length * 0.09, 0.3, 0.9) : 0, one = 0.3, last = dish.last?.(); let puff = 0, gone = false, on = !!last; if (last) last.next();
+    yield* over(1.55 + sec, (u, t) => {
+      if (k.thumb.hit) gone = true;
+      if (on) on = !last.next(k.dt).done;
+      k.stand(eye.lerpVectors(far, near, ease(u)), aim, 5);
+      if ((puff -= k.dt) < 0) { puff = 0.12; steam.add(dine.at(rnd(-0.07, 0.07), rnd(-0.06, 0.05), dish.high || 0.04), rnd(0.07, 0.12), rnd(0.26, 0.42), 0, rnd(0.6, 0.9)); }
+      rest.forEach((v, i) => { const w = clamp((t - 0.2 - (sec * i) / max(1, rest.length)) / one); if (w === v.u) return; v.u = w; if (w >= 1) { k.play(v.bad ? "craft-dull" : "cook-clay", 0.5, i); if (!v.bad) k.play("craft-clean", 0.5, v.gold ? 6 : min(5, i)); if (v.gold) k.burst(V(v.at.x, v.at.y + 0.04, v.at.z), UP, 10, "hot", 0.5); } });
+      if (rest.length) dish.comes?.(rest);
+    }, () => gone);
+    if (skill > 0) k.play("craft-gold", 0.8); else if (skill < 0) k.play("craft-lost", 0.8);
+  }
+  // ---------- many of a kind ----------
+  // The rest of his order on the table, all of it in a few drawings. parts: [{ geo, mat, y, each, order }]: each: a drawing of many, or several of them, that belong to one plate. scale: how large
+  // the food is on it. set(list): so many there will be, move(list): they come down on their places.
+  function crowd(parts, scale = 1) {
+    const MOST = 8, X = new T.Matrix4(), Y = new T.Matrix4(), Z = new T.Matrix4(), C = new T.Color(), none = new T.Matrix4().makeScale(0, 0, 0), sets = parts.map((v) => {
+      const own = v.each ? (v.each.isInstancedMesh ? v.each.count : v.each.length) : 1, geo = v.each?.isInstancedMesh ? v.geo.clone() : v.geo, m = new T.InstancedMesh(geo, v.mat, MOST * own);
+      // What every one of them has of its own, every plate has again.
+      for (const [name, a] of Object.entries(geo.attributes)) if (a.isInstancedBufferAttribute) { const list = new Float32Array(MOST * own * a.itemSize); for (let i = 0; i < MOST; i++) list.set(a.array.subarray(0, own * a.itemSize), i * own * a.itemSize); geo.setAttribute(name, new T.InstancedBufferAttribute(list, a.itemSize)); }
+      for (let i = 0; i < MOST * own; i++) { m.setMatrixAt(i, none); m.setColorAt(i, C.setRGB(1, 1, 1)); }
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = v.order || 0; if (v.order) m.castShadow = false; m.visible = false; put(m); k.drops.push(() => m.dispose()); return { ...v, own, m };
+    });
+    return {
+      set(list) { for (const { own, m } of sets) { m.visible = list.length > 0; m.count = list.length * own; list.forEach((q, i) => { for (let j = 0; j < own; j++) m.setColorAt(i * own + j, q.bad ? C.setRGB(0.09, 0.065, 0.055) : C.setRGB(1, 1, 1)); }); m.instanceColor.needsUpdate = true; } },
+      move(list) {
+        list.forEach((q, i) => {
+          if (q.u <= 0) return;
+          X.makeRotationY(q.turn + 1.1 * (1 - ease(q.u))).setPosition(q.at.x, q.at.y + 0.3 * (1 - q.u * q.u), q.at.z);
+          for (const { own, m, each, y } of sets) for (let j = 0; j < own; j++) {
+            Y.makeTranslation(0, y, 0); if (y || each) Y.multiply(Z.makeScale(scale, scale, scale));
+            if (each?.isInstancedMesh) { each.getMatrixAt(j, Z); each.updateMatrix(); Y.multiply(each.matrix).multiply(Z); } else if (each) { each[j].updateMatrix(); Y.multiply(each[j].matrix); }
+            m.setMatrixAt(i * own + j, Y.premultiply(X));
+          }
+        });
+        for (const { m } of sets) m.instanceMatrix.needsUpdate = true;
+      },
+    };
+  }
+  // The drawing of a thing of the house, or its paint.
+  const solid = (g, paint) => { let m = null; g.traverse((q) => { if (!m && q.isMesh) m = q; }); return paint ? m.material : m.geometry; };
+
+  return { k, o, s, F, S, view, look, put, stands, spit, steam, soft, burns, lids, room, level, at: F.at, grab, lay, holds, say, serve, dine, crowd, solid,
     // How high a fire burns, and what stands on it: around a pan the flames lie flatter than around a pot.
     fire(i, u, around2) { burns[i].to = u; if (around2) burns[i].crown = CROWN[around2]; },
     cover(i) { lids[i].visible = true; burns[i].to = burns[i].u = 0; },
   };
 }
-void [T, U, ease, out, over, span, tempo, LUG, RING, STAND, around, abs, hypot, floor];

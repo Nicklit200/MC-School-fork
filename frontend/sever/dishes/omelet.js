@@ -12,7 +12,7 @@ const at = (i) => (i + 0.5) * CELL - HALF;
 export const SPOTS = [[8, 62], [-62, -24], [52, -40]], THICK = 9;
 export function slices(dice = Math.random) {
   const list = [];
-  for (let i = 0; i < 900 && list.length < 9; i++) {
+  for (let i = 0; i < 900 && list.length < 10; i++) {
     const a = dice() * TAU, r = sqrt(dice()) * 118, x = cos(a) * r, z = sin(a) * r, s = 24 + dice() * 6.5;
     if (r + s > FLOOR - 1 || SPOTS.some(([u, v]) => hypot(u - x, v - z) < s + 15) || list.some(([u, v, w]) => hypot(u - x, v - z) < (s + w) * (i < 500 ? 1.02 : 0.86))) continue;
     list.push([x, z, s, dice() * TAU]);
@@ -23,9 +23,9 @@ export function slices(dice = Math.random) {
 // ---------- the numbers ----------
 // white: so much of it is in one egg, falls: so long until all of it is in the pan. set: how fast it sets: [square millimetres a second, and so much is set at once]. brown: how fast, edge: so
 // much faster where nothing lies beside it. wet: so much has to run over a square that it stays white from below.
-export const EGG = { white: 41000, falls: 0.34, set: [1.55, 0.6], brown: 0.135, edge: 1.75, wet: 0.35 };
+export const EGG = { white: 46000, falls: 0.34, set: [1.3, 0.6], brown: 0.13, edge: 1.75, wet: 0.35 };
 // slope: so steep he can tilt the pan, still: so steep it may lie without running. flow: how fast.
-const RUN = { slope: 0.37, still: 0.085, flow: 0.18, step: 1 / 120 };
+const RUN = { slope: 0.37, still: 0.065, flow: 0.19, step: 1 / 120 };
 // golden: from here on an edge is golden, dark: from here on it is burnt, coal: here he takes it off himself.
 export const GOLDEN = 0.6, DARK = 1.62, COAL = 2.6;
 // So much of the white may still run, and so much of the edge may be dark: nothing at all, and a small mistake.
@@ -42,11 +42,13 @@ export function begin({ soft = false, brief = 1, dice = Math.random } = {}) {
     // No iron is equally hot everywhere.
     q.rough[n] = 0.45 + 1.1 * (0.5 + 0.5 * sin(x * 0.13 + p * 3) * sin(z * 0.117 + p)) * (0.7 + 0.6 * dice());
     q.heat[n] = (1 + 0.14 * sin(x * 0.041 + p) * sin(z * 0.047 - p * 1.7)) * (r > FLOOR - 4 ? 0.8 : 1);
+    // Off a slice of potato it runs down again, and nothing sets up there.
+    if (r < FLOOR - 3 && q.g[n] > THICK * 0.5) { q.rough[n] = 0.1; q.heat[n] *= 0.3; }
   }
   return q;
 }
 // An egg has come out of its shell, over this place.
-export function crack(q, [x, z]) { q.pours.push({ x, z, t: 0 }); q.yolks.push({ x, z, vx: 0, vz: 0, fell: 0, stuck: 0 }); return q; }
+export function crack(q, [x, z]) { q.pours.push({ x, z, t: 0 }); q.yolks.push({ x, z, vx: 0, vz: 0, fell: 0, age: 0, stuck: 0 }); return q; }
 // How much of it runs at a place, and how much lies there at all.
 const near = (q, x, z) => clamp(Math.floor((z + HALF) / CELL), 0, N - 1) * N + clamp(Math.floor((x + HALF) / CELL), 0, N - 1);
 
@@ -96,7 +98,7 @@ export function fry(q, dt, [tx, tz] = [0, 0]) {
   // ---------- the yolks ----------
   // They ride on what runs, push each other aside, and stay where the white has set around them.
   for (const y of q.yolks) {
-    y.fell = min(1, y.fell + dt / 0.12);
+    y.fell = min(1, y.fell + dt / 0.12); y.age += dt;
     const n = near(q, y.x, y.z), runs2 = clamp(w[n] / 2.4) * clamp(1.5 - f[n] / 3.2); y.stuck = max(y.stuck, clamp((f[n] - 1.2) / 2.4) * (1 - clamp(w[n] / 2)));
     const e = 1 - exp(-dt * 7), k = 95 * runs2 * (1 - y.stuck); y.vx += (tx * k - y.vx) * e; y.vz += (tz * k - y.vz) * e;
     y.x += y.vx * dt; y.z += y.vz * dt;
@@ -113,7 +115,7 @@ export function fry(q, dt, [tx, tz] = [0, 0]) {
 }
 export const SLIP = 15;
 // Nobody can leave it there until the iron has eaten it.
-export const gone = (q) => q.burnt > 0.72 && q.raw < 0.2;
+export const gone = (q) => q.burnt > 0.66 && (q.raw < 0.2 || q.burnt > 0.9);
 
 // ---------- how well he has done it ----------
 // 0: right, a half: a small mistake, 1: spoilt.
@@ -125,10 +127,20 @@ export const worth = (q) => { const { raw, burnt } = faults(q), bad = raw + burn
 // ---------- his thumb ----------
 // A flick down, and the egg meets the rim: so far within so short a time. Then it is pulled open: so far aside. All of it in points of the glass.
 export const KNOCK = 26, WITHIN = 0.16, OPEN = 84;
-// The pan goes with his thumb: from where it came down it is so far until it stands as steep as it can, and when it slides, so far to himself until it is out of the pan.
-export const TILT = 58, OUT = 104;
-export function lean(thumb) {
-  if (!thumb.down) return [0, 0];
-  const x = (thumb.x - thumb.x0) / TILT, z = (thumb.y - thumb.y0) / TILT, l = hypot(x, z);
-  return l > 1 ? [x / l, z / l] : [x, z];
+// The pan goes with his thumb: TILT points away from where he holds it, it stands as steep as it can. Whoever goes on takes that place along, so he may run round and round wherever his thumb lies.
+// OUT: a straight pull to himself as long as this, and what slides is out of the pan. STRAY: so far beside, as a part of it, and it was a turn and no pull.
+export const TILT = 54, OUT = 92, STRAY = 0.34;
+export const grip = () => ({ held: false, x: 0, y: 0, lean: [0, 0], top: 0, side: 0, far: 0, pull: 0 });
+export function hold(h, thumb) {
+  if (!thumb.down) { h.held = false; h.lean = [0, 0]; h.pull = 0; return h; }
+  if (thumb.hit || !h.held) Object.assign(h, { held: true, x: thumb.x, y: thumb.y, top: thumb.y, low: thumb.y, side: thumb.x, far: 0, pull: 0 });
+  const dx = thumb.x - h.x, dy = thumb.y - h.y, l = hypot(dx, dy);
+  if (l > TILT) { h.x = thumb.x - (dx / l) * TILT; h.y = thumb.y - (dy / l) * TILT; }
+  h.lean = [(thumb.x - h.x) / TILT, (thumb.y - h.y) / TILT];
+  // A pull begins where his thumb last stood highest.
+  h.low = max(h.low, thumb.y);
+  if (thumb.y < h.top || h.low - thumb.y > 10) Object.assign(h, { top: thumb.y, low: thumb.y, side: thumb.x, far: 0 });
+  h.far = max(h.far, abs(thumb.x - h.side)); h.pull = thumb.y - h.top;
+  return h;
 }
+export const pulls = (q, h) => q.loose && q.raw <= RAW[0] * 1.2 && h.pull >= OUT && h.far <= h.pull * STRAY;
