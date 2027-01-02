@@ -126,6 +126,18 @@ describe('Sever kits in the game', () => {
   })
   afterEach(async () => { if (g.table.on) g.table.close(); if (g.panel.mode) g.panel.close(true); await new Promise((r) => setTimeout(r, 0)) })
 
+  it('leaves a third more at the loom than in his bare hands, out of the same material, when it is put together at the table', () => {
+    for (const [station, third] of [['', 0], ['loom', 1], ['loom', 2]] as const) {
+      clean()
+      const n = third === 2 ? 6 : 3, had = have('rope'), grass = have('fiber')
+      expect(g.table.open('rope', n, station)).toBe(true)
+      until(() => t().phase === 'won', 90, robot.good)
+      const { more = 0, top = 0, left } = t().given
+      expect([station, have('rope') - had - more - (top || 0), grass - have('fiber') - (left === 'fiber' ? -1 : 0)]).toEqual([station, n + third, RECIPES.rope.cost.fiber * n])
+      g.table.close()
+    }
+  })
+
   for (const k of ALL) describe(k, () => {
     const parts = rules.PARTS[k].length, r = RECIPES[k], one = ITEMS[k]
     // Of what there can be only one he has none yet: the first knife goes to his belt.

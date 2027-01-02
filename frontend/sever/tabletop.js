@@ -108,7 +108,7 @@ export function createTable(g) {
   }
 
   // ---------- he sits down ----------
-  function sit(k, times, at = "") {
+  function sit(k, times, station = "") {
     const { R } = g, kit = KITS[k] || null, set = layout(k), S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
     const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", forge = where === "forge", first = !known(s, k), pace = paceOf(s, k), show = showOf(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
     for (const o of Object.values(light)) keepJunk(o);
@@ -657,7 +657,7 @@ export function createTable(g) {
       if (!bad && prize === "left") given.left = gift(leftOf(k), 1) && leftOf(k);
       if (!bad && prize === "more") { given.more = Math.floor(got.n / 5); if (given.more && !gift(k, given.more)) given.more = 0; }
       // The loom gets more out of the same material.
-      if (at === "loom") { given.third = third(s, k, got.n); if (given.third && !gift(k, given.third)) given.third = 0; }
+      if (station === "loom") { given.third = third(s, k, got.n); if (given.third && !gift(k, given.third)) given.third = 0; }
       // And what his trained hand has got out of it besides.
       given.top = bounty(s, k, times)[0];
       if (did(s, k, bad) && lives(s, "gunsmith")) s.watched = k;
