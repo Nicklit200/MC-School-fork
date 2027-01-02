@@ -22,5 +22,5 @@ export function reel(f, dt) {
   r.hips.position.y -= low * 0.14 * a;
   r.arms.forEach((arm, i) => { arm.up.rotation.z += (i ? 1 : -1) * 0.35 * a - side * 0.5 * a; });
 }
-// Where he falls: away from the blow. Returns how far he has to turn for that, he falls on his back.
-export const falls = (f, x, z) => { const l = hypot(x, z); return l < 0.1 ? f.dir : Math.atan2(-x / l, -z / l); };
+// How he falls: along with the blow, on his back, or on his face when it came from behind. x, z: where he is thrown. turn: where he looks then, on: -1 for on his face.
+export function falls(f, x, z) { const a = Math.atan2(x, z); return hypot(x, z) < 0.1 ? { turn: f.dir, on: 1 } : cos(a - f.dir) > 0.3 ? { turn: a, on: -1 } : { turn: a + Math.PI, on: 1 }; }

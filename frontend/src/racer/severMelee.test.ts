@@ -192,8 +192,9 @@ describe('Sever blows', () => {
     expect([still >= 2 && still <= 4, Math.abs(real - his) < 1e-6]).toEqual([true, true])
     const r = survivor({ look: { sex: 0, skin: 0, tone: 0, hair: 0, beard: 1 }, gear: { weapon: null } }), head = () => { r.g.updateMatrixWorld(true); return new T.Vector3(0, 0.15, 0).applyMatrix4(r.head.matrixWorld) }
     for (const [x, z] of [[1, 0], [-1, 0], [0, -1]]) { pose(r, {}); const a = head(); f.rig = r; thrown(f, x, z, 0, 1, 0); for (let i = 0; i < 4; i++) { pose(r, {}); reel(f, DT) } const b = head(); expect((b.x - a.x) * x + (b.z - a.z) * z, [x, z].join()).toBeGreaterThan(0.1) }
-    // On his back, his feet towards the blow.
-    expect(Math.abs(Math.abs(falls(f, 0, 2)) - Math.PI)).toBeLessThan(1e-9)
+    // On his back with his feet towards the blow, or on his face when it came from behind.
+    const back = falls(f, 0, -2), face = falls(f, 0.2, 2)
+    expect([back.on, Math.cos(back.turn) > 0.999, face.on, Math.cos(face.turn) > 0.98]).toEqual([1, true, -1, true])
   })
 
   it('the light behind a blade is one small mesh that is only there while it flies', () => {

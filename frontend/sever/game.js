@@ -1587,7 +1587,7 @@ function kill(f) {
   float(f, "+" + quiet.xpOf(f) + " опыта", "xp");
   scene.add(f.g);
   f.g.visible = true;
-  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, turn: f.reel ? falls(f, f.push.x, f.push.z) : undefined, name: f.spec.name, age: 0, store: { list: f.spec.animal ? skill.butcher(s, lootFor(f.spec.loot)) : f.spec.boss ? lootFor(f.spec.loot) : carries(s, f.spec, world.odd) }, size: f.spec.size };
+  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, ...(f.reel && falls(f, f.push.x, f.push.z)), name: f.spec.name, age: 0, store: { list: f.spec.animal ? skill.butcher(s, lootFor(f.spec.loot)) : f.spec.boss ? lootFor(f.spec.loot) : carries(s, f.spec, world.odd) }, size: f.spec.size };
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
   c.stain.rotation.x = -Math.PI / 2;
   c.stain.position.set(f.x, c.y + 0.035, f.z);
@@ -4267,7 +4267,7 @@ function animate(dt) {
     if (c.turn !== undefined && c.fall < 1) { const t = c.turn - c.g.rotation.y; c.g.rotation.y += Math.atan2(Math.sin(t), Math.cos(t)) * Math.min(1, dt * 11); }
     if (c.beast) { c.g.rotation.z = e * 1.5; c.g.position.y = c.y - e * 0.12; }
     else {
-      c.g.rotation.x = -e * 1.5; c.g.position.y = c.y + e * 0.17;
+      c.g.rotation.x = -e * 1.5 * (c.on ?? 1); c.g.position.y = c.y + e * 0.17;
       // His arms fall to his sides, one a little farther out than the other. Nobody reaches for the sky when he is dead.
       if (c.rig?.arms && !c.limp) {
         c.held ??= c.rig.arms.map((a) => [a.up.rotation.clone(), a.low.rotation.clone(), 0.35 + Math.random() * 0.55, Math.random() * 0.5]);

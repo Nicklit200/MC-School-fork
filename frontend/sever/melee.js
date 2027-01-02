@@ -250,9 +250,9 @@ function fit(r, i, k, hand, line, edge, far, slide, high, up) {
 // At this part of a blow it hits, in the game as well as here.
 const LANDS = 0.48;
 export const landsAt = (k) => kindOf(k).lands ?? LANDS;
-// So far before him stands whom he reaches without a longer step, see WOOD in strokes.js for a tree.
+// So far before him stands whom he reaches without a longer step, see WOOD in strokes.js for a tree. NECK: and whom he takes out of the dark.
 const arms2 = (k) => 0.75 + (shapeOf(k)?.[1] ?? 0.1) * 0.8;
-const bump = (u) => ease((u - 0.28) / 0.2) * (1 - ease((u - 0.68) / 0.24));
+const NECK = 0.7, bump = (u) => ease((u - 0.28) / 0.2) * (1 - ease((u - 0.68) / 0.24)), near = (u) => ease((u - 0.06) / 0.32) * (1 - ease((u - 0.72) / 0.28));
 // r: his rig, after his usual pose. dt: seconds since the last time. tool, other: what is in the one hand and in the other one, as names. swing, long: so many
 // seconds of so many are left of the blow, left: he strikes with the other hand, lands: at this part of it it hits. gap: how far away is whom or what he strikes at. work:
 // "tree" or "ore", dark: nobody has noticed him. ready: somebody is near. calm: how much he stands at ease, then somebody else says how. move, phase, crouch: as in
@@ -289,7 +289,7 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
 
   // ---------- how he stands ----------
   st.feetAt = fights ? stance.feet : REST; st.hurry = st.more = st.pace = 0;
-  if (strikes) swung(st, dt, stance, swing, long, lands, !gap || work === "ore" ? 0 : work ? clamp(gap - WOOD, -0.34, 0.3) : clamp(gap - arms2(struck), -0.1, 0.4), !!work);
+  if (strikes) swung(st, dt, stance, swing, long, lands, !gap || work === "ore" ? 0 : work ? clamp(gap - WOOD, -0.34, 0.3) : dark ? clamp(gap - NECK, 0, 0.55) : clamp(gap - arms2(struck), -0.1, 0.4), work || dark);
   else standing(st, dt, stance, one, stands);
 
   // ---------- how much of it ----------
@@ -304,7 +304,8 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   else { if (!st.planted) track(r, st, x, z); st.planted = now ? 1 : min(1, st.planted + dt * 12); }
   if (st.planted) { steps(st, dt, x, z); seen(st, x, z); }
 
-  body(r, st, k, crouch, fights);
+  // Out of the dark he comes up from his knees, close behind him.
+  body(r, st, k, strikes && dark ? crouch * (1 - 0.75 * near(st.u)) : crouch, fights);
   const step = sin(phase) * move * (stance.swing || 0);
   held(r, st, tool, other, left, fights, step);
   if (st.flies) trail(r, st, struck, crouch, x, z); else st.seen = -1;
@@ -312,17 +313,18 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   return true;
 }
 // In the middle of a blow.
-function swung(st, dt, stance, swing, long, lands, far, work) {
+// how: nothing for a fight, "tree" or "ore" for work, true for out of the dark.
+function swung(st, dt, stance, swing, long, lands, far, how) {
   const b = st.blow, s = st.at;
   // Something has stopped him: he stands as he stood when it hit, and makes up for it with double speed.
   if (st.stop > 0) { st.stop -= dt; st.late = max(0, (1 - lands) * long - swing); } else st.late = max(0, st.late - dt);
   const v = clamp(1 - (swing + st.late) / long), before = v < lands, u = before ? (v / lands) * STRIKE : STRIKE + ((v - lands) / (1 - lands)) * (1 - STRIKE), flies = u > b.fast[0] && u < b.fast[1] && !!LINE[st.struck];
   if (st.left) mirror(s, moment(st.goal, b, mirror(st.flip, st.from), u)); else moment(s, b, st.from, u);
-  // Whoever stands further away is reached with a longer step. To work he stands where he needs to all the time.
-  st.more = far * (work ? 1 : bump(u)); st.pace = st.more * (work ? 1 : 0.8); s[AT.ahead] += st.pace;
+  // Whoever stands further away is reached with a longer step. To work he stands where he needs to all the time, and out of the dark he is there before he strikes.
+  st.more = far * (how === true ? near(u) : how ? 1 : bump(u)); st.pace = st.more * (how ? 1 : 0.8); s[AT.ahead] += st.pace;
   let feet = b.feet0 || stance.feet;
   for (const o of b.steps) if (u >= o.t) { feet = o.feet; if (u < o.till) st.hurry = max(0.05, ((o.till - o.t) * (before ? lands / STRIKE : (1 - lands) / (1 - STRIKE))) * long); }
-  for (let i = 0; i < 2; i++) { const f = feet[i], w = st.wish[st.left ? 1 - i : i], m = st.left ? -1 : 1; w[0] = m * f[0]; w[1] = f[1] + st.more * (work || f[1] >= feet[1 - i][1] ? 1 : 0.3); w[2] = m * f[2]; }
+  for (let i = 0; i < 2; i++) { const f = feet[i], w = st.wish[st.left ? 1 - i : i], m = st.left ? -1 : 1; w[0] = m * f[0]; w[1] = f[1] + st.more * ((how && how !== true) || f[1] >= feet[1 - i][1] ? 1 : 0.3); w[2] = m * f[2]; }
   st.feetAt = st.wish;
   st.whoosh = u > b.fast[0] && st.u <= b.fast[0]; st.flies = flies;
   st.thud = !!b.ground && u >= b.ground && st.u < b.ground;
