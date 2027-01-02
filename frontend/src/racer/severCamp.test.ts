@@ -36,7 +36,7 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 // @ts-ignore: three comes without types
-import { Group, Matrix4, Vector3 } from 'three'
+import { Group, Matrix4, Raycaster, Vector3 } from 'three'
 // @ts-ignore: plain JS game module
 import { Batch } from '../../sever/batch.js'
 // @ts-ignore: plain JS game module
@@ -138,6 +138,13 @@ describe('Sever: the fire in a camp, on the map', () => {
         for (let j = 0, all = k ? k.count : p.count; j < all; j += 3) for (const [q, r] of [[0, 1], [1, 2], [2, 0]]) { a.fromBufferAttribute(p, k ? k.getX(j + q) : j + q).applyMatrix4(m.matrixWorld); if (Math.hypot(a.x - o.x, a.z - o.z) > 4) break; b.fromBufferAttribute(p, k ? k.getX(j + r) : j + r).applyMatrix4(m.matrixWorld); for (let u = 0; u <= 1; u += 0.125) look(v.copy(a).lerp(b, u), 'something') }
       })
       expect([id, ...bad]).toEqual([id])
+    }
+  })
+  it('the tent before him is no tunnel: over its bed he looks against its back', () => {
+    for (const zone of ZONES) {
+      const { w } = build(camp(zone, 77 + zone)), o = w.objects.find((q: any) => q.t === 'fire'); w.root.updateWorldMatrix(true, true)
+      const all: any[] = []; w.root.traverse((m: any) => { for (let q = m; q; q = q.parent) if (q === o.g) return; if (m.isMesh && !m.isInstancedMesh && m.material.isMeshStandardMaterial) all.push(m) })
+      const [hit] = new Raycaster(new Vector3(o.x, 0.6, o.z), new Vector3(-Math.sin(o.sits), 0, -Math.cos(o.sits)), 0.8, 9).intersectObjects(all, false); expect(hit?.distance, String(zone)).toBeCloseTo(3.7 + 1.2, 1)
     }
   })
   it('what is left out there is drawn all the same, only nobody sees it: so every saved wood stays as it was', () => {

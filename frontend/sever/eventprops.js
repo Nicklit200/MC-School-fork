@@ -36,6 +36,8 @@ function tent(b, hex, { open = true, down = false, bed = 0x4a6a8a } = {}) {
   b.frame(0, 0, 0, 0, 0, down ? 0.12 : 0, () => {
     for (const s of [-1, 1]) { const top = down && s > 0 ? h * 0.5 : h; b.face("canvas", hex, s > 0 ? [[w, 0, d], [w, 0, -d], [0, top, -d], [0, h, d]] : [[-w, 0, -d], [-w, 0, d], [0, h, d], [0, top, -d]], 2, 1).face("canvas", hex, s > 0 ? [[0, h, d], [0, top, -d], [w - 0.02, 0, -d], [w - 0.02, 0, d]] : [[0, top, -d], [0, h, d], [-w + 0.02, 0, d], [-w + 0.02, 0, -d]], 2, 1, 0.5); }
     b.face("canvas", hex, [[w, 0, -d], [-w, 0, -d], [0, down ? h * 0.5 : h, -d]], 0, 1, 0.9);
+    // Whoever sits at the fire looks into it, and against its back.
+    if (open) b.face("canvas", hex, [[-w, 0, 0.02 - d], [w, 0, 0.02 - d], [0, down ? h * 0.5 : h, 0.02 - d]], 0, 1, 0.5);
     if (open) { b.face("canvas", hex, [[-w, 0, d], [-w * 0.5, 0, d + 0.18], [0, h, d]], 0, 1).face("canvas", hex, [[w * 0.5, 0, d + 0.18], [w, 0, d], [0, h, d]], 0, 1); b.box("canvas", 0x54603c, 0, 0, 0, w * 1.7, 0.03, d * 1.9).soft("fabric", bed, -0.2, 0.03, -0.05, 0.6, 0.17, 1.8, 0.07).soft("fabric", 0xe0d8c4, -0.2, 0.13, -0.74, 0.42, 0.12, 0.28, 0.05); }
     else b.face("canvas", hex, [[-w, 0, d], [w, 0, d], [0, h, d]], 0, 1).box("plain", 0x2a2c2a, 0, 0, d + 0.01, 0.02, h * 0.9, 0.01);
     b.bar("canvas", hex, 0, h, d, 0, down ? h * 0.5 : h, -d, 0.05);
