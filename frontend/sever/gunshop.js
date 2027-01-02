@@ -81,7 +81,7 @@ function towel() {
 
 // g: what the game lends: { R, scene, s, play, say, save, changed, resize, mild, panel, rest, resume, gainXp, art(k), workshop(k): the page of its recipe }.
 export function createGunshop(g) {
-  const { s } = g;
+  const { s } = g, seen = new Set();
   let on = null;
   // k: which gun he means, or none. It opens at his own bench and nowhere else. id: a part that he wants to put on, then a gun without it.
   function open(k = null, id = null) {
@@ -176,9 +176,11 @@ export function createGunshop(g) {
       for (const id of modsOf(o)) if (!fitted.has(id)) { const q = extra(id); gun.add(q.root); fitted.set(id, q); pose(q); }
       stands();
       dirt();
-      if (fresh) stage.expose(bright(), !ready);
+      if (fresh) { stage.expose(bright(), !ready); face = ""; dues = dues.filter((look) => instead.has(look)); }
       layout(fresh);
       draw();
+      // What he may put on it is drawn before he asks for it.
+      if (fresh) for (const id of FITS[o.k]) owes(faceOf(id));
     }
     // What one sees of it: where a ghost stands the part below it is out of the way.
     function stands() {
@@ -289,7 +291,30 @@ export function createGunshop(g) {
 
     // ---------- cards and words ----------
     const toneAt = (q) => toneOf(leftOf(q)) + (jammed(q) ? " jam" : ""), gone = (q) => "--best:" + round(bestOf(q) * 100) + "%", lineOf = (q) => { const u = leftOf(q); return '<em class="' + toneAt(q) + '" style="' + gone(q) + '"><i style="width:' + max(jammed(q) ? 100 : 3, round(u * 100)) + '%"></i></em>'; };
-    const artOf = (id) => g.art(KNOWS ? id + "@" + o.k : id);
+    const faceOf = (id) => (KNOWS ? id + "@" + o.k : id), artOf = (id) => { seen.add(faceOf(id)); return g.art(faceOf(id)); };
+    // The first time a picture is asked for it has to be drawn, and that takes a moment. It is not to be the one in which something clicks in or his eye
+    // flies: it is drawn when everything hangs still, one after the other (dues), and until then the one before stands there (instead). seen: what has
+    // been drawn. face: how the gun before him is shown just now.
+    const instead = new Map();
+    let dues = [], face = "", still = 0;
+    const owes = (look) => { if (!seen.has(look) && !dues.includes(look)) dues.push(look); };
+    function picture(look, now) {
+      if (now && ready && face && !seen.has(look)) instead.set(look, face);
+      if (!seen.has(look) && instead.has(look)) { owes(look); return instead.get(look); }
+      seen.add(look);
+      const art = g.art(look);
+      if (now) face = art;
+      return art;
+    }
+    function catchUp(dt) {
+      still = ready && phase === "free" && !moves.length && !grip && !hand && !wish ? still + dt : 0;
+      if (still < 0.45 || !dues.length) return;
+      still = 0.3;
+      const look = dues.shift();
+      seen.add(look);
+      g.art(look);
+      if (instead.delete(look)) draw();
+    }
     // How a part is just now: on the gun, among his things, or nowhere.
     const stateOf = (id) => (has(o, id) ? "on" : count(s, id) > 0 ? "" : "none"), fitsAt = (where) => FITS[o.k].filter((id) => MODS[id].at === where);
     let list = [];
@@ -300,7 +325,7 @@ export function createGunshop(g) {
       const mine = guns(s), rack = $(".rack"), down = rack.scrollTop;
       list = mine;
       rack.hidden = mine.length < 2;
-      rack.innerHTML = mine.map((q, i) => { const v3 = gunAt(q); return '<button data-r="gun:' + i + '" class="' + (q.list === at.list && q.i === at.i ? "on" : "") + '" aria-label="' + ITEMS[v3.k].name + (jammed(v3) ? ", заклинило" : "") + '">' + (jammed(v3) ? '<i class="jam">' + glyph("craft") + "</i>" : "") + g.art(looks(v3)) + lineOf(v3) + "</button>"; }).join("");
+      rack.innerHTML = mine.map((q, i) => { const v3 = gunAt(q); return '<button data-r="gun:' + i + '" class="' + (q.list === at.list && q.i === at.i ? "on" : "") + '" aria-label="' + ITEMS[v3.k].name + (jammed(v3) ? ", заклинило" : "") + '">' + (jammed(v3) ? '<i class="jam">' + glyph("craft") + "</i>" : "") + picture(looks(v3), q.list === at.list && q.i === at.i) + lineOf(v3) + "</button>"; }).join("");
       rack.scrollTop = down;
       // The fields stay what they are as long as it is the same gun: under his finger nothing goes away.
       if (fieldsEl.dataset.k !== o.k) { fieldsEl.dataset.k = o.k; fieldsEl.innerHTML = fields.map(({ at: where }) => '<button class="field" data-at="' + where + '"><i class="pic"></i><u></u><span>' + PLACES[where] + "</span></button>").join(""); }
@@ -855,6 +880,7 @@ export function createGunshop(g) {
       }
       if (rag) wipe(dt);
       if (over) return;
+      catchUp(dt);
       if (phase === "try" && !tryer.step(dt)) tried();
       // The ghost comes up quickly, and breathes as long as it waits for him.
       ghost.uniforms.t.value = clock;

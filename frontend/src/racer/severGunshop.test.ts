@@ -914,6 +914,22 @@ describe('Sever: he works on his guns', () => {
     expect(g.gunshop.on).toBe(false)
   })
 
+  it('draws a new picture of the gun when everything hangs still, and not in the moment when something clicks in', () => {
+    s.gear.gun = gun('carbine', 300)
+    s.gear.quick = gun('smg', 300)
+    g.gunshop.open('carbine')
+    run(2)
+    const face = () => ($('#gunshop .rack .on .art') as HTMLElement).style.backgroundImage, was = face()
+    near('rail')
+    tap('foregrip')
+    golden().click()
+    for (let i = 0; i < 200 && t().phase !== 'free'; i++) t().step(1 / 60)
+    run(0.1)
+    expect([s.gear.gun.mods, face()]).toEqual([['foregrip'], was])
+    run(1.2)
+    expect(face()).not.toBe(was)
+  })
+
   it('says where the things are when he has taken the last gun apart that he had', () => {
     s.gear.gun = { ...gun('pistol', 0, 'laser'), fix: 3 }
     s.chest = s.chest.map((o: any) => (FITS[o?.k] ? null : o)); s.bag = s.bag.map((o: any) => (FITS[o?.k] ? null : o))
