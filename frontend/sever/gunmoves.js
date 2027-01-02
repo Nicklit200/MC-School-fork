@@ -12,7 +12,7 @@ const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = 
 // holds the magazine, bolt: the knob he pulls, mouth: the end of the barrel without anything on it, port: where the casings come out.
 // back: how far its slide or bolt goes, hinge: around what the barrels break open, and how far.
 export const HOLD = {
-  pistol: { grip: [0.012, 0.13, 0, "up"], rake: 0.384, fore: [0.045, 0.17, -0.06, "up"], mag: [-0.045, 0.3, 0, "up"], side: [0.1, -0.03, -0.065, "in"], mouth: [0.39, -0.024], port: [0.124, -0.035], back: 0.085 },
+  pistol: { grip: [0.012, 0.13, 0, "up"], rake: 0.384, fore: [0.05, 0.182, -0.076, "up"], mag: [-0.045, 0.3, 0, "up"], side: [0.1, -0.03, -0.065, "in"], mouth: [0.39, -0.024], port: [0.124, -0.035], back: 0.085 },
   zipgun: { grip: [-0.03, 0.18, 0, "up"], rake: 0.1, fore: [0.27, 0.09, 0, "on"], rear: [-0.24, -0.03, 0, "on"], side: [0.05, -0.03, -0.11, "in"], mouth: [0.606, -0.03] },
   smg: { grip: [-0.02, 0.145, 0, "up"], rake: 0.22, butt: [-0.462, 0.045], fore: [0.475, 0.062, 0, "on"], mag: [0.345, 0.335, 0, "up"], bolt: [0.206, -0.029, -0.068, "in"], side: [0.16, -0.02, -0.06, "in"], mouth: [0.8135, -0.022], port: [0.16, -0.03], back: 0.1 },
   shotgun: { grip: [-0.05, 0.135, 0, "up"], rake: 0.3, butt: [-0.42, 0.12], fore: [0.5, 0.06, 0, "on"], breech: [0.19, -0.05, -0.03, "on"], side: [0.1, 0, -0.1, "in"], mouth: [0.893, -0.014], port: [0.2, -0.03], hinge: [0.316, 0.043, 0.62] },
