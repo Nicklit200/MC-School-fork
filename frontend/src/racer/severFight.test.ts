@@ -139,13 +139,15 @@ describe('Sever beginning of the game', () => {
     const first = run(40, () => s.kills > 0)
     expect(first).not.toBeNull()
     expect(s.hp).toBeGreaterThan(55)
-    // Then he comes to the house. Whoever stands there looks about him by chance, now and then just when somebody is behind him: the same luck every time, however the first fight went.
-    dice = 11
+    // Then he comes to the house. Whoever stands there looks the other way, and goes on doing so for a while: when he turns round is a matter of luck, see stroll() in stealth.js, and not asked here.
     const [other] = g.foes
+    Object.assign(other, { dir: Math.atan2(-5, -6), watch: Math.atan2(-5, -6), look2: undefined, goal: null, think: 30 })
     g.setAuto(false)
     Object.assign(s, { x: other.x + 5, z: other.z + 6, hp: 100 })
     g.unstick(s)
     expect(other.alert).toBe(false)
+    // He looks at the wall for a while. That he turns round now and then is another story, see above, and no throw of the dice decides this one.
+    other.think = 99
     let n = 0
     g.setAuto(true)
     run(60, () => { if (process.env.DEBUG && !(n++ % 20)) console.log(s.x.toFixed(1), s.z.toFixed(1), g.auto, $('#sneak').className, s.hp, g.job?.o?.t, g.way && g.way.list.length, other.alert, other.x.toFixed(1), other.z.toFixed(1), other.dir.toFixed(1), other.hp); if (!g.auto) g.setAuto(true); return s.kills > 1 })

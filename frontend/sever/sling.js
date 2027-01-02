@@ -5,7 +5,7 @@ import * as T from "three";
 import { carried, follows, inHand, laid, placed } from "./gunhold.js";
 import { HOLD } from "./gunmoves.js";
 
-const { max, min, sin, exp } = Math, clamp = (v) => max(0, min(1, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); };
+const { max, min, sin, exp } = Math, clamp = (v) => max(0, min(1, v));
 // From here on his hand is on its way to a thing that still hangs, and so much of the time it takes: in a hurry he reaches for it first of all.
 const REACH = -0.3, CALM = 0.23, FAST = 0.4, ALONG = new T.Vector3(0, 1, 0), MIDDLE = new T.Vector3();
 // So long a thing takes from his other hand to its place on him and back.
