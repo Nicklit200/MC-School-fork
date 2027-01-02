@@ -1,12 +1,14 @@
-// He smelts, saws, weaves and roasts himself, through his own eyes: the one door to these games. open(t): the station in the yard, open("fire", n): so many pieces of meat over the campfire. One log, one
-// crucible, one picture on the loom, one piece of meat stands for the whole order: how well he does it decides how many come out of it, see yieldOf() in labor.js. What he makes is his at once,
+// He smelts, saws, weaves, cooks and roasts himself, through his own eyes: the one door to these games. open(t): the station in the yard, or his stove, open("fire", n): so many pieces of meat over the
+// campfire. One log, one crucible, one picture on the loom, one pan, one piece of meat stands for the whole order: how well he does it decides how many come out of it, see yieldOf() in labor.js. What he makes is his at once,
 // and what the rest of the game has to hear of it is told when he has gone.
-// The eyes, the hands and the thumb: handiwork.js, the furnace: foundry.js and melt.js, the saw: sawing.js and rip.js, the loom: weaving.js and weave.js, the fire: roasting.js and sear.js.
+// The eyes, the hands and the thumb: handiwork.js, the furnace: foundry.js and melt.js, the saw: sawing.js and rip.js, the loom: weaving.js and weave.js, the fire: roasting.js and sear.js, the stove: cooking.js.
 import * as pit from "./campfire.js";
+import { cooking } from "./cooking.js";
 import { tempo } from "./deeds.js";
 import { createHandiwork } from "./handiwork.js";
 import * as labor from "./labor.js";
 import { foundry } from "./foundry.js";
+import { roomOf } from "./kitchen.js";
 import { roasting } from "./roasting.js";
 import { sawing } from "./sawing.js";
 import { more } from "./sets.js";
@@ -14,9 +16,10 @@ import { brisk } from "./skills.js";
 import { clean, counted, mastered, paceOf, timesOf } from "./table.js";
 import { weaving } from "./weaving.js";
 
-// Where he stands: the wing, the one thing in it that the deed takes apart, and the deed. top: how many looks that wing has, sun: where it stands.
-const FURNACE = { id: "smeltery", only: "furnace", deed: foundry }, SAW = { id: "carpentry", only: "sawtable", deed: sawing }, LOOM = { id: "tailor", only: "loom", deed: weaving, top: 3, sun: [-78, 21, -78, 21] };
-const SHOP = { furnace: FURNACE, smeltery: FURNACE, saw: SAW, sawmill: SAW, loom: LOOM };
+// Where he stands: the wing, the one thing in it that the deed takes apart, and the deed. top: how many looks that wing has, sun: where it stands, from: the hour of the day. His stove is in the hall until
+// he has a kitchen: at says where. whole: what he has not finished lies on the shelves again, as if he had never begun.
+const FURNACE = { id: "smeltery", only: "furnace", deed: foundry }, SAW = { id: "carpentry", only: "sawtable", deed: sawing }, LOOM = { id: "tailor", only: "loom", deed: weaving, top: 3, sun: [-78, 21, -78, 21], whole: true }, STOVE = { id: "kitchen", only: "table", deed: cooking, at: roomOf, sun: [96, 22, 96, 22], from: 0.72, whole: true };
+const SHOP = { furnace: FURNACE, smeltery: FURNACE, saw: SAW, sawmill: SAW, loom: LOOM, stove: STOVE };
 // The fire in the yard, and the way he looks over it at home: to his house. Elsewhere he sits where he stood.
 const FIRE = "fire", MEAT = "roast", HOME = -0.47;
 // So long the coals stay hot. So often he has done it until nothing is written there any more, and until he does it in his sleep.
@@ -51,7 +54,8 @@ export function createCrafts(g) {
     if (t === FIRE) return grill(many);
     const q = labor.mineOf(s, t), shop = SHOP[t];
     if (eyes.on || !shop || !q || !labor.played(t, q.k)) return false;
-    const { k } = q, key = "go:" + shop.id, hand = labor.knack(t, k);
+    // Every dish is a thing of its own, and he is told what to do with it twice.
+    const { k } = q, key = "go:" + (shop === STOVE ? k : shop.id), hand = labor.knack(t, k), [room, level] = shop.at?.(s) || [shop.id, Math.min(shop.top || 2, Math.max(1, s.estate?.[shop.id] || 1))];
     if (!labor.reach(s, t)) { labor.piece(s, t); g.fail("Материал кончился"); return false; }
     if (!labor.fits(s, k)) { g.play("full"); g.say(g.nowhere()); return false; }
     if (mastered(s, hand)) { g.after({ t, k, ...swift(t, k), spent: 0, goes: 0 }); return true; }
@@ -88,9 +92,9 @@ export function createCrafts(g) {
         return { good: laid - had[0], bad: lost - had[1], more: won - had[2], third: third - had[3], line };
       },
     };
-    return shows(shop.id, Math.min(shop.top || 2, Math.max(1, s.estate?.[shop.id] || 1)), hand, { room: { only: [shop.only] }, sun: shop.sun || [96, 12, 96, 12], from: 0.55, deeds: { job: (k2) => shop.deed(k2, job) } },
-      // A picture nobody has finished is no cloth: the grass for it lies on the shelves again.
-      () => { if (shop === LOOM && labor.mineOf(s, t)) labor.drop(s, t); g.after({ t, k, n, top, spent, end, sure, line, lost, goes: s.count[key] || 0 }); }, () => g.alone(t));
+    return shows(room, level, hand, { room: { only: [shop.only] }, sun: shop.sun || [96, 12, 96, 12], from: shop.from || 0.55, deeds: { job: (k2) => shop.deed(k2, job) } },
+      // A picture nobody has finished is no cloth, and raw eggs are no dish: what it was to be made of lies on the shelves again.
+      () => { if (shop.whole && labor.mineOf(s, t)) labor.drop(s, t); g.after({ t, k, n, top, spent, end, sure, line, lost, goes: s.count[key] || 0 }); }, () => g.alone(t));
   }
   // The fire is no station: nothing lies there before he begins, and until he takes his piece off the iron nothing of it is used up, see campfire.js. So he may leave before that,
   // and has lost nothing. many: so many pieces he wants.

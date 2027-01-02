@@ -2,6 +2,7 @@
 // how often he has to do it before his gunsmith can, how his hands get faster with every time, and what is kept of a work that is not
 // finished. Pure rules, no picture: how the parts look is in gunparts.js, the table itself in tabletop.js.
 import { ITEMS, RECIPES, WEARS } from "./data.js";
+import { cooked } from "./dishes.js";
 import { KITS } from "./kits.js";
 
 // The parts in the order in which they go in, with the name he reads. One can think it out: nothing goes in where something
@@ -51,9 +52,9 @@ export const nameOf = (k, id) => PARTS[k].find(([v]) => v === id)?.[1] || "";
 
 // ---------- what his hands know ----------
 // Every time he has made a thing it is counted, at the table, at the furnace and at the saw: "table:" stands for all of them. What he had
-// made before there was such a count lies under "before:", see handy().
+// made before there was such a count lies under "before:", see handy(). What was on his stove then cooked by itself: that has taught his hands nothing.
 const sat = (s, k) => whole(s.count?.["table:" + k]);
-export const timesOf = (s, k) => sat(s, k) + whole(s.count?.["before:" + k]);
+export const timesOf = (s, k) => sat(s, k) + (cooked(k) ? 0 : whole(s.count?.["before:" + k]));
 export const counted = (s, k) => (s.count["table:" + k] = sat(s, k) + 1);
 // From the tenth time on there is no game any more: it is there at once.
 export const TENTH = 10;

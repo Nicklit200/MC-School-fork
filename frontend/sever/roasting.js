@@ -27,7 +27,7 @@ const NOISE = "float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p
 // They are made once and stay, as at the furnace: whoever comes back does not wait until they are compiled again.
 const kept = {}, paint = (name, o) => (kept[name] ??= new T.ShaderMaterial({ fog: false, toneMapped: false, ...o }));
 // Coals: below and between them it glows, on top they have ash. gust: a breath goes through them, side: this end is the hot one.
-function embers(list) {
+export function embers(list) {
   const mat = paint("embers", {
     uniforms: { t: { value: 0 }, gust: { value: 0 }, side: { value: -1 }, sky: { value: new T.Color(0.034, 0.03, 0.032) } },
     vertexShader: "attribute vec4 lump; varying vec3 N, w; varying vec4 l; void main() { N = normal; w = position; l = lump; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
@@ -56,7 +56,7 @@ function embers(list) {
   return { m: new T.Mesh(g, mat), u: mat.uniforms };
 }
 // Steam and smoke: soft clouds that rise, spread and thin out. add(where, how wide, how thick, how dark, how fast, which way).
-function clouds(count) {
+export function clouds(count) {
   const mat = paint("clouds", {
     transparent: true, depthWrite: false, depthTest: false, uniforms: { t: { value: 0 }, thin: { value: 1 }, hills: { value: grains()[0] } },
     vertexShader: "varying vec2 q; varying vec3 c; void main() { q = position.xy * 2.; c = instanceColor; vec4 m = viewMatrix * instanceMatrix * vec4(0., 0., 0., 1.); m.xy += position.xy * length(instanceMatrix[0].xyz); gl_Position = projectionMatrix * m; }",

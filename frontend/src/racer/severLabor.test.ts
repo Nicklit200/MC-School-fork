@@ -140,14 +140,14 @@ describe('Sever own work', () => {
     expect([labor.drop(s, 'saw'), labor.drop(s, 'saw'), goods(s), of(s, 'birchlog')]).toEqual([true, false, had, 3])
   })
 
-  it('burns alone on the stove, but only while he is at home, and in the furnace only what was put on in an older game', () => {
+  it('burns alone only what was put on in an older game, and only while he is at home', () => {
     const s = game({ iron: 20, log: 20, meat: 9 })
     labor.start(s, 'furnace', 'ingot', 3)
     labor.start(s, 'stove', 'broth', 1)
     labor.start(s, 'saw', 'plank', 3)
-    // Metal waits for his hands like a board.
-    expect([labor.fires(s), labor.waits(s, 'furnace'), labor.label(s, 'furnace')]).toEqual([['stove'], true, 'слиток железа, 0 из 3'])
-    before(s, 'furnace')
+    // Metal and his dinner wait for his hands like a board.
+    expect([labor.fires(s), labor.waits(s, 'furnace'), labor.waits(s, 'stove'), labor.label(s, 'furnace')]).toEqual([[], true, true, 'слиток железа, 0 из 3'])
+    before(s, 'furnace'); before(s, 'stove')
     expect([labor.fires(s).sort(), labor.waits(s, 'furnace')]).toEqual([['furnace', 'stove'], false])
     for (const t of labor.fires(s)) labor.toil(s, t, 7)
     s.zone = 2
