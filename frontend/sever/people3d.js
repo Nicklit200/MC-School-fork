@@ -410,8 +410,8 @@ const UP = 0.27, HELD = [0.03, 0.03], EMPTY = [0.045, 0.026], X = new T.Vector3(
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), aim = V(), pole = V(), third = V(), down = V(), across = V(), off = V(), goal = V(), spot = V(), line = V(), ahead = V(), basis = new T.Matrix4(), arm1 = Q(), arm0 = Q(), fore = Q(), total = Q(), trunk = Q(), lie = Q(), rolled = Q();
 const twoBones = (a, b) => basis.makeBasis(a, b, third.crossVectors(a, b));
 // One arm: the middle of its fist comes to a place, and what it holds goes through it along a line, both as his trunk sees them. The elbow
-// hangs down and to its side. k: how much of it.
-export function clasp(r, i, at, along, k = 1) {
+// hangs down and to its side, or where bow looks. k: how much of it.
+export function clasp(r, i, at, along, k = 1, bow = null) {
   const s = i ? 1 : -1, { up, low, hand } = r.arms[i], [low1, deep] = i && r.hold.children.length ? HELD : EMPTY, long = UP + low1;
   let roll = 0, bend = 0, tilt = 0;
   goal.copy(at);
@@ -420,7 +420,8 @@ export function clasp(r, i, at, along, k = 1) {
     const d = clamp(aim.length(), 0.14, UP + long - 0.004);
     bend = P - acos(clamp((UP * UP + long * long - d * d) / (2 * UP * long), -1, 1));
     aim.normalize();
-    pole.set(s * 0.75, -1, -0.3).addScaledVector(aim, -pole.dot(aim)).normalize();
+    if (bow) pole.copy(bow); else pole.set(s * 0.75, -1, -0.3);
+    pole.addScaledVector(aim, -pole.dot(aim)).normalize();
     arm1.setFromRotationMatrix(twoBones(aim, pole));
     // The same directions as long as the upper arm hangs straight down.
     aim.set(0, -(UP + long * cos(bend)), long * sin(bend)).normalize();
@@ -464,7 +465,9 @@ function point(r, to, k) {
 }
 // Everything hangs in his hand again as it was put there.
 function settle(r) {
-  if (r.turned) { r.hold.quaternion.identity(); r.turned = false; }
+  if (r.turned) { r.hold.quaternion.identity(); r.hold.position.set(...HOLD); r.turned = false; }
+  // Nor does he stand as he did with a gun, see gunhold.js.
+  if (r.held) { r.hips.rotation.y = 0; r.hips.position.z = 0; r.held = false; }
   if (r.slid) { r.slid.position.set(0, 0, 0); r.slid = null; }
 }
 // At ease: a tool lies on his shoulder and leans back, the end of a spear stands on the ground, a pistol he holds beside his shoulder with its muzzle up.

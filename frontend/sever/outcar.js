@@ -230,7 +230,7 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
   // What he carries on his back and on his belt lies beside him.
   const he = figure?.();
   if (he) {
-    for (const o of he.kit?.list || []) for (const g of [o.hand, o.away]) g?.removeFromParent();
+    for (const o of he.kit?.list || []) for (const g of [o.hand, o.stays || o.away]) g?.removeFromParent();
     he.load?.scale.setScalar(0.001);
     he.g.position.set(SEAT[0], SEAT[1] - 0.88, SEAT[2]);
     he.g.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = false; });

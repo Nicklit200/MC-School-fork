@@ -116,7 +116,7 @@ export function createSitting(g) {
   function unload(r, k) {
     const own = s.gear?.back?.k, at = on && on.way !== "go" && own && r.unload ? on.pack : null;
     // What hangs on his belt lies along his thigh, or it would go through the seat.
-    if (k || laid) for (const o of r.kit?.list || []) if (o.away?.parent === r.hips && ITEMS[o.k]?.slot === "weapon") o.away.rotation.x = -1.35 * k;
+    if (k || laid) for (const o of r.kit?.list || []) if ((o.stays || o.away)?.parent === r.hips && ITEMS[o.k]?.slot === "weapon") (o.stays || o.away).rotation.x = -1.35 * k;
     laid = k > 0;
     if (!at || k < 0.4) { if (pack) pack = void pack.removeFromParent(); return void r.unload?.(false); }
     if (!pack || pack.userData.k !== own) { pack?.removeFromParent(); pack = packOf(own); pack.userData.k = own; }
