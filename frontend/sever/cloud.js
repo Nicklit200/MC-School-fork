@@ -586,10 +586,11 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (r?.status === 200 && whole(r.got?.rev)) return { card: { code, at: day(r.got.at), ...clean(r.got.info) } };
     return { line: r?.status === 429 ? LINES.often : nothing(r) || r?.status === 400 ? LINES.none : LINES.away };
   }
-  // What he plays here, or what lies here as long as no game is loaded. Only if he has really begun.
+  // What he plays here, or what lies here as long as no game is loaded, or while this window sleeps: then that is the newer one. Only if he has
+  // really begun.
   function own() {
     if (on) g.save?.();
-    const mine = on && text ? played() : here();
+    const mine = on && text && !asleep ? played() : here();
     return begun(mine?.game) ? mine : null;
   }
   // His own game goes to the server once more before another one takes its place. Without an answer it only stays beside.

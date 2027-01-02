@@ -1045,6 +1045,16 @@ describe('Sever: several windows', () => {
     expect([b.reloads, b.lines, a.local().food, server.game().food]).toEqual([1, [], 41, 41])
   })
 
+  it('he begins again in the one that sleeps, and there is no net to load it once more: what the other one has written stays beside', async () => {
+    const { a, b } = await two()
+    await b.play(600, { step: 12 })
+    a.page.hidden = false; a.win.navigator.onLine = false; a.save()
+    a.win.dispatchEvent(new Event('pointerdown'))
+    expect([a.reloads, a.lines.slice(-1)]).toEqual([0, [LINES.away]])
+    a.reset()
+    expect([a.box.has(a.k.KEY), JSON.parse(a.box.get(a.k.BEFORE)!).step, JSON.parse(a.box.get(a.k.BEFORE)!).time]).toEqual([false, 12, b.s.time])
+  })
+
   it('the same for the last seconds only, and for a second one in which nothing has changed at all', async () => {
     const server = createServer(), a = await played(server), b = createPhone(server, { box: a.box, jar: a.jar })
     await b.open({ meanwhile: async () => { a.win.dispatchEvent(new Event('pointerdown')); await a.play(8, { food: 44 }) } })
