@@ -28,7 +28,7 @@ const CLOTH = { jacket: [0x98a26e, 0x7e8a5a], vest: [0x7e8a92, 0x626e76], armor:
 const wearOf = (s) => { const c = CLOTH[s.gear?.body?.k]; return c ? { hex: c[0], trim: c[1] } : { bare: LOOKS.skin[s.look?.skin || 0] }; };
 // The small hands that show what to do. They are shown until he has done it once, and again when nothing happens for a while. A pull
 // that way is another one than a pull this way, and so is one of its own kind. sec: so long it takes the hand, shows(x, y, down): where it is, for
-// whoever wants to go along with it.
+// whoever wants to go along with it. quiet: he has to find it out himself, only the robots are told.
 const seen = new Set(), kindOf = (w) => w.how + (w.how === "pull" ? " " + w.dir : "") + (w.kind ? " " + w.kind : "");
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
 
@@ -58,10 +58,10 @@ export function createHandiwork(g) {
     undo.push(() => { U.rise.value.copy(lent.rise); U.lift.value = lent.lift; U.mark.value.copy(lent.mark); U.lure.value = lent.lure; U.air.value.copy(lent.air); U.focus.value.forEach((q, i) => q.copy(lent.focus[i])); U.wind.value = lent.wind; });
     U.rise.value.set(0, 0, 0, 0); U.lift.value = 99; U.mark.value.set(0, 0, 0, 0); U.lure.value = 0;
     U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
-    const site = raise(g, id, level, script.room), light = daylight(scene, site, script);
+    const site = script.open ? glade(script.open) : raise(g, id, level, script.room), light = daylight(scene, site, script);
     scene.add(site.root, cam);
-    // The ground of the yard is lent as it is.
-    const lawn = borrow(g.world?.()).filter((m) => !script.shift || !m.isInstancedMesh);
+    // The ground of the yard is lent as it is, and under the open sky everything that stands on it.
+    const lawn = script.open ? [scenery(g.world?.(), script.open)] : borrow(g.world?.()).filter((m) => !script.shift || !m.isInstancedMesh);
     if (lawn.length) scene.add(...lawn);
     undo.push(() => {
       for (const m of lawn) m.removeFromParent();
@@ -406,16 +406,18 @@ export function createHandiwork(g) {
 
     // ---------- fingers and keys ----------
     // A finger that is down stays the one. But when somebody rings, the glass may never tell that it has gone: the next first finger takes over.
+    // swap: every new finger takes over. "both": and when he lifts that one, the other one that still lies there goes on.
+    const spots = new Map(), lifts = (e) => { spots.delete(e.pointerId); if (thumb.id !== e.pointerId) return false; thumb.id = null; return true; }, passes = () => { const next = k.swap === "both" && [...spots].pop(); if (next) { thumb.id = next[0]; queue.push(["down", ...next[1]]); } };
     const touch = {
-      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0 || (thumb.id !== null && !k.swap && e.isPrimary !== true)) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
-      pointermove(e) { if (thumb.id === e.pointerId) queue.push(["move", e.clientX, e.clientY]); },
-      pointerup(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up", e.clientX, e.clientY]); } },
-      pointercancel(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up"]); } },
+      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0) return; if (e.isPrimary === true) spots.clear(); spots.set(e.pointerId, [e.clientX, e.clientY]); if (thumb.id !== null && !k.swap && e.isPrimary !== true) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
+      pointermove(e) { if (spots.has(e.pointerId)) spots.set(e.pointerId, [e.clientX, e.clientY]); if (thumb.id === e.pointerId) queue.push(["move", e.clientX, e.clientY]); },
+      pointerup(e) { if (lifts(e)) { queue.push(["up", e.clientX, e.clientY]); passes(); } },
+      pointercancel(e) { if (lifts(e)) { queue.push(["up"]); passes(); } },
       click(e) { if (e.target.closest?.(".shut")) { g.play("click"); leave(); } },
       contextmenu(e) { e.preventDefault(); },
     };
     const key = (e) => { if (e.type === "keydown" && e.code === "Escape") { g.play("click"); leave(); } e.stopImmediatePropagation(); if (e.code !== "F5" && !e.ctrlKey && !e.metaKey) e.preventDefault(); };
-    const away = () => { if (thumb.id !== null) { thumb.id = null; queue.push(["up"]); } };
+    const away = () => { spots.clear(); if (thumb.id !== null) { thumb.id = null; queue.push(["up"]); } };
 
     // ---------- one picture ----------
     // What the finger has done since the last picture. A tap that was shorter than a picture is still a tap.
@@ -435,7 +437,7 @@ export function createHandiwork(g) {
     // The small hand.
     function hint(dt) {
       const w = k.want;
-      if (!w || thumb.down || phase !== "work") { finger.hidden = true; if (thumb.down) idle = 0; show = 0; return; }
+      if (!w || w.quiet || thumb.down || phase !== "work") { finger.hidden = true; if (thumb.down) idle = 0; show = 0; return; }
       idle += dt;
       if (idle < (seen.has(kindOf(w)) ? 3.2 : 0.5)) { finger.hidden = true; return; }
       show += dt;
@@ -575,5 +577,31 @@ function borrow(world) {
     else if (m.isMesh && String(m.material.customProgramCacheKey?.()).startsWith("land")) { const c = new T.Mesh(m.geometry, m.material); c.rotation.copy(m.rotation); c.position.copy(m.position); c.receiveShadow = true; list.push(c); }
   }
   return list;
+}
+// ---------- under the open sky ----------
+// A place instead of a room: nothing is built there, and nothing stands in his way. at: [x, the height of the ground, z].
+const glade = ({ at: [x, y, z] }) => ({ root: new T.Group(), W: { houses: [], floorAt: () => y }, items: [], lamps: [], holes: [], gaps: [], roofs: [], fires: [], area: [x - 2, z - 2, x + 2, z + 2], st: {} });
+// What stands there in the game just now, as far as he sees it from his place: walls and roofs, trees, benches. Whoever walks about is left out. turn: so he sits there, with his
+// back to it. not: what is drawn anew. far: what is farther away he does not miss, and near: a single thing counts only so far. It is lent, so nothing of it is thrown away.
+const FAR = 14, NEAR = 15.5, BLADES = 1600;
+function scenery(world, { at: [x, , z], turn = 0, not = [] }) {
+  const out = new T.Group(), root = world?.root, things = new Map((world?.objects || []).filter((o) => o.g).map((o) => [o.g, o])), c = V();
+  const lend = (m) => {
+    const q = m.material, g = m.geometry;
+    if (!q || !g?.attributes.position || !(q.isMeshStandardMaterial || (q.isMeshBasicMaterial && !q.transparent))) return;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const many = m.isInstancedMesh, r = many ? 0 : g.boundingSphere.radius; c.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld);
+    const dx = c.x - x, dz = c.z - z, ahead = -(dx * sin(turn) + dz * cos(turn)), aside = abs(dx * cos(turn) - dz * sin(turn));
+    if (!many && (hypot(dx, dz) - r > FAR || aside - r * 1.3 > max(1.6, (ahead + 1.2) * 1.5))) return;
+    const o = many ? new T.InstancedMesh(g, q, 1) : new T.Mesh(g, q);
+    // Of the grass a part is enough.
+    if (many) { o.instanceMatrix = m.instanceMatrix; o.instanceColor = m.instanceColor; o.count = min(m.count, BLADES); }
+    o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true;
+    Object.assign(o, { receiveShadow: m.receiveShadow, renderOrder: m.renderOrder, frustumCulled: !many && m.frustumCulled });
+    out.add(o);
+  };
+  const walk = (o) => { const q = things.get(o); if (!o.visible || (q && (q.rig || not.includes(q.t) || hypot(q.x - x, q.z - z) > NEAR))) return; if (o.isMesh) lend(o); for (const v of o.children) walk(v); };
+  if (root) { root.updateWorldMatrix(true, true); walk(root); }
+  return out;
 }
 void Batch;

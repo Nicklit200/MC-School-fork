@@ -73,6 +73,24 @@ describe('Sever campfire', () => {
     expect([fire.roast(s, 1), JSON.stringify(s) === before]).toEqual(['full', true])
   })
 
+  it('gives him what has come out of his own work: meat and wood for all of it, and as many pieces as it was worth', () => {
+    for (const [n, got] of [[7, 8], [7, 7], [7, 6], [1, 1]]) { const s = camp([['meat', 9], ['log', 4]]); s.fire.heat = 1; expect([fire.fits(s, n), fire.serve(s, n, got), counts(s)], n + ' ' + got).toEqual([true, got, [9 - n, 4 - Math.ceil((n - 1) / 3), (1 + 3 * Math.ceil((n - 1) / 3)) - n, got]]) }
+    // As much wood as without him, and none of it twice.
+    const one = camp([['meat', 7], ['oaklog', 5]]), two = camp([['meat', 7], ['oaklog', 5]]); fire.roast(one, 7); fire.serve(two, 7, 7); expect(counts(two)).toEqual(counts(one))
+    // Somebody was at the shelves meanwhile: what is missing now is missing in the end, and one of them is his in any case. Without any meat there is nothing.
+    const few = camp([['meat', 3], ['log', 1]]); expect([fire.serve(few, 7, 8), counts(few)]).toEqual([4, [0, 0, 0, 4]])
+    const wood = camp([['meat', 9], ['log', 1]]); expect([fire.serve(wood, 7, 6), counts(wood)]).toEqual([2, [6, 0, 0, 2]])
+    for (const s of [camp(), camp([['meat', 3]]), camp([['log', 3]])]) { const was = JSON.stringify(s); expect([fire.serve(s, 3, 3), JSON.stringify(s) === was]).toEqual([0, true]) }
+  })
+  it('asks for room before he begins, tries it without touching anything, and loses nothing when it gets tight', () => {
+    const s = camp(), full = () => { s.bag.fill({ k: 'stone', n: 20 } as never); s.chest = s.chest.map((o: any) => o || { k: 'stone', n: 20 }) as never }
+    s.chest[3] = { k: 'meat', n: 10 } as never; s.chest[5] = { k: 'log', n: 9 } as never; full()
+    const before = JSON.stringify(s)
+    expect([fire.fits(s, 2), fire.fits(s, 10), JSON.stringify(s) === before]).toEqual([false, true, true])
+    // All of the meat goes, its place is taken by ten of them, and the eleventh lies on top.
+    expect([fire.serve(s, 10, 11), inv.sumOf(s.chest, 'roast'), inv.sumOf(s.chest, 'meat'), s.chest.length]).toEqual([11, 11, 0, JSON.parse(before).chest.length + 1])
+  })
+
   it('says in every state what is missing', () => {
     const words = (...bag: [string, number][]) => fire.advice(camp(bag))
     expect(words()).toMatch(/олени и волки/)
