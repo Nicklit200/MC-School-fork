@@ -177,10 +177,18 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #waypoint i { position: absolute; inset: -0.4em; filter: drop-shadow(0 0 4px #000); }
 /* Slender and with a notch behind: a plain triangle seems to point to three sides at once. */
 #waypoint i:before { content: ""; position: absolute; left: 50%; top: -0.15em; width: 1.2em; height: 1.65em; margin-left: -0.6em; background: var(--gold); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
-#tip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--u) * 9.5); max-width: 46vw; padding: 0.3em 1em; background: #0a1513a8; color: #d4f2ea; }
+#hud { --tip: calc(var(--u) * 9.5); }
+#tip { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--tip); max-width: 46vw; padding: 0.3em 1em; background: #0a1513a8; color: #d4f2ea; }
 #tip:empty { display: none; }
 #tip.shut { color: #ffc49a; }
-#tip.busy { --p: 0%; min-width: 14em; text-align: center; color: #fff; background: linear-gradient(90deg, #1f7268e0 var(--p), #0a1513c8 var(--p)); }
+/* What he is busy with, under its name, see doing.js. On the run it stands over the blades. */
+#run { --tip: calc(var(--eb) + var(--k) * 78); }
+.doing { position: absolute; left: 50%; bottom: calc(var(--tip) - var(--k) * 12); width: calc(var(--k) * 190); height: calc(var(--k) * 6); margin-left: calc(var(--k) * -95); border-radius: 9px; background: #0a1513b8; box-shadow: 0 0 0 1px #ffffff38, 0 1px 7px #0007; opacity: 0; transition: opacity 0.3s, box-shadow 0.3s; pointer-events: none; }
+.doing b { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.doing i { position: absolute; inset: 0; border-radius: inherit; background: #fff; transform: translateX(-100%); }
+.doing.on { opacity: 1; transition-duration: 0.1s; }
+/* Done: it shines for a moment before it goes. */
+.doing.full { box-shadow: 0 0 0 1px #fff, 0 0 calc(var(--k) * 16) #fffc; transition: opacity 0.45s 0.12s, box-shadow 0.08s; }
 /* The blueprint of a weapon, as a blue sheet with white lines. */
 .brought.drawn { width: 15.5em; }
 .brought.drawn img, .brought.drawn .blueprint { display: grid; place-items: center; width: 100%; height: 7.4em; object-fit: contain; border: 1px solid #9fd0ff59; box-sizing: border-box; background: #1b4675 repeating-linear-gradient(0deg, #ffffff12 0 1px, transparent 1px 0.85em); }
@@ -428,7 +436,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
   #me, #foe { width: calc(var(--k) * 140); }
   #me { left: var(--el); top: calc(var(--k) * 9); }
   #quest { top: calc(var(--k) * 60); max-width: calc(250px + var(--sl)); padding-left: calc(var(--el) + var(--sl)); padding-right: 1.6em; }
-  #tip { bottom: calc(var(--eb) + var(--k) * 56); }
+  #hud { --tip: calc(var(--eb) + var(--k) * 56); }
   /* A message stands above the line of the hand button and not on it. */
   #toast { bottom: calc(var(--eb) + var(--k) * 84); }
   #overlay { padding: max(10px, var(--st)) max(66px, calc(var(--sr) + 30px)) max(10px, calc(var(--sb) * 0.7)) max(24px, calc(var(--sl) + 6px)); }

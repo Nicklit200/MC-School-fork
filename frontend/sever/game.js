@@ -56,6 +56,7 @@ import { createViews } from "./manor.js";
 import { createMapView } from "./mapview.js";
 import { soil } from "./models.js";
 import { createBubble, long } from "./bubble.js";
+import { createDoing, shareOf } from "./doing.js";
 import { createInvite } from "./invite.js";
 import { said } from "./plans.js";
 import { roomy } from "./estate.js";
@@ -477,6 +478,7 @@ function say(text, ms = 2300) {
 }
 // Whatever is said over a head, and every question with its two buttons, see bubble.js. Nobody asks as long as somebody
 // attacks.
+const doing = createDoing($("hud"));
 const bubble = createBubble({ s, play, own: $("speech"), spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, foot: (o) => (o === s ? floorY : foot(o)), quiet: () => !s.wave && !placing && !job && !hunted(7) });
 const speak = (text) => bubble.say(s, text, Math.max(3, long(text)), true);
 let bannerTimer;
@@ -1147,6 +1149,7 @@ function splinter(o, tool) {
   noise(loud);
   if (n < blows) { den.once(1, door[0]); if (was < blows / 2 && n >= blows / 2) { den.once(2, door[1]); rally(rush); } return save(); }
   job = null;
+  doing.end();
   if (dear) toll(tool.k === "cutter" ? "saw" : "bar");
   unbar(o);
 }
@@ -1769,6 +1772,8 @@ function use(o, own) {
   if (o.t === "find") return search(o);
   if (o.fell) return dropped.take(o);
   if (o.stray) return backpack.open(auto);
+  // A lid he has not lifted yet, and the pockets of a dead one: that takes him a moment. What he knows opens at once.
+  if (!o.seen && (o.t === "corpse" || o.loot)) return void (job = { o, t: 0, long: LID * (1 - skill.deft(s)), sound: "rummage", loud: 0, deep: o.t === "corpse", word: o.loot ? "Открываю" : "Обыскиваю", done: () => openStore(o) });
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
   if (torn(o)) return mendFence(o);
   if (o.sill) return void (o.empty || breakIn(o));
@@ -1778,7 +1783,7 @@ function use(o, own) {
     return;
   }
   if (o.t === "friend") return s.wave ? say("Сначала отбейте атаку") : chat(o.folk);
-  if (o.t === "mate") return void (job = { o, t: 0, long: 2, done: () => { s.follow.hp = 60; say(mate.name + " снова на ногах"); play("bandage"); } });
+  if (o.t === "mate") return void (job = { o, t: 0, long: 2, word: "Помогаю встать", done: () => { s.follow.hp = 60; say(mate.name + " снова на ногах"); play("bandage"); } });
   // He crouches down at it, looks and tries what is still good, and stands up again.
   // What waits for him there already he only takes.
   if (o.t === "wreck") return void (job = { o, t: 0, long: o.fill.wait ? 0.8 : 2.4, deep: true, sound: "scrap", loud: o.fill.wait ? 0 : 3, word: busyAt(o.fill), done: () => parts.strip(o) });
@@ -1812,6 +1817,8 @@ function use(o, own) {
   else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, ...(begun ? { recipe: begun } : RECIPES[aim.k]?.at === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : { recipe: o.t === "saw" ? "plank" : "ingot" }) });
 }
 const raises = () => false;
+// So many seconds he needs for a lid or a pocket.
+const LID = 0.7;
 // The fence again: hammer and nails, one piece after the other.
 function mendFence(o) {
   if (hunted(6)) return fail("Сначала отбейтесь от зомби");
@@ -2056,6 +2063,7 @@ function work(dt) {
     if (job.t < job.long) return;
     const { done } = job;
     job = null;
+    doing.end();
     return done();
   }
   if (!n.tool) {
@@ -2225,6 +2233,7 @@ function craftsman(dt) {
   if (job?.o === o) job = null;
   if (end === "full") return play("full"), say(nowhere());
   if (end === "short") return fail("Материал кончился");
+  doing.end();
   play("craft");
   changed();
 }
@@ -2337,7 +2346,7 @@ const workshop = createWorkshop({
   },
 });
 // Whatever his hands and feet were doing stops.
-function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; power.stop(); }
+function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; doing.drop(); power.stop(); }
 // What he had no room for out there lies on the ground, see dropped.js.
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
 // The backpack he has lost, see backpack.js.
@@ -3753,9 +3762,6 @@ function hud() {
   if (!job && (near?.sill || near?.leads) && asks(near)) $("tip").textContent = asks(near);
   if (!job && bubble.hand(near)) $("tip").textContent = bubble.hand(near);
   if (!job && near?.sill && needs) lament(near.t);
-  $("tip").classList.toggle("busy", !!toil || !!(job?.long && (job.o.deed || circuit.owns(job.o.door?.lock))));
-  if (toil || (job?.long && job.word)) $("tip").style.setProperty("--p", Math.min(100, (100 * job.t) / job.long).toFixed(0) + "%");
-  if (job?.o.sill) $("tip").style.setProperty("--p", den.share(swing > 0 && !struck) + "%");
   $("tip").classList.toggle("shut", !!bar && !job);
   const step = current(s), chapter = step ? CHAPTERS[step.chapter] : null;
   let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.filter((t) => !(t.had && s.base[t.key])).map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (howFar(s, t) && "<em>" + howFar(s, t) + "</em>") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
@@ -4009,6 +4015,7 @@ function gauge(o, q, on, wide) {
   if (o.bar) { o.bar.visible = on; o.bar.scale.set(wide * Math.max(0.02, q), 0.11, 1); o.bar.material.color.setHex(q > 0.6 ? 0x5cd062 : q > 0.3 ? 0xf0a93a : 0xee4a35); }
 }
 function animate(dt) {
+  doing.tick(shareOf(job, { blows: () => den.share(swing > 0 && !struck) / 100, piece: () => { const q = labor.mineOf(s, job.o.t); return q ? q.t / labor.ownOf(q.k) : 0; } }), dt);
   const m = world.mood, big = world.place;
   world.wind.value = clock;
   workshop.tick(dt);

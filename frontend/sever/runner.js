@@ -3,6 +3,7 @@ import { createFog } from "./fog.js";
 import { many, shootable } from "./boarders.js";
 import { createBoardGlass } from "./boardglass.js";
 import { createGlass } from "./chaseglass.js";
+import { createDoing } from "./doing.js";
 import { FIRE, RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun } from "./roads.js";
 import { bar, saying, shade } from "./clearing.js";
 import { flareSign, glyph } from "./icons.js";
@@ -45,6 +46,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   box.className = (feel.car ? "driving" : engine ? "riding" : "") + (wheels && !feel.car ? " outer" : "") + (tour ? " tour" : "");
   box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b><i></i></b></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46"/></svg></button><div class="combo" hidden></div><div class="kit"><span class="blade"></span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте!</b></div><div class="slip" hidden></div>';
   document.body.append(box);
+  const doing = createDoing(box);
   const $ = (q) => box.querySelector(q), dots = [...box.querySelectorAll(".way u")];
   const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
   const armed = () => (gun ? shots() : 0);
@@ -244,7 +246,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     else if (e.t === "cure") { wound = 0; play("bandage"); }
     // Nothing is used up before it is on.
     else if (e.t === "torn" && !f) { play("rend", 0.8); say("Перевязку сорвали", 1.4); }
-    else if (e.t === "heal") { onHeal?.(run.hp); play("equip"); }
+    else if (e.t === "heal") { doing.end(); onHeal?.(run.hp); play("equip"); }
     else if (e.t === "rise") { onHurt?.(run.hp, true); view.release(); play("level"); say("Ещё не конец: вы поднялись на ноги"); box.classList.add("again"); }
     else if (e.t === "held") { seized(); noteUntil = 0; view.seize(f, Math.sign(pan)); play("grasp", 1, undefined, pan * 0.5); }
     else if (e.t === "stab") { view.stab(); onStab?.(); play("slash", 1); setTimeout(() => play("die"), 90); if (e.left) say("Нож выдержит ещё раз", 1.6); else { setTimeout(() => play("snap"), 260); say("Нож сломан", 1.6); } box.classList.remove("cut"); void box.offsetWidth; box.classList.add("cut"); }
@@ -415,6 +417,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (run.state !== "run" || over) run.cure = null;
     const done = run.cure ? Math.min(1, run.cure.t / run.cure.long) : 0;
     box.classList.toggle("tending", !!run.cure);
+    doing.tick(run.cure ? done : null, 1);
     if (run.cure) {
       cure.querySelector(".ring").style.strokeDashoffset = String(289 * (1 - done));
       life.style.setProperty("--to", 100 * Math.min(1, (run.hp + run.cure.hp) / run.max) + "%");
