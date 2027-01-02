@@ -470,7 +470,7 @@ describe('Sever bicycle in the game', () => {
     g.changed()
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     await go(1)
-    const boxes = g.world.objects.filter((o: any) => o.t === 'crate'), open = (o: any) => { Object.assign(s, { x: o.x + 1, z: o.z }); g.use(o) }
+    const boxes = g.world.objects.filter((o: any) => o.t === 'crate'), open = (o: any) => { Object.assign(s, { x: o.x + 1, z: o.z }); g.use(o); for (let i = 0; i < 40 && g.job; i++) g.update(0.05) }
     // Rare as they are in a box: this time he is lucky.
     const luck = (o: any) => { const m = vi.spyOn(Math, 'random').mockReturnValue(0.001); open(o); m.mockRestore() }
     luck(boxes[0])

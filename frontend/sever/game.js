@@ -479,6 +479,7 @@ function say(text, ms = 2300) {
 // Whatever is said over a head, and every question with its two buttons, see bubble.js. Nobody asks as long as somebody
 // attacks.
 const doing = createDoing($("hud"));
+const feet = () => { v3.set(s.x, floorY, s.z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; };
 const bubble = createBubble({ s, play, own: $("speech"), spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, foot: (o) => (o === s ? floorY : foot(o)), quiet: () => !s.wave && !placing && !job && !hunted(7) });
 const speak = (text) => bubble.say(s, text, Math.max(3, long(text)), true);
 let bannerTimer;
@@ -1773,7 +1774,7 @@ function use(o, own) {
   if (o.fell) return dropped.take(o);
   if (o.stray) return backpack.open(auto);
   // A lid he has not lifted yet, and the pockets of a dead one: that takes him a moment. What he knows opens at once.
-  if (!o.seen && (o.t === "corpse" || o.loot)) return void (job = { o, t: 0, long: LID * (1 - skill.deft(s)), sound: "rummage", loud: 0, deep: o.t === "corpse", word: o.loot ? "Открываю" : "Обыскиваю", done: () => openStore(o) });
+  if (!o.seen && !s.rests[o.id] && (o.t === "corpse" || o.loot)) return void (job = { o, t: 0, long: LID * (1 - skill.deft(s)), sound: "rummage", loud: 0, deep: o.t === "corpse", word: o.loot ? "Открываю" : "Обыскиваю", done: () => openStore(o) });
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
   if (torn(o)) return mendFence(o);
   if (o.sill) return void (o.empty || breakIn(o));
@@ -4015,7 +4016,6 @@ function gauge(o, q, on, wide) {
   if (o.bar) { o.bar.visible = on; o.bar.scale.set(wide * Math.max(0.02, q), 0.11, 1); o.bar.material.color.setHex(q > 0.6 ? 0x5cd062 : q > 0.3 ? 0xf0a93a : 0xee4a35); }
 }
 function animate(dt) {
-  doing.tick(shareOf(job, { blows: () => den.share(swing > 0 && !struck) / 100, piece: () => { const q = labor.mineOf(s, job.o.t); return q ? q.t / labor.ownOf(q.k) : 0; } }), dt);
   const m = world.mood, big = world.place;
   world.wind.value = clock;
   workshop.tick(dt);
@@ -4045,6 +4045,7 @@ function animate(dt) {
   scene.fog.near = m.near + (13 - m.near) * dark;
   scene.fog.far = m.far + (27 - m.far) * dark;
   cam.updateMatrixWorld();
+  doing.tick(shareOf(job, { blows: () => den.share(swing > 0 && !struck) / 100, piece: () => { const q = labor.mineOf(s, job.o.t); return q ? q.t / labor.ownOf(q.k) : 0; } }), dt, job && feet());
   // Snap the shadow frame to whole texels, otherwise edges crawl.
   const grid = 38 / 2048 * 8, gx = Math.round((camAt.x - SIN * 2) / grid) * grid, gz = Math.round((camAt.z - COS * 2) / grid) * grid;
   sun.target.position.set(gx, 0, gz);

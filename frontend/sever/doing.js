@@ -1,5 +1,5 @@
-// The white line at the bottom of the screen: it fills as long as the hero is busy, searches, opens something or helps somebody up, and
-// lights up when he is done. Whoever breaks off sees it go.
+// The small white line under the hero's feet: it fills as long as he is busy, searches, opens something or helps somebody up, and lights up
+// when he is done. Whoever breaks off sees it go.
 
 // What is over before one has seen it has no line.
 export const BRIEF = 0.5;
@@ -24,8 +24,10 @@ export function createDoing(host) {
   return {
     get on() { return on; },
     get at() { return at; },
-    tick(share, dt) {
+    // feet: where he stands on the screen. Without it the line stays where the page has put it.
+    tick(share, dt, feet) {
       if (share === null) return shut(false);
+      if (feet) el.style.transform = "translate(" + feet[0].toFixed(1) + "px," + feet[1].toFixed(1) + "px)";
       if (!on) { on = true; draw(share); el.classList.remove("full"); el.classList.add("on"); return; }
       // Blow by blow it glides to the next mark. The next piece begins at the left end again.
       draw(share < at ? share : at + (share - at) * Math.min(1, dt * 16));

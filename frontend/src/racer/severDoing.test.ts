@@ -109,6 +109,9 @@ describe('Sever: the white line in the running game', () => {
     run(1)
     g.hud?.()
     expect([line().className, left(line()) > 35 && left(line()) < 60]).toEqual(['doing on', true])
+    // It lies under his feet.
+    const at = (line() as HTMLElement).style.transform.match(/-?[\d.]+/g)!.map(Number), [x, y] = g.project(s.x, 0, s.z)
+    expect([Math.abs(at[0] - x) < 3, Math.abs(at[1] - y) < 3, at[0] > 0]).toEqual([true, true, true])
     g.changed()
     expect(tip()).toBe('Помогаю встать')
     Object.assign(s, { x: s.x - 6 })
