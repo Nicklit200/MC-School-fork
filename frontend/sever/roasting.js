@@ -151,8 +151,9 @@ export function roasting(k, o) {
     return light.state;
   };
   k.day(1);
-  const seen = V();
-  k.alive.push(() => { for (const h of k.hands) { seen.copy(h.p).applyMatrix4(k.cam.matrixWorldInverse); h.shown = seen.y > seen.z * 0.62 - 0.05; } });
+  // One hand is enough for all of it. The other one never comes into the picture, not even on its way to its place.
+  const seen = V(), { right } = k; k.left.shown = false;
+  k.alive.push(() => { seen.copy(right.p).applyMatrix4(k.cam.matrixWorldInverse); right.shown = seen.y > seen.z * 0.62 - 0.05; });
 
   // ---------- the fire ----------
   const coals = embers(apart(131, () => Array.from({ length: 140 }, () => {
@@ -182,12 +183,12 @@ export function roasting(k, o) {
   pose();
 
   // ---------- his hands ----------
-  // Nothing is nearer to his eyes than his own arms: whatever they would touch on their way, the iron or the board, lies behind them.
-  for (const { mesh: m } of k.hands) { m.onBeforeRender = (R) => R.getContext().depthRange(0, 0.3); m.onAfterRender = (R) => R.getContext().depthRange(0, 1); }
-  const HOLD = { u: 0, open: 1, tip: F.at(0.34, G + 0.1, 0.1), dir: V() }, grab = (h, p, ax, stiff = 30) => { k.busy(h); h.stiff = stiff; h.aim(...around(p, ax, h.elbow, h.side, 0.028, 0.03), "fist"); };
+  // Nothing is nearer to his eyes than his own arm: whatever it would touch on its way, the iron or the board, lies behind it.
+  right.mesh.onBeforeRender = (R) => R.getContext().depthRange(0, 0.3); right.mesh.onAfterRender = (R) => R.getContext().depthRange(0, 1);
+  const grab = (h, p, ax, stiff = 30) => { k.busy(h); h.stiff = stiff; h.aim(...around(p, ax, h.elbow, h.side, 0.028, 0.03), "fist"); };
   // tip: where the tongs take hold, lean: the way they point. open: how far.
   function pinch(tip, dir, open, stiff = 34) {
-    const d = HOLD.dir.copy(dir).normalize(), p = V().copy(tip).addScaledVector(d, -ARM), x = V().crossVectors(d, UP).normalize(), y = V().crossVectors(x, d), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, V().copy(d).negate()));
+    const d = V().copy(dir).normalize(), p = V().copy(tip).addScaledVector(d, -ARM), x = V().crossVectors(d, UP).normalize(), y = V().crossVectors(x, d), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, V().copy(d).negate()));
     tool.set(open); k.show(tool.g, k.right, p, q); grab(k.right, p, d, stiff);
   }
   const SIDE = V().copy(F.u).multiplyScalar(-0.86).addScaledVector(UP, -0.3).addScaledVector(F.h, -0.34);
@@ -283,7 +284,7 @@ export function roasting(k, o) {
   }
   // As long as it lies on the iron. Everything he knows he sees.
   function* roasts(h) {
-    let told = "", x = 0, z = 0, vx = 0, idle = 0, held = 0, ask = 0;
+    let told = "", x = 0, z = 0, vx = 0, held = 0, ask = 0;
     k.swap = "both";
     say("Смотрите на край: он румянится");
     for (;;) {
@@ -307,11 +308,11 @@ export function roasting(k, o) {
       if (q.fell) { k.play("roast-drip"); const p = F.at(W(q.flare.x), G - 0.02, 0.06); for (let j = 0; j < 7; j++) fat.add({ x: p.x + rnd(-0.01, 0.01), y: p.y - j * 0.012, z: p.z + rnd(-0.01, 0.01), vx: 0, vy: -0.4, vz: 0, life: 0.34, s: 0.005, r: 1, g: 0.8, b: 0.4, fall: 7 }); S.gust = max(S.gust, 0.35); }
       if (fl && fl.u > 0.3 && !fl.heard) { fl.heard = true; k.play("roast-flare"); k.jolt(0.3, F.h); k.buzz(16); }
       // ---------- what he is told, the first two times ----------
-      const does = calls(q); idle = h.held ? 0 : idle + dt;
+      const does = calls(q);
       if (does === "aside" && told !== "fire") { told = "fire"; if (o.talk && !now.burnt) { now.burnt = 1; k.line("Вспыхнул жир, отодвиньте мясо"); } }
-      else if (does && does !== "aside" && told !== does + q.turns) { told = does + q.turns; if (does === "turn" && q.turns < 2) say("Пора перевернуть: смахните вверх"); else if (does === "off") say("Готово, тяните к себе"); }
+      else if (does && does !== "aside" && told !== does + q.turns) { told = does + q.turns; if (does === "turn" && q.turns < 2) say("Пора перевернуть: смахните вверх"); else if (does === "off") say(fault(q, 0) + fault(q, 1) < 1 ? "Готово, тяните к себе" : "Хватит, тяните к себе"); }
       wants(does, h, w);
-      if (h.flick) { yield* tossed(h); x = q.x; z = q.z; vx = 0; idle = 0; }
+      if (h.flick) { yield* tossed(h); x = q.x; z = q.z; vx = 0; }
       if (off || gone(q)) break;
     }
     k.want = null; k.swap = false;

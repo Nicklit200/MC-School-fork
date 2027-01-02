@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { COAL, FAIR, FLARE, FLICK, GOLD, HALF, IRON, OFF, REST, SOOT, begin, calls, climbs, doneAt, fault, gone, grip, heatAt, hold, inFlame, inside, push, raw, ready, sear, turn, way, worth } from '../../sever/sear.js'
 // @ts-ignore: plain JS game module
 import * as labor from '../../sever/labor.js'
+// @ts-ignore: plain JS game module
+import { CUT, HIGH, steak } from '../../sever/steak.js'
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
@@ -142,6 +144,21 @@ describe('Sever: the meat over the fire', () => {
     // What is red between both sides: a broad band at first, a thin one when it is nearly right, none when it is right, and one that stays as long as the other side is pale.
     const red = (a: number, b: number) => 1 - climbs(a, false) - climbs(b, true)
     expect([red(1.05, 0) > 0.5, red(1.05, 0.5) > 0.2, red(1.05, GOLD[0] - 0.06) > 0.05, red(1.05, 1) <= 0.01, red(GOLD[0], GOLD[1]) < 0, red(0.35, 1) > 0.15]).toEqual([true, true, true, true, true, true])
+  })
+  it('is cut as it has grown: the slices end as round as the piece does, and every place in them knows how deep it lies', () => {
+    const m = steak(0.3)
+    for (const part of [m.front, m.mid, m.back]) {
+      const { position: p, rest, lie, normal } = part.geometry.attributes, cut = Array.from({ length: p.count }, (_, i) => i).filter((i) => lie.getZ(i) === 1), skin = Array.from({ length: p.count }, (_, i) => i).filter((i) => lie.getZ(i) === 0)
+      for (const z of [-CUT, CUT]) {
+        const all = cut.filter((i) => abs(p.getZ(i) - z) < 1e-6); if (!all.length) continue
+        // As wide as its skin is there, and at its upper and its lower edge less wide than in the middle.
+        const wide = (list: number[]) => Math.max(...list.map((i) => p.getX(i))) - Math.min(...list.map((i) => p.getX(i))), rim = skin.filter((i) => abs(p.getZ(i) - z) < 1e-6), at = (lo: number, hi: number) => wide(all.filter((i) => rest.getY(i) >= lo && rest.getY(i) <= hi))
+        expect(abs(wide(all) - wide(rim))).toBeLessThan(0.004); expect(at(0.97, 1)).toBeLessThan(at(0.35, 0.65) - 0.01); expect(at(0, 0.03)).toBeLessThan(at(0.35, 0.65) - 0.01)
+        // Nothing at its edge, half of it in the middle, and nowhere more. All of it looks the same way.
+        const deep = all.map((i) => lie.getW(i)); expect([Math.min(...deep), Math.max(...deep) > HIGH * 0.38, Math.max(...deep) < HIGH * 0.56, new Set(all.map((i) => Math.sign(normal.getZ(i)))).size]).toEqual([0, true, true, 1])
+      }
+    }
+    m.dispose()
   })
   it('never lets him wait for ever: whatever he forgets, it comes off the fire', () => {
     const q = lies(); let t = 0; while (!gone(q) && t < 99) { sear(q, DT); t += DT } expect(t).toBeGreaterThan(12); expect(t).toBeLessThan(20); expect(q.a[0]).toBe(COAL)

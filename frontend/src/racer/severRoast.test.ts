@@ -226,6 +226,8 @@ describe('Sever: he roasts it himself, in the game', () => {
     const burnt = (times: number) => { camp({ meat: 9, log: 9 }, times); g.crafts.open('fire', 7); play(good, 20, () => fire()?.lies); steps(0.4); const { q } = fire(); q.a = [2.4, 2.2]; q.turns = 1; play(good); return [s.count['clean:roast'] || 0, has()[3], s.count['table:roast']] }
     expect([burnt(0), burnt(2)]).toEqual([[0, 7, 1], [0, 6, 3]])
     camp({ meat: 9, log: 9 }); g.crafts.open('fire', 7); play(good); expect(s.count['clean:roast']).toBe(1)
+    // And nobody calls that ready.
+    camp({ meat: 9, log: 9 }); g.crafts.open('fire', 7); play(good, 20, () => fire()?.lies); steps(0.4); Object.assign(fire().q, { a: [2.1, 0.9], turns: 1, down: 1 }); play(good); expect([read.has('Хватит, тяните к себе'), read.has('Готово, тяните к себе')]).toEqual([true, false])
   })
   it('shows him his piece from tip to tip at both ends of the iron, on a small phone and on a squarer glass as well', () => {
     for (const glass of [...SIZES, [1024, 768]] as At[]) {
@@ -234,9 +236,10 @@ describe('Sever: he roasts it himself, in the game', () => {
       g.crafts.close(); quit()
     }
   })
-  it('draws his arms before whatever they would touch: no iron goes through his sleeve', () => {
-    camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); steps(0.5)
-    for (const h of now().k.hands) { const seen: number[][] = [], gl = { depthRange: (...a: number[]) => seen.push(a) }, R = { getContext: () => gl }; h.mesh.onBeforeRender(R); h.mesh.onAfterRender(R); expect(seen).toEqual([[0, expect.any(Number)], [0, 1]]); expect(seen[0][1]).toBeLessThan(0.5) }
+  it('shows one arm of his, before whatever it would touch: no iron goes through his sleeve, and the other one never flies through the picture', () => {
+    camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); const { right, left } = now().k; let both = left.mesh.visible, one = 0
+    const seen: number[][] = [], R = { getContext: () => ({ depthRange: (...a: number[]) => seen.push(a) }) }; right.mesh.onBeforeRender(R); right.mesh.onAfterRender(R); expect(seen).toEqual([[0, expect.any(Number)], [0, 1]]); expect(seen[0][1]).toBeLessThan(0.5)
+    play(good, 60, () => { both ||= left.mesh.visible; if (right.mesh.visible) one++; return false }); expect([both, one > 200, g.crafts.on]).toEqual([false, true, false])
   })
   it('works out there as well, with what he carries, and he sits where he stood', () => {
     camp({ meat: 9, log: 9 }, 2)
