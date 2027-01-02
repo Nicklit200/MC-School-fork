@@ -227,7 +227,7 @@ export const WORDS = {
     smell: "Кто-то стучит по железу. Он ещё жив.", post: "", afar: "В эфире был голос. Там кто-то живой",
     open: "Сбить замок", busy: "Сбиваю замок...", need: "Ржавый замок: нужен лом или пила", enter: "Позвать его",
     // With the disc saw, without a disc for it, and what he says to himself when he has neither.
-    cut: "Спилить замок", saw: "Пилю замок...", disc: "Для пилы нужен отрезной диск", lack: "Голыми руками не взять. Выкую лом на верстаке.",
+    cut: "Спилить замок", saw: "Пилю замок...", disc: "Для пилы нужен отрезной диск", lack: "Голыми руками не взять. Выкую лом у печи.",
     door: ["Живой! Бей по замку, он ржавый!", "Сзади! Они идут!", "Ещё немного. Дужка уже гнётся."],
   },
   // He needs time, nothing else. win, won, again: the task on the farm, when it has driven, and from elsewhere. need, wait: what

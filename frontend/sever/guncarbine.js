@@ -30,12 +30,12 @@ function rosette(o, a, w, size, seed) {
     spot(o, a, w, [...arc.map((u) => [cos(c + u * long) * (R + t * (1 - u * u * 0.8)) * 1.18, sin(c + u * long) * (R + t * (1 - u * u * 0.8))]), ...[0.6, 0, -0.6].map((u) => [cos(c + u * long) * (R - t) * 1.18, sin(c + u * long) * (R - t)])]);
   }
 }
-const round = (o, a, b) => o.lathe("brass", 0x94702f, turn([[0, a], [5.2, a], [5.6, a + 0.8], [5.6, a + 2], [4.9, a + 3.2], [5.5, a + 4.6], [5.3, a + 27], [4.7, a + 30], [4.7, a + 38]]), Z(b), { seg: 12, cut: 0.0006 }).lathe("steel", TONE.slate, turn([[4.4, a + 37.5], [4.2, a + 43], [3, a + 50], [1, a + 54.6], [0, a + 55]]), Z(b), { seg: 12 });
+const round = (o, a, b) => o.lathe("brass", 0x94702f, turn([[0, a], [5.6, a], [5.3, a + 27], [4.7, a + 30], [4.7, a + 38]]), Z(b), { seg: 8, cut: 0 }).lathe("steel", TONE.slate, turn([[4.5, a + 37.5], [3, a + 50], [0, a + 55]]), Z(b), { seg: 8 });
 
 export const CARBINE = {
   stock: {
     draw(o) {
-      o.slab("oiled", WOOD, mm(STOCK), 35 * M, { bevel: 0.0168, steps: 4, hole: [mm(OPEN)], band: 0.004 });
+      o.slab("oiled", WOOD, mm(STOCK), 35 * M, { bevel: 0.0168, steps: 2, hole: [mm(OPEN)], band: 0 });
       // A thin line of brass follows the comb, another one the grip, and between them small diamonds.
       const grip = mm([[-22, 50, 7], [-30.5, 80, 16], [-45.5, 107, 12], [-50, 118.5, 3], [-74, 116.5, 4], [-77, 100, 12], [-66.5, 78, 14], [-62, 50, 8]]);
       for (const s of [-1, 1]) {
@@ -45,7 +45,7 @@ export const CARBINE = {
         o.slab("oiled", 0x260d06, grip, 2.4 * M, { x: s * 17 * M, side: s, bevel: 0.0012, band: 0.002, pocket: [{ pts: within(grip, 2.6 * M), deep: 0.0007, rim: 0.0007, kind: "oiled", hex: 0x2b1008, relief: "checker", dirt: 0.1 }] });
       }
       // Rubber behind, with a brass plate before it, and a ring for a strap.
-      o.slab("brass", GOLD, mm([[-257.8, 1.6, 0.5, 11], [-260.6, 1.8, 0.5, 0.3], [-270.8, 128.6, 0.5, 11], [-267.8, 128.4, 0.5, 0.3]]), 35.6 * M, { bevel: 0.0168, steps: 4, band: 0 }).slab("rubber", 0x141517, mm([[-260.4, 1.4, 0.5, 11], [-272.5, 3.4, 7, 6], [-279.5, 62, 60, 6], [-283, 126, 7, 11], [-270.6, 129, 0.5, 0.4]]), 36.4 * M, { bevel: 0.0162, steps: 4 });
+      o.slab("brass", GOLD, mm([[-257.8, 1.6, 0.5, 11], [-260.6, 1.8, 0.5, 0.3], [-270.8, 128.6, 0.5, 11], [-267.8, 128.4, 0.5, 0.3]]), 35.6 * M, { bevel: 0.0168, steps: 2, band: 0 }).slab("rubber", 0x141517, mm([[-260.4, 1.4, 0.5, 11], [-272.5, 3.4, 7, 6], [-279.5, 62, 60, 6], [-283, 126, 7, 11], [-270.6, 129, 0.5, 0.4]]), 36.4 * M, { bevel: 0.0162, steps: 2 });
       // The steel that holds it to the case.
       o.slab("steel", STEEL, mm([[-46, -15.5, 3], [-56, -15, 4], [-59, 12, 8], [-52, 29.5, 3], [-46, 29.5, 2]]), 36.4 * M, { bevel: 0.0075, steps: 3 });
     },
@@ -83,8 +83,8 @@ export const CARBINE = {
     draw(o) {
       // One tube from here to the mouth. Where it is screwed on it is rough, then smooth, and three fine lines go around it before it ends.
       const ring = (a) => [[TUBE, a], [TUBE - 0.9, a + 0.5], [TUBE - 0.9, a + 2], [TUBE, a + 2.5]];
-      o.lathe("steel", STEEL, turn([[TUBE - 0.6, 166], [TUBE - 0.6, 342]]), AXIS, { seg: 30 }).lathe("steel", DEEP, turn([[TUBE - 0.6, 341], [TUBE + 0.9, 342.4], [TUBE + 0.9, 359.6], [TUBE - 0.2, 361]]), AXIS, { seg: 26, relief: "knurl" });
-      o.lathe("steel", STEEL, turn([[TUBE - 0.6, 360.6], [TUBE, 361.4], ...ring(608), ...ring(614), ...ring(620), [TUBE, 651]]), AXIS, { seg: 32, soot: [Y(600), Y(LONG), 0.35], cut: 0.0008 });
+      o.lathe("steel", STEEL, turn([[TUBE - 0.6, 166], [TUBE - 0.6, 361]]), AXIS, { seg: 30 }).lathe("steel", DEEP, turn([[TUBE - 0.6, 341], [TUBE + 0.9, 342.4], [TUBE + 0.9, 359.6], [TUBE - 0.2, 361]]), AXIS, { seg: 26, relief: "knurl" });
+      o.lathe("steel", STEEL, turn([[TUBE - 0.6, 360.6], [TUBE, 361.4], ...ring(608), ...ring(614), ...ring(620), [TUBE, 651]]), AXIS, { seg: 32, soot: [Y(600), Y(LONG), 0.35], cut: 0 });
       o.lathe("brass", GOLD, turn([[TUBE - 0.3, 364], [TUBE + 0.35, 364.4], [TUBE + 0.35, 366.6], [TUBE - 0.3, 367]]), AXIS, { seg: 32 }).lathe("brass", GOLD, turn([[TUBE - 0.3, 650.6], [TUBE + 0.3, 651], [TUBE + 0.3, 653.4], [TUBE - 0.3, 653.8]]), AXIS, { seg: 32, soot: [Y(640), Y(LONG), 0.3] });
       o.lathe("steel", DEEP, turn([[TUBE - 0.3, 653.4], [TUBE - 0.3, 662], [TUBE - 3.4, LONG], [8.4, LONG], [6.4, LONG - 3]]), AXIS, { seg: 28, soot: [Y(640), Y(LONG), 0.55] }).bore(Y(LONG - 2.6), AXIS, 6.5 * M, 0, 0.03);
       // The spots: close together where his hand is, fewer and smaller towards the mouth.
@@ -110,11 +110,11 @@ export const CARBINE = {
     draw(o) {
       const z = Z(EYE);
       // A slim tube with a soft cup for his eye, two wheels, and a hood over the glass in front.
-      o.lathe("rubber", 0x141517, turn([[15.5, -92], [19.6, -95], [20.4, -93.6], [18.6, -84], [20, -80.6], [17.6, -73], [18.8, -69.6], [16.4, -62], [16.6, -46], [15, -44.6]]), z, { seg: 26, cut: 0.0009 });
-      o.lathe("steel", STEEL, turn([[15.6, -46], [16.6, -45], [16.6, -24], [12.6, -16], [12.6, 88], [16, 98], [16, 120], [14.9, 121], [14.9, 124]]), z, { seg: 26 }).lathe("steel", DEEP, turn([[16.6, 120.6], [17.4, 121.6], [17.4, 150], [18.1, 151], [18.1, 154.4], [16.8, 155.6], [15.6, 155.6], [15.4, 130]]), z, { seg: 26 });
+      o.lathe("rubber", 0x141517, turn([[15.5, -92], [20, -95], [18.6, -84], [20, -80.6], [17.6, -73], [18.8, -69.6], [16.4, -62], [16.6, -45]]), z, { seg: 26, cut: 0 });
+      o.lathe("steel", STEEL, turn([[16.6, -46], [16.6, -24], [12.6, -16], [12.6, 88], [16, 98], [16, 121]]), z, { seg: 26 }).lathe("steel", DEEP, turn([[15.6, 120.6], [17.4, 121], [17.4, 150], [18.1, 151], [18.1, 155.6], [15.6, 155.6], [15.4, 130]]), z, { seg: 26 });
       o.lathe("brass", GOLD, turn([[16.5, 110.4], [16.9, 110.8], [16.9, 112.6], [16.5, 113]].map(([r, a]) => [r - 0.5, a])), z, { seg: 26 });
       o.lathe("lens", 0x3a2150, turn([[15.5, 132], [9, 134], [0, 134.6]]), z, { seg: 20 }).lathe("lens", 0x2c4552, turn([[0, -86], [15.6, -84.6]]), z, { seg: 20 });
-      const wheel = (from, to, k = 1) => o.hull("steel", DEEP, shaft(from, to, [[13.4, 0], [13.4, 4], [11.4, 5], [11.4, 6.4], [13, 7.4, 0.7], [13, 13.4, 0.7], [11.8, 14.6, 0.7]].map(([r, t, e]) => [r * k * M, t * M, e]), 24), { crease: 0.5, wrap: true, bevel: 0.0005, relief: "flutes" });
+      const wheel = (from, to, k = 1) => o.hull("steel", DEEP, shaft(from, to, [[13.4, 0], [13.4, 4.4], [11.4, 5], [11.4, 6.4], [13, 7.2, 0.7], [13, 14.2, 0.7]].map(([r, t, e]) => [r * k * M, t * M, e]), 12), { crease: 0.5, wrap: true, bevel: 0.0008, relief: "flutes" });
       wheel([0, Y(28), Z(EYE - 11)], [0, Y(28), Z(EYE - 40)]); wheel([-11 * M, Y(28), z], [-40 * M, Y(28), z], 0.9);
       for (const [p, q] of [[[0, Y(28), Z(EYE - 25.6)], [0, Y(28), Z(EYE - 30)]], [[-25.6 * M, Y(28), z], [-30 * M, Y(28), z]]]) o.hull("brass", GOLD, shaft(p, q, [[4, 0], [4.4, 0.5, 0.6], [4.4, 1.2, 0.6]].map(([r, t, e]) => [r * M, t * M, e]), 12), { crease: 0.5, bevel: 0.0003 });
       o.slab("steel", STEEL, mm([[11, EYE - 11], [15, EYE - 14, 3], [41, EYE - 14, 3], [45, EYE - 11], [45, EYE + 9, 6], [39, EYE + 14, 4], [17, EYE + 14, 4], [11, EYE + 9, 6]]), 26.5 * M, { bevel: 0.0062, steps: 3 });

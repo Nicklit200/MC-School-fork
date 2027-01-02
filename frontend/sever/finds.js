@@ -12,7 +12,8 @@ import { PILES } from "./smallparts.js";
 import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
 import { make } from "./inventory.js";
-import { fromRow, rowOf, withOwn } from "./gunmods.js";
+import { fromRow, looks, rowOf, withOwn } from "./gunmods.js";
+import { lay, stand } from "./gunrough.js";
 import { GOODS12, furniture } from "./stores12.js";
 
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
@@ -99,16 +100,12 @@ const LOOSE = {
   foregrip: (b) => b.box("grain", 0x5a3a26, 0.02, 0, 0, 0.17, 0.06, 0.06).box("plain", 0x1a1b1d, 0.115, -0.002, 0, 0.026, 0.066, 0.07).box("*metal", 0x343b40, -0.085, -0.004, 0, 0.05, 0.07, 0.09),
   bigmag: (b) => b.box("*metal", 0x2e353a, -0.07, 0, -0.012, 0.16, 0.055, 0.085, 0, 0.16).box("*metal", 0x2a3034, 0.07, 0, 0.02, 0.17, 0.055, 0.085, 0, -0.2).box("plain", 0x946420, 0.115, -0.001, 0.03, 0.02, 0.057, 0.088, 0, -0.2).box("plain", 0x17181a, 0.155, -0.003, 0.038, 0.022, 0.062, 0.1, 0, -0.2).rod("*metal", 0xa87a36, -0.19, 0.03, -0.03, -0.14, 0.03, -0.022, 0.011, 6),
   nightglass: (b) => { b.box("plain", 0x1c2020, 0, 0.02, 0, 0.14, 0.05, 0.05); for (const s of [-1, 1]) b.cyl("plain", 0x23282a, s * 0.045, 0.045, -0.03, 0.035, 0.12, 11, 0.035, E).cyl("!plain", 0x4ae07a, s * 0.045, 0.045, 0.088, 0.027, 0.006, 11, 0.027, E); },
-  pistol: (b) => b.box("*metal", 0x2c3338, 0, 0.022, -0.008, 0.24, 0.034, 0.03).box("plain", 0x1a1d1f, 0.005, 0.02, 0.014, 0.23, 0.038, 0.018).box("plain", 0x1a1d1f, -0.085, 0.018, 0.066, 0.058, 0.04, 0.11, 0, 0.38).box("plain", 0x1a1d1f, 0.045, 0.028, 0.044, 0.01, 0.02, 0.045).box("plain", 0x1a1d1f, 0.01, 0.028, 0.063, 0.075, 0.02, 0.009),
-  shotgun: (b) => b.rod("*metal", 0x2c3338, -0.05, 0.03, 0, 0.5, 0.03, 0, 0.018, 7).box("grain", 0x4a3020, -0.24, 0.0, 0, 0.34, 0.06, 0.05).box("grain", 0x4a3020, 0.2, 0.0, 0, 0.18, 0.045, 0.045),
-  zipgun: (b) => b.rod("*metal", 0x6f655c, -0.02, 0.045, 0, 0.2, 0.045, 0, 0.022, 8).box("grain", 0x9b7048, -0.07, 0.01, 0, 0.2, 0.04, 0.045).box("grain", 0x7d5a3c, -0.14, 0.01, 0.05, 0.045, 0.035, 0.09, 0, 0.3).box("*plain", 0x2f6fb0, -0.02, 0.008, 0, 0.035, 0.062, 0.052).box("*plain", 0x2f6fb0, 0.05, 0.008, 0, 0.03, 0.062, 0.052),
-  crossbow: (b) => { b.box("grain", 0xb98a58, 0, 0.02, 0, 0.5, 0.045, 0.05).box("grain", 0x8a6240, -0.24, 0.01, 0.02, 0.16, 0.05, 0.06); for (const s of [-1, 1]) b.bar("*metal", 0x59666e, 0.2, 0.045, 0, 0.1, 0.045, s * 0.22, 0.022).bar("plain", 0xeadfc4, 0.1, 0.045, s * 0.22, 0.0, 0.045, 0, 0.006); },
-  smg: (b) => b.box("*metal", 0x2a3034, -0.02, 0.02, 0.008, 0.26, 0.045, 0.03).box("plain", 0x454a31, -0.02, 0.018, -0.016, 0.26, 0.05, 0.022).rod("*metal", 0x2c3338, 0.1, 0.045, -0.004, 0.33, 0.045, -0.004, 0.011, 7).box("grain", 0x4a3020, 0.13, 0.015, 0, 0.12, 0.035, 0.045).box("grain", 0x4a3020, -0.25, 0.01, 0.01, 0.2, 0.05, 0.05).box("*metal", 0x20272b, 0.03, 0.012, 0.075, 0.05, 0.03, 0.12, 0, 0.2),
   tube: (b, m) => some(b, m, (x, z) => b.rod("*metal", 0x59666e, x - 0.02, 0.03, z - 0.16, x + 0.02, 0.03, z + 0.16, 0.022, 7)),
   receiver: (b) => b.box("*metal", 0x6b7880, 0, 0, 0, 0.26, 0.08, 0.07).box("*metal", 0x2a3236, 0.03, 0.08, 0, 0.12, 0.03, 0.05),
   spring: (b, m) => some(b, m, (x, z) => b.cyl("*metal", 0x9aa6ac, x, 0, z, 0.03, 0.12, 8)),
 };
-LOOSE.rifle = LOOSE.shotgun;
+// Everything he can shoot with lies there as it is, only with few corners, see gunrough.js.
+for (const k of Object.keys(ITEMS)) if (ITEMS[k].slot === "gun") LOOSE[k] = (b) => lay(b, k);
 Object.assign(LOOSE, small, PAPERS, GOODS12, PILES);
 // One of them for whoever wants to lay it somewhere else, see storegoods.js.
 export const loose = (k) => LOOSE[k];
@@ -120,10 +117,11 @@ function carton(b, o, x, y, z, w, h, d) {
   const n = o.n > 3 ? 2 : 1;
   for (let i = 0; i < n; i++) b.frame(x + (i - (n - 1) / 2) * w * 0.5, y, z - d / 2, 0, wob(0.07), 0, () => { const q = n > 1 ? w * 0.47 : w * 0.82, t = h * (n > 1 && i ? 0.78 : 0.9); b.box("plain", [0xb58a5c, 0xa67e50, 0xc09868][(o.n + i) % 3], 0, 0, 0, q, t, d * 0.9).box("plain", 0xdcc896, 0, t, 0, 0.055, 0.004, d * 0.9).box("*plain", LABEL[o.k] ?? 0x8a8a80, 0, t * 0.3, d * 0.45, q * 0.62, t * 0.36, 0.008).box("*plain", LABEL[o.k] ?? 0x8a8a80, q * 0.24, t, d * 0.16, q * 0.26, 0.005, d * 0.3); });
 }
-// how: 1 a carton, 2 a gun that stands upright in its rack.
-function pile(b, o, [x, y, z, w, h, d, turn = 0, how = 0], loose) {
+// how: 1 a carton, 2 a gun that stands upright in its rack, bar: where the bar is that holds it there, see stand() in gunrough.js.
+function pile(b, o, [x, y, z, w, h, d, turn = 0, how = 0, bar], loose) {
   if (how === 1) return carton(b, o, x, y, z, w, h, d);
-  if (how === 2) return void b.frame(x, y + 0.44, z, 0, 0, E, () => (LOOSE[o.k] || cardboard)(b, 1), 1.55);
+  // A gun is always as large as in his hand, with everything that is on it.
+  if (ITEMS[o.k].slot === "gun") return void (how === 2 ? b.frame(x, y, z, 0, 0, 0, () => stand(b, looks(o), bar)) : b.frame(0, 0, 0, 0, turn, 0, () => b.frame(x, y, z - d / 2, 0, wob(0.2), 0, () => lay(b, looks(o)))));
   const max = ITEMS[o.k].max || 1, q = max === 1 ? 1 : Math.min(1, 0.3 + (o.n / max) * 0.9), strip = !loose && STRIP[o.k];
   b.frame(turn ? 0 : x, turn ? 0 : y, turn ? 0 : z, 0, turn, 0, () => {
     const at = turn ? [x, y, z] : [0, 0, 0];
@@ -156,7 +154,7 @@ const KINDS = {
   // As high as the room, in the store of the bunker.
   bigrack: { name: "Стеллаж до потолка", pool: "ration", open: true, tall: true, cells: (o) => rows(5, (i) => cols((o.w || 2.4) - 0.14, 0.18 + i * 0.5, 0.2, 0.36, 0.4, 0, i > 3 ? 0.62 : 0.56).map((c) => (i > 3 ? [c[0], c[1], 0.24, c[3], 0.38, 0.5, 0, 1] : c))) },
   pallet7: { name: "Паллета с пайками", pool: "ration", open: true, cells: () => rows(2, (i) => rows(2, (j) => [[-0.3, 0.13 + i * 0.42, 0.5 - j * 0.52, 0.58, 0.44, 0.5, 0, 1], [0.3, 0.13 + i * 0.42, 0.5 - j * 0.52, 0.58, 0.44, 0.5, 0, 1]])) },
-  armsrack: { prize: true, name: "Стойка с оружием", pool: "arms7", open: true, loose: true, cells: (o) => cols((o.w || 3) - 0.2, 0.2, 0.1, 0.9, 0.2, 0, 0.3).map((c) => [...c, 2]) },
+  armsrack: { prize: true, name: "Стойка с оружием", pool: "arms7", open: true, loose: true, cells: (o) => cols((o.w || 3) - 0.2, 0.165, 0.155, 0.9, 0.2, 0, 0.3).map((c) => [...c, 2, [0.79, 0.035]]) },
   // The trading city: glass cases with gold, tables with folded clothes, counters where food was sold.
   vitrine: { prize: true, name: "Витрина с золотом", pool: "gold8", open: true, loose: true, cells: (o) => cols((o.w || 1.7) - 0.16, 0.747, 0.16, 0.14, 0.32, 0, 0.4) },
   folded: { name: "Стол с одеждой", pool: "fashion8", open: true, loose: true, cells: (o) => cols((o.w || 1.8) - 0.1, 0.77, 0.24, 0.2, 0.36, 0, 0.44).concat(cols((o.w || 1.8) - 0.1, 0.77, -0.12, 0.2, 0.36, 0, 0.44)) },
@@ -171,7 +169,7 @@ const KINDS = {
   pharmacy: { name: "Прилавок аптеки", pool: "medicine", open: true, loose: true, cells: (o) => cols((o.w || 2.6) * 0.62, 0.915, 0.12, 0.2, 0.26, 0, 0.4).map((c) => [c[0] - (o.w || 2.6) * 0.16, ...c.slice(1)]) },
   shelf: { name: "Полка", pool: "kitchen", open: true, cells: (o) => cols((o.w || 1) - 0.08, (o.y || 1.45) + 0.035, 0.22, 0.26, 0.2, 0, 0.45) },
   aid: { prize: true, name: "Гуманитарная помощь", pool: "aid", open: true, cells: () => rows(2, (i) => cols(1.05, 0.13 + i * 0.34, 0.5 - i * 0.02, 0.3, 0.44, 0, 0.5)).concat(rows(2, (i) => cols(1.05, 0.13 + i * 0.34, -0.02, 0.3, 0.44, 0, 0.5))) },
-  gunrack: { prize: true, name: "Оружейная стойка", pool: "guns", open: true, loose: true, cells: () => cols(1.36, 1.2, 0.22, 0.3, 0.2, 0, 0.34) },
+  gunrack: { prize: true, name: "Оружейная стойка", pool: "guns", open: true, loose: true, cells: () => cols(1.44, 0.21, 0.13, 0.9, 0.2, 0, 0.36).map((c) => [...c, 2, [0.92, 0.07]]) },
   workbench: { name: "Верстак", pool: "toolbox", open: true, loose: true, cells: () => [[-0.72, 0.905, 0.3, 0.36, 0.3, 0.34], [-0.2, 0.905, 0.34, 0.36, 0.3, 0.3], [0.3, 0.905, 0.32, 0.34, 0.3, 0.3]] },
   table: { name: "Стол", pool: "table", open: true, loose: true, cells: (o) => cols((o.w || 1.5) - 0.3, 0.78, 0.12, 0.3, 0.26, 0, 0.45) },
   round: { name: "Столик", pool: "table", open: true, loose: true, cells: () => [[-0.2, 0.765, -0.02, 0.3, 0.3, 0.26], [0.2, 0.765, 0.06, 0.3, 0.3, 0.26]] },
@@ -299,6 +297,8 @@ function render(W, view) {
   if (view.R && !view.R.open) return;
   const b = new Batch();
   b.name = "view";
+  // What lies in a house never moves, what lies in a car may, see gunrough.js.
+  b.still = !view.at;
   for (const f of view.finds) {
     reseed(hash(f.id) % 90000 + 7);
     if (f.seen) { fill(W, f); settle(f); }

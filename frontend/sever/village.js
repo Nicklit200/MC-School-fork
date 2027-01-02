@@ -7,6 +7,7 @@ import { PARTS, homeOf } from "./estate.js";
 import { arrange, stow, wider } from "./stock.js";
 import { beds, hers, kept, made as growing, ripe, starving, tend } from "./field.js";
 import { besieged, least, self } from "./forage.js";
+import { needOf } from "./cycle.js";
 import { victories, level as fenced } from "./siege.js";
 
 // ---------- the numbers ----------
@@ -287,7 +288,9 @@ export function wish(s, k) {
   if (!v.pot.length && !daily(s)) return built(s, "pot") ? "Хочет горячего" : "Хочет горячего, а котла нет";
   return moodOf(s, k) >= GLAD ? form(k, "Всем доволен", "Всем довольна") : "Хочет чего-нибудь нового";
 }
-const SOURCE = { meat: "Дичь в Сосновом бору", stew: "Погреб на ферме, магазины", jam: "Погреба, кухни, магазины", choco: "Магазины и шкафчики", apple: "Сад на Тихой ферме" };
+// Where that is to be had, [the nearest place, in words], and what gets him there as long as nothing of his does.
+const SOURCE = { meat: [1, "Дичь в Сосновом бору"], stew: [10, "Пайки на руднике, погреб на ферме"], jam: [4, "Погреб на ферме, магазины"], choco: [4, "Магазины, шкафчики"], apple: [4, "Сад на Тихой ферме"] };
+export const lies = (s, k) => { const [zone, text] = SOURCE[k], need = needOf(s, zone); return need ? text.split(", ")[0] + ", " + need : text; };
 // Three things that would make them happier now, the most important one first: [id, what, how, where a tap leads].
 export function advice(s) {
   const st = status(s), v = s.village, list = [], people = souls(s), pot = built(s, "pot"), open = larder(s), free = open.filter((o) => o.free), shut = open.filter((o) => locked(s, o.k) && !spared(o.k)), add = (...a) => list.push(a);
@@ -305,7 +308,7 @@ export function advice(s) {
   const raw = people.find((k) => !housed(s, k));
   if (raw) { const { part } = homeOf(s, raw); add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " комнату", "Постройте: " + PARTS[part].name.toLowerCase() + ". Там " + form(raw, "он", "она") + " и живёт, и работает", "base:" + part); }
   if (!st.tone && free.length === 1) add("mix", "Привезти другую еду", "Одно и то же три раза подряд надоедает", "");
-  for (const k of people) { const t = TASTE[k]; if (t && !eaten(s, t.kinds) && !open.some((o) => t.kinds.includes(o.k))) add("taste:" + k, "Привезти " + t.it, "Для " + t.whom + ". " + SOURCE[t.kinds[0]], ""); }
+  for (const k of people) { const t = TASTE[k]; if (t && !eaten(s, t.kinds) && !open.some((o) => t.kinds.includes(o.k))) add("taste:" + k, "Привезти " + t.it, "Для " + t.whom + ". " + lies(s, t.kinds[0]), ""); }
   if (pot && !free.some((o) => SWEET.includes(o.k))) add("sweet", "Привезти сладкое", "Шоколад или варенье: без них не бывает пира", "");
   else if (pot && daily(s) !== "feast" && !recipe(s, "feast").lack) add("feast", "Устроить пир", "Для него всё есть", "pot");
   if (!s.home?.grade && s.folk.carpenter) add("strong", "Построить крепкий дом", missing({ ...s, zone: 0 }, nextLevel(s.home)?.cost || LEVELS.house[0].cost).length ? "Откройте «Базу»: там видно, чего не хватает" : "Всё для него уже есть", "base:house");

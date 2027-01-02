@@ -26,10 +26,12 @@ const EYES = {
   rifle: { run: { at: [0.18, -0.25, 0.32], to: [-0.62, 0.42, 0.12] }, aim: { at: [0.105, -0.175, 0.35], to: [-0.04, 0.01, 0] }, step: [0.02, 0.018, 0.06] },
   carbine: { run: { at: [0.17, -0.22, 0.34], to: [-0.3, 0.36, 0.06] }, aim: { at: [0.11, -0.17, 0.37], to: [-0.045, 0.012, 0] }, step: [0.016, 0.016, 0.05] },
   crossbow: { run: { at: [0.15, -0.23, 0.33], to: [-0.3, -0.34, 0.14] }, aim: { at: [0.105, -0.185, 0.38], to: [-0.045, 0.01, 0] }, step: [0.018, 0.02, 0.07], work: [-0.03, 0.13, 0.05, 0.2] },
-  minigun: { run: { at: [0.3, -0.33, 0.24], to: [-0.5, 0.08, 0.3] }, aim: { at: [0.18, -0.33, 0.22], to: [-0.06, 0.02, 0] }, step: [0.03, 0.03, 0.06] },
+  minigun: { run: { at: [0.34, -0.34, 0.36], to: [-0.62, 0.05, 0.1] }, aim: { at: [0.22, -0.34, 0.36], to: [-0.12, 0.05, 0.1] }, step: [0.03, 0.03, 0.06] },
 };
 // Where his other hand finds something on him: below the edge of the picture. And where both elbows are.
 const ON = { belt: [-0.19, -0.35, 0.36], chest: [-0.1, -0.33, 0.33], quiver: [-0.33, -0.3, 0.22] }, ELBOW = [[0.34, -0.42, -0.06], [-0.36, -0.42, -0.06]];
+// A bar on top of a gun, as on the one with six barrels: around that he closes his fist from the left, its thumb towards him. Everything else lies on his open hand.
+const onTop = (h) => h.fore[1] < -0.1;
 // How much of what the figure does is to be seen from so near: places, the turns of his work, the turn of a kick.
 const WORK = [0.55, 0.82], SEES = [-0.02, 0.035, 0, 0.6], UP = 0.3, BACK = 1.15;
 
@@ -107,7 +109,8 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
     const h = HOLD[s.k], size = s.mesh.scale.x, { parts } = m;
     const q = name === "under" ? h.mag || h.fore : name === "off" ? h.side : h[name] || h.fore, flip = hand && name !== "bolt" ? -1 : 1;
     off.set(q[2] * flip, q[0], q[1]);
-    if (name === "under") off.z += 0.12 / size;
+    if (name === "fore" && onTop(h)) off.x = 0;
+    else if (name === "under") off.z += 0.12 / size;
     else if (name === "off") off.x += 0.1 / size;
     else if (name === "bolt") { off.y -= parts.bolt * h.back; if (s.k === "rifle") { const t = parts.lift * 1.05, { x } = off, z = off.z - h.mouth[1]; off.x = x * cos(t) - z * sin(t); off.z = x * sin(t) + z * cos(t) + h.mouth[1]; } }
     else if (name === "string") off.y -= parts.draw * 0.2;
@@ -120,7 +123,7 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
     if (on) { to.set(on[0], on[1], -on[2]); line.set(0.25, 0.9, -0.35).normalize(); return to; }
     to.copy(seat(name, hand)).multiplyScalar(s.mesh.scale.x).applyQuaternion(s.mesh.quaternion).add(o);
     const how = name === "grip" ? "up" : (h[name] || (name === "under" ? h.mag || h.fore : h.side))[3];
-    if (how === "in") line.set(hand ? 0.5 : -0.35, 0.1, -0.85); else line.set(0, sin(h.rake), -cos(h.rake));
+    if (name === "fore" && onTop(h)) line.set(0, -1, 0); else if (how === "in") line.set(hand ? 0.5 : -0.35, 0.1, -0.85); else line.set(0, sin(h.rake), -cos(h.rake));
     line.normalize().applyQuaternion(s.mesh.quaternion);
     return to;
   }
@@ -131,9 +134,10 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
     return to;
   }
   // A fist there, around this line, its arm comes from below. i: 0 the right one, 1 the left one.
-  function lay(g, at, line, i) {
+  // steep: straight down beside the gun.
+  function lay(g, at, line, i, steep = false) {
     g.position.copy(at);
-    Y.copy(line); Z.set(ELBOW[i][0], ELBOW[i][1], -ELBOW[i][2]).sub(at); Z.y += 0.22; Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z);
+    Y.copy(line); if (steep) Z.set(-0.66, -0.75, 0); else { Z.set(ELBOW[i][0], ELBOW[i][1], -ELBOW[i][2]).sub(at); Z.y += 0.22; } Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z);
     g.quaternion.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
   }
   const both = (v) => v, noBolt = (v) => (v === "bolt" ? "fore" : v), onlyBolt = (v) => (v === "bolt" ? "bolt" : "grip");
@@ -192,7 +196,7 @@ const [dx, dy, dz, nods] = r.work || SEES;
       // ---------- his left hand ----------
       const free = mix(run.free || 0, 0, up) * (1 - busy) * (1 - ease(m.work[C.pitch] ? 1 : 0)), two = m.two;
       left += ((free > 0.5 || one || (come > 0.35 && long) || hangs > 0.5 ? 1 : 0) - left) * (1 - exp(-dt * 11));
-      const plain = h.fore[3] === "on" && noBolt(two.from) === "fore" && noBolt(two.to) === "fore" || (h.fore[3] === "on" && noBolt(two.from) === "fore" && two.u < 0.12) || (h.fore[3] === "on" && noBolt(two.to) === "fore" && two.u > 0.9);
+      const plain = onTop(h) ? false : h.fore[3] === "on" && noBolt(two.from) === "fore" && noBolt(two.to) === "fore" || (h.fore[3] === "on" && noBolt(two.from) === "fore" && two.u < 0.12) || (h.fore[3] === "on" && noBolt(two.to) === "fore" && two.u > 0.9);
       under.visible = plain && left < 0.25; other.visible = !under.visible;
       if (under.visible) { a.copy(seat("fore", 1)).multiplyScalar(size).applyQuaternion(s.mesh.quaternion).add(o); under.position.copy(a); under.quaternion.copy(turn); if (h.hinge && m.parts.hinge) under.quaternion.multiply(q1.setFromAxisAngle(X.set(1, 0, 0), -m.parts.hinge * h.hinge[2])); }
       way(two, 1, a, la, noBolt);
@@ -202,7 +206,7 @@ const [dx, dy, dz, nods] = r.work || SEES;
         a.lerp(swings, left); la.lerp(b.set(1, 0.12, -0.1), left).normalize();
       }
       if (one) under.visible = other.visible = false;
-      if (other.visible) lay(other, a, la, 1);
+      if (other.visible) lay(other, a, la, 1, onTop(h) && left < 0.25);
       // ---------- what moves on it ----------
       s.mesh.userData.live.set(m.parts);
       const t = s.mesh.userData.live.held;

@@ -106,10 +106,14 @@ describe('Sever far places', () => {
     expect(hint(BUILDS.gate.cost)).toEqual([', дуб растёт в Дубовом лесу, нужен велосипед'])
     expect(hint(LEVELS.gunbench[0].cost)).toEqual([', дуб растёт в Дубовом лесу, нужен велосипед'])
     expect(hint({ chip: 1 })).toEqual([', нужен велосипед'])
-    expect(hint(BUILDS.wardrobe.cost)).toEqual([', клён растёт в Чёрном лесу, нужен велосипед'])
+    expect(hint(BUILDS.wardrobe.cost)).toEqual([', клён растёт в Чёрном лесу, нужен мотоцикл'])
     // The strong house, the better saw table and the bicycle itself can be made without it.
     for (const cost of [LEVELS.house[0].cost, LEVELS.saw[0].cost, BUILDS.bike.cost, RECIPES.pistol.cost, RECIPES.vest.cost]) expect(hint(cost)).toEqual([])
+    // Each of them gets him as far as it goes and no further: on the bicycle the maple still waits for the motorcycle.
     s.built.push(bike())
+    for (const cost of [BUILDS.gate.cost, LEVELS.gunbench[0].cost, { chip: 1 }]) expect(hint(cost)).toEqual([])
+    expect(hint(BUILDS.wardrobe.cost)).toEqual([', клён растёт в Чёрном лесу, нужен мотоцикл'])
+    s.built.push({ t: 'moto', x: 0, z: 0, rot: 0, store: [] })
     for (const { cost } of Object.values(BUILDS) as any[]) expect(hint(cost)).toEqual([])
   })
 })

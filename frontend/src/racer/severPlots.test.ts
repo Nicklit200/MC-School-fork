@@ -100,8 +100,11 @@ describe('Sever beds in the game', () => {
     if (!g.panel.mode) g.plots.open(lots()[0])
     expect([g.panel.mode, document.querySelectorAll('.crops article').length]).toEqual(['field', 4])
     expect(text('.plots header span')).toBe('Пустая. Что посеять?')
-    // There is no cabbage: then it says where it grows.
-    expect([($('[data-op="plot:sow:cabbage"]') as HTMLButtonElement).disabled, text('.crops .short p')]).toEqual([true, '+8 еды4 шт.Огород на Тихой ферме'])
+    // There is no cabbage: then it says where seeds lie, and where it grows as soon as something gets him there.
+    expect([($('[data-op="plot:sow:cabbage"]') as HTMLButtonElement).disabled, text('.crops .short p')]).toEqual([true, '+8 еды4 шт.Семена из ящиков в бору'])
+    s.built.push({ t: 'moto', x: 40, z: 40, rot: 0, store: [] }); g.panel.refresh()
+    expect(text('.crops .short p')).toBe('+8 еды4 шт.Огород на Тихой ферме')
+    s.built.pop(); g.panel.refresh()
     op('plot:sow:potato')
     // The other one is still bare, so the window stays for it.
     if (g.panel.mode) g.panel.close(true)
@@ -270,6 +273,10 @@ describe('Sever beds in the game', () => {
     home([bed(4.5, 12.5)], { potato: 1 }, HER, [-2, 16])
     s.track = 'land'
     expect([g.errand().id, g.goal().at]).toEqual(['sow', things('field')[0]])
+    // For the hens nothing but the corn is missing, and nothing of his gets him to the farm: then he sows it himself, and is not sent off to build a motorcycle.
+    home([bed(4.5, 12.5, { was: 'potato' })], { plank: 18, stone: 8, nails: 8, cloth: 2 }, HER, [-2, 16])
+    s.track = 'land'
+    expect([g.errand().id, g.goal().at]).toEqual(['coop', things('field')[0]])
     s.track = 'main'
   })
 

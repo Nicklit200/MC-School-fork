@@ -24,8 +24,10 @@ const fist = (mesh, k) => { const h = HOLD[k], u = mesh.scale.x; if (h) mesh.pos
 // fits(mesh, look): makes a drawing as large as it has to be in a hand. hero(): his figure, it changes with his clothes.
 export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) => m }) {
   const m = createMoves(), sling = createSling(), fx = createGunfx(scene, { floor, size: 1.15, puff });
-  // Every gun he has with him is built once and stays ready: in the middle of a fight there is no time for it.
-  const ready = new Map();
+  // Every gun he has with him is built once and stays ready: in the middle of a fight there is no time for it. So each of them is built while nobody is near, one after the other, with a
+  // pause between them, and not only when he takes it into his hand.
+  const ready = new Map(), PAUSE = 0.35;
+  let waits = [], calm = 0;
   // fires: it has just gone off, and its flash is still to come, now that one knows where the gun is, and as soon as he has it up, see takeover.js. tick: how long this picture is.
   let now = null, plan = null, fires = false, tick = 0;
   // What hangs on him for it. Two things have perhaps just changed their places: then the thing itself counts, and not where it was.
@@ -43,8 +45,8 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     m, fx, sling, KICK,
     // A gun for his hand, or nothing for everything else. hand: where it hangs on.
     mesh(look, hand) { const k = bare(look); if (!HOLD[k]) return null; const g = mesh(look); hand.add(g); return g; },
-    // What he carries has changed: what he no longer has is not kept.
-    tidy(gear) { const has = [gear.weapon, gear.gun, gear.quick].filter(Boolean).map((o) => (o.mods?.length ? o.k + "+" + o.mods.join("+") : o.k)); for (const [look, g] of ready) if (!has.includes(look) && now?.look !== look) { g.removeFromParent(); dispose(g); ready.delete(look); } },
+    // What he carries has changed: what he no longer has is not kept, and what is new will soon be ready.
+    tidy(gear) { const has = [gear.weapon, gear.gun, gear.quick].filter(Boolean).map((o) => (o.mods?.length ? o.k + "+" + o.mods.join("+") : o.k)); for (const [look, g] of ready) if (!has.includes(look) && now?.look !== look) { g.removeFromParent(); dispose(g); ready.delete(look); } waits = has.filter((look) => HOLD[bare(look)] && !ready.has(look)); calm = 0; },
     // How the next change goes: sec: so much time there is for it, hands: whether his hand brings the old thing back. Without a word it is a calm one.
     plan(sec, hands = true) { plan = sec === null ? null : { sec, hands }; },
     // was, held: { k, look, p, m }, as in hold() of game.js. Whatever was in his hand leaves it, and the new thing comes.
@@ -78,7 +80,13 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     // Where his gun ends, in the world. Nothing when it is not in his hand.
     mouth(to) { const g = now?.m; if (!isLive(g) || !g.parent || !g.visible) return null; g.updateWorldMatrix(true, false); return g.localToWorld(to.copy(g.userData.live.mouth)); },
     // In every frame before his figure is posed. o: see step() in gunmoves.js.
-    step(dt, o) { tick = dt; m.step(dt, { ...o, still: !!s.steady }); sling.step(dt); fx.step(dt); },
+    step(dt, o) {
+      calm = o.near || sling.busy ? 0 : calm + dt;
+      if (waits.length && calm > PAUSE) { calm = 0; const look = waits.shift(); if (!ready.has(look)) mesh(look); }
+      tick = dt; m.step(dt, { ...o, still: !!s.steady }); sling.step(dt); fx.step(dt);
+    },
+    // How many of them are ready, and how many still wait for a quiet moment.
+    get stock() { return [ready.size, waits.length]; },
     // After everything else has moved him. free: his hands have nothing else to do than to hold it. Returns whether they do.
     pose({ free, standing, crouch, calm, busy }) {
       const r = hero(), g = now?.m, gun = isLive(g);

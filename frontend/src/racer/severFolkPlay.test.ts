@@ -161,8 +161,8 @@ describe('Sever people who go out and come home, in the game', () => {
     for (const where of ['bench', 'yard', 'grass']) {
       home(['carpenter'], {}, { log: 40 })
       const p = him()
-      // By the rules he is out already, and he has not taken a step yet.
-      if (where === 'bench') { run(1); s.orders.carpenter.next = s.time; works.work(s); expect([p.trip || '', !!works.outOf(s, 'carpenter')]).toEqual(['', true]) }
+      // By the rules he is out already, and he has not taken a step yet. What the people do is counted every two seconds, so he may have to wait for his first work.
+      if (where === 'bench') { expect(run(5, () => s.orders.carpenter)).toBeLessThan(5); s.orders.carpenter.next = s.time; works.work(s); expect([p.trip || '', !!works.outOf(s, 'carpenter')]).toEqual(['', true]) }
       else expect(run(60, () => (where === 'yard' ? p.trip === 'out' && !p.off && p.o.z > 4 : p.off && p.o.z > 20.5)), where).toBeLessThan(59)
       const had = wood()
       let last = [p.o.x, p.o.z], most = 0

@@ -4,6 +4,7 @@
 import { ITEMS } from "./data.js";
 import { cord, partOf, partsOf, round } from "./gunparts.js";
 import { gunwords } from "./gunforge.js";
+import { penned } from "./bladeforge.js";
 import { pens, remains } from "./brushes.js";
 import { KITS } from "./kits.js";
 import { mask, rings } from "./chalk.js";
@@ -44,7 +45,7 @@ function pen(out, belly, own) {
     own, top: () => (belly ? pen(belly, belly, own) : t),
   };
   // Screws and rails are drawn with the same lines, and nobody copies every letter.
-  Object.assign(t, pens({ add, ring, round, self: () => t }), gunwords(() => t), { stamp: () => t });
+  Object.assign(t, pens({ add, ring, round, self: () => t }), gunwords(() => t), penned({ add, self: () => t }), { stamp: () => t });
   // The crossbow is seen from above: what of it is told from the side leaves there only how long and how wide it is, and nobody counts its teeth and screws.
   return belly && !out ? Object.assign(t, above(belly, t), { rail: () => t, bolt: () => t, seam: () => t }) : t;
 }

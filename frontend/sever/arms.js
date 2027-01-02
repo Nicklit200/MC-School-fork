@@ -1,7 +1,7 @@
 // What those who have been freed fight with, one line for each of them: how he carries it, how he strikes, and what can be
 // seen and heard of it. The first moment (moment.js) and the way out (ally.js) both use it.
 import { fitted, sizeOf } from "./inhand.js";
-import { item, pose } from "./models.js";
+import { pose, small } from "./models.js";
 import { FOLK } from "./data.js";
 import { createGunman } from "./gunman.js";
 import { lance, rest } from "./folk3d.js";
@@ -32,7 +32,7 @@ export const BLOOD = [0x6b1010, 0x861a14, 0x450a0a], SPARK = [0xffd060, 0xff9030
 export function arm(m) {
   if (m.tool) return m.tool;
   // man: whoever has a gun holds it with both hands and loads it, see gunman.js. The old figure of balls and tubes cannot do that.
-  const a = armsOf(m.k), gun = a.way === "gun", man = gun && m.rig.fists ? createGunman(m.rig, a.k) : null, mesh = man ? man.mesh : fitted(item(a.k).mesh(m.hold), a.k);
+  const a = armsOf(m.k), gun = a.way === "gun", man = gun && m.rig.fists ? createGunman(m.rig, a.k) : null, mesh = man ? man.mesh : fitted(small(a.k, m.hold), a.k);
   mesh.rotation.x = gun ? P : P / 2 - 0.25;
   // up: how ready he is, from 0 to 1, kick: the recoil, on: what his motor does, look: how saw.js wants to hold it.
   return (m.tool = { ...a, mesh, man, g: null, up: 0, kick: 0, on: "off", t: 0, far: 0, smoke: 0, look: { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 } });

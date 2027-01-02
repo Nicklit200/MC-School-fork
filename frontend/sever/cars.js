@@ -10,8 +10,9 @@ import { MAT, fading } from "./batch.js";
 import { glyph } from "./icons.js";
 import { hash } from "./loot.js";
 import { laid, tiny } from "./finds.js";
+import { sizeOf } from "./inhand.js";
 import { ITEMS } from "./data.js";
-import { item, dispose, unpack } from "./models.js";
+import { item, dispose, small, unpack } from "./models.js";
 import { looks as lookOf } from "./gunmods.js";
 import { more } from "./sound.js";
 import { horn } from "./parking.js";
@@ -25,7 +26,7 @@ import { bumps } from "./bumper.js";
 import { WHY, still } from "./cycle.js";
 import { beam } from "./mounts.js";
 
-const { sin, cos, abs, min, max, hypot, atan2, sign, PI: P } = Math;
+const { sin, cos, abs, floor, min, max, hypot, atan2, sign, PI: P } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, around = (a) => atan2(sin(a), cos(a));
 
 more(({ tone, hiss, rnd, sfx }) => ({
@@ -81,6 +82,24 @@ export function steer(c, dir, dt, lean = 0) {
 }
 
 // ---------- in the game ----------
+// What lies in an open boot. What is long lies across the middle, where neither the lid nor the edge hides it, and no larger than in his hand: a gun on its side, the second one beside it, from the
+// fourth one on they lie on each other. Everything else stands in a row before it.
+export function heaped(all) {
+  const heap = new T.Group(), size = new T.Vector3(), mid = new T.Vector3(), b = new T.Box3(), few = [];
+  let n = 0, l = 0;
+  for (const o of all) {
+    const gun = ITEMS[o.k].slot === "gun", long = gun || ITEMS[o.k].slot === "weapon", at = long ? [0, floor(l / 3) * 0.08, 0.01 + [0, -0.19, 0.19][l++ % 3]] : [0.45 - (n % 4) * 0.3, 0, n++ > 3 ? 0.24 : -0.15], m = long || !tiny(o.k) ? small(lookOf(o), heap) : null;
+    if (!m || b.setFromObject(m).isEmpty()) { few.push([o, ...at]); continue; }
+    if (gun) m.rotation.set(0, 0.06, -P / 2, "YXZ"); else if (long) m.rotation.set(P / 2, 0, 1.35, "YXZ");
+    b.setFromObject(m).getSize(size);
+    m.scale.setScalar(long ? min(sizeOf(o.k), 1.2 / max(size.x, size.z)) : min(0.8, 0.27 / max(size.x, size.z, 0.1)));
+    b.setFromObject(m).getCenter(mid);
+    m.position.set(at[0] - mid.x, at[1] - b.min.y, at[2] - mid.z);
+  }
+  if (few.length) heap.add(unpack(laid(few), [Infinity]));
+  return heap;
+}
+
 export function createCars(g) {
   const { s } = g;
   // wait: his thumb is on the button behind a car, and it is not said yet what he wants there.
@@ -730,20 +749,7 @@ export function createCars(g) {
     if (key === c.cargo) return;
     c.cargo = key;
     if (c.heap) { c.heap.removeFromParent(); dispose(c.heap); }
-    c.heap = new T.Group();
-    // What is long lies across the middle, where neither the lid nor the edge hides it, everything else stands in a row before it.
-    const size = new T.Vector3(), mid = new T.Vector3(), b = new T.Box3(), few = [];
-    let n = 0;
-    for (const o of all) {
-      const long = ["weapon", "gun"].includes(ITEMS[o.k].slot), at = long ? [0, 0, 0.06] : [0.45 - (n % 4) * 0.3, 0, n++ > 3 ? 0.24 : -0.15], m = long || !tiny(o.k) ? item(lookOf(o)).mesh(c.heap) : null;
-      if (!m || b.setFromObject(m).isEmpty()) { few.push([o, ...at]); continue; }
-      if (long) m.rotation.set(P / 2, 0, 1.35, "YXZ");
-      b.setFromObject(m).getSize(size);
-      m.scale.setScalar(long ? 0.95 / max(size.x, size.z) : min(0.8, 0.27 / max(size.x, size.z, 0.1)));
-      b.setFromObject(m).getCenter(mid);
-      m.position.set(at[0] - mid.x, at[1] - b.min.y, at[2] - mid.z);
-    }
-    if (few.length) c.heap.add(unpack(laid(few), [Infinity]));
+    c.heap = heaped(all);
     c.heap.position.set(...u.tub);
     u.body.add(c.heap);
   }

@@ -26,6 +26,8 @@ import { rateOf } from '../../sever/guns.js'
 // @ts-ignore: plain JS game module
 import { kitOut } from '../../sever/gearup.js'
 // @ts-ignore: plain JS game module
+import { createGunplay } from '../../sever/gunplay.js'
+// @ts-ignore: plain JS game module
 import { dispose, pose, survivor } from '../../sever/models.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people3d.js'
@@ -187,6 +189,19 @@ describe('Sever guns: every one of them has a mind of its own', () => {
       expect(feet[0].z - feet[1].z, k).toBeGreaterThan(0.2)
       dispose(o.r.g)
     }
+  })
+  it('builds the guns he carries one after the other while nobody is near, and none of them in the middle of a fight', () => {
+    const r = survivor({ look: LOOK, gear: {} }), g = createGunplay({ scene: new T.Scene(), s: {}, hero: () => r, play() {}, puff() {}, floor: () => 0, fits: fitted }) as any, go = (sec: number, near: boolean) => { for (let i = 0; i < sec / DT; i++) g.step(DT, { near }) }
+    g.tidy({ gun: { k: 'rifle', n: 1 }, quick: { k: 'shotgun', n: 1, mods: ['laser'] }, weapon: { k: 'bat', n: 1 } }); expect(g.stock).toEqual([0, 2])
+    go(3, true); expect(g.stock).toEqual([0, 2])
+    // One at a time, so that no picture has to wait for all of them.
+    go(0.5, false); expect(g.stock).toEqual([1, 1]); go(0.5, false); expect(g.stock).toEqual([2, 0])
+    // What he has put away is not kept, and what is already there is not built again.
+    g.tidy({ gun: { k: 'rifle', n: 1 } }); expect(g.stock).toEqual([1, 0])
+  })
+  it('carries what hangs on him with few corners: from above nobody sees more of it, and his phone draws it twice', () => {
+    const many = (g: any) => { let n = 0; g?.traverse((m: any) => { if (m.isMesh) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; expect(m.isLOD).not.toBe(true) }); return n }
+    for (const k of GUNS) { const gear: any = { body: { k: 'jacket', w: 1e9 }, back: { k: 'pack' }, gun: { k, n: 1, w: 1e9 } }, r = survivor({ look: LOOK, gear }); kitOut(r, { gear }); const q = r.kit.list.find((o: any) => o.k === k); expect(!!q, k).toBe(true); expect(many(q.away), k).toBeGreaterThan(300); expect(many(q.away), k).toBeLessThan(2900) }
   })
   it('somebody without a clock of his own gets the same hold', () => {
     const r = survivor({ look: LOOK, gear: {} }), mesh = fitted(live('rifle'), 'rifle'); mesh.rotation.x = Math.PI; r.hold.add(mesh)
