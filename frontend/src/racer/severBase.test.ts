@@ -140,8 +140,8 @@ describe('Sever base in the game', () => {
     run(1)
   })
 
-  // What is being built takes its time, see severSitePlay.test.ts. Here it is ready at once.
-  const finish = () => { run(6, () => !g.growth.on && !g.paused); s.site.t = s.site.all; g.update(1 / 30) }
+  // He builds it himself, see severSitePlay.test.ts. Here he is through at once.
+  const finish = () => { g.handiwork.close(); for (let i = 0; i < 12 && g.handiwork.on; i++) g.handiwork.frame(1 / 30); g.site.lend(s, 1); run(2, () => !g.base.on && !g.paused); g.update(1 / 30) }
 
   it('is paid once, written down before the picture moves, and stands when the picture comes back', () => {
     house()

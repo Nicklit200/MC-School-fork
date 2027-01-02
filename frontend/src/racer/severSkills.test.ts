@@ -8,8 +8,6 @@ import * as skill from '../../sever/skills.js'
 // @ts-ignore: plain JS game module
 import * as labor from '../../sever/labor.js'
 // @ts-ignore: plain JS game module
-import * as site from '../../sever/site.js'
-// @ts-ignore: plain JS game module
 import * as guns from '../../sever/guns.js'
 // @ts-ignore: plain JS game module
 import { bounty } from '../../sever/stock.js'
@@ -164,15 +162,14 @@ describe('Sever skills: the game does what their page says', () => {
     expect(loot('walker', 0.1)).toBe(dead)
   })
 
-  it('craftsman: so much quicker by hand, at the station and on the building site, and so often there are two', () => {
+  it('craftsman: so much quicker by hand and at the station, and so often there are two', () => {
     const takes = () => { s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]; s.chest.fill(null); s.bag.fill(null); inv.put(s.chest, 15, 'log', 9); inv.put(s.chest, 15, 'nails', 3); expect(labor.start(s, 'bench', 'bat')).toBe(true); let t = 0; while (inv.count(s, 'bat') < 1) { labor.toil(s, 'bench', 0.05); t += 0.05 } delete s.built[0].mine; return t }
-    const plain = takes(), pace = site.pace(s, 'house')
+    const plain = takes()
     expect(plain).toBeCloseTo(labor.ownOf('bat'), 0)
     for (const n of [1, 5, 10]) {
       know('smith', n)
       const { now } = page('smith'), part = 1 - now[0] / 100
       expect(Math.abs(luck(0.999, takes) as number - plain * part), 'rank ' + n).toBeLessThan(0.11)
-      expect(pace / site.pace(s, 'house')).toBeCloseTo(part)
       // By hand, in the open window.
       s.built = []
       s.chest.fill(null)

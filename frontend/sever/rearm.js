@@ -6,12 +6,14 @@ import { BUFFS, BUILDS, ITEMS, RANKS, SKILLS } from "./data.js";
 const ONCE = { __proto__: null, pistol: [220, "ammo"], shotgun: [160, "shell"], rifle: [260, "ammo"], crossbow: [140, "arrow"], smg: [900, "rounds"], minigun: [3000, "rounds"] };
 // And how often since then, before they were made to last. Whatever he has keeps its share of that as well.
 const THEN = { __proto__: null, pistol: 50, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, carbine: 60 };
+// Until 2027-01-02 they still broke much too soon. Whoever has one from then gets it back as good as new.
+const LATER = ["pistol", "shotgun", "rifle", "crossbow", "smg", "carbine", "minigun"];
 // Things that are gone: so many of them give one of each of these.
 const GONE = { __proto__: null, ammo: [6, "powder", "lead"], shell: [6, "powder", "lead"], rounds: [6, "powder", "lead"], arrow: [6, "plank", "nails"], casing: [12, "copperbar"] };
 const whole = (v) => Math.min(9999, Math.max(0, Math.floor(+v) || 0));
 
 // A gun keeps its share, and the rounds that were in it are shots as well. Returns those that found no room. count: how the shots were counted
-// when this game was written down, 1 for the oldest. old: the first pistol still lies in its box, and is as worn as it has always been.
+// when this game was written down, 1 for the oldest, 4 for today. old: the first pistol still lies in its box, and is as worn as it has always been.
 function gun(o, count, old) {
   const all = (old && THEN[o.k]) || ITEMS[o.k].wear, [once] = ONCE[o.k] || [], known = Number.isFinite(+o.w), had = whole(o.m);
   delete o.m;
@@ -20,12 +22,12 @@ function gun(o, count, old) {
     o.w = share + add;
     return had - add;
   }
-  o.w = Math.max(1, Math.round(!known ? all : count === 2 && THEN[o.k] ? (o.w * all) / THEN[o.k] : +o.w));
+  o.w = Math.max(1, Math.round(!known ? all : count === 3 && LATER.includes(o.k) ? Math.max(all, +o.w) : count === 2 && THEN[o.k] ? (o.w * all) / THEN[o.k] : +o.w));
   return 0;
 }
 
 export function rearm(s, { put, slotCount }) {
-  const count = [2, 3].includes(s.arms) ? s.arms : 1, old = count < 2, lists = (o) => (o && typeof o === "object" ? Object.values(o) : []);
+  const count = [2, 3, 4].includes(s.arms) ? s.arms : 1, old = count < 2, lists = (o) => (o && typeof o === "object" ? Object.values(o) : []);
   let swapped = false, boxed = false;
   // What finds no room goes home, where the list of what he has grows if it has to.
   const home = (k, n, w) => { while ((n = put(s.chest, s.chest.length, k, n, w)) > 0) s.chest.push(null, null, null, null, null); };
@@ -89,6 +91,6 @@ export function rearm(s, { put, slotCount }) {
   if (s.buff && !Object.hasOwn(BUFFS, s.buff.k)) s.buff = null;
   // Said once, see game.js.
   if (old && swapped) s.news = { ...s.news, guns: true };
-  s.arms = 3;
+  s.arms = 4;
   return s;
 }

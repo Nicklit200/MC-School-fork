@@ -836,12 +836,13 @@ export function createPanel(g) {
     const c = e.target.closest("[data-slot]");
     if (!c || drag || e.button) return;
     const ref = c.dataset.slot.split(":");
-    // In a long list a finger that moves up or down rolls it, also when it sets out a little slantwise. Only one that clearly goes to the side carries the
-    // thing away, or one that has rested on it: from then on the list stands still under it.
-    const mine = (drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y", list: c.closest(".bin, .bags, .list, .own .cells") });
+    // In a long list a finger that moves up or down rolls it, always: also when it sets out a little slantwise, and also when it has rested on a
+    // thing first. Only what he leads clearly to the side goes with the finger, and what he has rested on as soon as he leads it out of its list.
+    const list = c.closest(".bin, .bags, .list, .own .cells"), long = !!list && list.scrollHeight > list.clientHeight + 4;
+    const mine = (drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y", long, list });
     hush();
     if (mine.has) soon = setTimeout(() => drag === mine && describe(ref), 240);
-    if ((kitted() || mine.rolls) && mine.has) mine.rest = setTimeout(() => { if (drag === mine && !mine.ghost) { lift(); trail(mine.x, mine.y); } }, kitted() ? 300 : 380);
+    if ((kitted() || mine.rolls) && mine.has) mine.rest = setTimeout(() => { if (drag !== mine || mine.ghost) return; mine.held = true; if (!mine.rolls || !mine.long) { lift(); trail(mine.x, mine.y); } }, kitted() ? 300 : 380);
   });
   function lift() {
     drag.ghost = document.createElement("div");
@@ -865,7 +866,21 @@ export function createPanel(g) {
     requestAnimationFrame(on);
   }
   const trail = (x, y) => { drag.ghost.style.transform = "translate(" + x + "px," + y + "px) translate(-50%,-60%)"; };
-  root.addEventListener("touchmove", (e) => { if (drag?.ghost && e.cancelable) e.preventDefault(); }, { passive: false });
+  // Once a thing is his, or the list is rolled from here, the browser keeps its hands off it.
+  root.addEventListener("touchmove", (e) => { if ((drag?.ghost || drag?.held) && e.cancelable) e.preventDefault(); }, { passive: false });
+  // The list goes with the finger, and what he has rested on stays under it. Says whether it still does: only out of the list a thing that he
+  // has rested on is his. That the list has come to its end is no reason.
+  function roll(e) {
+    const { list, held } = drag, now = performance.now();
+    if (drag.top === undefined) { drag.top = list?.scrollTop ?? 0; drag.y0 = held ? drag.y : e.clientY; drag.speed = 0; drag.was = [e.clientY, now]; }
+    const [y, t] = drag.was, want = drag.top + drag.y0 - e.clientY;
+    if (now > t) { drag.speed = drag.speed * 0.4 + ((y - e.clientY) / (now - t)) * 0.6; drag.was = [e.clientY, now]; }
+    if (!list) return !held;
+    list.scrollTop = want;
+    if (!held) return true;
+    const r = list.getBoundingClientRect();
+    return e.clientY > r.top - 4 && e.clientY < r.bottom + 4;
+  }
   window.addEventListener("pointermove", (e) => {
     if (!drag || drag.id !== e.pointerId || !drag.has) return;
     const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
@@ -874,14 +889,13 @@ export function createPanel(g) {
       if (!drag.far) return;
       if (drag.rolls) {
         // A browser that rolls the list by itself takes the finger away from here at once. Where it does not it is done here.
-        if (drag.top === undefined && dy > dx * 0.55) { drag.top = drag.list?.scrollTop ?? 0; drag.y0 = e.clientY; drag.speed = 0; drag.was = [e.clientY, performance.now()]; }
-        if (drag.top !== undefined) {
-          const now = performance.now(), [y, t] = drag.was;
-          if (now > t) { drag.speed = drag.speed * 0.4 + ((y - e.clientY) / (now - t)) * 0.6; drag.was = [e.clientY, now]; }
-          if (drag.list) drag.list.scrollTop = drag.top + drag.y0 - e.clientY;
-          return;
-        }
-        if (dx < 18) return;
+        const aside = drag.held && dx > 22 && dx > dy;
+        if (!aside && (drag.top !== undefined || dy > dx * 0.55)) {
+          if (roll(e)) return;
+          // It is a thing he carries: the list goes back to where it was.
+          if (drag.list) drag.list.scrollTop = drag.top;
+        } else if (!aside && dx < 18) return;
+        drag.top = undefined;
       }
       lift();
     }

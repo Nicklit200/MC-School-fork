@@ -19,7 +19,7 @@ export const lucky = (s) => second(s) > 0 && Math.random() < second(s);
 export function butcher(s, list) { for (const o of list) if (o && o.n < (ITEMS[o.k].max || 1) && lucky(s)) o.n++; return list; }
 
 // ---------- the one who makes things ----------
-// brisk: this part of the time he saves, by hand, at a station, at the table and on the building site. twin: how often there are two
+// brisk: this part of the time he saves, by hand, at a station and at the table. twin: how often there are two
 // instead of one, or a piece of the material is left of a big thing.
 export const brisk = (s) => bonus(s, "smith");
 export const twin = (s) => bonus(s, "smith") * 0.6;

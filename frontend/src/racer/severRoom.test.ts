@@ -102,7 +102,7 @@ describe('Sever room: his yard', () => {
   })
   // Where everything else is finished there is the least room for what is being built: the trestle and the heaps beside it need a way around them.
   it.each(E.IDS as string[])('while the last level of the %s is being built', (id) => {
-    const w = yard({ ...TOP, [id]: TOP[id] - 1 }, true, { site: { id, to: TOP[id], all: 100, t: 50, hand: 0, at: 1 } }), its = (g: Gap) => [g.a.name, g.b.name].some((n) => n === 'heap' || n === 'site')
+    const w = yard({ ...TOP, [id]: TOP[id] - 1 }, true, { site: { id, to: TOP[id], hand: 0.5 } }), its = (g: Gap) => [g.a.name, g.b.name].some((n) => n === 'heap' || n === 'site')
     expect(w.objects.filter((o: any) => o.t === 'site' || o.t === 'heap').length).toBeGreaterThan(1)
     expect(gaps(w).filter(its).map(tell)).toEqual([])
   })

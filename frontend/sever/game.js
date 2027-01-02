@@ -818,8 +818,8 @@ function arrive(i, spot = null) {
   shift(s);
   // Back home the outing is over. What he brought stays on him until he puts it away himself.
   if (!i) s.risen = false;
-  // A storehouse that has got ready meanwhile has its places before he puts anything away. Every other part waits for his eyes.
-  if (!i && s.site?.id === "store" && site.work(s)) s.ready = site.finish(s);
+  // A storehouse that is built has its places before he puts anything away. Every other part waits for his eyes.
+  if (!i && s.site?.id === "store" && site.due(s)) s.ready = site.finish(s);
   const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { moved: [], lack: [], from: homeMade() };
   if (parted) { const [who, more] = rig.fitting(parted, rig.fitsNow(s)[parted]); got?.from.push({ who, things: [], more, lack: [], first: true }); stood = parted; stoodAt = clock; }
   const paid = i ? null : rig.swap(s);
@@ -2352,18 +2352,16 @@ const base = createBase({
   help: () => lend(),
   pin(id) { if (pins.toggle(s, id)) say(pins.said(pins.pinned(s).name)); play("click"); changed(); },
 });
-// He presses the button: it is paid, and before his eyes a building site begins, see site.js and scaffold.js.
+// He presses the button: it is paid, and the next moment he stands there with his tools, see site.js and handiwork.js.
 function raisePart(id) {
-  const v = site.begin(s, id);
-  if (!v) { play("full"); return false; }
-  relay();
-  growth.start(id, v.to, [], "found");
-  document.body.classList.remove("basing");
+  if (hunted(10)) { fail("Сначала отбейтесь от зомби"); return false; }
+  if (!site.begin(s, id)) { play("full"); return false; }
+  lend();
   return true;
 }
-// It is ready. Out there he does not see it: it is told when he comes home. At home he looks at it as soon as he has a moment.
+// It is built. He looks at it as soon as he has a moment.
 function stands() {
-  // Out there it only gets ready. That it stands he sees at home, before his eyes.
+  // That it stands he sees at home, before his eyes.
   if (s.zone) return;
   if (s.wave || combat > 0 || hunted(10) || job || mate || taken2() || growth.busy || base.on || moment.on || bubble.busy || workshop.busy || document.querySelector(".brought:not(.gone):not(.kept)")) return;
   const was = world.objects.filter((o) => o.built).map((o) => o.t + ":" + o.built.i), { id, to } = site.finish(s);
@@ -2374,18 +2372,14 @@ function stands() {
   growth.start(id, to, was, roomy(id, to) ? "close" : "");
 }
 let goesOn = false;
-// He builds it himself, see handiwork.js: with the last stroke it stands.
+// He builds it himself, see handiwork.js: with the last stroke it stands. Whoever goes away in the middle goes on another time. Should the
+// scene not be there at all, it stands as well: nothing else would ever finish it. The building site lies in the yard only when he has left it.
 function lend() {
-  if (!s.site) return;
+  if (!s.site || handiwork.on) return;
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
   if (!site.mayHelp(s)) return speak(site.waits(s) + ".");
-  const { id, to, hand } = s.site;
-  handiwork.open(id, to, { from: hand, left: site.left(s), done(share) {
-    const won = site.lend(s, share);
-    if (won > 1 && !site.due(s)) say("Быстрее на " + site.span(won) + ". Ещё " + site.span(site.left(s)));
-    hudAt = 0;
-    save();
-  } });
+  const { id, to, hand } = s.site, done = (share) => { site.lend(s, share); if (!site.due(s) && !scaffold.on) relay(); hudAt = 0; save(); };
+  if (!handiwork.open(id, to, { from: hand, done })) done(1);
 }
 // The yard is laid out anew while he looks at it: everybody and everything stays where it is.
 function relay() {
@@ -2407,9 +2401,8 @@ const growth = createGrowth({
   still(on) { freeze(on, "growing"); if (!on && goesOn) { goesOn = false; if (!s.wave) setAuto(true); } },
   frame: (dt) => life.update(dt),
   folk: (at, look) => life.watch(at, look),
-  get site() { return scaffold; },
-  title(id, level, begun) { if (begun) return void banner(site.begun(s), site.titleOf({ id, to: level })); const p = PARTS[id].levels[level - 1], [k, word] = BOAST[id] || []; banner(k && s.folk[k] && !guest(s, k) ? FOLK[k].name + ": «" + word + "»" : id === "store" ? "Мест на складе: " + room(s) : p.gives[0]?.[1] || p.say, p.name); },
-  done(id, level, begun) { changed(); quests(); unstick(s); if (begun) return; if (s.count["build:carbay"] === 1 && !s.count["once:carbay"]) { s.count["once:carbay"] = 1; speak("Места хватит. Осталось закатить сюда «Гром»."); } },
+  title(id, level) { const p = PARTS[id].levels[level - 1], [k, word] = BOAST[id] || []; banner(k && s.folk[k] && !guest(s, k) ? FOLK[k].name + ": «" + word + "»" : id === "store" ? "Мест на складе: " + room(s) : p.gives[0]?.[1] || p.say, p.name); },
+  done() { changed(); quests(); unstick(s); if (s.count["build:carbay"] === 1 && !s.count["once:carbay"]) { s.count["once:carbay"] = 1; speak("Места хватит. Осталось закатить сюда «Гром»."); } },
 });
 
 // What stands around a part of the house that is being built.
@@ -2581,7 +2574,6 @@ const sitting = createSitting({
 const life = createLife({
   sat: () => (sitting.sits ? { q: sitting.seat, since: sitting.since, pack: sitting.pack } : null),
   s, scene, play, burst, get world() { return world; }, get foes() { return foes; }, clock: () => clock, called: () => bubble.speaker || way?.o, usable: actionable, take: (o) => plots.take(o),
-  site: () => scaffold,
   // The dead are in the yard: whoever does not fight hides. Behind a whole fence they go on with their work.
   danger: () => siege.alarm || foes.some((f) => f.alert && !f.sleep && !f.spec.timid && !f.siege),
   point: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
@@ -3443,8 +3435,8 @@ function wantPart(id) {
 // Somebody makes it already, or it lies over his own fire, and that burns only while he is at home. What he has begun himself he goes on
 // with: there the mark leads.
 const coming = (k, { who, t, sec, own }) => own ? (s.zone ? { zone: 0 } : { at: standing(t), k }) : ({ ...(who || !s.zone ? {} : { zone: 0 }), tip: (who ? FOLK[who].name + " делает: " : t === "stove" ? "На плите: " : "В печи: ") + ITEMS[k].name.toLowerCase() + ", ещё " + (who ? works.span(sec) : labor.secs(labor.rest(labor.mineOf(s, t), s))) });
-// One part of the house is being built: there he can help, once. After that, and out there, it only takes its time.
-const raising = () => ({ ...(s.zone ? (site.due(s) ? { zone: 0 } : {}) : site.mayHelp(s) ? { at: scaffold.work } : {}), tip: site.waits(s) });
+// One part of the house is begun: there he goes on with it.
+const raising = () => ({ ...(s.zone ? { zone: 0 } : site.mayHelp(s) ? { at: scaffold.work } : {}), tip: site.waits(s) });
 // So many as the task still asks for are being made, without him.
 const making = (task) => { if (s.site && aimOf(s, task.goal)?.id === s.site.id) return raising(); const [a, k] = (task.key || "").split(":"), q = a === "craft" ? works.due(s)[k] : null; return q && !q.own && q.n >= task.n - progress(s, task) ? coming(k, q) : null; };
 // The station where something is made, or the big building that has taken its place.
@@ -3887,7 +3879,7 @@ let dark = 0;
 function update(dt) {
   clock += dt;
   s.time += dt;
-  if (s.site && site.work(s)) stands();
+  if (site.due(s)) stands();
   bubble.step(dt, $("banner").className === "on" || siege.near(9));
   // While somebody comes to his help nothing else moves.
   if (moment.on) {

@@ -55,7 +55,7 @@ export const leftOf = (o) => { const all = ITEMS[o?.k]?.wear; return !o ? 0 : al
 
 export function fresh() {
   return {
-    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 3, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 4, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     // Which skills these are: since the second edition there are eight, see retrain().
     learns: 2, rolls: 1,

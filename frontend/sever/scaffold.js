@@ -219,7 +219,7 @@ export function createScaffold(g) {
     mesh.count = 0;
     scene.add(mesh);
     if (room && sides.length) { now.stand = draw((W2) => drawStand(W2, sides, ground(id, to).high)); scene.add(now.stand); }
-    // Over it hangs how long it still takes: over the middle of a room, else over the trestle, see toil.js. hand: before its walls he
+    // Over it hangs how far it is: over the middle of a room, else over the trestle, see toil.js. hand: before its walls he
     // can take a hand in it as well.
     if (room || LEAN[id] || id === "farm" || id === "mine") { now.plate = { x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2, high: room ? 3.3 : 2.4 }; now.hand = { t: "site", x: 0, z: 0, l: 0, rot: 0, r: 0.3, name: "Стройка" }; }
     // The roof is cut where another wing has its own.
@@ -301,9 +301,6 @@ export function createScaffold(g) {
   }
   return {
     enter, leave, update,
-    // What is set up on the first day, and the scaffolding while it goes up.
-    things: () => (now ? [now.work, ...now.heaps.map((h) => h.o)].filter(Boolean) : []),
-    rise(k) { if (now?.stand) { now.stand.visible = k > 0.01; now.stand.scale.y = Math.max(0.01, k); } },
     get plate() { return now?.plate || now?.work || null; },
     // Before its walls, not inside: there he would grip it instead of what stands there.
     get hands() {

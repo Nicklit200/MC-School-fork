@@ -78,12 +78,6 @@ export const PARTS = {
   ] },
 };
 export const IDS = Object.keys(PARTS);
-// Seconds of play it takes to build it with one pair of hands, level by level. The first things stand soon, a storey takes half
-// an hour. The site itself: site.js.
-export const SECS = {
-  house: [120, 900, 1800], workshop: [90, 480, 900, 1200, 1800], tailor: [120, 600, 1200], carpentry: [90, 600, 1500], smeltery: [90, 600, 1500], store: [60, 360, 900, 1800],
-  garage: [420, 1200, 1500], kitchen: [360, 480], farm: [180, 480, 1200], fence: [600, 1200, 1800], mast: [180, 600], mine: [900],
-};
 export const levelOf = (s, id) => s.estate?.[id] || 0;
 export const topOf = (id) => PARTS[id].levels.length;
 // All levels that are still to come.
@@ -106,7 +100,7 @@ export function needs(s, id) {
   return list.filter((q) => !(q.ok && q.text === "Сначала верстак"));
 }
 // Why nothing can be built just now at all, or nothing.
-export const hindered = (s) => (s.wave ? "Сначала отбейте атаку" : s.zone ? "Строить можно только дома" : s.site ? "Сначала достроим: " + PARTS[s.site.id].levels[s.site.to - 1].name.toLowerCase() : "");
+export const hindered = (s) => (s.wave ? "Сначала отбейте атаку" : s.zone ? "Строить можно только дома" : s.site ? "Сначала достройте: " + PARTS[s.site.id].levels[s.site.to - 1].name.toLowerCase() : "");
 export const ready = (s, id) => !!next(s, id) && needs(s, id).every((q) => q.ok);
 export const can = (s, id) => !hindered(s) && ready(s, id) && !missing(s, next(s, id).cost).length;
 // So many parts could be built now, for the button.
@@ -303,8 +297,9 @@ function ground(s) {
   if (r !== undefined && !(r && PARTS[r.id] && r.to >= 1 && r.to <= levelOf(s, r.id))) delete s.ready;
   if (v === undefined) return;
   if (!v || typeof v !== "object" || !PARTS[v.id] || v.to !== levelOf(s, v.id) + 1 || v.to > topOf(v.id)) return void delete s.site;
-  const all = SECS[v.id][v.to - 1], now = Date.now(), num = (x, a, b) => (Number.isFinite(+x) ? Math.max(a, Math.min(b, +x)) : a);
-  s.site = { id: v.id, to: v.to, all, t: num(v.t, 0, all), hand: num(v.hand, 0, 1), at: v.at > 0 && v.at <= now ? +v.at : now };
+  // Until 2027-01-02 a site also went on by the clock on the wall: t of all seconds, counted until at. What had passed by then stays done.
+  const num = (x) => (Number.isFinite(+x) ? Math.max(0, Math.min(1, +x)) : 0), gone = v.at > 0 ? Math.max(0, Date.now() - v.at) / 1000 : 0, hand = Math.max(num(v.hand), v.all > 0 ? num((Math.max(0, +v.t || 0) + gone) / v.all) : 0);
+  s.site = { id: v.id, to: v.to, hand: hand > 0.999 ? 1 : hand };
 }
 // Whoever has a yard full of huts and walls keeps everything: every station becomes the part it belongs to, and what has no place
 // any more comes back as material. Called for every game that is opened; one that has an estate already is only looked over.

@@ -66,7 +66,7 @@ const ALL = Object.keys(FOLK), D = 180 / Math.PI, bike = (more: object = {}) => 
 // A yard as far as e says. site: what is being built in it just now. built: what stands in it besides.
 function yard(e: Estate, site?: { id: string; to: number }, built: any[] = [bike()]) {
   const s = Object.assign(inv.fresh(), { zone: 0, folk: Object.fromEntries(ALL.map((k) => [k, { x: 0, z: 9, t: 0 }])), town: { at: 1 }, estate: { ...E.START, ...e }, built: [...built] }) as any
-  if (site) s.site = { ...site, all: 100, t: 50, hand: 0, at: 1 }
+  if (site) s.site = { ...site, hand: 0.5 }
   E.sync(s)
   const w = createWorld(new Group(), s, true) as any
   if (site) (createScaffold({ s, scene: new Scene(), play() {}, burst() {}, puff() {}, near: () => 0, cost: (i: string, l: number) => E.PARTS[i].levels[l - 1].cost, get world() { return w } }) as any).enter()
@@ -141,11 +141,11 @@ describe('Sever lean: where it stands', () => {
     const s = yard({ house: 1, workshop: 1 }).s, at = () => { E.sync(s); const b = s.built.find((v: any) => v.t === 'bike'); return [bay.wallOf(s).id, !!bay.nookOf(s), b.x, b.z] }
     expect(at()).toEqual(['house', true, 5.52, -5.1])
     // From the first day on which the kitchen is being built the lean-to stands at its corner.
-    s.site = { id: 'kitchen', to: 1, all: 100, t: 1, hand: 0, at: 1 }
+    s.site = { id: 'kitchen', to: 1, hand: 0.01 }
     expect(at()).toEqual(['kitchen', true, 11.52, -5.1])
     delete s.site; s.estate.kitchen = 1
     expect(at()).toEqual(['kitchen', true, 11.52, -5.1])
-    s.site = { id: 'garage', to: 1, all: 100, t: 1, hand: 0, at: 1 }
+    s.site = { id: 'garage', to: 1, hand: 0.01 }
     expect(at().slice(0, 2)).toEqual(['kitchen', true])
     delete s.site; s.estate.garage = 1
     expect(at()).toEqual(['shed', false, 11.56, -1.45])

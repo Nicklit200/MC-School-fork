@@ -163,8 +163,6 @@ export function createLife(g) {
   const done = (p) => p.home?.t !== "camp", door = (p) => HOMES[p.k]?.door || 0;
   // At home everybody has a chamber in the great house, or a sleeping bag by the fire, see homeOf() in estate.js. There he stands
   // in the evening, and there he hides: nobody goes through a door of his own.
-  // The site at home, as long as nobody is there who has to be driven away.
-  const raising = () => { const q = g.site?.(); return q?.on ? q : null; };
   const room = (p) => p.home?.t === "room", own = (p) => ({ x: p.home.x, z: p.home.z });
   // Before his door there is always a place to stand, unless something was put there. Then the next one will do.
   const step = (p) => room(p) ? (free(own(p)) ? own(p) : nearby(own(p)) || p.o) : [0, 0.45, -0.45, 0.9].map((x) => beside(p.home, door(p) + x, 1.66)).find((q) => free(q)) || nearby(beside(p.home, 0.9, 1.9)) || p.o;
@@ -178,11 +176,9 @@ export function createLife(g) {
   const round = (o, r, n = 9) => { const from = dice() * 7; return Array.from({ length: n }, (_, i) => ({ x: o.x + Math.cos(from + (i * 6.283) / n) * r, z: o.z + Math.sin(from + (i * 6.283) / n) * r, look: o })); };
   const PLACES = {
     // At any side of the house he builds.
-    // Where a part of the great house is being built, see scaffold.js: everybody hammers there who has nothing else to do.
-    build: (p) => (raising() ? raising().places().map((q) => ({ ...q, hands: "nail" })).sort((a, b) => far(a, p.o) - far(b, p.o) + (dice() - 0.5) * 9) : done(p) ? [] : [[-0.75, 1.68], [0.8, 1.68], [1.86, 0.4], [1.86, -0.5], [-1.86, 0.3], [-1.86, -0.5], [0.5, -1.68], [-0.6, -1.68]].map(([x, z]) => ({ ...beside(p.home, x, z), look: beside(p.home, x * 0.6, z * 0.6), hands: "nail" })).sort((a, b) => b.x + b.z - a.x - a.z + (dice() - 0.5) * 3)),
+    build: (p) => (done(p) ? [] : [[-0.75, 1.68], [0.8, 1.68], [1.86, 0.4], [1.86, -0.5], [-1.86, 0.3], [-1.86, -0.5], [0.5, -1.68], [-0.6, -1.68]].map(([x, z]) => ({ ...beside(p.home, x, z), look: beside(p.home, x * 0.6, z * 0.6), hands: "nail" })).sort((a, b) => b.x + b.z - a.x - a.z + (dice() - 0.5) * 3)),
     // What he builds from next lies at the saw, and as long as there is none, at the old car.
     fetch(p) {
-      if (raising() && !p.load) return raising().heaps.flatMap((h) => [[0, 1], [0, -1], [1.3, 0], [-1.3, 0]].map(([x, z]) => ({ ...beside(h, x, z), look: h, stone: h.k === "stone" })));
       if (done(p) || p.load) return [];
       const o = g.world.objects.find((v) => v.t === "saw" || v.t === "sawmill") || g.world.objects.find((v) => v.t === "truck");
       if (o?.t === "sawmill") return [beside(o, 1.3, 2.7), beside(o, 0.3, 2.7), beside(o, -0.8, 2.7), beside(o, 3.9, 1)].map((q) => ({ ...q, look: o }));
@@ -306,7 +302,7 @@ export function createLife(g) {
     // What is ripe does not wait until she has warmed her hands.
     if (p.k === "farmer" && farm.urgent(s)) order.unshift(["work"]);
     // With a log on his shoulder there is only one way.
-    if (p.load && (raising() || !done(p))) order.unshift(["build"]);
+    if (p.load && !done(p)) order.unshift(["build"]);
     else p.load = false;
     for (const [id] of order) { const q = find(p, id); if (q) return go(p, { id, ...q }); }
     // Nothing can be reached: he waits where he is.
