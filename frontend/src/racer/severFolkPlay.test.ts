@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The same people in the real game: how somebody goes out through the gate, how long his bench is empty, how he comes home with what he has
 // found and puts it down in the storehouse, and what the hero reads of it. Only the renderer is missing. The rules: severFolk.test.ts.
@@ -54,7 +54,21 @@ describe('Sever people who go out and come home, in the game', () => {
   const of = (k: string) => inv.sumOf(s.chest, k), him = (k = 'carpenter') => g.life.list.find((p: any) => p.k === k)
   const empty = () => g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
   const quiet = () => { $('#banner').className = ''; $('#toast').className = ''; document.querySelectorAll('.brought').forEach((e) => e.remove()) }
-  const run = (sec: number, each?: () => unknown, foes = false) => { for (let t = 0; t < sec; t += DT) { if (!foes) empty(); quiet(); Object.assign(s, { food: 90, water: 90, hp: 100 }); if (s.village) s.village.hungry = 0; g.update(DT); g.animate(DT); if (each?.()) return t } return sec }
+  // While all of them are away there is nothing to see: the clock runs faster.
+  const run = (sec: number, each?: () => unknown, foes = false) => {
+    const from = s.time
+    for (let n = 0; n < sec / DT && s.time - from < sec; n++) {
+      if (!foes) empty()
+      quiet()
+      Object.assign(s, { food: 90, water: 90, hp: 100 })
+      if (s.village) s.village.hungry = 0
+      if (g.life.list.length && g.life.list.every((p: any) => p.gone)) s.time += 0.9
+      g.update(DT)
+      g.animate(DT)
+      if (each?.()) return s.time - from
+    }
+    return sec
+  }
   const lay = (things: Goods) => { for (const [k, n] of Object.entries(things)) for (let r = n; r > 0;) { const m = Math.min(r, ITEMS[k].max || 1); s.chest.push(inv.make(k, m)); r -= m } stock.arrange(s) }
   const home = (who: string[], levels: Goods = {}, things: Goods = {}) => {
     if (g.panel.mode) g.panel.close(true)
@@ -85,17 +99,20 @@ describe('Sever people who go out and come home, in the game', () => {
   }, 60000)
   beforeEach(() => { s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 1, been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }])) })
 
+  // Between two of them the worker gets a moment to answer, or it is given up on a slow machine.
+  afterEach(() => new Promise<void>((done) => { setTimeout(done) }))
+
   it('goes out through the gate with his axe, is away for a while, and comes home with logs that lie in the storehouse then', () => {
     home(['carpenter'], {}, { log: 12 })
     const p = him(), seen: string[] = [], way: [number, number][] = [], inside = (v: number) => Math.abs(v) < 17.6
-    let crossed = 0, was = '', out = 0, shown = 0
+    let crossed = 0, was = '', left = 0, shown = 0
     const had = () => of('log') + of('plank') + (works.dutyOf(s, 'carpenter').extra?.now?.took?.log || 0)
     expect(had()).toBe(12)
     const t = run(260, () => {
       const now = p.gone ? 'gone' : p.trip ? p.trip + ' ' + (p.carry || '') : ''
       if (now !== was) { seen.push(now); was = now }
       // His bench is empty from the first step to the last one.
-      if (now) { expect([works.busyAt(s, 'carpenter'), p.at?.id === 'work']).toEqual([null, false]); out += DT }
+      if (now) { expect([works.busyAt(s, 'carpenter'), p.at?.id === 'work']).toEqual([null, false]); left ||= s.time }
       if (!p.gone) { way.push([p.o.x, p.o.z]); shown = Math.max(shown, Object.entries(p.tools).filter(([k, m]: any) => /^(shoulder|logs)/.test(k) && m.visible).length) }
       // Over the line of the fence he goes only where a gate is.
       if (!p.gone && inside(p.o.x) && p.o.z > 17.7 && p.o.z < 18.3) { crossed++; expect(Math.min(...Object.values(GATES as Record<string, any>).map((q) => Math.abs(q.x - p.o.x) - q.w / 2))).toBeLessThan(0) }
@@ -105,6 +122,7 @@ describe('Sever people who go out and come home, in the game', () => {
     })
     expect(t).toBeLessThan(200)
     expect(seen.filter(Boolean)).toEqual(['out shoulder_axe', 'gone', 'back logs_log_log_log'])
+    const out = s.time - left
     expect([crossed > 2, out > forage.AWAY - 8, out < forage.AWAY + 45, shown]).toEqual([true, true, true, 1])
     // He stands before the wood in the storehouse, and there it lies.
     expect([had(), works.outOf(s, 'carpenter')]).toEqual([17, null])
