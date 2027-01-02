@@ -43,12 +43,12 @@ describe('Sever: the white line', () => {
   it('fills from the left, shines when he is done, and goes without that when he breaks off', () => {
     const host = document.createElement('div'), d = createDoing(host), el = host.querySelector('.doing')!
     expect(el.className).toBe('doing')
-    d.tick(0.1, 0.016)
+    d.tick({ share: 0.1, word: 'Открываю' }, 0.016)
     expect([el.className, left(el)]).toEqual(['doing on', 10])
-    for (let i = 0; i < 60; i++) d.tick(0.6, 0.016)
+    for (let i = 0; i < 60; i++) d.tick({ share: 0.6 }, 0.016)
     expect(left(el)).toBe(60)
     // A blow: it glides there and does not jump.
-    d.tick(0.9, 0.016)
+    d.tick({ share: 0.9 }, 0.016)
     expect(left(el)).toBeGreaterThan(60)
     expect(left(el)).toBeLessThan(80)
     d.end()
@@ -56,16 +56,26 @@ describe('Sever: the white line', () => {
     d.tick(null, 0.016)
     expect(el.className).toBe('doing full')
     // The next thing begins at the left end, and this time he walks away.
-    d.tick(0.05, 0.016)
+    d.tick({ share: 0.05 }, 0.016)
     expect([el.className, left(el)]).toEqual(['doing on', 5])
     d.tick(null, 0.016)
     expect([el.className, left(el)]).toEqual(['doing', 5])
+  })
+
+  it('says over his head what he does, also where there is no line', () => {
+    const host = document.createElement('div'), d = createDoing(host), name = host.querySelector('.does') as HTMLElement
+    d.tick({ word: 'Отрываю доски', head: [120, 80] }, 0.016)
+    expect([name.className, name.textContent, name.style.transform, host.querySelector('.doing')!.className]).toEqual(['does on', 'Отрываю доски', 'translate(120.0px,80.0px) translate(-50%,-100%)', 'doing'])
+    d.tick({ share: 0.2, word: 'Открываю', head: [121, 80], feet: [121, 130] }, 0.016)
+    expect([name.textContent, host.querySelector('.doing')!.className]).toEqual(['Открываю', 'doing on'])
+    d.end()
+    expect([name.className, host.querySelector('.doing')!.className]).toEqual(['does', 'doing full'])
   })
 })
 
 describe('Sever: the white line in the running game', () => {
   let g: any, s: any
-  const DT = 0.05, line = () => document.querySelector('#hud .doing')!, tip = () => document.querySelector('#tip')!.textContent
+  const DT = 0.05, line = () => document.querySelector('#hud .doing')!, word = () => document.querySelector('#hud .does')!, tip = () => document.querySelector('#tip')!.textContent
   const run = (sec: number, until?: () => unknown) => { let t = 0; for (; t < sec && !until?.(); t += DT) { g.update(DT); if (!g.paused) g.animate(DT) } return t }
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -113,7 +123,9 @@ describe('Sever: the white line in the running game', () => {
     const at = (line() as HTMLElement).style.transform.match(/-?[\d.]+/g)!.map(Number), [x, y] = g.project(s.x, 0, s.z)
     expect([Math.abs(at[0] - x) < 3, Math.abs(at[1] - y) < 3, at[0] > 0]).toEqual([true, true, true])
     g.changed()
-    expect(tip()).toBe('Помогаю встать')
+    // What he does stands over his head, and nothing at the bottom.
+    const high = word().getAttribute('style')!.match(/-?[\d.]+/g)!.map(Number)
+    expect([word().className, word().textContent, tip(), Math.abs(high[0] - x) < 3, high[1] < y - 20]).toEqual(['does on', 'Помогаю встать', '', true, true])
     Object.assign(s, { x: s.x - 6 })
     run(0.2)
     expect([g.job, line().className, s.follow.hp]).toEqual([null, 'doing', 0])

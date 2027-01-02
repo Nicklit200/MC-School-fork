@@ -417,7 +417,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (run.state !== "run" || over) run.cure = null;
     const done = run.cure ? Math.min(1, run.cure.t / run.cure.long) : 0;
     box.classList.toggle("tending", !!run.cure);
-    doing.tick(run.cure ? done : null, 1);
+    doing.tick(run.cure && { share: done, word: "Перевязываюсь" }, 1);
     if (run.cure) {
       cure.querySelector(".ring").style.strokeDashoffset = String(289 * (1 - done));
       life.style.setProperty("--to", 100 * Math.min(1, (run.hp + run.cure.hp) / run.max) + "%");

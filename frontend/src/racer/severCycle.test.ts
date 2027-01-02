@@ -518,7 +518,7 @@ describe('Sever bicycle in the game', () => {
     g.use(o)
     // He crouches at it for two or three seconds, and nothing opens.
     run(1.2)
-    expect([$('#tip').textContent, g.panel.mode, !!o.empty]).toEqual(['Обыскиваю велосипед', null, false])
+    expect([$('.does').textContent, g.panel.mode, !!o.empty]).toEqual(['Обыскиваю велосипед', null, false])
     run(1.4)
     const k = cycle.PARTS.find((v: string) => of(s.bag, v))!
     expect([!!k, o.empty, s.cycle.wrecks[0].got, g.panel.mode, floats()]).toEqual([true, true, k, null, ['+1 ' + ITEMS[k].name]])

@@ -1,5 +1,5 @@
-// The small white line under the hero's feet: it fills as long as he is busy, searches, opens something or helps somebody up, and lights up
-// when he is done. Whoever breaks off sees it go.
+// What the hero is busy with. Over his head stands what it is, under his feet a small white line fills as long as he searches, opens
+// something or helps somebody up, and lights up when he is done. Whoever breaks off sees both go.
 
 // What is over before one has seen it has no line.
 export const BRIEF = 0.5;
@@ -13,22 +13,36 @@ export function shareOf(job, { blows = () => 0, piece = () => 0 } = {}) {
 }
 
 export function createDoing(host) {
-  const el = document.createElement("div");
-  el.className = "doing";
-  el.innerHTML = "<b><i></i></b>";
-  host.append(el);
-  const fill = el.querySelector("i").style;
+  const line = document.createElement("div"), name = document.createElement("div");
+  line.className = "doing";
+  line.innerHTML = "<b><i></i></b>";
+  name.className = "does";
+  host.append(line, name);
+  const fill = line.querySelector("i").style, put = (el, [x, y], more = "") => { el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)" + more; };
   let on = false, at = 0;
   const draw = (v) => { at = v; fill.transform = "translateX(" + ((v - 1) * 100).toFixed(1) + "%)"; };
-  const shut = (full) => { if (!on) return; on = false; if (full) draw(1); el.classList.toggle("full", full); el.classList.remove("on"); };
+  function shut(full) {
+    name.classList.remove("on");
+    if (!on) return;
+    on = false;
+    if (full) draw(1);
+    line.classList.toggle("full", full);
+    line.classList.remove("on");
+  }
   return {
-    get on() { return on; },
-    get at() { return at; },
-    // feet: where he stands on the screen. Without it the line stays where the page has put it.
-    tick(share, dt, feet) {
-      if (share === null) return shut(false);
-      if (feet) el.style.transform = "translate(" + feet[0].toFixed(1) + "px," + feet[1].toFixed(1) + "px)";
-      if (!on) { on = true; draw(share); el.classList.remove("full"); el.classList.add("on"); return; }
+    // now: null when his hands are free. share: see above, word: what he does, feet, head: where they are on the screen. Without them both stay
+    // where the page has put them.
+    tick(now, dt) {
+      const { share = null, word = "", feet, head } = now || {};
+      if (share === null) shut(false);
+      if (word) {
+        if (name.textContent !== word) name.textContent = word;
+        if (head) put(name, head, " translate(-50%,-100%)");
+        name.classList.add("on");
+      } else name.classList.remove("on");
+      if (share === null) return;
+      if (feet) put(line, feet);
+      if (!on) { on = true; draw(share); line.classList.remove("full"); line.classList.add("on"); return; }
       // Blow by blow it glides to the next mark. The next piece begins at the left end again.
       draw(share < at ? share : at + (share - at) * Math.min(1, dt * 16));
     },
