@@ -3066,10 +3066,11 @@ function rim() {
   // "wait": something holds him back. As soon as nothing does the map opens by itself, he need not step back and come again.
   if (out && stuck) { if (!atEdge) say(stuck); if (atEdge !== true) atEdge = "wait"; }
   // One step back too far in a fight does not lay the map over it, nor does one behind what he has come on, to get at its box, unless he brings
-  // somebody home. Who goes on running over the border wants to get away, but nobody does who works by himself: he only carries something to that box.
+  // somebody home. Who goes on running over the border wants to get away, but out there nobody does who works by himself: he only carries something to that
+  // box.
   const pushes = (Math.abs(at.x) > world.edge + 0.6 ? going[0] * Math.sign(at.x) : 0) + (Math.abs(at.z) > world.edge + 0.6 ? going[1] * Math.sign(at.z) : 0) > 0.5;
   if (!out || !pushes) fleeAt = clock;
-  if (out && !stuck && atEdge !== true && !s.wave && (mate || !auto) && ((!hunted(7) && (mate || !atWheels())) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
+  if (out && !stuck && atEdge !== true && !s.wave && (mate || !auto || !s.zone) && ((!hunted(7) && (mate || !atWheels())) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
   if (!out && Math.max(Math.abs(at.x), Math.abs(at.z)) < world.edge) atEdge = false;
 }
 // lean: to which side the hero got past the last thing that stood at an angle.
