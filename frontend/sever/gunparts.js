@@ -455,8 +455,16 @@ export const isArm = (k) => Object.hasOwn(GUNS, k) || !!KITS[k]?.held;
 export const partOf = (k, id) => GUNS[k]?.[id] || KITS[k].parts.find((p) => p.id === id);
 export const partsOf = (k) => PARTS[k].map(([id]) => id);
 export { round };
+// What he makes at the table to put it on a gun is of the same stuff as the gun. Such a work knows more words than a weapon needs, a wire that is bent, a thing that changes under his hand:
+// those come from the brush above, and everything of steel, wood and rubber from the one for weapons.
+const IRON = ["slab", "rod", "lathe", "bore", "pin", "screw", "ball"];
+function bolted(k, own, top, bent) {
+  const t = tools(k, own, top, bent), s = smith(k, own, top, bent);
+  for (const w of IRON) t[w] = (...a) => { s[w](...a); return t; };
+  return t;
+}
 // A weapon has a brush of its own, see gunforge.js, everything else he makes at the table is drawn with the one above.
-const brushOf = (k) => (KITS[k] ? tools : smith);
+const brushOf = (k) => (!KITS[k] ? smith : isMod(k) ? bolted : tools);
 // The same tools for whoever wants to draw something that belongs beside them.
 export const brush = (kit, own = () => tools(kit, own)) => tools(kit, own);
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is

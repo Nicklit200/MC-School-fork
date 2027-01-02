@@ -8,7 +8,7 @@ import { Cage, bent } from "./heldtools.js";
 import { ITEMS } from "./data.js";
 import { HANDS, fitted, grips, kindOf, sizeOf, wields } from "./inhand.js";
 import { M, dispose, item } from "./models.js";
-import { looks } from "./gunmods.js";
+import { looks, read } from "./gunmods.js";
 
 const { PI: P, max, min } = Math;
 const ON_BACK = ["spear", "fork", "pick", "titanpick", "sledge", "chainsaw", "cutter"], BLADES = ["machete", "sabre"], THIGH = ["pistol", "zipgun"], CHEST = ["smg"];
@@ -16,7 +16,7 @@ const ON_BACK = ["spear", "fork", "pick", "titanpick", "sledge", "chainsaw", "cu
 const FRONT = { jacket: 0.158, flightjacket: 0.162, vest: 0.205, armor: 0.2, titanarmor: 0.2, suit: 0.215, cloak: 0.172, leather: 0.162, platevest: 0.222, platecarrier: 0.222 }, BEHIND = { jacket: 0.15, flightjacket: 0.152, vest: 0.17, armor: 0.18, titanarmor: 0.19, suit: 0.19, cloak: 0.212, leather: 0.15, platevest: 0.196, platecarrier: 0.214 };
 // What hangs on him has the size it has in his hand, see SIZE in inhand.js, and what is long a little less, or it would hide him.
 const SMALL = { thigh: 1, chest: 0.84, rear: 1, back: 0.9, belt: 0.96, knife: 0.9 };
-const LEATHER = 0x3c2a1e, DARK = 0x241b16, STEEL = 0x9aa6ac, CANVAS = 0x8c8a6c;
+const LEATHER = 0x3c2a1e, EDGE = 0x5a4130, DARK = 0x241b16, STEEL = 0x9aa6ac, CANVAS = 0x8c8a6c;
 const solid = (c, at) => {
   const g = new T.BufferGeometry();
   for (const [name, l] of [["position", c.at], ["normal", c.to], ["color", c.tint]]) g.setAttribute(name, new T.Float32BufferAttribute(l, 3));
@@ -47,6 +47,18 @@ function nails(k, p) {
   const s1 = p === HANDS[0] ? 1 : -1, rear = [["back", -1], ["back", 1], ["back", 0]];
   return THIGH.includes(k) ? [["thigh", s1], ["thigh", -s1], ["belt", 0]] : CHEST.includes(k) ? [["chest", 0], ...rear] : ITEMS[k].slot === "gun" ? rear : ON_BACK.includes(k) ? [["back", s1], ["back", -s1], ["back", 0]] : [["belt", s1], ["belt", -s1], ["belt", 0]];
 }
+// The leather for a short gun is cut after it, so that one sees what is in it: narrow around the barrel, wider from the guard on, open below for the muzzle, and its mouth is higher over the
+// sights than behind the guard. Seen on his leg, the muzzle down. mouth, knee, end: where it is open above, where the guard ends, where it is open below. fore, aft, guard: how far it
+// reaches over the sights, behind the barrel, behind the guard. w: half of how thick it is.
+const SHELLS = { pistol: { w: 0.0262, mouth: -0.05, knee: -0.139, end: -0.222, fore: 0.0385, aft: -0.0305, guard: -0.0705 }, zipgun: { w: 0.035, mouth: -0.06, knee: -0.15, end: -0.262, fore: 0.052, aft: -0.036, guard: -0.062 } };
+// light: with a lamp before the guard it is wide down to its end.
+function shell(c, { w, mouth, knee, end, fore, aft, guard }, light) {
+  const back = light ? guard + 0.007 : aft, k = 0.0085, ring = (y, d, a, b, lean = 0) => [[-w - d, a + k], [-w - d + k, a], [w + d - k, a], [w + d, a + k], [w + d, b - k], [w + d - k, b], [k - w - d, b], [-w - d, b - k]].map(([x, z]) => [x, y + lean * (z - a), z]);
+  c.body([ring(end, -0.005, back + 0.004, fore - 0.004), ring(end + 0.014, 0, back, fore), ring(knee - 0.008, 0, back, fore), ring(knee, 0, guard, fore), ring(mouth - 0.011, 0, guard, fore, 0.36)], LEATHER, { ends: [0x0c0a09, null] });
+  c.body([ring(mouth - 0.011, 0.0022, guard - 0.002, fore + 0.002, 0.36), ring(mouth, 0.0022, guard - 0.002, fore + 0.002, 0.36)], EDGE, { ends: [null, 0x0c0a09] });
+  // Folded over at its foot, and a seam down the side that looks away from him.
+  c.body([ring(end + 0.008, 0.0016, back - 0.0015, fore + 0.0015), ring(end + 0.019, 0.0016, back - 0.0015, fore + 0.0015)], EDGE, { ends: false });
+}
 // On which side: see above, 0 is the middle. look: a gun with what is on it. Returns the group that is shown or hidden.
 function hang(rig, k, [where, s1], { body, back }, look = k) {
   const it = ITEMS[k], holder = new T.Group(), m = item(look).mesh(holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = where === "back" && it.slot === "gun" ? "rear" : where, u = SMALL[place] * sizeOf(k), top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
@@ -57,12 +69,12 @@ function hang(rig, k, [where, s1], { body, back }, look = k) {
     // Muzzle down, the grip looks out behind.
     m.rotation.x = P; m.position.y = 0.012;
     const c = new Cage(), box = (y, x, a, b) => [[-x, y, a], [x, y, a], [x, y, b], [-x, y, b]];
-    c.body([box(low + 0.02 - top + 0.0, 0.028, -0.03, 0.05), box(low + 0.05 - top, 0.036, -0.045, 0.066), box(-0.07, 0.041, -0.066, 0.08), box(-0.045, 0.043, -0.06, 0.056)], LEATHER);
-    c.body([box(-0.15, 0.044, -0.07, 0.083), box(-0.122, 0.044, -0.07, 0.083)], DARK, { ends: false });
-    // One belt up to the other one, and one around his leg.
-    c.body([box(-0.09, 0.008, -0.026, 0.026), box(0.085, 0.008, -0.022, 0.022)].map((r) => r.map(([x, y, z]) => [x - s1 * 0.03, y, z])), DARK);
+    shell(c, SHELLS[k], read(look).mods.includes("laser"));
+    // A plate on his leg that carries it, one belt up to the other one, and two around his leg.
+    c.body([box(-0.19, 0.004, -0.046, 0.036), box(-0.03, 0.004, -0.052, 0.04), box(-0.016, 0.004, -0.04, 0.03)].map((r) => r.map(([x, y, z]) => [x - s1 * 0.032, y, z])), DARK);
+    c.body([box(-0.03, 0.006, -0.02, 0.02), box(0.085, 0.006, -0.02, 0.02)].map((r) => r.map(([x, y, z]) => [x - s1 * 0.03, y, z])), DARK);
     const ring = (y) => Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * 2 * P; return [-s1 * 0.131 + Math.sin(a) * 0.1, y, Math.cos(a) * 0.108]; });
-    c.body([ring(-0.205), ring(-0.172)], DARK, { ends: false });
+    for (const y of [-0.178, -0.072]) { c.body([ring(y - 0.011), ring(y + 0.011)], DARK, { ends: false }); c.body([box(y - 0.009, 0.011, 0.104, 0.111), box(y + 0.009, 0.011, 0.104, 0.111)].map((r) => r.map(([x, h, z]) => [x - s1 * 0.131, h, z])), STEEL); }
     solid(c, g);
   } else if (place === "chest" || place === "rear") {
     const long = top - low;

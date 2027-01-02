@@ -145,6 +145,8 @@ export function gunmetal() {
       .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= 1. - .55 * min(1., gDirt);");
   };
   metal.customProgramCacheKey = () => "arms";
+  // Somebody who lets a part fade makes himself a copy: it is of the same stuff.
+  metal.clone = function () { return Object.assign(T.MeshStandardMaterial.prototype.clone.call(this), { onBeforeCompile: this.onBeforeCompile, customProgramCacheKey: this.customProgramCacheKey, clone: this.clone }); };
   return metal;
 }
 
