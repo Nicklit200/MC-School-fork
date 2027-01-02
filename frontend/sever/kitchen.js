@@ -20,7 +20,7 @@ const P = Math.PI, E = P / 2, { sin, cos, max, min, exp, hypot, atan2 } = Math, 
 // As over() in deeds.js, but he may cut it short.
 export function* over(sec, fn, done) { let t = 0; while (t < sec && !done?.()) { t += (yield) * tempo.of; fn(min(1, t / sec), t); } }
 // The crown of flames around what stands on a fire: how wide at its foot, at its tips, and how high.
-const CROWN = { pan: [0.15, 0.226, 0.066], pot: [0.136, 0.19, 0.125], none: [0.05, 0.098, 0.13] };
+const CROWN = { pan: [0.15, 0.226, 0.066], pot: [0.15, 0.196, 0.12], none: [0.05, 0.098, 0.13] };
 // The fire he cooks on, and the other one.
 export const MAIN = 0, SIDE = 1;
 // Where his stove is just now: the room, its level, the place.
@@ -127,7 +127,7 @@ export function kitchen(k, o) {
     b.frame(-0.226, 0, 0.02, 0, 0.06, 0, () => { b.soft("*metal", steel, 0, 0.0015, 0.05, 0.009, 0.0028, 0.13, 0.0012).soft("*metal", steel, 0, 0.0015, -0.03, 0.021, 0.0028, 0.034, 0.0012); for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) b.soft("*metal", steel, x, 0.0018, -0.064, 0.003, 0.0024, 0.042, 0.001); });
     b.frame(0.23, 0, 0.02, 0, -0.05, 0, () => b.soft("*metal", steel, 0, 0.0015, 0.045, 0.009, 0.0028, 0.14, 0.0012).ball("*metal", steel, 0, 0.0045, -0.05, 0.0185, 0.0042, 0.028, 16, 8));
   }), dine.main, dine.turn);
-  lies(mesh((b) => { b.soft("grain", 0xb98a54, 0, 0, 0, 0.2, 0.013, 0.125, 0.005); for (const [x, r, t] of [[-0.03, 0.1, 0.05], [0.035, -0.12, -0.02]]) b.frame(x, 0.014, 0.004, 0.06, r, t, () => b.soft("concrete", 0x4a2c1a, 0, 0, 0, 0.088, 0.014, 0.096, 0.006).soft("plain", 0x7c4f30, 0, 0.0035, 0, 0.076, 0.0118, 0.084, 0.004)); }), dine.gaps[0], dine.turn + 0.5);
+  lies(mesh((b) => { b.soft("grain", 0xb98a54, 0, 0, 0, 0.2, 0.013, 0.125, 0.005); for (const [x, r, t] of [[-0.03, 0.1, 0.05], [0.035, -0.12, -0.02]]) b.frame(x, 0.014, 0.004, 0.06, r, t, () => b.soft("concrete", 0x6a3d20, 0, 0, 0, 0.088, 0.014, 0.096, 0.007).soft("concrete", 0xc08f5e, 0, 0.0035, 0.001, 0.077, 0.0118, 0.084, 0.005)); }), dine.gaps[0], dine.turn + 0.5);
   lies(mug(), dine.gaps[1] || dine.at(0.3, -0.3), dine.turn + 0.7);
   k.glows.push(lampOf(dine.at(-0.25, 0.1, 0.6), () => 0.85 * S.serve, 2.6, 0xffc07a));
 
@@ -137,7 +137,7 @@ export function kitchen(k, o) {
     // He comes to it: all of his stove and the wall behind it.
     come: look(0, 0, [-0.1, 0.62, 0.82], [0.03, 0.04, -0.12]),
     pan: look(FIRES[0], 0, [-0.02, 0.315, 0.285], [0.018, 0.018, 0.012]), egg: look(FIRES[0], 0, [-0.02, 0.37, 0.335], [0.03, 0.03, 0.03]),
-    pot: look(FIRES[0], 0, [-0.02, 0.5, 0.32], [0.01, 0.1, -0.01]),
+    pot: look(FIRES[0], 0, [-0.01, 0.49, 0.235], [0.012, 0.13, 0.008]), give: look(0.03, 0, [-0.01, 0.5, 0.42], [-0.01, 0.07, 0.03]),
   };
 
   // ---------- his hands ----------
@@ -146,7 +146,7 @@ export function kitchen(k, o) {
   // Otherwise: where the middle of his hand is, where his fingers point, where its back looks.
   const lay = (h, p, fingers, back, pose = "claw", stiff = 24) => { k.busy(h); h.stiff = stiff; h.aim(p, Hand.turn(fingers, back), pose); };
   // By the edge of a plate or a bowl, from below, his thumb on top. s: from which side, -1 left, turned a little to him. r: how wide it is.
-  const PLATED = { bend: [[0.5, 0.28, 0.14], [0.5, 0.28, 0.14], [0.52, 0.3, 0.16], [0.56, 0.34, 0.18]], fan: 0.14, thumb: [[-0.5, 0.52, -0.69], [-0.2, 0.5, -0.84], [0.02, 0.1, -0.99]] };
+  const PLATED = { bend: [[0.1, 0.1, 0.06], [0.08, 0.1, 0.06], [0.1, 0.12, 0.06], [0.14, 0.14, 0.08]], fan: 0.16, thumb: [[-0.5, 0.52, -0.69], [-0.2, 0.5, -0.84], [0.02, 0.1, -0.99]] };
   const holds = (h, p, r, s2 = h.side, stiff = 30, u = F.u, c = F.h) => lay(h, V().copy(p).addScaledVector(u, s2 * (r + 0.022)).addScaledVector(UP, -0.02).addScaledVector(c, 0.055), V().addScaledVector(u, -s2 * 0.88).addScaledVector(UP, 0.1).addScaledVector(c, -0.44), V().addScaledVector(u, s2 * 0.24).addScaledVector(UP, -0.94).addScaledVector(c, 0.2), PLATED, stiff);
   const say = (text) => { if (o.talk) k.line(text); };
 
@@ -157,7 +157,7 @@ export function kitchen(k, o) {
     const rest = Array.from({ length: min(none, dine.places.length) }, (_, i) => ({ at: dine.places[i], turn: dine.turn + 0.7 * sin(i * 2.3 + 1), bad: i >= many, gold: i < many && i >= many - r.more, u: 0 }));
     dish.copies?.(rest);
     k.play("hand-lift", 0.7); S.fog = 1; burns.forEach((v) => (v.to *= 0.5)); k.line(null);
-    const e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), eye = V(), look2 = V(), far = dine.at(0.015, 0.4, 0.44), aim = dine.at(0, 0, 0.005), near = dine.at(0.01, 0.325, 0.345), u2 = V(), h2 = V(); let moved = false;
+    const e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), eye = V(), look2 = V(), size = clamp((wide / 0.185) ** 0.8, 0.66, 1), far = dine.at(0.015, 0.4 * size, 0.44 * size), aim = dine.at(0, 0.005, 0.005), near = dine.at(0.01, 0.325 * size, 0.345 * size), u2 = V(), h2 = V(); let moved = false;
     // His head goes ahead, and his hands bring it after.
     yield* over(0.95, (u) => {
       const w = ease(u), v = ease(min(1, u * 1.25)); eye.lerpVectors(e0, far, w); eye.y += 0.16 * sin(u * P); look2.lerpVectors(a0, aim, v); k.stand(eye, look2, 60);
@@ -180,6 +180,14 @@ export function kitchen(k, o) {
     }, () => gone);
     if (skill > 0) k.play("craft-gold", 0.8); else if (skill < 0) k.play("craft-lost", 0.8);
   }
+  // ---------- what falls on top ----------
+  // Green onion, cut into little rings. put(i, where, how it lies, how large).
+  function greens(n) {
+    const mat = new T.MeshStandardMaterial({ roughness: 0.5 }), m = new T.InstancedMesh(new T.TorusGeometry(0.0042, 0.0015, 6, 12).rotateX(E), mat, n), X = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0), C = new T.Color(), S3 = V(); m.frustumCulled = false; m.castShadow = true;
+    for (let i = 0; i < n; i++) { m.setMatrixAt(i, none); m.setColorAt(i, C.setHex([0x6fa03c, 0x8cb850, 0x548a30, 0xa8cc70][i % 4])); }
+    put(m); k.junk.push(mat); k.drops.push(() => m.dispose());
+    return { m, put(i, p, q, size) { m.setMatrixAt(i, X.compose(p, q, S3.setScalar(size))); m.instanceMatrix.needsUpdate = true; } };
+  }
   // ---------- many of a kind ----------
   // The rest of his order on the table, all of it in a few drawings. parts: [{ geo, mat, y, each, order }]: each: a drawing of many, or several of them, that belong to one plate. scale: how large
   // the food is on it. set(list): so many there will be, move(list): they come down on their places.
@@ -197,7 +205,7 @@ export function kitchen(k, o) {
         list.forEach((q, i) => {
           if (q.u <= 0) return;
           X.makeRotationY(q.turn + 1.1 * (1 - ease(q.u))).setPosition(q.at.x, q.at.y + 0.3 * (1 - q.u * q.u), q.at.z);
-          for (const { own, m, each, y } of sets) for (let j = 0; j < own; j++) {
+          for (const { own, m, each, y = 0 } of sets) for (let j = 0; j < own; j++) {
             Y.makeTranslation(0, y, 0); if (y || each) Y.multiply(Z.makeScale(scale, scale, scale));
             if (each?.isInstancedMesh) { each.getMatrixAt(j, Z); each.updateMatrix(); Y.multiply(each.matrix).multiply(Z); } else if (each) { each[j].updateMatrix(); Y.multiply(each[j].matrix); }
             m.setMatrixAt(i * own + j, Y.premultiply(X));
@@ -210,9 +218,10 @@ export function kitchen(k, o) {
   // The drawing of a thing of the house, or its paint.
   const solid = (g, paint) => { let m = null; g.traverse((q) => { if (!m && q.isMesh) m = q; }); return paint ? m.material : m.geometry; };
 
-  return { k, o, s, F, S, view, look, put, stands, spit, steam, soft, burns, lids, room, level, at: F.at, grab, lay, holds, say, serve, dine, crowd, solid,
+  return { k, o, s, F, S, view, look, put, stands, spit, steam, soft, burns, lids, room, level, at: F.at, grab, lay, holds, say, serve, dine, greens, crowd, solid,
     // How high a fire burns, and what stands on it: around a pan the flames lie flatter than around a pot.
     fire(i, u, around2) { burns[i].to = u; if (around2) burns[i].crown = CROWN[around2]; },
+    crown(i, around2) { burns[i].crown = CROWN[around2]; },
     cover(i) { lids[i].visible = true; burns[i].to = burns[i].u = 0; },
   };
 }

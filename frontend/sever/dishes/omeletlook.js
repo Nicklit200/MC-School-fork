@@ -103,6 +103,8 @@ export function breakfast(q) {
       const { f, w, b } = q, D = edges(q);
       for (let j = 0, n = 0; j < N; j++) for (let i = 0; i < N; i++, n++) {
         const x = (i + 0.5) * CELL - HALF, z = (j + 0.5) * CELL - HALF, r = hypot(x, z), wall = r > FLOOR - 3; let h = f[n] + w[n], more = 0;
+        // What is left on a slice of potato is a film nobody sees.
+        if (!wall && q.g[n] > THICK * 0.55) h = max(0, h - 1.3);
         // Around a yolk the white stands thick.
         for (const y of q.yolks) { const d = (x - y.x) ** 2 + (z - y.z) ** 2; if (d < 1600) more = max(more, 3.6 * y.fell * exp(-d / 460)); }
         if (h > 0.2) h += more * min(1, h / 1.5);
@@ -153,13 +155,8 @@ function egg(mat, clear, yolk) {
     empty() { blob.visible = heart.visible = false; },
   };
 }
-// Green onion, cut into little rings: it falls on top in the end.
+// So many rings of green onion fall on it in the end.
 const GREEN = 34;
-function greens(n, mat) {
-  const m = new T.InstancedMesh(new T.TorusGeometry(0.0042, 0.0015, 6, 12).rotateX(P / 2), mat, n), X = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0), C = new T.Color(); m.frustumCulled = false; m.castShadow = true;
-  for (let i = 0; i < n; i++) { m.setMatrixAt(i, none); m.setColorAt(i, C.setHex([0x6fa03c, 0x8cb850, 0x548a30, 0xa8cc70][i % 4])); }
-  return { m, put(i, p, q, s) { m.setMatrixAt(i, X.compose(p, q, V(s, s, s))); m.instanceMatrix.needsUpdate = true; } };
-}
 
 // ---------- his hands at it ----------
 // An egg between the thumb and the tips of his fingers.
@@ -172,11 +169,11 @@ export function cook(K, o) {
   // The eggs wait in a bowl on his little table.
   void board;
   for (const e of eggs) K.put(e.g);
-  const leafy = new T.MeshStandardMaterial({ roughness: 0.5 }), herb = greens(GREEN, leafy); K.put(herb.m); k.junk.push(leafy);
+  const herb = K.greens(GREEN);
   const serving = new T.Group(); K.put(serving);
   // The others of his order are like his own one.
   const many = K.crowd([{ geo: round(HALF * M * 0.995, 30), mat: food.paints[0], y: PLATE.deep, order: 2 }, { geo: chip(13), mat: food.paints[2], y: PLATE.deep, each: food.slices }, { geo: new T.SphereGeometry(1, 16, 9), mat: yolk, y: PLATE.deep, each: food.yolks }, { geo: K.solid(plate({ n: 30 })), mat: K.solid(dish, true) }], 0.87);
-  k.drops.push(() => { food.dispose(); back(shellPaint); back(clear); herb.m.dispose(); });
+  k.drops.push(() => { food.dispose(); back(shellPaint); back(clear); });
 
   // ---------- what goes on by itself ----------
   const L = { tx: 0, tz: 0, lift: 0, fizz: 0.7, out: 0, flat: 0 }, Q = new T.Quaternion(), ax = V(), at = V(); let puff = 0, hot = 0, on = true;

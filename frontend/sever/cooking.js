@@ -8,9 +8,10 @@
 // - copies(list, put), comes(list): the rest of his order on the table: list: { at, turn, u, bad, gold }, u goes from 0 to 1 as it comes. high: so high over g it steams.
 // K: kitchen.js, o: what crafts.js tells: talk: he is still told what to do, first: his first one ever, deft, brief, nth.
 import { kitchen } from "./kitchen.js";
+import * as broth from "./dishes/brothlook.js";
 import * as omelet from "./dishes/omeletlook.js";
 
-const LOOKS = { omelet };
+const LOOKS = { broth, omelet };
 export function cooking(k, o) {
   const K = kitchen(k, o), dish = LOOKS[o.k].cook(K, o), t0 = k.clock();
   // Everything that will be seen is made ready now: nothing has to be compiled while he cooks.

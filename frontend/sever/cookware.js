@@ -31,11 +31,11 @@ export const PLATE = { r: 0.185, deep: 0.009, wide: 0.135 };
 // n: so many corners it has around: fewer for those that stand farther away.
 export const plate = ({ hex = 0x7d4630, glaze = 0x2e5f62, line = 0xe2c795, n = 64 } = {}) => mesh((b) => b.lathe("concrete", hex, [[0, 0], [0.098, 0], [0.104, 0.0025], [0.137, 0.0085], [0.18, 0.021], [0.185, 0.0235]], 0, 0, 0, n).lathe("*plain", line, [[0.185, 0.0235], [0.1855, 0.0262], [0.1825, 0.0278], [0.178, 0.027]], 0, 0, 0, n).lathe("*plain", glaze, [[0.178, 0.027], [0.144, 0.0155], [0.135, 0.0105], [0.126, PLATE.deep], [0, PLATE.deep]], 0, 0, 0, n));
 // deep: how high the soup stands in it, and how wide it is there.
-export const BOWL = { r: 0.116, bed: 0.012, high: 0.076, deep: 0.05, wide: 0.0985 };
+export const BOWL = { r: 0.136, bed: 0.013, high: 0.084, deep: 0.056, wide: 0.117 };
 export const bowl = ({ hex = 0x94543a, glaze = 0xe9dabd, line = 0x6a3d2a, n = 60 } = {}) => mesh((b) => {
-  b.lathe("concrete", hex, [[0, 0], [0.05, 0], [0.054, 0.0045], [0.058, 0.008], [0.083, 0.024], [0.105, 0.047], [0.114, 0.066]], 0, 0, 0, n).lathe("*plain", line, [[0.114, 0.066], [0.1165, 0.072], [0.1155, 0.0765], [0.1115, 0.0775], [0.108, 0.0745]], 0, 0, 0, n).lathe("*plain", glaze, [[0.108, 0.0745], [0.1, 0.053], [0.082, 0.033], [0.058, 0.019], [0.034, 0.0135], [0, BOWL.bed]], 0, 0, 0, n);
+  b.lathe("concrete", hex, [[0, 0], [0.058, 0], [0.062, 0.005], [0.067, 0.009], [0.097, 0.027], [0.123, 0.052], [0.1335, 0.073]], 0, 0, 0, n).lathe("*plain", line, [[0.1335, 0.073], [0.1365, 0.079], [0.1355, 0.0845], [0.131, 0.0855], [0.127, 0.082]], 0, 0, 0, n).lathe("*plain", glaze, [[0.127, 0.082], [0.1185, 0.0585], [0.097, 0.037], [0.068, 0.0215], [0.04, 0.0148], [0, BOWL.bed]], 0, 0, 0, n);
   // A line that was scratched into it while it was soft.
-  b.lathe("concrete", line, [[0.0985, 0.0392], [0.1003, 0.0407], [0.1016, 0.0426]], 0, 0, 0, n);
+  b.lathe("concrete", line, [[0.1155, 0.0437], [0.1175, 0.0453], [0.119, 0.0475]], 0, 0, 0, n);
 });
 // For what nobody eats: a small one of plain clay.
 export const SLOP = { r: 0.074, high: 0.058, deep: 0.034, wide: 0.06 };
@@ -58,12 +58,12 @@ export const spoon = () => { const g = mesh((b) => {
   b.lathe("grain", 0xc99a62, [[0, -0.0125], [0.012, -0.0115], [0.024, -0.0065], [0.0305, 0], [0.0305, 0.002], [0.028, 0.002], [0.021, -0.0035], [0.01, -0.0075], [0, -0.008]], 0, 0, 0, 24, 0, 0, 0, 1, 1.32);
   b.rod("grain", 0xc99a62, 0.004, -0.004, -0.032, 0.02, SPOON.long, -0.04, 0.0068, 10, 0.0082).ball("grain", 0xc08f58, 0.02, SPOON.long, -0.04, 0.0098, 0.0098, 0.0098, 10, 6).ball("grain", 0xc99a62, 0.002, -0.003, -0.032, 0.011, 0.0075, 0.012, 10, 6);
 }); g.visible = false; g.userData.name = "spoon of wood"; return g; };
-// His ladle: its bowl is at the origin, the rim of it at y = 0, the handle goes up and a little to the right, with a hook at its end.
-export const LADLE = { r: 0.046, deep: 0.031, long: 0.32, lean: 0.3 };
-export const ladle = () => { const g = mesh((b) => {
-  const hex = 0xa9b4ba, r = LADLE.r, x = r * 0.98, tip = [x + LADLE.long * sin(LADLE.lean), LADLE.long * cos(LADLE.lean)];
-  b.lathe("*metal", hex, [[0, -LADLE.deep], [r * 0.4, -LADLE.deep * 0.95], [r * 0.74, -LADLE.deep * 0.68], [r * 0.95, -LADLE.deep * 0.27], [r, 0], [r * 1.02, 0.0016], [r * 0.965, 0.0016], [r * 0.91, -LADLE.deep * 0.25], [r * 0.7, -LADLE.deep * 0.63], [r * 0.38, -LADLE.deep * 0.88], [0, -LADLE.deep * 0.93]], 0, 0, 0, 36);
-  b.geo("*metal", hex, loop([[r * 0.86, -LADLE.deep * 0.42, 0], [x + 0.003, -0.002, 0], [x + 0.014, 0.036, 0], [x + 0.03, 0.1, 0], [x + 0.055, 0.18, 0], [tip[0], tip[1], 0], [tip[0] + 0.012, tip[1] + 0.02, 0], [tip[0] + 0.03, tip[1] + 0.02, 0], [tip[0] + 0.033, tip[1] + 0.002, 0]], 0.0046, 44));
-  b.soft("grain", 0x6b3f22, 0, 0, 0, 0.001, 0.001, 0.001, 0.0002);
-}); g.visible = false; g.userData.name = "ladle"; return g; };
-void P;
+// His ladle: its bowl is at the origin, the rim of it at y = 0, the stick goes up from its edge, over x. lean(a): how far the stick leans away from upright: it has to come over the wall of the pot.
+// at(d): a point of the stick, so far from the bowl, in the space of the ladle.
+export const LADLE = { r: 0.046, deep: 0.031, long: 0.27 };
+export function ladle() {
+  const g = new T.Group(), hex = 0xa9b4ba, r = LADLE.r, stick = mesh((b) => b.geo("*metal", hex, loop([[0, -0.006, 0], [0.002, 0.03, 0], [0.004, 0.1, 0], [0.004, 0.2, 0], [0, LADLE.long - 0.03, 0], [-0.004, LADLE.long - 0.004, 0], [-0.016, LADLE.long + 0.008, 0], [-0.03, LADLE.long, 0], [-0.033, LADLE.long - 0.016, 0]], 0.0046, 44)).soft("*metal", hex, -0.001, -0.02, 0, 0.0036, 0.026, 0.016, 0.0014));
+  const cup = mesh((b) => b.lathe("*metal", hex, [[0, -LADLE.deep], [r * 0.4, -LADLE.deep * 0.95], [r * 0.74, -LADLE.deep * 0.68], [r * 0.95, -LADLE.deep * 0.27], [r, 0], [r * 1.02, 0.0016], [r * 0.965, 0.0016], [r * 0.91, -LADLE.deep * 0.25], [r * 0.7, -LADLE.deep * 0.63], [r * 0.38, -LADLE.deep * 0.88], [0, -LADLE.deep * 0.93]], 0, 0, 0, 36));
+  stick.position.x = r * 0.985; g.add(cup, stick); g.visible = false;
+  return { g, cup, stick, lean(a) { stick.rotation.z = -a; }, at: (d, to = new T.Vector3()) => to.set(0.003, d, 0).applyQuaternion(stick.quaternion).add(stick.position), way: (to = new T.Vector3()) => to.set(0, 1, 0).applyQuaternion(stick.quaternion) };
+}
