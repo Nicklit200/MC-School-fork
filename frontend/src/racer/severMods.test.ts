@@ -181,6 +181,17 @@ describe('Sever: a gun carries what is put on it', () => {
   })
 })
 
+describe('Sever: whoever played before', () => {
+  it('is told once what he can do at his gun bench now, and nobody else is', () => {
+    const open = (v: object) => inv.restore(JSON.stringify(v), null), old = (built: object[]) => { const { tunes: _, ...s } = inv.fresh() as any; return { ...s, built } }
+    const bench = { t: 'gunbench', x: 1, z: 1, rot: 0, grade: 1 }, s = open(old([bench]))
+    expect([s.news?.tune, s.tunes]).toEqual([true, 1])
+    delete s.news
+    expect(open(s).news?.tune).toBe(undefined)
+    expect([open(old([])).news?.tune, open(inv.fresh()).news?.tune]).toEqual([undefined, undefined])
+  })
+})
+
 describe('Sever: a gun that is used up', () => {
   it('jams and stays his with everything on it, only the home made one falls apart', () => {
     const s = home()
