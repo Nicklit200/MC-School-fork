@@ -1,6 +1,7 @@
 // What he forges, files and drives together at the bench: see kits.js. The first number goes along the handle, the second down to him.
 // Everything is drawn as it is when it is done, show(0) takes it back: what glows is clay in his hands, see knead() in shapes.js.
 import { ARMYKNIFE, rough, whet } from "../bladeknife.js";
+import { CROWBAR, END, SPLIT, TIP, claw as cold, curl, deep, notch, width } from "../bladecrowbar.js";
 import { M0, M1, MACHETE, MBACK, MBELLY, steel, tang } from "../blademachete.js";
 import { beat, clay, die, ends, flash, gone, hard, knead, mix, on, out, place, rings, sheen, smooth, span, star } from "./shapes.js";
 
@@ -47,23 +48,20 @@ function form(c, w, q) {
 }
 
 // ---------- the crowbar ----------
-// The claw is a tongue of iron: so far along it, so far beside its middle line, bent so much. It gives way between S0 and S1.
-const END = 0.53, S0 = 0.035, S1 = 0.185, TIP = 0.3, FULL = 2.18;
-const curl = (s, t, u) => { const k = (u * FULL) / (S1 - S0), w = k * max(0, min(S1, s) - S0), r = max(0, s - S1), x = END + min(s, S0) + (k > 1e-3 ? sin(w) / k : max(0, min(S1, s) - S0)) + cos(w) * r, y = (k > 1e-3 ? (1 - cos(w)) / k : 0) + sin(w) * r; return [x - sin(w) * t, y + cos(w) * t, w]; };
-const NECK = [0, 0, 0.004, 0.02, 0.035, 0.055, 0.075, 0.095, 0.115, 0.135, 0.155, 0.17, 0.185, 0.197, 0.206], HORN = [0.206, 0.216, 0.228, 0.242, 0.258, 0.274, 0.288, 0.296, 0.3, 0.3], RIM = [0, 38, 52, 90, 128, 142, 180, 218, 232, 270, 308, 322, 360].map((w) => ((270 - w) * P) / 180), square = (w, p = 7) => (abs(cos(w)) ** p + abs(sin(w)) ** p) ** (-1 / p);
-// How wide it is, how wide the notch in it, how thick.
-const width = (s) => on([[0, 0.032], [0.03, 0.0275], [0.11, 0.0265], [0.155, 0.032], [0.206, 0.047], [0.25, 0.0545], [0.288, 0.0555], [0.3, 0.053]], s)[1], notch = (s) => on([[0.206, 0], [0.228, 0.006], [0.258, 0.017], [0.288, 0.0245], [0.3, 0.0265]], s)[1], deep = (s) => on([[0, 0.032], [0.03, 0.0275], [0.12, 0.0255], [0.17, 0.022], [0.206, 0.0185], [0.25, 0.013], [0.285, 0.006], [0.3, 0.0016]], s)[1];
+// The claw is a tongue of iron that gives way under his tongs. Its line and its shape are those of the bar he carries afterwards, see bladecrowbar.js: here it is clay that glows, and when it is cold the claw
+// itself comes out of it. Across it goes up to his eyes, in the plane of the table it is bent.
+const NECK = [0, 0, 0.004, 0.015, 0.03, 0.05, 0.07, 0.09, 0.11, 0.13, 0.15, 0.17, 0.19, 0.204, SPLIT], HORN = [SPLIT, 0.222, 0.232, 0.244, 0.258, 0.272, 0.286, 0.296, TIP, TIP], RIM = [0, 38, 52, 90, 128, 142, 180, 218, 232, 270, 308, 322, 360].map((w) => ((270 - w) * P) / 180), square = (w, p = 7) => (abs(cos(w)) ** p + abs(sin(w)) ** p) ** (-1 / p), COLD = [[END, 0], [END, 0.17]];
 const claw = (u, more = () => 0) => [
-  NECK.map((s, i) => RIM.map((w, j) => { const e = more(0, i, j), shut = i ? 1 : 0, q = square(w), [a, b] = curl(s, shut * (width(s) + e) * cos(w) * q, u); return [a, b, shut * (deep(s) + e) * sin(w) * q]; })),
-  ...[-1, 1].map((side, k) => HORN.map((s, i) => RIM.map((w, j) => { const e = more(k + 1, i, j), shut = i < HORN.length - 1 ? 1 : 0, q = square(w), W = width(s), n = notch(s), [a, b] = curl(s, (side * (W + n)) / 2 + shut * ((W - n) / 2 + e) * cos(w) * q, u); return [a, b, shut * (deep(s) + e) * sin(w) * q]; }))),
+  NECK.map((s, i) => RIM.map((w, j) => { const e = more(0, i, j), shut = i ? 1 : 0, q = square(w), [a, b] = curl(s, -shut * (deep(s) + e) * sin(w) * q, u); return [a, b, shut * (width(s) + e) * cos(w) * q]; })),
+  ...[-1, 1].map((side, k) => HORN.map((s, i) => RIM.map((w, j) => { const e = more(k + 1, i, j), shut = i < HORN.length - 1 ? 1 : 0, q = square(w), W = width(s), n = notch(s), [a, b] = curl(s, -shut * (deep(s) + e) * sin(w) * q, u); return [a, b, (side * (W + n)) / 2 + shut * ((W - n) / 2 + e) * cos(w) * q]; }))),
 ];
 const along = (k, i) => (k ? HORN[i] : NECK[i]), warm = (k, i, q) => max(0, 0.34 + 0.62 * (along(k, i) / TIP) ** 0.8) * q;
 // Dark where the fire was, bright where it has been filed, and brightest along its broken edges.
 const coldClaw = (k, i, j) => { const s = along(k, i), v = span(s, 0.15, 0.24); return times([0, 1, 2].map((c) => mix(lin(0x55626a)[c], lin(0xa8b5bc)[c], v)), (0.82 + 0.75 * span(s, 0.27, 0.3)) * (j % 3 ? 1.4 : 0.88) * (0.93 + 0.14 * die(i * 3 + k))); };
-// The other end: from the bar to its edge, [along, down, how wide, how high].
-const FLAT = [[-0.034, 0, 0.0295, 0.0285], [-0.034, 0, 0.0295, 0.0285], [-0.05, 0, 0.0285, 0.0275], [-0.07, 0.001, 0.029, 0.0255], [-0.095, 0.0035, 0.0325, 0.022], [-0.12, 0.007, 0.037, 0.0175], [-0.145, 0.011, 0.041, 0.013], [-0.158, 0.0135, 0.0425, 0.0105], [-0.165, 0.015, 0.0432, 0.0092], [-0.166, 0.0152, 0.0433, 0.009], [-0.178, 0.0175, 0.0443, 0.0055], [-0.19, 0.02, 0.0452, 0.0012], [-0.19, 0.02, 0.0452, 0.0012]].reverse();
-function shape(c, u, q) {
+// cold: how far the cold has come along it.
+function shape(c, u, q, cold = 0) {
   knead(c.own("iron"), claw(u), coldClaw);
+  c.come(c.own("+steel"), cold, COLD); c.go(c.own("iron"), cold, COLD);
   knead(c.own("_heat"), claw(u, (k, i) => (warm(k, i, q) > 0.09 ? 0.0013 : -0.0026)), (k, i, j, up) => times(glow(warm(k, i, q)), 0.76 + 0.3 * abs(up)));
 }
 
@@ -159,21 +157,15 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a red bar, a claw out of the fire, and tongs
   crowbar: {
-    where: "forge", scale: 450, at: [0, -15], show: "roll", held: true, left: "ingot",
+    where: "forge", scale: 395, at: [-6, -28], show: "roll", held: true, left: "ingot",
     parts: [
       {
-        id: "rod", name: "Прут", at: [-90, 132, -2], from: [-0.05, 0], sound: "steel", act: "settle",
-        draw(o) {
-          const bar = (a, b, r) => rings([[a, 0, 0.001], [a, 0, r * 0.88], [a + 0.003, 0, r], [b - 0.003, 0, r], [b, 0, r * 0.88], [b, 0, 0.001]], 6, { turn: P / 6 });
-          o.skin("shiny", RED, bar(-0.04, 0.505, 0.0285), { flat: 0.03, scoop: 0, worn: 0.35 }).skin("shiny", 0x7d8a92, bar(0.503, 0.55, 0.0265), { flat: 0.03, scoop: 0 });
-          // Beaten flat, a little bent, and ground sharp at its end.
-          clay(o, "shiny", [FLAT.map(([a, b, r, h], i) => RIM.map((w) => { const q = i && i < FLAT.length - 1 ? square(w) : 0.02; return [a, b + cos(w) * r * q, sin(w) * h * q]; }))], (k, i, j) => times(lin(0x93a0a8), (i > 8 ? sheen(1 - (i - 9) / 2) * 1.35 : 0.78 + 0.3 * sin(i * 1.1 + 0.6)) * (j % 3 ? 1.3 : 0.9)));
-          wound(o, 0.0, 0.16, 0.034, 6);
-        },
+        id: "rod", name: "Прут", at: [-70, 138, -2], from: [-0.05, 0], sound: "steel", act: "settle",
+        draw: CROWBAR.rod,
       },
       {
-        id: "claw", name: "Коготь", at: [194, 104, 14], from: [0.22, 0], sound: "steel", act: "slam",
-        draw(o) { clay(o.own("iron"), "shiny", claw(1), coldClaw); clay(o.own("_heat"), "glow", claw(1), () => [1, 0.4, 0.05]); },
+        id: "claw", name: "Коготь", at: [214, 92, 14], from: [0.22, 0], sound: "steel", act: "slam",
+        draw(o) { cold(o.own("+steel", [END + 0.05, 0.08, 0])); clay(o.own("iron"), "shiny", claw(1), coldClaw); clay(o.own("_heat"), "glow", claw(1), () => [1, 0.4, 0.05]); },
       },
     ],
     last: {
@@ -182,11 +174,11 @@ export const KIT = {
         if (ends(c, u)) return;
         const q = 1 - 0.42 * u, [a, b] = curl(0.24, 0, u);
         gone(c, "_heat", u >= 1 && !c.live);
-        shape(c, u, u >= 1 && !c.live ? 0 : q);
+        shape(c, u, u >= 1 && !c.live ? 0 : q, u >= 1 && !c.live ? 1 : 0);
         c.fire("claw", a, b, 0.42, u >= 1 && !c.live ? 0 : 0.6 * q, 0xffa45a);
         if (!c.live || u < 1) return;
         c.play("iron-ting"); c.quake(0.5);
-        c.wait(0.05, () => { c.play("iron-quench", 0.8); c.move(0.4, (v) => { shape(c, 1, q * (1 - v)); c.fire("claw", a, b, 0.42, 0.6 * q * (1 - v), 0xffa45a); if (Math.random() < 0.35) c.steam(a, b); }, () => { shape(c, 1, 0); gone(c, "_heat", true); }); });
+        c.wait(0.05, () => { c.play("iron-quench", 0.8); c.move(0.4, (v) => { shape(c, 1, q * (1 - v), v); c.fire("claw", a, b, 0.42, 0.6 * q * (1 - v), 0xffa45a); if (Math.random() < 0.35) c.steam(a, b); }, () => { shape(c, 1, 0, 1); gone(c, "_heat", true); }); });
       },
     },
   },

@@ -59,7 +59,7 @@ export function amounts(list) {
 // How large the things on the walls are: [how wide on the wall, how far below and above his hand], in the size in which they are drawn.
 export const SIZE = {
   bat: [0.11, 0.14, 0.8], nailbat: [0.21, 0.14, 0.8], machete: [0.14, 0.18, 0.75], wrench: [0.24, 0.19, 0.75], sledge: [0.4, 0.14, 0.89], knife: [0.13, 0.15, 0.62], armyknife: [0.15, 0.14, 0.6], sabre: [0.18, 0.18, 1.05], spear: [0.13, 0.13, 1.61], fork: [0.33, 0.38, 1.63],
-  crowbar: [0.23, 0.22, 0.85], axe: [0.47, 0.14, 0.84], pick: [0.55, 0.14, 0.81], titanpick: [0.98, 0.14, 0.85], chainsaw: [0.4, 0.14, 1.08], cutter: [0.61, 0.17, 0.98],
+  crowbar: [0.22, 0.2, 0.78], axe: [0.47, 0.14, 0.84], pick: [0.55, 0.14, 0.81], titanpick: [0.98, 0.14, 0.85], chainsaw: [0.4, 0.14, 1.08], cutter: [0.61, 0.17, 0.98],
   rifle: [0.37, 0.45, 1], shotgun: [0.31, 0.44, 0.89], smg: [0.46, 0.47, 0.81], crossbow: [0.65, 0.37, 0.78], carbine: [0.3, 0.42, 0.99], minigun: [0.57, 0.39, 0.94], pistol: [0.34, 0.11, 0.39], zipgun: [0.34, 0.18, 0.6],
 };
 // What he fights with is as large there as in his hand, he stands right beside it. Everything else is as large as its place has it.

@@ -32,7 +32,7 @@ function kept(list, closed, eps, mind) {
 }
 const turnedRound = (rows) => rows[0].map((_, j) => rows.map((r) => r[j]));
 // round: the last corner of every row is joined to the first one. crease: two fields that meet at a sharper angle than that have an edge between them, and it is rubbed by itself, or dirty where it goes in.
-// out: which way it looks, for a net that is not closed, or (middle of a field) => which way. wear: so many times as much it is rubbed. lie: the grain follows it around instead of being laid on from the side.
+// out: which way it looks, for a net that is not closed, or (middle of a field) => which way. wear: so many times as much it is rubbed. lie: the grain follows it around instead of being laid on from the side, as threads of a rope do when it says how far they are twisted.
 export function woven(rows, { round = false, crease = 0.6, out = [0, 0, 0], wear = 1, lie = false, eps = 0.0002 } = {}) {
   const mind = eps > 0.001 ? 0.7 : 2.4, r0 = kept(rows, false, eps, mind); rows = r0.map((i) => rows[i]);
   const c0 = kept(turnedRound(rows), round, eps, mind); rows = rows.map((r) => c0.map((j) => r[j]));
@@ -64,7 +64,7 @@ export function woven(rows, { round = false, crease = 0.6, out = [0, 0, 0], wear
     const four = [[0, 0], [0, 1], [1, 1], [1, 0]].map(([p, q]) => {
       const sum = [0, 0, 0];
       for (const f of [field(i + p - 1, j + q - 1), field(i + p - 1, j + q), field(i + p, j + q - 1), field(i + p, j + q)]) if (f >= 0 && U[f] && dot(U[f], own) > least) for (let c = 0; c < 3; c++) sum[c] += s * N[f][c];
-      return { p: rows[i + p][J(j + q)], n: unit(sum), w: worn[i + p][J(j + q)], uv: [across[j + q] || 0, along[i + p] || 0] };
+      return { p: rows[i + p][J(j + q)], n: unit(sum), w: worn[i + p][J(j + q)], uv: [across[j + q] || 0, (along[i + p] || 0) + (lie === true ? 0 : lie * (across[j + q] || 0))] };
     });
     for (const t of s > 0 ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]]) {
       const [a, b, c] = t.map((k) => four[k]);
@@ -75,7 +75,7 @@ export function woven(rows, { round = false, crease = 0.6, out = [0, 0, 0], wear
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
   if (lie) g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  Object.assign(g.userData, { edge, dirt, wound: lie });
+  Object.assign(g.userData, { edge, dirt, wound: !!lie });
   return g;
 }
 
@@ -177,7 +177,7 @@ export function hewer(k, own, top, bent, far = false) {
       let a = null;
       const rows = q.map((p, i) => { const d = unit(sub(q[min(q.length - 1, i + 1)], q[max(0, i - 1)])); a = unit(a ? sub(a, d.map((v) => v * dot(a, d))) : cross(d, abs(d[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0])); const b = cross(d, a), u = i / (q.length - 1); return Array.from({ length: seg }, (_, j) => { const w = (j / seg) * 2 * P + twist * u, x = R(u) * cos(w), y = R(u) * flat * sin(w); return [0, 1, 2].map((c) => p[c] + a[c] * x + b[c] * y); }); });
       if (ends) { rows.unshift(rows[0].map(() => middle(rows[0]))); rows.push(rows.at(-1).map(() => middle(rows.at(-1)))); }
-      return web(kind, hex, rows, { round: true, lie: true, crease: 1, ...more });
+      return web(kind, hex, rows, { round: true, lie: kind === "cord" ? 0.9 : true, crease: 1, ...more });
     },
     // Turned on a lathe and then set down where it belongs: at a place, looking that way. pts: [how thick, how far along], as everywhere.
     spike(kind, hex, at, way, pts, { seg = 10, cut, ...more } = {}) {
