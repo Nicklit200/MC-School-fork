@@ -24,6 +24,9 @@ describe('Sever: the apple pie, the rules', () => {
     for (const seed of [5, 77, 901]) for (const beat of [0.8, 1.1, 1.7]) { const { q, t, times, thick } = rolls((r) => r * 1.1, { seed, beat }); expect([seed, beat, q.done, q.holes, times('done')]).toEqual([seed, beat, true, 0, 1]); expect(times('turns')).toBeGreaterThan(2); expect(times('turns')).toBeLessThan(9); expect(t).toBeGreaterThan(2); expect(t).toBeLessThan(9); expect(thick).toBeGreaterThan(I.TORN) }
     const { q } = rolls((r) => r * 1.1); I.rounds(q, 1); for (let j = 0; j < I.ROUND; j++) expect(Math.abs(I.edge(q, j) - I.GOAL)).toBeLessThan(4)
   })
+  it('lies in the middle of the iron at last, wherever he has rolled: every piece of it has its point there', () => {
+    for (const [seed, mid, beat] of [[5, 0, 1.1], [77, 22, 1.5], [901, -25, 0.9]] as const) { const { q } = rolls((r) => r * 1.1, { seed, mid, beat }); for (let i = 1; i <= 20; i++) I.rounds(q, i / 20); expect([seed, Math.hypot(q.x[0], q.z[0]) < 0.01]).toEqual([seed, true]); for (let j = 0; j < I.ROUND; j++) expect(Math.abs(I.edge(q, j) - I.GOAL)).toBeLessThan(4) }
+  })
   it('is one sheet: what it gets wider it gets thinner, and nothing of it vanishes', () => {
     const q = I.begin({ dice: die(5) }), all = () => q.h.reduce((a: number, v: number, n: number) => a + v * q.area[n], 0), had = all(), high = q.h[0]; for (let t = 0; t < 1.4; t += dt) { I.roll(q, dt, 90 * Math.cos(t * 7)); expect(all() / had).toBeGreaterThan(0.97); expect(all() / had).toBeLessThan(1.03) }
     expect(I.wide(q)).toBeGreaterThan(I.LUMP.r * 1.15); expect(q.h[0]).toBeLessThan(high * 0.75); for (const a of [q.x, q.z, q.h]) expect(a.every(Number.isFinite)).toBe(true)
@@ -62,4 +65,17 @@ describe('Sever: the apple pie, the rules', () => {
     const a = rolls((r) => r * 1.1), b = rolls((r) => r * 1.1, { brief: 0.45 }); expect(b.q.holes).toBe(0); expect(b.t).toBeLessThan(a.t * 0.75); const c = bakes(spin(3)), d = bakes(spin(3), { brief: 0.45 }); expect(d.skill).toBe(1); expect(d.gold).toBeLessThan(c.gold * 0.9); expect(bakes(spin(3), { brief: 0.45, late: 1.3 }).skill).toBe(1)
   })
 })
-inTheGame('pie', { sec: [11, 26], lines: 6 })
+inTheGame('pie', { sec: [11, 26], lines: 6, more: ({ opens, play, good, idle, now, pan, read }) => {
+  it('does not call a pie golden that is black at the back', () => {
+    opens(3); play(good, 60, () => now()?.want?.kind === 'spin'); const said = new Set<string>(); play(idle, 14, () => { if (now()?.line) said.add(now().line); return !now()?.want }); const all = [...said].join(' ')
+    expect(all).toContain('Дымит'); expect(all).toMatch(/Горит! Тяните|Тяните скорее/); expect(all).not.toContain('Золотистый'); expect(read.size).toBeGreaterThan(0)
+  })
+  it('takes out a whole piece: its crust reaches past both cuts of the knife, and every slice on it is one of the pie', () => {
+    opens(3, 1); play(good, 60, () => pan()?.phase === 'table'); play(idle, 1); const { slab, bits, slices, rest, crust } = pan(), { x: w0, y: step } = crust.userData.uni.piece.value, p = slab.attributes.position, both = p.count + 1 - slab.index.count / 6, cols = (both - Math.sqrt(both * both - 4 * p.count)) / 2; let rows = 0
+    const turn = (x: number, z: number) => { const a = Math.atan2(x, z) - w0 - step / 2; return Math.atan2(Math.sin(a), Math.cos(a)) }
+    expect(Number.isInteger(cols)).toBe(true); for (let r = 0; r * cols < p.count; r++) { const a = r * cols, b = a + cols - 1; if (Math.hypot(p.getX(a), p.getZ(a)) < 0.02) continue; rows++; expect(turn(p.getX(a), p.getZ(a))).toBeLessThanOrEqual(-step / 2 + 1e-3); expect(turn(p.getX(b), p.getZ(b))).toBeGreaterThanOrEqual(step / 2 - 1e-3) } expect(rows).toBeGreaterThan(20)
+    // The knife is told where a slice has lain in the whole pie: so it is cut there, and not left over the edge.
+    const M = bits.matrix.clone(), homes = slices.geometry.attributes, mine = rest.parts[3].geometry.attributes, key = (a: any, i: number) => [a.home0, a.home1].flatMap((h: any) => [h.getX(i), h.getY(i), h.getZ(i), h.getW(i)]).map((v) => v.toFixed(5)).join(), all = new Set(Array.from({ length: slices.count }, (_, i) => key(homes, i))); let seen = 0
+    for (let i = 0; i < bits.count; i++) { bits.getMatrixAt(i, M); if (Math.abs(M.determinant()) < 1e-16) continue; seen++; expect(all.has(key(mine, i))).toBe(true) } expect(seen).toBeGreaterThan(5)
+  })
+} })

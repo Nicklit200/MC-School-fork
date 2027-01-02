@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { thumbs, type At } from './severThumbs'
 
 // Every dish once in the real game and through its real door, crafts.js: only the renderer is made of paper. What holds for all of them is asked here, so a test of a dish needs one line for
-// it: inTheGame('omelet', { ... }). What is its own, its rules, belongs into the file of the dish.
+// it: inTheGame('omelet', { ... }). What is its own, its rules, belongs into the file of the dish. more: what else is asked of this one dish in the game: it gets what is used here.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
   HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
@@ -49,7 +49,7 @@ const HOUSES = [[0, 0], [0, 2], [1, 1], [2, 1]]
 
 // k: the dish, sec: so long it takes a good hand the first time, at least and at most, lines: so many different ones he reads at most before the last one, calls: so many drawings at most.
 // The robots do what stands in k.want of the scene, see severThumbs.ts. MANY=40 and -t "many times over" says how often a good hand and a clumsy one do it right.
-export function inTheGame(k: string, o: { sec: [number, number]; lines?: number; calls?: number }) {
+export function inTheGame(k: string, o: { sec: [number, number]; lines?: number; calls?: number; more?: (game: any) => void }) {
   describe('Sever: he cooks it himself, in the game: ' + k, () => {
     let g: any, s: any, W = 852, H = 393
     const cost = RECIPES[k].cost as Record<string, number>, now = () => g.crafts.now, pan = () => now()?.k.cook
@@ -97,6 +97,8 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       }
       return t
     }
+    // A minute without a breath, and the runner takes this file for dead.
+    const breath = () => new Promise((r) => setTimeout(r, 0))
     const idle = () => {}, quit = () => { for (let i = 0; i < 40 && g.crafts.on; i++) g.crafts.frame(1 / 30) }
     let shouts: string[] = []
     beforeAll(async () => {
@@ -109,8 +111,8 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       s.built.push(...Array.from({ length: 6 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
     }, 180000)
     beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90, skills: {} }); fresh(7); let dice = 4711; vi.spyOn(Math, 'random').mockImplementation(() => (dice = (dice * 16807) % 2147483647) / 2147483647); shouts = []; for (const q of ['error', 'warn'] as const) vi.spyOn(console, q).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
-    // The dice fall the same way in every run. A breath after every go: a minute without one, and the runner takes this file for dead.
-    afterEach(async () => { vi.restoreAllMocks(); s.zone = 0; s.wave = 0; if (g.crafts.on) { g.crafts.close(); quit() } await new Promise((r) => setTimeout(r, 0)) })
+    // The dice fall the same way in every run.
+    afterEach(async () => { vi.restoreAllMocks(); s.zone = 0; s.wave = 0; if (g.crafts.on) { g.crafts.close(); quit() } await breath() })
 
     for (const [i, n] of [1, 4, 7, 12, 99].entries()) for (const [who, thumb] of [['good', good], ['clumsy', clumsy]] as const) for (const times of [0, 2]) {
       if (who === 'clumsy' && (n === 1 || n === 99) && !times) continue
@@ -140,17 +142,18 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
         const list: string[] = [], why: string[] = []
         for (let i = 0; i < MANY; i++) {
           let dice = 1000 + i * 77 + times; vi.spyOn(Math, 'random').mockImplementation(() => (dice = (dice * 16807) % 2147483647) / 2147483647)
-          home(for2(4), times); fresh(i * 31 + times); starts(3); let told: any; const sec = play(thumb, 150, () => { const q = now()?.k.log?.[0]; if (q?.skill !== undefined) told = q; return false }); list.push(told.skill + ''); if (told.skill < 1) why.push(JSON.stringify({ i, ...told, in: +sec.toFixed(1) })); if (g.panel.mode) g.panel.close(true); await new Promise((r) => setTimeout(r, 0))
+          home(for2(4), times); fresh(i * 31 + times); starts(3); let told: any; const sec = play(thumb, 150, () => { const q = now()?.k.log?.[0]; if (q?.skill !== undefined) told = q; return false }); list.push(told.skill + ''); if (told.skill < 1) why.push(JSON.stringify({ i, ...told, in: +sec.toFixed(1) })); if (g.panel.mode) g.panel.close(true); await breath()
         }
         console.info(['MANY', k, who, times].join(' '), JSON.stringify(list.reduce((m: any, v) => ((m[v] = (m[v] || 0) + 1), m), {})), why.slice(0, 6).join(' '))
       }
     })
-    it('costs nothing when he leaves before it is off the fire, and afterwards all of it is his, whenever he goes', () => {
+    it('costs nothing when he leaves before it is off the fire, and afterwards all of it is his, whenever he goes', async () => {
       let before = 0, after = 0
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 16; i++) {
+        await breath()
         home(for2(7, 2), i % 3 ? 2 : 0); const had = has()
         expect(starts(7)).toBe(true)
-        play(good, 0.2 + i * 1.1)
+        play(good, 0.2 + i * 1.35)
         let off = !!now()?.k.log || !g.crafts.on, mid = has()
         // The page goes away and comes back: then it is as he sees it.
         const kept = JSON.parse(localStorage.getItem('mindcrafti.sever.v3') || 'null'); if (off) expect([(stock.tally(kept.chest) as any)[k], kept.stove.mine]).toEqual([mid.at(-1), undefined])
@@ -164,7 +167,7 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       }
       expect([before > 5, after > 1, shouts]).toEqual([true, true, []])
     })
-    it('opens from the window of his stove with as many as he has chosen there, and after a while he stands in it again, one tap from the next', () => {
+    it('opens from the window of his stove with as many as he has chosen there, and after a while he stands in it again, one tap from the next', async () => {
       const o2 = g.world.objects.find((v: any) => v.t === 'stove')
       for (const times of [0, 6]) {
         home(for2(10), times); Object.assign(s, { x: o2.x, z: o2.z + 0.9, l: 0 })
@@ -176,26 +179,27 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
         expect([g.crafts.on, has()]).toEqual([false, [...Object.values(cost).map((v) => v * 5), 6]])
         if (!times) expect(g.panel.mode).toBe(null); else expect([g.panel.mode, document.querySelector('#overlay')?.textContent?.includes(labor.verdict(k, 5, 6, 1)), op('make').disabled]).toEqual(['craft', true, false])
         if (g.panel.mode) g.panel.close(true)
+        await breath()
       }
     })
-    it('is there at once as soon as his hands know it, and not one more than he has asked for', () => {
+    it('is there at once as soon as his hands know it, and not one more than he has asked for', async () => {
       home(for2(9), 2); s.count['clean:' + k] = table.CLEANS
       expect([starts(5), g.crafts.on, has()]).toEqual([true, false, [...Object.values(cost).map((v) => v * 4), 5]])
       // Three clean ones are enough, and the tenth time in any case. What cooked on his stove by itself before there was this game has taught him nothing.
-      home({ ...for2(12) }); for (let i = 0; i < 3; i++) { expect(starts(2)).toBe(true); expect(g.crafts.on).toBe(true); play(good) } expect([table.mastered(s, k), s.count['go:' + k], has().at(-1)]).toEqual([true, 3, 6])
+      home({ ...for2(12) }); for (let i = 0; i < 3; i++) { expect(starts(2)).toBe(true); expect(g.crafts.on).toBe(true); play(good); await breath() } expect([table.mastered(s, k), s.count['go:' + k], has().at(-1)]).toEqual([true, 3, 6])
       home(for2(2), 9); expect(table.mastered(s, k)).toBe(true); home(for2(2)); s.count['before:' + k] = 40; expect([table.mastered(s, k), table.leftTo(s, k)]).toEqual([false, 9])
       expect(shouts).toEqual([])
     })
-    it('gets shorter with every time he has cooked it', () => {
-      const sec = (times: number) => { let all = 0; for (let i = 0; i < 2; i++) { home(for2(9), times); starts(3); all += play(good) / 2; if (g.panel.mode) g.panel.close(true) } return all }, list = [0, 3, 7].map(sec)
+    it('gets shorter with every time he has cooked it', async () => {
+      const sec = async (times: number) => { let all = 0; for (let i = 0; i < 2; i++) { home(for2(9), times); starts(3); all += play(good) / 2; if (g.panel.mode) g.panel.close(true); await breath() } return all }, list: number[] = []; for (const n of [0, 3, 7]) list.push(await sec(n))
       console.info(k, list.map((t) => t.toFixed(1)).join(', '))
       for (let i = 1; i < list.length; i++) expect(list[i]).toBeLessThan(list[i - 1]); expect(list[2]).toBeLessThan(list[0] * 0.72)
     })
-    it('says one short line at a time, in Russian, and nothing any more after the second time but what has come of it', () => {
+    it('says one short line at a time, in Russian, and nothing any more after the second time but what has come of it', async () => {
       const all = new Set<string>()
-      for (const [times, thumb] of [[0, good], [1, clumsy], [1, good]] as const) { home(for2(9), times); fresh(3); starts(7); play(thumb); expect(read.size).toBeGreaterThan(2); expect(read.size).toBeLessThanOrEqual((o.lines || 6) + 1); read.forEach((t) => all.add(t)) }
+      for (const [times, thumb] of [[0, good], [1, clumsy], [1, good]] as const) { home(for2(9), times); fresh(3); starts(7); play(thumb); expect(read.size).toBeGreaterThan(2); expect(read.size).toBeLessThanOrEqual((o.lines || 6) + 1); read.forEach((t) => all.add(t)); await breath() }
       for (const t of all) { expect(t.length, t).toBeLessThanOrEqual(48); expect(t).not.toMatch(/[–—]|[a-z]|ты\b|%/i) }
-      for (const times of [2, 5]) { home(for2(9), times); starts(7); play(good); expect([...read]).toEqual([labor.verdict(k, 7, 8, 1)]); if (g.panel.mode) g.panel.close(true) }
+      for (const times of [2, 5]) { home(for2(9), times); starts(7); play(good); expect([...read]).toEqual([labor.verdict(k, 7, 8, 1)]); if (g.panel.mode) g.panel.close(true); await breath() }
     })
     it('takes what there is, and asks for a free place before he begins', () => {
       home(for2(3)); expect(starts(9)).toBe(true); play(good); expect(has()).toEqual([...Object.keys(cost).map(() => 0), 3])
@@ -223,18 +227,25 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       }
       play(good); expect([g.crafts.on, (has().at(-1) ?? 0) >= 6, shouts]).toEqual([false, true, []])
     })
-    it('comes out as well for somebody who never lifts his thumb', () => {
+    it('shows him again what to do when he has not cooked it for long and does nothing', async () => {
+      const shown = () => !!now() && !now().el.querySelector('.finger').hidden
+      // The first times the small hand is there as soon as there is something to do. Later he sees for himself, and it only comes when he has forgotten it.
+      for (const [times, least, most] of [[0, 0, 3.2], [2, 2.4, 8]] as const) { home(for2(9), times); starts(5); const t = play(idle, 12, shown); expect([times, shown()]).toEqual([times, true]); expect(t, times + ' goes').toBeGreaterThan(least); expect(t, times + ' goes').toBeLessThan(most); g.crafts.close(); quit(); await breath() }
+      // Whoever goes on by himself never sees it.
+      home(for2(9), 2); starts(5); let was = false; play(good, 60, () => { was ||= pan()?.phase === 'own' && shown(); return false }); expect([was, shouts]).toEqual([false, []])
+    })
+    it('comes out as well for somebody who never lifts his thumb', async () => {
       for (const times of [0, 2]) {
         home(for2(9), times); starts(5); let told: any; const sec = play(stays, 90, () => { const q = now()?.k.log?.[0]; if (q?.skill !== undefined) told = q; return false }); console.info(k, 'without lifting the thumb', sec.toFixed(1) + ' s', JSON.stringify(told))
-        expect([g.crafts.on, told?.skill, has().at(-1), shouts]).toEqual([false, 1, labor.yieldOf(5, 1), []]); expect(sec).toBeLessThan(o.sec[1] * 1.3); if (g.panel.mode) g.panel.close(true)
+        expect([g.crafts.on, told?.skill, has().at(-1), shouts]).toEqual([false, 1, labor.yieldOf(5, 1), []]); expect(sec).toBeLessThan(o.sec[1] * 1.3); if (g.panel.mode) g.panel.close(true); await breath()
       }
     })
-    it('lets him cook while his palm or his other thumb lies on the glass, whichever of them was there first', () => {
+    it('lets him cook while his palm or his other thumb lies on the glass, whichever of them was there first', async () => {
       for (const late of [0, 3]) {
         home(for2(9), 2); starts(5); const el = now().el; let there = false, told: any, t = 0
         const palm = () => { there = true; el.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { clientX: 48, clientY: H - 44, bubbles: true, cancelable: true }), { pointerId: 77, pointerType: 'touch', isPrimary: !late })) }; if (!late) palm()
         const sec = play(good, 90, () => { t += 1 / 60; if (!there && t > late) palm(); const q = now()?.k.log?.[0]; if (q?.skill !== undefined) told = q; return false }); console.info(k, 'with a palm on the glass', sec.toFixed(1) + ' s', JSON.stringify(told))
-        expect([late, g.crafts.on, told?.skill, shouts]).toEqual([late, false, 1, []]); expect(sec).toBeLessThan(o.sec[1] * 1.3); if (g.panel.mode) g.panel.close(true)
+        expect([late, g.crafts.on, told?.skill, shouts]).toEqual([late, false, 1, []]); expect(sec).toBeLessThan(o.sec[1] * 1.3); if (g.panel.mode) g.panel.close(true); await breath()
       }
     })
     it('leaves nothing behind: no drawing, no class, no finger', () => {
@@ -251,5 +262,8 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       home(for2(9), 2); starts(7); play(good, 90, () => pan()?.phase === 'table'); const all = has(); play(idle, 1.3); expect(g.crafts.on).toBe(true)
       const t = play(() => { const { el } = now(); el.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { clientX: 400, clientY: 200, bubbles: true }), { pointerId: 5, pointerType: 'touch', isPrimary: true })) }, 3); expect([g.crafts.on, has()]).toEqual([false, all]); expect(t).toBeLessThan(0.7)
     })
+    // opens(n, times): he stands before his fire and n are ordered, times: so often he has cooked it. put(type, place): what his thumb does, run(sec): time goes by, and nobody does anything.
+    const put = (type: string, [x, y]: At) => now()?.el.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: 3, pointerType: 'touch', isPrimary: true }))
+    o.more?.({ opens: (n: number, times = 0) => { home(for2(n + 4), times); return starts(n) }, play, good, idle, now, pan, put, run: (sec: number, until?: () => boolean) => play(idle, sec, until), read, quit, breath })
   })
 }

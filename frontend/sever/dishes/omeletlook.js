@@ -261,7 +261,7 @@ export function cook(K, o) {
         const v = hypot(q.slip.vx, q.slip.vz); slid += v * dt; if (slid > 16) { slid = 0; k.play("egg-slide", 0.7); }
       }
       // What a good hand does now: round and round as long as it runs, and then to himself.
-      const c = [k.W * 0.56, k.H * 0.56], w = k.clock() * 4.2; k.want = q.loose && ripe() ? { how: "swipe", kind: "off", sec: 1.4, path: [[c[0], c[1] - 40], [c[0], c[1] + 108]], next: thumb.down ? [thumb.x, thumb.y + 60] : [c[0], c[1] - 40], quiet: K.hush(q.burnt >= 0.1) } : { how: "turn", kind: "tilt", speed: 5, at: c, r: TILT * 0.9, quiet: K.hush(), next: [c[0] + cos(w) * TILT, c[1] + sin(w) * TILT] };
+      const c = [k.W * 0.56, k.H * 0.56], w = k.clock() * 4.2; k.want = q.loose && ripe() ? { how: "swipe", kind: "down", sec: 1.4, path: [[c[0], c[1] - 40], [c[0], c[1] + 108]], next: thumb.down ? [thumb.x, thumb.y + 60] : [c[0], c[1] - 40], quiet: K.hush(q.burnt >= 0.1) } : { how: "turn", kind: "tilt", speed: 5, at: c, r: TILT * 0.9, quiet: K.hush(), next: [c[0] + cos(w) * TILT, c[1] + sin(w) * TILT] };
       if (pulls(q, h) || gone(q)) break;
     }
     k.want = null;

@@ -84,4 +84,15 @@ describe('Sever: meat with berries, the rules', () => {
     expect(Math.hypot(...(h.lean as [number, number]))).toBeLessThanOrEqual(1.001); S.hold(h, DT, { down: false }); expect([h.held, h.lean]).toEqual([false, [0, 0]])
   })
 })
-inTheGame('skewer', { sec: [10, 26], lines: 6 })
+inTheGame('skewer', { sec: [10, 26], lines: 6, more: ({ opens, play, good, idle, now, pan, put }) => {
+  it('tells him before every throw why he throws, and the line is gone as soon as they fly', () => {
+    opens(3); const said: string[] = []; let late = 0
+    play(good, 40, () => { const q = pan()?.q, l = now()?.line; if (q?.phase !== 'meat') return true; if (l && /росьте|раз/.test(l) && said.at(-1) !== l) said.push(l); if (q.flying && q.throws && l) late++; return false })
+    expect(said.slice(0, 2)).toEqual(['Пора! Подбросьте: смахните вверх', 'Ещё раз: бока пока сырые']); expect(said.length).toBeGreaterThanOrEqual(pan().q.throws); expect(new Set(said).size).toBe(said.length); expect(late).toBeLessThan(4)
+  })
+  it('crushes the berry that lies right under his thumb, and one tap is enough for each', () => {
+    opens(3); play(good, 40, () => pan()?.q.phase === 'berries'); play(idle, 1.3); let taps = 0; const left = () => pan()?.q.berries.filter((b: any) => b.whole).length, all = left()
+    while (pan()?.q.phase === 'berries' && left() && taps < 14) { const { k } = now(), q = pan().q, b = q.berries.find((v: any) => v.whole), c = pan().pan, was = left(), [x, y] = k.pixels(c.localToWorld(c.position.clone().set(b.x / 1000, 0.013, b.z / 1000))); put('pointerdown', [x, y]); play(idle, 0.07); put('pointerup', [x, y]); play(idle, 0.2); taps++; expect([b.i, b.whole, left() < was]).toEqual([b.i, false, true]) }
+    expect(all).toBeGreaterThan(8); expect(taps).toBeLessThanOrEqual(all); expect(left() || 0).toBe(0)
+  })
+} })

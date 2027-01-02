@@ -219,7 +219,7 @@ export function cook(K, o) {
   return {
     view,
     log: () => ({ cubes: q.cubes.length, crushed: q.crushed, lost: q.lost }),
-    now: { q, tray, halves, brew: soup, cubes },
+    now: { q, tray, halves, brew: soup, cubes, spoon },
     *own() {
       gap = 0; cracks(0); chops(0);
       yield* knocks();

@@ -29,6 +29,8 @@ describe('Sever: the pumpkin soup, the rules', () => {
   it('splits the pumpkin with one strong pull, and with a weak one bit by bit', () => {
     const pull = (px: number, far: number) => { const h = S.wedge(), t = { down: true, hit: true, x: 300, y: 100 }, on: string[] = []; let sec = 0; for (; t.y < 100 + far && !h.split; sec += DT) { on.push(...S.splits(h, DT, t)); t.hit = false; t.y += px * DT } for (let i = 0; i < 12; i++) on.push(...S.splits(h, DT, t)); return { h, on, sec } }
     const strong = pull(1500, 130), slow = pull(260, 170); expect([strong.on, slow.on]).toEqual([['bites', 'splits'], ['bites', 'splits']]); expect(strong.sec).toBeLessThan(0.15); expect(slow.sec).toBeGreaterThan(0.45); expect(pull(260, 80).h.split).toBe(false)
+    // One stroke as a thumb makes it without thinking: a third of the glass in a fifth of a second.
+    expect(pull(700, 140).h.split).toBe(true)
     // It stays where it is when he lets go, and goes on from there. Nothing happens without his thumb, and nothing when he goes up.
     const { h } = pull(260, 80), was = h.u; expect(was).toBeGreaterThan(0.4); for (let i = 0; i < 60; i++) expect(S.splits(h, DT, { down: false })).toEqual([]); expect(h.u).toBe(was); const t = { down: true, hit: true, x: 300, y: 250 }; for (let i = 0; i < 20; i++) { S.splits(h, DT, t); t.hit = false; t.y -= 6 } expect(h.u).toBe(was); const on: string[] = []; for (let i = 0; i < 60; i++) { t.y += 5; on.push(...S.splits(h, DT, t)) } expect([on, h.split]).toEqual([['splits'], true]); expect(S.splits(h, DT, t)).toEqual([])
     // Whoever only taps on it gets through as well, with the third tap. To hold the thumb there does nothing.
@@ -46,6 +48,15 @@ describe('Sever: the pumpkin soup, the rules', () => {
     const q = S.begin({ dice: die(5) }); q.cubes.splice(6); for (const c of q.cubes) S.falls(q, c); q.cubes.forEach((c: any, i: number) => Object.assign(c, { x: 124 * Math.cos(i * 0.62), z: 124 * Math.sin(i * 0.62), done: 1.1, takes: 999 })); const on: any[] = []; for (let a = -0.5; a < 3.6; a += 0.05) on.push(...S.crushes(q, DT, [126 * Math.cos(a), 126 * Math.sin(a)])); const rows = on.filter((e) => e[0] === 'bursts').map((e) => e[2]); expect(rows).toEqual([1, 2, 3, 4, 5, 6]); expect(q.phase).toBe('smooth')
     const two = S.begin({ dice: die(5) }); two.cubes.splice(2); for (const c of two.cubes) S.falls(two, c); two.cubes.forEach((c: any, i: number) => Object.assign(c, { x: 124 * Math.cos(i * 0.28), z: 124 * Math.sin(i * 0.28), done: 1.1, takes: 999 })); const first = goes(two, [60, 0], [170, -3], 0.5).filter((e) => e[0] === 'bursts'); expect(first.length).toBe(2)
   })
+  it('gives way in a whole heap as well, and when he has squeezed it half way and stays there', () => {
+    const heap = (to: number[], hold: number) => { const q = S.begin({ dice: die(5) }), at = [[-122, 0], [-118, -36], [-118, 36], [-86, -18], [-86, 18], [-52, 0]]; q.cubes.splice(6); for (const c of q.cubes) S.falls(q, c); q.cubes.forEach((c: any, i: number) => Object.assign(c, { x: at[i]![0], z: at[i]![1], done: 1.1, takes: 999 })); return [...goes(q, [40, 0], to, 0.35), ...goes(q, to, to, hold)].filter((e) => e[0] === 'bursts').length }
+    // They lie before the wall, one before the other, and his spoon does not come to the last row at all.
+    for (const to of [[-100, 0], [-130, 0]]) expect(heap(to, 1), 'to ' + to).toBeGreaterThanOrEqual(3)
+    const { q, c } = alone(100, 0, 1.1); goes(q, [20, 0], [95, 0], 0.3); expect(c.press).toBeGreaterThan(0); goes(q, [95, 0], [95, 0], 0.6); expect(c.gone).toBe(true)
+    // A hard one does not, however long he stays, and in the middle of the pot not even a soft one: there it only goes along.
+    const hard = alone(100, 0, 0.3); goes(hard.q, [20, 0], [95, 0], 0.3); goes(hard.q, [95, 0], [95, 0], 2); expect(hard.c.gone).toBe(false)
+    const free = alone(30, 0, 1.1); for (let t = 0; t < 4; t += DT) S.crushes(free.q, DT, [50 * Math.cos(t * 4), 50 * Math.sin(t * 4)]); expect(free.c.gone).toBe(false)
+  })
   it('falls apart by itself when it has been in there for too long, and one or two of them are no great harm', () => {
     const none = presses({ speed: 0 }); expect([none.q.phase, none.count('falls'), none.count('bursts'), none.skill]).toEqual(['smooth', none.q.cubes.length, 0, -1]); expect(none.t).toBeGreaterThan(9); expect(none.t).toBeLessThan(18)
     const late = presses({ waits: 9.8 }); expect(late.q.lost).toBeGreaterThan(0); expect(late.q.lost).toBeLessThan(late.q.cubes.length); const q = S.begin({ dice: die(5) }); q.lost = 1; expect(S.worth(q)).toBe(1); q.lost = 3; expect(S.worth(q)).toBe(0); q.lost = 6; expect(S.worth(q)).toBeLessThan(0)
@@ -62,6 +73,11 @@ describe('Sever: the pumpkin soup, the rules', () => {
     const until = (brief: number) => { const r = presses({ brief, speed: 0 }); return r.on.filter((e) => e[0] === 'falls').length && r.t }; expect(until(0.4)).toBeGreaterThan(S.SOFT.holds)
   })
 })
-inTheGame('soup', { sec: [9, 26], lines: 5 })
+inTheGame('soup', { sec: [9, 26], lines: 5, more: ({ opens, play, good, now, pan, quit }) => {
+  it('shows him the bowl of the spoon while he presses: what he sees of it is where it is', () => {
+    opens(3); play(good, 30, () => pan()?.q.phase === 'crush' && pan().q.crushed > 0); const { spoon, brew } = pan(), at = new (spoon.g.position.constructor)(); let low = 0
+    play(good, 3, () => { const v = pan(); if (v?.q.phase === 'crush' && v.q.spoon) low = Math.min(low, spoon.g.getWorldPosition(at).y - brew.m.getWorldPosition(at.clone()).y); return false }); expect(low).toBeLessThan(0); expect(low).toBeGreaterThan(-0.02); now(); quit()
+  })
+} })
 // What he taps on is the first soft one he sees.
 onlyTaps('soup', 24, ({ k }) => { const { q, brew } = k.cook, c = q.cubes.find((v: any) => v.in && !v.gone && S.isSoft(v)), g = brew.m.parent; if (!c) return null; const [x, y] = k.pixels(g.localToWorld(g.position.clone().set(c.x / 1000, brew.deep, c.z / 1000))); return [x, y + 20] })

@@ -363,7 +363,7 @@ export function cook(K, o) {
 
   return {
     view: K.look(TABLE.a, 0.005, [0.012, 0.385, 0.262], [0.002, 0, 0.02]),
-    log: () => ({ holes: +q.holes.toFixed(3), golden: +(q.oven?.golden ?? 0).toFixed(2), dark: +(q.oven?.dark ?? 0).toFixed(2) }), now: { q, L },
+    log: () => ({ holes: +q.holes.toFixed(3), golden: +(q.oven?.golden ?? 0).toFixed(2), dark: +(q.oven?.dark ?? 0).toFixed(2) }), now: { q, L, slab, bits, slices, rest, crust: dough2 },
     *own() { yield* rolling(); yield* even(); yield* fanning(); yield* carries(); yield* pushes(); yield* browns(); return worth(q); },
     // Out of the heat, close before his eyes.
     *plate() {
