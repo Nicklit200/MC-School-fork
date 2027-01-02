@@ -1,4 +1,6 @@
-// The building site: a new part of the house takes its time, goes on while he plays, faster with others, and half as long with his hands.
+// The building site: he presses the button, goes through the scene with his own hands, and it stands. No clock runs anywhere.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
@@ -7,102 +9,85 @@ import * as site from '../../sever/site.js'
 // @ts-ignore: plain JS game module
 import { IDS, PARTS, hindered, levelOf, settleIn, topOf } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
-import { FOLK, ITEMS } from '../../sever/data.js'
+import { ITEMS } from '../../sever/data.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
-const live = (...who: string[]) => Object.fromEntries(who.map((k) => [k, { x: 0, z: 0, t: 0 }]))
-// Somebody who has everything for this level: enough of all things, everybody at home, what must stand before it.
+// Somebody who has everything for this level: enough of all things, and what must stand before it.
 const rich = (more: any = {}) => {
   const s = Object.assign(inv.fresh() as any, more)
   s.chest = Object.keys(ITEMS).flatMap((k) => [1, 2, 3].map(() => ({ k, n: Math.min(99, ITEMS[k].max || 1) })))
   return inv.restore(JSON.stringify(s), null) as any
 }
-// So many seconds go by on the wall. Says whether the site is ready.
-let wall = 1e12
-site.clock.now = () => wall
-const pass = (s: any, sec: number) => { wall += sec * 1000; return site.work(s) }
 const sum = (s: any) => s.chest.reduce((a: number, o: any) => a + (o?.n || 0), 0)
 
 describe('Sever building site', () => {
-  it('has a time for every level, the later the longer, minutes and not seconds, and never more than half an hour', () => {
-    for (const id of IDS) {
-      const all = PARTS[id].levels.map((_: any, i: number) => site.secsOf(id, i + 1))
-      expect([id, all.length, all.every((n: number, i: number) => n >= 60 && n <= 1800 && (!i || n > all[i - 1]))]).toEqual([id, topOf(id), true])
-    }
-    // The whole house is many hours of work for one man, and about half of that for five.
-    const total = IDS.reduce((a: number, id: string) => a + PARTS[id].levels.reduce((b: number, _: any, i: number) => b + site.secsOf(id, i + 1), 0), 0) / 3600
-    expect([total > 6, total < 9]).toEqual([true, true])
-  })
-
-  it('is paid at once, goes on while he plays, and then the part stands, with all that belongs to it', () => {
+  it('is paid at once, waits for his hands and for nothing else, and then the part stands, with all that belongs to it', () => {
     const s = rich(), was = sum(s), cost = Object.values(PARTS.workshop.levels[0].cost as Record<string, number>).reduce((a, n) => a + n, 0)
-    expect(site.begin(s, 'workshop')).toMatchObject({ id: 'workshop', to: 1, t: 0, all: 90, hand: 0 })
+    expect(site.begin(s, 'workshop')).toEqual({ id: 'workshop', to: 1, hand: 0 })
     expect([was - sum(s), levelOf(s, 'workshop'), !!inv.built(s, 'bench')]).toEqual([cost, 0, false])
-    expect([site.part(s), site.left(s), hindered(s)]).toEqual([0, 90, 'Сначала достроим: верстак'])
+    expect([site.part(s), site.due(s), site.mayHelp(s), hindered(s)]).toEqual([0, false, true, 'Сначала достройте: верстак'])
     // One at a time.
     expect(site.begin(s, 'store')).toBeNull()
-    expect(pass(s, 60)).toBe(false)
-    expect([+site.part(s).toFixed(2), site.left(s)]).toEqual([0.67, 30])
-    // Nobody holds a hammer while they are attacked.
-    s.wave = 1
-    expect([pass(s, 500), site.left(s)]).toEqual([false, 30])
-    s.wave = 0
-    expect([pass(s, 31), levelOf(s, 'workshop'), site.due(s)]).toEqual([true, 0, true])
+    // However late it gets, nothing happens by itself.
+    s.time += 1e6
+    const late = settleIn(JSON.parse(JSON.stringify(s))) as any
+    expect([late.site, site.due(late)]).toEqual([{ id: 'workshop', to: 1, hand: 0 }, false])
+    site.lend(s, 1)
+    expect([site.part(s), site.due(s), site.mayHelp(s), levelOf(s, 'workshop')]).toEqual([1, true, false, 0])
     expect(site.finish(s)).toEqual({ id: 'workshop', to: 1 })
-    expect([s.site, levelOf(s, 'workshop'), !!inv.built(s, 'bench'), s.count['build:bench']]).toEqual([undefined, 1, true, 1])
+    expect([s.site, site.part(s), site.due(s), levelOf(s, 'workshop'), !!inv.built(s, 'bench'), s.count['build:bench']]).toEqual([undefined, 0, false, 1, true, 1])
     expect(site.told({ id: 'workshop', to: 1 })).toBe('Готово: верстак')
     // And the next one can begin.
-    expect(site.begin(s, 'store')?.all).toBe(60)
+    expect(site.begin(s, 'store')).toEqual({ id: 'store', to: 1, hand: 0 })
   })
 
-  it('goes faster with everybody who lives there, with the carpenter most of all, and twice as fast at the most', () => {
-    const at = (id: string, ...who: string[]) => +site.pace(rich({ folk: live(...who) }), id).toFixed(2)
-    expect([at('smeltery'), at('smeltery', 'carpenter'), at('smeltery', 'smelter'), at('smeltery', 'farmer')]).toEqual([1, 1.4, 1.25, 1.1])
-    expect([at('house', ...Object.keys(FOLK)), at('garage', ...Object.keys(FOLK))]).toEqual([1.8, 1.95])
-    // Whoever has no place of his own yet does not work.
-    expect(site.pace(rich({ folk: { carpenter: { x: 0, z: 0, t: 0, raw: 1 } } }), 'house')).toBe(1)
-    expect(site.crew(rich({ folk: live('farmer', 'smelter', 'carpenter') }), 'smeltery')).toEqual(['carpenter', 'smelter', 'farmer'])
-  })
-
-  it('stands at once when he has built it himself, and goes that much faster when he goes away in the middle', () => {
-    const whole = rich(), twice = rich()
-    for (const s of [whole, twice]) { site.begin(s, 'kitchen'); pass(s, 80) }
-    // Six minutes in all. Whoever does the work has nothing to wait for.
-    expect([site.left(whole), site.mayHelp(whole), site.label(whole)]).toEqual([280, true, 'Построить руками или ждать 5 мин'])
-    expect([Math.round(site.lend(whole, 1)), site.due(whole), site.left(whole), site.mayHelp(whole), site.lend(whole, 1)]).toEqual([280, true, 0, false, 0])
-    site.lend(twice, 0.4)
-    expect([Math.round(site.left(twice)), site.mayHelp(twice)]).toEqual([136, true])
-    // The same part of it a second time brings nothing.
-    site.lend(twice, 0.2)
-    expect(Math.round(site.left(twice))).toBe(136)
-    expect(pass(twice, 90)).toBe(false)
-    // If only a moment would be left, it is ready.
-    site.lend(twice, 0.5)
-    expect([site.due(twice), site.mayHelp(twice)]).toEqual([true, false])
-  })
-
-  it('says how long in words that fit, and nothing is left of it after a new start of the page but what is true', () => {
-    expect([4, 31, 49, 60, 89, 200, 1800].map(site.span)).toEqual(['5 с', '35 с', '50 с', '1 мин', '1 мин', '3 мин', '30 мин'])
+  it('keeps what he has done when he goes away in the middle, and never goes back', () => {
     const s = rich()
-    expect([site.promise(s, 'house'), site.promise(s, 'kitchen')]).toEqual(['2 мин', '6 мин'])
+    site.lend(s, 0.5)
+    expect(s.site).toBeUndefined()
     site.begin(s, 'kitchen')
-    expect(site.begun(s)).toBe('Стройка на 6 мин')
-    pass(s, 120)
+    for (const [share, hand] of [[0.4, 0.4], [0.2, 0.4], [0, 0.4], [NaN, 0.4], [0.7, 0.7], [0.9995, 1], [0.3, 1]]) { site.lend(s, share); expect([share, s.site.hand]).toEqual([share, hand]) }
+    // Out there and while they are attacked nobody holds a hammer.
+    const t = rich()
+    site.begin(t, 'kitchen')
+    expect([{ zone: 1 }, { zone: 0, wave: 2 }, { wave: 0 }].map((o) => site.mayHelp(Object.assign(t, o)))).toEqual([false, false, true])
+  })
+
+  it('says what to do in words that fit, and never a word about time', () => {
+    const s = rich()
+    site.begin(s, 'kitchen')
+    expect([site.label(s), site.waits(s)]).toEqual(['Построить: кухня', 'Достройте: кухня'])
     site.lend(s, 0.25)
-    expect([site.label(s), site.waits(s)]).toEqual(['Достроить руками или ждать 3 мин', 'Стройка: кухня, ещё 3 мин'])
-    for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const text of ['Стройка: ' + site.titleOf({ id, to }) + ', ещё 30 мин', site.told({ id, to }), 'Сначала достроим: ' + site.titleOf({ id, to })]) expect([text.length <= 48, /[\u2013\u2014]/.test(text)], text).toEqual([true, false])
-    const open = (more: any) => (settleIn({ ...JSON.parse(JSON.stringify(s)), ...more }) as any).site
-    expect(open({})).toEqual(s.site)
-    // It has gone on while the game was shut. A clock that was turned back takes nothing away, and nobody gets it for nothing.
-    const later = settleIn(JSON.parse(JSON.stringify(s))) as any, was = later.site.t
-    expect([pass(later, 40), later.site.t - was]).toEqual([false, 40])
-    wall -= 1e7
-    expect([site.work(later), later.site.t - was]).toEqual([false, 40])
-    expect(open({ site: { ...s.site, at: Date.now() * 2 } }).at / Date.now()).toBeCloseTo(1, 3)
-    expect(open({ site: { ...s.site, at: 'x' } }).at / Date.now()).toBeCloseTo(1, 3)
-    for (const bad of [null, 5, {}, { id: 'moon', to: 1 }, { id: 'house', to: 3, t: 1 }, { id: 'house', to: 0 }]) expect(open({ site: bad }), JSON.stringify(bad)).toBeUndefined()
-    expect(open({ site: { id: 'house', to: 1, t: 'x', all: 7, hand: 9 } })).toEqual({ id: 'house', to: 1, t: 0, all: 120, hand: 1, at: expect.any(Number) })
+    expect([site.label(s), site.waits(s)]).toEqual(['Достроить: кухня', 'Достройте: кухня'])
+    site.lend(s, 1)
+    expect([site.label(s), site.waits(s), site.waits({ ...s, zone: 1 })]).toEqual(['Почти готово', 'Построено: кухня', 'Построено: кухня, ждёт вас дома'])
+    for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const hand of [0, 0.5, 1]) for (const zone of [0, 1]) {
+      const q = { zone, site: { id, to, hand }, estate: { [id]: to - 1 } }
+      for (const text of [site.label(q), site.waits(q), site.told({ id, to }), hindered({ ...q, zone: 0 })]) expect([text.length <= 48, /[\u2013\u2014]|\d+ (с|мин)\b|ждать|ещё/.test(text)], text).toEqual([true, false])
+    }
+    // Nowhere in the rules, in the window of the house and in the plate over the site is there a clock left.
+    for (const f of ['site', 'basewin', 'toil', 'scaffold']) expect(readFileSync(resolve(process.cwd(), 'sever/' + f + '.js')).toString(), f).not.toMatch(/site\.(t|all|at)\b|works\.(left|span|promise|pace)|Date\.now/)
+  })
+
+  it('takes over a site of an older game: what had gone by then is done, and what stood ready stands', () => {
+    const s = rich(), open = (v: any) => (settleIn({ ...JSON.parse(JSON.stringify(s)), site: v }) as any).site
+    const at = (ago: number) => Date.now() - ago * 1000
+    // Two of its six minutes had been counted, and the page is opened again at once.
+    expect(open({ id: 'kitchen', to: 1, t: 120, all: 360, hand: 0, at: at(0) }).hand).toBeCloseTo(1 / 3, 2)
+    // A minute and a half more on the clock, and what he had done himself counts if it is more.
+    expect(open({ id: 'kitchen', to: 1, t: 120, all: 360, hand: 0.1, at: at(90) }).hand).toBeCloseTo(210 / 360, 2)
+    expect(open({ id: 'kitchen', to: 1, t: 120, all: 360, hand: 0.8, at: at(0) }).hand).toBe(0.8)
+    // Begun yesterday: it stands.
+    expect([open({ id: 'kitchen', to: 1, t: 5, all: 360, hand: 0, at: at(86400) }), open({ id: 'house', to: 1, t: 120, all: 120, hand: 0, at: 1 })]).toEqual([{ id: 'kitchen', to: 1, hand: 1 }, { id: 'house', to: 1, hand: 1 }])
+    // A clock that was turned back takes nothing away. Of a new one nothing is counted.
+    expect(open({ id: 'kitchen', to: 1, t: 90, all: 360, hand: 0, at: at(-9e6) }).hand).toBeCloseTo(0.25, 5)
+    expect(open({ id: 'kitchen', to: 1, hand: 0.4 })).toEqual({ id: 'kitchen', to: 1, hand: 0.4 })
+    // Once it has been taken over it stays as it is.
+    const once = open({ id: 'kitchen', to: 1, t: 120, all: 360, hand: 0, at: at(0) })
+    expect(open(once)).toEqual(once)
+    for (const bad of [null, 5, {}, { id: 'moon', to: 1 }, { id: 'house', to: 3, hand: 1 }, { id: 'house', to: 0 }]) expect(open(bad), JSON.stringify(bad)).toBeUndefined()
+    for (const [v, hand] of [[{ hand: 9 }, 1], [{ hand: -3 }, 0], [{ hand: 'x' }, 0], [{ t: 'x', all: 7, hand: 0.5 }, 0.5], [{ t: 1, all: 'x', hand: null }, 0], [{ t: 5, all: 0 }, 0]] as [object, number][]) expect(open({ id: 'house', to: 1, ...v }), JSON.stringify(v)).toEqual({ id: 'house', to: 1, hand })
   })
 })

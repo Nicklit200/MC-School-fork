@@ -132,7 +132,7 @@ describe('Sever: the fire in a camp, on the map', () => {
 })
 
 describe('Sever: the fire in a camp, in the game', () => {
-  let g: any, s: any, W = 852, H = 393
+  let g: any, s: any, game: any, W = 852, H = 393
   const now = () => g.crafts.now, roast = () => now()?.k.roast, fire = () => g.world.objects.find((v: any) => v.t === 'fire'), $ = (q: string) => document.querySelector(q) as HTMLElement
   const { good, fresh } = thumbs(() => now(), () => [W, H] as At)
   const op = (k: string) => document.querySelector('#overlay [data-op="' + k + '"]') as HTMLButtonElement
@@ -167,7 +167,7 @@ describe('Sever: the fire in a camp, in the game', () => {
     old.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }; Object.assign(old.count, { 'open:chest': 1, 'equip:weapon': 1, house: 1 }); delete old.fire
     localStorage.setItem('mindcrafti.sever.v3', JSON.stringify(old))
     // @ts-ignore: plain JS game module
-    await (await import('../../sever/game.js')).ready
+    game = await import('../../sever/game.js'); await game.ready
     g = (window as any).sever; s = g.s
   }, 180000)
   beforeEach(() => { let dice = 4711; vi.spyOn(Math, 'random').mockImplementation(() => (dice = (dice * 16807) % 2147483647) / 2147483647); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
@@ -233,6 +233,8 @@ describe('Sever: the fire in a camp, in the game', () => {
   })
   it('the world goes on while he sits there: whoever comes is heard, and before he is there he is on his feet again', () => {
     go({ meat: 6, log: 2 }, { times: 2 }); const had = has(); sit(6); play(3); expect([...read]).toEqual([])
+    // Nothing stands still, and yet nobody may load the page anew now: not for a newer version, and not for a newer game from his other phone.
+    expect([g.paused, game.midway()]).toEqual([false, true])
     const f = g.spawn('runner', s.x + 13.5, s.z, { alert: true }), at = { x: s.x, z: s.z }
     play(0.2, null); expect([g.crafts.on, [...read]]).toEqual([true, ['Сюда кто-то идёт']])
     const t = play(12, null, () => !g.crafts.on); expect(t).toBeGreaterThan(0.5); expect(t).toBeLessThan(8)

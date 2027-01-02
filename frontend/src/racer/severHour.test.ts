@@ -77,35 +77,33 @@ describe('Sever first hour', () => {
     let row = 0, why = '', trips = 0, other = 0
     // Two seconds of something else end a pause.
     const still = (what: string, sec: number, name: string) => { spent[what] += sec; if (['hands', 'bench', 'wait'].includes(what)) { row += sec; other = 0; why = why || name } else if ((other += sec) > 2) { if (row) pauses.push([why, row]); row = 0; why = '' } }
-    // The clock on the wall goes as fast as the game: by it goes what is being built.
-    let wall = Date.now()
-    g.site.clock.now = () => wall
-    const tick = (what: string, name = '') => { wall += DT * 1000; g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, water: 90, hp: 100 }); if (g.panel.mode) g.panel.tick(DT); else { g.update(DT); g.animate(DT) } still(what, DT, name) }
+    const tick = (what: string, name = '') => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, water: 90, hp: 100 }); if (g.panel.mode) g.panel.tick(DT); else { g.update(DT); g.animate(DT) } still(what, DT, name) }
     const op = (name: string) => { const b = $('[data-op="' + name + '"]') as HTMLButtonElement; expect(b, name).toBeTruthy(); expect(b.disabled, name + ' ' + $('#overlay').textContent).toBe(false); b.click() }
     // A look at a window takes a person two seconds.
     const look = () => { for (let t = 0; t < 2; t += DT) tick('window') }
     const go = (o: any) => { if (Math.hypot(o.x - s.x, o.z - s.z) > 1.3) g.walkTo(o, o); for (let i = 0; i < 900 && g.way && !g.panel.mode && !g.job; i++) tick('walk') }
-    const grows = () => { for (let j = 0; j < 600 && (g.growth.on || (g.paused && !g.panel.mode)); j++) { wall += DT * 1000; g.animate(DT); still('build', DT, '') } }
-    // A part of the house: one look at the window of the base, one button, and a site begins.
+    const grows = () => { for (let j = 0; j < 600 && (g.growth.on || (g.paused && !g.panel.mode)); j++) { g.animate(DT); still('build', DT, '') } }
+    // A part of the house: one look at the window of the base, one button, and he builds it with his own thumb. With the last stroke it stands.
     const raise = (id: string) => {
       g.base.open(id)
       for (let t = 0; t < 2; t += DT) { g.animate(DT); still('window', DT, '') }
       const b = document.querySelector('#base [data-op="build"]') as HTMLButtonElement
       expect(b?.disabled, id + ' ' + document.querySelector('#base aside')?.textContent).toBe(false)
       b.click()
-      grows()
-      expect(g.growth.on).toBe(false)
-      // It takes its time, so he takes a hand in it at once: half a minute, and then what is left takes half as long.
-      expect(g.site.mayHelp(s)).toBe(true)
-      for (let t = 0; t < 32; t += DT) { wall += DT * 1000; g.site.work(s); still('build', DT, '') }
-      g.site.lend(s, 1)
+      expect(g.handiwork.on, id).toBe(true)
+      const thumb = thumbs(() => g.handiwork.now, () => [innerWidth, innerHeight])
+      let t = 0
+      for (; t < 240 && g.handiwork.on; t += 1 / 30) { thumb.good(1 / 30); g.handiwork.now?.step(1 / 30) }
+      still('build', t, '')
+      log.push('builds ' + id + ' ' + Math.round(t) + ' s')
+      expect(g.site.due(s), id).toBe(true)
     }
     // What he puts together at a table he plays with his own thumb, so nobody stands about there either.
     const played = (k: string) => {
       if (!g.table.on) return false
       const thumb = thumbs(() => g.table.now, () => [innerWidth, innerHeight])
       let t = 0
-      for (; t < 240 && g.table.on && g.table.now.phase !== 'won'; t += 1 / 60) { wall += 1000 / 60; thumb.good(1 / 60); g.table.frame(1 / 60) }
+      for (; t < 240 && g.table.on && g.table.now.phase !== 'won'; t += 1 / 60) { thumb.good(1 / 60); g.table.frame(1 / 60) }
       still('window', t, '')
       log.push('by his own hands ' + k + ' ' + Math.round(t) + ' s')
       expect(g.table.now?.phase, k).toBe('won')
@@ -166,7 +164,7 @@ describe('Sever first hour', () => {
       if (!g.panel.mode) g.use(o)
       if (g.rigs.on) {
         // The picture of the bicycle: he puts on whatever he has, one after the other. His thumb is busy there, so nobody stands about.
-        const view = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) { wall += DT * 1000; g.rigs.now.step(DT); still('window', DT, '') } }, had = rig.progress(s, 'bike')
+        const view = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) { g.rigs.now.step(DT); still('window', DT, '') } }, had = rig.progress(s, 'bike')
         // He pulls every part out of his inventory and brings it to its place, see severFinger.ts.
         const thumb = finger(() => g.rigs.now, view)
         view(1)
@@ -190,7 +188,7 @@ describe('Sever first hour', () => {
       if (g.crafts.on) {
         const thumb = thumbs(() => g.crafts.now, () => [innerWidth, innerHeight])
         let t = 0
-        for (; t < 240 && g.crafts.on; t += 1 / 60) { wall += 1000 / 60; thumb.good(1 / 60); g.crafts.frame(1 / 60) }
+        for (; t < 240 && g.crafts.on; t += 1 / 60) { thumb.good(1 / 60); g.crafts.frame(1 / 60) }
         still('window', t, '')
         expect(g.crafts.on, aim.k).toBe(false)
         log.push('by his own hands ' + aim.k + ' ' + Math.round(t) + ' s')

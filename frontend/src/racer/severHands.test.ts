@@ -244,7 +244,8 @@ describe('Sever hands in the game', () => {
       // Nothing of it is there.
       done.length = 0
       script.rounds = [{ say: 'Поставьте рояль', do: [['place', { item: 'piano' }]] }]
-      expect([open('house', 1, 0.4), g.handiwork.on, done, document.querySelector('#hands')]).toEqual([false, false, [0.4], null])
+      // There was no scene: whoever has called is told so and sees to it, see lend() in game.js.
+      expect([open('house', 1, 0.4), g.handiwork.on, done, document.querySelector('#hands')]).toEqual([false, false, [], null])
       expect(U.lift.value).toBe(99)
       // And the next one is as good as ever.
       script.rounds = was

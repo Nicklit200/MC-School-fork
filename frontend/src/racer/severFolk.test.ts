@@ -24,17 +24,22 @@ import * as works from '../../sever/works.js'
 // @ts-ignore: plain JS game module
 import * as forage from '../../sever/forage.js'
 // @ts-ignore: plain JS game module
-import { PARTS, START, sync } from '../../sever/estate.js'
+import * as estate from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
+import { honest } from '../../sever/honest.js'
 // @ts-ignore: plain JS game module
 import * as village from '../../sever/village.js'
 // @ts-ignore: plain JS game module
 import { NODES, SMALL } from '../../sever/nodes.js'
 // @ts-ignore: plain JS game module
-import { FOLK, ITEMS } from '../../sever/data.js'
+import { FOLK, ITEMS, RECIPES } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import * as labor from '../../sever/labor.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
+const { PARTS, START, sync } = estate as Record<string, any>
 type Goods = Record<string, number>
 const ALL = Object.keys(FOLK), ROOM: Record<string, string> = { carpenter: 'carpentry', smelter: 'smeltery', gunsmith: 'workshop', mechanic: 'garage', farmer: 'kitchen' }
 const lay = (s: any, things: Goods) => { for (const [k, n] of Object.entries(things)) for (let r = n; r > 0;) { const m = Math.min(r, ITEMS[k].max || 1); s.chest.push(inv.make(k, m)); r -= m } stock.arrange(s) }
@@ -125,6 +130,56 @@ describe('Sever people who work by themselves', () => {
     expect(of(next, 'birchplank')).toBe(20)
   })
 
+  it('is the same again when he switches it off and on: also then the last logs stay for him', () => {
+    const s = house({ carpentry: 2 }, ['carpenter'], { log: 30 })
+    pass(s, 600)
+    const had = [of(s, 'log'), of(s, 'plank')]
+    expect(had).toEqual([10, 20])
+    works.hoard(s, 'plank', 0)
+    expect([s.keep, works.kept(s, 'plank')]).toEqual([{ plank: 0 }, 0])
+    works.hoard(s, 'plank', works.usual(s, 'plank'))
+    expect([s.keep, works.kept(s, 'plank')]).toEqual([{}, 60])
+    pass(s, 600)
+    expect([of(s, 'log'), of(s, 'plank')]).toEqual(had)
+    // Where nobody works by himself his word is all there is, as ever.
+    const one = house({ carpentry: 1 }, ['carpenter'], { log: 30 })
+    works.hoard(one, 'plank', 20)
+    pass(one, 600)
+    expect([one.keep, of(one, 'plank'), of(one, 'log')]).toEqual([{ plank: 20 }, 20, 10])
+    works.hoard(one, 'plank', 0)
+    expect(one.keep).toEqual({})
+    // The first version of this wrote down what is usual as if it were a word of his: that is none either.
+    const old = house({ carpentry: 2 }, ['carpenter'], { log: 30 })
+    old.keep = { plank: 60, birchplank: 30, oakplank: 0 }
+    const next = again(old)
+    pass(next, 600)
+    expect([next.keep, of(next, 'log'), of(next, 'plank')]).toEqual([{ birchplank: 30, oakplank: 0 }, 10, 20])
+  })
+
+  it('leaves alone what an order of anybody takes, and what he has begun with his own hands', () => {
+    // There was enough for all of it when he ordered it: nobody makes nails or boards of that.
+    const steel = house({ smeltery: 2, workshop: 2, carpentry: 2 }, ['smelter', 'gunsmith'], { ingot: 24, coal: 30, log: 30 })
+    expect([works.plan(steel, 'steel', 12).lack, works.order(steel, 'steel', 12)]).toEqual([{}, true])
+    const got = pass(steel, 900)
+    expect([got.filter((q: any) => q.k === 'steel').length, works.jobsOf(steel, 'smelter').length, works.alarm(steel)]).toEqual([12, 0, ''])
+    const ingot = house({ smeltery: 2, carpentry: 2 }, ['smelter', 'carpenter'], { iron: 60, log: 32 })
+    expect([works.plan(ingot, 'ingot', 30).lack, works.order(ingot, 'ingot', 30)]).toEqual([{}, true])
+    pass(ingot, 900)
+    expect([of(ingot, 'ingot'), works.jobsOf(ingot, 'smelter').length]).toEqual([30, 0])
+    // Also as long as the order waits for something else.
+    const wait = house({ smeltery: 2, workshop: 2, carpentry: 2 }, ['smelter', 'gunsmith'], { ingot: 30, log: 30 })
+    works.order(wait, 'steel', 12)
+    pass(wait, 600)
+    expect([of(wait, 'ingot'), Object.keys(works.stateOf(wait, 'smelter').stuck)]).toEqual([30, ['coal']])
+    works.cancel(wait, 'smelter', 0)
+    pass(wait, 600)
+    expect(of(wait, 'nails')).toBeGreaterThan(5)
+    const own = house({ smeltery: 2, carpentry: 2 }, ['carpenter', 'smelter'], { iron: 60, log: 34 })
+    expect([labor.start(own, 'furnace', 'ingot', 30), labor.reach(own, 'furnace')]).toEqual([true, 30])
+    pass(own, 900)
+    expect(labor.reach(own, 'furnace')).toBe(30)
+  })
+
   it('is never just free: it is told what he waits for, and only by the name of something the hero has found before', () => {
     const s = house({ carpentry: 2 }, ['carpenter'], { log: 9 }), why = () => Object.values(works.waits(s, 'carpenter'))
     expect(why()).toEqual(['done'])
@@ -178,6 +233,16 @@ describe('Sever people who work by themselves', () => {
     expect([village.daily(s), again(s).village.auto]).toEqual(['', 'none'])
     village.choose(s, 'feast')
     expect(village.daily(s)).toBe('feast')
+    // Nobody has asked her for it: some of the meat stays for him, unless he says himself that it is to be dinner every day.
+    for (const [auto, left] of [['', 3], ['dinner', 2]] as [string, number][]) {
+      const few = house({}, ['farmer', 'carpenter'], { meat: 7, potato: 20, can: 5 })
+      for (const w of ['farmer', 'carpenter']) few.orders[w] = { at: few.time, jobs: [], next: 1e12 }
+      village.live(few)
+      few.village.auto = auto
+      few.time += village.DAY
+      village.live(few)
+      expect([auto, few.village.pot[0]?.[0], of(few, 'meat')]).toEqual([auto, 'dinner', left])
+    }
     const alone = house({ kitchen: 2 }, ['carpenter'], { can: 60 })
     village.live(alone)
     expect(village.daily(alone)).toBe('')
@@ -243,7 +308,7 @@ describe('Sever people who fetch what they need', () => {
 
   it('has enough at some time: then nobody goes out any more, and a storehouse that is nearly full is left to the hero', () => {
     const s = house({}, ALL)
-    pass(s, 24 * 3600, 60, () => { s.village && (s.village.hungry = 0) })
+    pass(s, 24 * 3600, 120, () => { s.village && (s.village.hungry = 0) })
     const walks = ALL.map((w) => works.dutyOf(s, w).walk), had = goods(s)
     for (const [k, n] of Object.entries(forage.ENOUGH) as [string, number][]) expect(of(s, k), k).toBeLessThanOrEqual(n + (forage.SMALL[k]?.n || 1))
     pass(s, 3600, 60)
@@ -259,12 +324,32 @@ describe('Sever people who fetch what they need', () => {
     expect([of(full, 'log'), stock.used(full), stock.room(full)]).toEqual([8, 67, 70])
   })
 
+  it('leaves the hero room for what he brings himself, the more of them go out the more, and still has a pile of what he goes out for above all', () => {
+    const fill = (who: string[], own: number, store = 2) => { const s = house({ store }, who); lay(s, { stone: 20 * own }); pass(s, 6 * 3600, 20, () => { if (s.village) s.village.hungry = 0 }); return s }
+    const free = (s: any) => stock.room(s) - stock.used(s)
+    // His storehouse of seventy places, and half of it is full with his own things.
+    expect([free(fill(['carpenter'], 35)), free(fill(['carpenter', 'smelter', 'gunsmith'], 35))].map((n) => n >= 10)).toEqual([true, true])
+    // For one of them the last six are his, for three of them the last eighteen. Only the first logs still find a place there.
+    const goes = (who: string[], n: number) => { const s = house({ store: 2 }, who); lay(s, { stone: 20 * (stock.room(s) - n) }); return forage.find(s, 'carpenter', 2) }, three = ['carpenter', 'smelter', 'gunsmith']
+    expect([goes(['carpenter'], 7), goes(['carpenter'], 6), goes(three, 19), goes(three, 18), goes(three, 6)]).toEqual([[['birchlog', 4]], null, [['birchlog', 4]], [['log', 5]], null])
+    for (const [who, own] of [[['carpenter'], 58], [['carpenter', 'smelter', 'gunsmith'], 55], [ALL, 50]] as [string[], number][]) {
+      const s = fill(who, own)
+      expect(free(s), String(who)).toBeGreaterThanOrEqual(5)
+      expect(of(s, 'log'), String(who)).toBeGreaterThanOrEqual(10)
+    }
+    // In a large one there is no less of anything for that.
+    const large = fill(ALL, 60, 4)
+    expect([of(large, 'log'), of(large, 'iron'), of(large, 'berry'), free(large) > 200]).toEqual([80, 60, 40, true])
+    expect([forage.tight(fill(['carpenter'], 66), 'carpenter'), forage.tight(large, 'carpenter')]).toEqual([true, false])
+  })
+
   it('loses nothing when there is no room any more by the time he is back: he waits with it', () => {
     const s = house({ store: 2, carpentry: 3 }, ['carpenter'])
     pass(s, 20)
     expect(works.outOf(s, 'carpenter').load).toEqual([['log', 5]])
     lay(s, { stone: 20 * stock.room(s) })
-    pass(s, forage.AWAY)
+    // And nobody is told that there are more logs now.
+    expect(pass(s, forage.AWAY).filter((q: any) => q.out).map((q: any) => [q.k, q.n, q.sum])).toEqual([['log', 0, 5]])
     expect([of(s, 'log'), works.dutyOf(s, 'carpenter').ready, works.stateOf(s, 'carpenter').full]).toEqual([0, [{ k: 'log', n: 5 }], true])
     pass(s, 600)
     expect(works.dutyOf(s, 'carpenter').walk).toBe(1)
@@ -306,6 +391,26 @@ describe('Sever people who fetch what they need', () => {
     }
   })
 
+  it('loses nothing whatever happens to the house or to him meanwhile: the dead come as he lays it down, his room grows, he is gone himself', () => {
+    const s = house({}, ['carpenter'])
+    pass(s, 120, 2, () => { const q = works.outOf(s, 'carpenter'); if (q) q.here = 1 })
+    s.siege = { list: [{ n: 1, k: 'walker', v: 0 }], spots: [], doors: {} }
+    works.lay(s, 'carpenter')
+    pass(s, 2)
+    expect([of(s, 'log'), works.outOf(s, 'carpenter')]).toEqual([5, null])
+    for (const [id, from, w] of [['carpentry', 2, 'carpenter'], ['workshop', 3, 'gunsmith'], ['workshop', 4, 'gunsmith'], ['garage', 2, 'mechanic'], ['smeltery', 2, 'smelter'], ['farm', 2, 'farmer']] as [string, number, string][]) {
+      const q = house({ [id]: from }, [w], { log: 60, iron: 40, coal: 40, ingot: 40, steel: 20, copper: 20, sulfur: 10, rubber: 20, corn: 20, can: 90 })
+      for (let t = 3; t < 260; t += 12) { const o = again(q); pass(o, t, 1); const had = goods(o); estate.rise(o, id); expect([id, from, t, goods(again(o))]).toEqual([id, from, t, had]) }
+    }
+    // Whoever does not live here any more has still brought it.
+    const gone = house({}, ['carpenter'])
+    pass(gone, 20)
+    expect(works.outOf(gone, 'carpenter').load).toEqual([['log', 5]])
+    gone.folk = {}
+    pass(gone, 600)
+    expect([of(gone, 'log'), works.outOf(gone, 'carpenter'), works.dutyOf(gone, 'carpenter').walk]).toEqual([5, null, 1])
+  })
+
   it('does what is ordered first, comes home for it, and looks for what it takes', () => {
     const s = house({}, ['carpenter'], { log: 60 })
     works.order(s, 'plank', 40)
@@ -321,6 +426,14 @@ describe('Sever people who fetch what they need', () => {
     expect(works.outOf(s, 'carpenter')).toBeNull()
     pass(s, forage.STAY + 4)
     expect(works.outOf(s, 'carpenter').load.map(([k]: [string]) => k)).toContain('birchlog')
+    // And what somebody else has been asked for: it would be his turn with the birches, and ingots take logs of pine.
+    for (const [n, k] of [[0, 'birchlog'], [20, 'log']] as [number, string][]) {
+      const q = house({}, ['carpenter', 'smelter'], { iron: 60, log: 8 }, { keep: Object.fromEntries(Object.keys(forage.USUAL.carpenter).map((p) => [p, 0])) })
+      q.orders = { carpenter: { at: q.time, jobs: [], next: q.time + 4, walk: 2 }, smelter: { at: q.time, jobs: [], next: 1e12 } }
+      expect(works.order(q, 'ingot', n)).toBe(n > 0)
+      pass(q, 20)
+      expect([n, works.outOf(q, 'carpenter').load[0][0]]).toEqual([n, k])
+    }
   })
 
   it('waits at home for what somebody makes for him, looks for it himself if nobody does, and turns back as soon as it is there', () => {
@@ -382,6 +495,19 @@ describe('Sever people who fetch what they need', () => {
     }
   }, 60000)
 
+  it('travels with the code of a saved game: whatever they are doing at that moment, nothing of it is taken for nonsense', () => {
+    const s = house({}, ALL, { log: 60, birchlog: 20, iron: 40, copper: 20, coal: 30, meat: 12 }), seen = new Set<string>()
+    for (let i = 0; i < 240; i++) {
+      pass(s, 30)
+      if (i % 40 === 20) s.siege = { list: [{ n: 1, k: 'walker', v: 1 }], spots: [], doors: {} }
+      if (i % 40 === 23) s.siege = { list: [], spots: [], doors: {} }
+      for (const w of ALL) seen.add(works.outOf(s, w) ? 'out' : works.busyAt(s, w) ? 'work' : 'free')
+      const text = JSON.stringify(s)
+      expect(JSON.stringify(honest(JSON.parse(text))), 'after ' + i).toBe(text)
+    }
+    expect([...seen].sort()).toEqual(['free', 'out', 'work'])
+  })
+
   it('begins at once in a game that is further already, goes on after a new start, and puts up with a damaged one', () => {
     const old = house({}, ALL) as any
     for (const k of ['orders', 'keep', 'siege']) delete old[k]
@@ -397,6 +523,12 @@ describe('Sever people who fetch what they need', () => {
       expect(() => pass(o, 400)).not.toThrow()
       expect([of(o, 'log') <= 60, works.dutyOf(o, 'carpenter').walk >= 1]).toEqual([true, true])
     }
+    // Boards that were waiting for a place while he was out are not forgotten over what he brings.
+    const both = house({}, ['carpenter']), { time } = both
+    both.orders.carpenter = { at: time, jobs: [], next: 1e12, ready: [{ k: 'plank', n: 3 }], out: { at: time, till: time + 10, load: [['log', 5]] } }
+    const o = again(both)
+    pass(o, 20)
+    expect([of(o, 'plank'), of(o, 'log'), works.dutyOf(o, 'carpenter').ready]).toEqual([3, 5, undefined])
   })
 
   it('is told on the card when he comes home, once and in one line for each of them', () => {
@@ -413,6 +545,8 @@ describe('Sever people who fetch what they need', () => {
   })
 
   it('says it himself the first time, in one short line, and the plan of the house says it before', () => {
+    // Whatever he may be waiting for while there is some of it, his line stays one line.
+    for (const [w, all] of Object.entries(forage.USUAL) as [string, Goods][]) for (const k of Object.keys(all).flatMap((v) => Object.keys((forage.SMALL[v] || RECIPES[v]).cost))) expect(works.spares(k).length, w + ' ' + k).toBeLessThanOrEqual(48)
     for (const w of ALL) for (const text of forage.BEGINS[w]) { expect(text.length, text).toBeLessThanOrEqual(48); expect(text).toMatch(/^[А-ЯЁа-яё ,.!?]+$/); expect(text, text).not.toMatch(/\b(ты|твой|тебе|забирай|бери)\b/i) }
     const s = house({ carpentry: 2 }, ['carpenter'])
     expect([forage.news(s, 'carpenter'), forage.news(s, 'smelter')]).toEqual([forage.BEGINS.carpenter[0], ''])
@@ -420,8 +554,21 @@ describe('Sever people who fetch what they need', () => {
     expect([forage.news(s, 'carpenter'), s.count['self:carpenter']]).toEqual(['', 1])
     s.estate.carpentry = 3
     expect(forage.news(s, 'carpenter')).toBe(forage.BEGINS.carpenter[1])
+    // Галина may have her greenhouse before her big kitchen: then she goes out first, and each of the two is said once.
+    const she = house({ kitchen: 1 }, ['farmer'])
+    expect([forage.news(she, 'farmer'), works.waits(she, 'farmer').why]).toEqual([forage.BEGINS.farmer[1], 'walk'])
+    forage.told(she, 'farmer')
+    she.estate.kitchen = 2
+    expect(forage.news(she, 'farmer')).toBe(forage.BEGINS.farmer[0])
+    forage.told(she, 'farmer')
+    expect(forage.news(she, 'farmer')).toBe('')
     // Whoever opens a game that is further already hears only the last of it.
-    expect(forage.news(house({}, ['gunsmith']), 'gunsmith')).toBe(forage.BEGINS.gunsmith[1])
+    const far = house({}, ['gunsmith'])
+    expect(forage.news(far, 'gunsmith')).toBe(forage.BEGINS.gunsmith[1])
+    forage.told(far, 'gunsmith')
+    expect(forage.news(far, 'gunsmith')).toBe('')
+    // In the first version one number stood for both of them: nobody begins to tell it all over again.
+    for (const [n, text] of [[0, forage.BEGINS.carpenter[1]], [1, forage.BEGINS.carpenter[1]], [2, '']] as [number, string][]) { const old = house({}, ['carpenter']); old.count['self:carpenter'] = n; expect([n, forage.news(again(old), 'carpenter')]).toEqual([n, text]) }
     for (const [w, steps] of Object.entries(forage.ROOM) as [string, [string, number][]][]) for (const [i, [id, l]] of steps.entries()) { const text = PARTS[id].levels[l - 1].gives.map((v: string[]) => v[1]).join('\n'); expect(text, w + i).toMatch(i ? /^Сам[а]? ходит за /m : /сам (делает|льёт) |^Обеды готовит /im) }
     expect(ALL.map((w) => forage.gone(w))).toEqual(['Ушёл за железом', 'Ушёл за брёвнами', 'Ушёл за рудой', 'Ушёл за деталями', 'Ушла за ягодами'])
   })

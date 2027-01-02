@@ -146,14 +146,14 @@ describe('Sever storehouse window', () => {
 
   it('tells by a line how much of a thing is left, by its length and its colour, and never by a number', () => {
     s.chest.fill(null)
-    const W = { pistol: ITEMS.pistol.wear, axe: 45, minigun: 500 } as Record<string, number>
+    const W = { pistol: ITEMS.pistol.wear, axe: 45, minigun: ITEMS.minigun.wear } as Record<string, number>
     Object.entries({ pistol: 1, axe: 0.5, minigun: 0.2 }).forEach(([k, u], i) => { s.chest[i] = { k, n: 1, w: Math.round(W[k] * u) } })
     open('chest')
     const line = (i: number) => { const e = cell('store:' + i).querySelector('em')!; return [e.className, (e.firstElementChild as HTMLElement).style.width, cell('store:' + i).textContent] }
     // The shelves put guns before tools.
     expect([0, 1, 2].map(line)).toEqual([['good', '100%', ''], ['bad', '20%', ''], ['worn', '52%', '']])
     expect(rest('store:1')).toMatch(/^Миниган/)
-    expect(rest('store:1')).not.toMatch(/выстрел|100|500|ресурс/)
+    expect(rest('store:1')).not.toMatch(/выстрел|100|500|2500|ресурс/)
     // Nor anywhere else: not on the page of a gun, not on the page before an outing.
     for (const k of ['pistol', 'rifle', 'minigun']) { g.panel.close(true); g.panel.open('craft', { tab: 'gunbench', recipe: k }); expect(text('.plan .blue'), k).not.toMatch(/\d+ выстрел/) }
   })
@@ -255,7 +255,7 @@ describe('Sever storehouse window', () => {
     expect([s.gear.gun, s.chest.find((o: any) => o?.k === 'rifle')]).toEqual([{ k: 'pistol', n: 1, w: 9 }, { k: 'rifle', n: 1, w: 45 }])
   })
 
-  it('lets a finger scroll a long list, and carries a thing away only sideways', () => {
+  it('lets a finger scroll a long list, always, and carries a thing away only sideways or out of the list', () => {
     fill(s.chest, { log: 20, stone: 9 })
     open('chest')
     const real = window.getComputedStyle.bind(window)
@@ -288,14 +288,47 @@ describe('Sever storehouse window', () => {
     finger('pointermove', window, 78, 88)
     expect(now()).toEqual([0, false, true, 2])
     finger('pointercancel', window, 78, 88)
-    // Whoever rests on a thing takes it along, in whichever direction he goes then.
-    vi.useFakeTimers()
-    finger('pointerdown', c, 90, 90)
-    vi.advanceTimersByTime(420)
-    vi.useRealTimers()
-    finger('pointermove', window, 92, 40)
+    // A finger that has rested on a thing before it sets out rolls the list as well, up and down, as long as it stays over it. The list lies between
+    // 100 and 300 and can be rolled by 500.
+    Object.defineProperty(bin, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = Math.max(0, Math.min(500, v)) } })
+    for (const [k, v] of [['scrollHeight', 700], ['clientHeight', 200]] as const) Object.defineProperty(bin, k, { configurable: true, value: v })
+    bin.getBoundingClientRect = () => ({ top: 100, bottom: 300, left: 0, right: 400, width: 400, height: 200, x: 0, y: 100 }) as DOMRect
+    const rest = (x: number, y: number) => { vi.useFakeTimers(); finger('pointerdown', c, x, y); vi.advanceTimersByTime(420); vi.useRealTimers() }
+    top = 40
+    rest(90, 260)
+    expect([...now(), $$('.about').length]).toEqual([0, false, true, 2, 1])
+    for (const [y, want] of [[256, 40], [250, 50], [220, 80], [130, 170], [180, 120]]) { finger('pointermove', window, 92, y); expect([y, ...now(), top]).toEqual([y, 0, false, true, 2, want]) }
+    finger('pointerup', window, 92, 180)
+    expect([...now(), top, $$('.about').length]).toEqual([0, false, true, 2, 120, 0])
+    // Out of the list at its upper edge it is a thing he carries, and the list lies as it did before.
+    top = 40
+    rest(90, 260)
+    finger('pointermove', window, 92, 200)
+    finger('pointermove', window, 92, 110)
+    expect([...now(), top]).toEqual([0, false, true, 2, 190])
+    finger('pointermove', window, 92, 90)
+    expect([...now(), top]).toEqual([1, true, true, 2, 40])
+    finger('pointermove', window, 92, 150)
+    expect([...now(), top]).toEqual([1, true, true, 2, 40])
+    finger('pointercancel', window, 92, 150)
+    // To the side at once. That the list has come to its end is no reason to take anything.
+    rest(90, 260)
+    finger('pointermove', window, 124, 256)
     expect(now()).toEqual([1, true, true, 2])
-    finger('pointercancel', window, 92, 40)
+    finger('pointercancel', window, 124, 256)
+    top = 500
+    rest(90, 260)
+    finger('pointermove', window, 92, 240)
+    expect(now()).toEqual([0, false, true, 2])
+    finger('pointermove', window, 92, 130)
+    expect([...now(), top]).toEqual([0, false, true, 2, 500])
+    finger('pointerup', window, 92, 130)
+    expect(now()).toEqual([0, false, true, 2])
+    // A short list has nothing to roll: there a thing he has rested on is his at once.
+    Object.defineProperty(bin, 'scrollHeight', { configurable: true, value: 200 })
+    rest(90, 260)
+    expect(now()).toEqual([1, true, true, 2])
+    finger('pointercancel', window, 90, 260)
     style.mockRestore()
   })
 

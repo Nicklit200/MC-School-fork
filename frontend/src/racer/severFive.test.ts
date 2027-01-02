@@ -206,10 +206,10 @@ describe('Sever settlement of five in the game', () => {
     run(0.8)
     expect([g.base.on, g.base.id, text('#base aside h2'), g.panel.mode]).toEqual([true, 'store', 'Амбар', null])
     ;($('#base [data-op="build"]') as HTMLButtonElement).click()
-    // Paid and written down before the picture moves. It takes its time, see severSitePlay.test.ts: here it is ready at once.
-    expect([s.site.id, inv.restore(JSON.stringify(s), null).site.to, g.growth.on]).toEqual(['store', 3, true])
-    run(8, () => !g.growth.on && !g.paused)
-    s.site.t = s.site.all
+    // Paid and written down before he begins. He builds it himself, see severSitePlay.test.ts: here he is through at once.
+    expect([s.site.id, inv.restore(JSON.stringify(s), null).site.to, g.handiwork.on]).toEqual(['store', 3, true])
+    g.handiwork.close(); for (let i = 0; i < 12 && g.handiwork.on; i++) g.handiwork.frame(1 / 30); g.site.lend(s, 1)
+    run(2, () => !g.base.on && !g.paused)
     g.update(1 / 30)
     expect([partOf(s, 'store'), g.growth.on]).toEqual([3, true])
     const after = sum()

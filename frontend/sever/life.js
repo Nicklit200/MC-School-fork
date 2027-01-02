@@ -163,8 +163,6 @@ export function createLife(g) {
   const done = (p) => p.home?.t !== "camp", door = (p) => HOMES[p.k]?.door || 0;
   // At home everybody has a chamber in the great house, or a sleeping bag by the fire, see homeOf() in estate.js. There he stands
   // in the evening, and there he hides: nobody goes through a door of his own.
-  // The site at home, as long as nobody is there who has to be driven away.
-  const raising = () => { const q = g.site?.(); return q?.on ? q : null; };
   const room = (p) => p.home?.t === "room", own = (p) => ({ x: p.home.x, z: p.home.z });
   // Before his door there is always a place to stand, unless something was put there. Then the next one will do.
   const step = (p) => room(p) ? (free(own(p)) ? own(p) : nearby(own(p)) || p.o) : [0, 0.45, -0.45, 0.9].map((x) => beside(p.home, door(p) + x, 1.66)).find((q) => free(q)) || nearby(beside(p.home, 0.9, 1.9)) || p.o;
@@ -178,11 +176,9 @@ export function createLife(g) {
   const round = (o, r, n = 9) => { const from = dice() * 7; return Array.from({ length: n }, (_, i) => ({ x: o.x + Math.cos(from + (i * 6.283) / n) * r, z: o.z + Math.sin(from + (i * 6.283) / n) * r, look: o })); };
   const PLACES = {
     // At any side of the house he builds.
-    // Where a part of the great house is being built, see scaffold.js: everybody hammers there who has nothing else to do.
-    build: (p) => (raising() ? raising().places().map((q) => ({ ...q, hands: "nail" })).sort((a, b) => far(a, p.o) - far(b, p.o) + (dice() - 0.5) * 9) : done(p) ? [] : [[-0.75, 1.68], [0.8, 1.68], [1.86, 0.4], [1.86, -0.5], [-1.86, 0.3], [-1.86, -0.5], [0.5, -1.68], [-0.6, -1.68]].map(([x, z]) => ({ ...beside(p.home, x, z), look: beside(p.home, x * 0.6, z * 0.6), hands: "nail" })).sort((a, b) => b.x + b.z - a.x - a.z + (dice() - 0.5) * 3)),
+    build: (p) => (done(p) ? [] : [[-0.75, 1.68], [0.8, 1.68], [1.86, 0.4], [1.86, -0.5], [-1.86, 0.3], [-1.86, -0.5], [0.5, -1.68], [-0.6, -1.68]].map(([x, z]) => ({ ...beside(p.home, x, z), look: beside(p.home, x * 0.6, z * 0.6), hands: "nail" })).sort((a, b) => b.x + b.z - a.x - a.z + (dice() - 0.5) * 3)),
     // What he builds from next lies at the saw, and as long as there is none, at the old car.
     fetch(p) {
-      if (raising() && !p.load) return raising().heaps.flatMap((h) => [[0, 1], [0, -1], [1.3, 0], [-1.3, 0]].map(([x, z]) => ({ ...beside(h, x, z), look: h, stone: h.k === "stone" })));
       if (done(p) || p.load) return [];
       const o = g.world.objects.find((v) => v.t === "saw" || v.t === "sawmill") || g.world.objects.find((v) => v.t === "truck");
       if (o?.t === "sawmill") return [beside(o, 1.3, 2.7), beside(o, 0.3, 2.7), beside(o, -0.8, 2.7), beside(o, 3.9, 1)].map((q) => ({ ...q, look: o }));
@@ -245,7 +241,7 @@ export function createLife(g) {
   // Has somebody this place already, or is he on his way to it?
   const seated = (q) => list.some((p) => [p.seat, p.at?.seat].some((v) => v && Math.hypot(v.x - q.x, v.z - q.z) < 0.35));
   // The hero sits somewhere: after a while whoever is free comes and sits down beside him, at the same table, on the same sofa or at the fire.
-  // He stays as long as the hero does, and has a word to say.
+  // He stays as long as the hero does, or until his work calls him, and has a word to say. Nobody comes who is on his way out or home.
   let asked = 0;
   const LOGS = ["log", "plank"], together = (a, b) => { const d = far(a, b); return LOGS.includes(a.kind) && LOGS.includes(b.kind) ? d < 5 : a.top && b.top ? d < 2.1 : d < (a.kind === b.kind ? 1.7 : 2.6); };
   function join() {
@@ -253,7 +249,7 @@ export function createLife(g) {
     asked = now + 0.5;
     const sat = g.sat?.(), mates = list.filter((p) => p.at?.id === "company");
     for (const p of mates) {
-      if (!sat || busy(p.k) || !together(p.at.seat.q, sat.q)) { p.left = Math.min(p.left, p.seat ? 0.6 + dice() * 2.4 : -1); if (!p.seat) p.at = p.way = null; continue; }
+      if (!sat || busy(p.k) || trip(p) || !together(p.at.seat.q, sat.q)) { p.left = Math.min(p.left, p.seat ? 0.6 + dice() * 2.4 : -1); if (!p.seat) p.at = p.way = null; continue; }
       if (!p.seat) continue;
       p.left = Math.max(p.left, 4);
       if (p.said || word || p.sit < 0.95 || p.t < 1.4) continue;
@@ -264,7 +260,7 @@ export function createLife(g) {
     if (!sat || alarm || council || sat.q.l || mates.length > 1 || sat.since < (mates.length ? 24 : 6)) return;
     const seats = (g.world.place?.W.seats || []).filter((q) => q !== sat.q && !q.l && far(q, sat.q) > 0.4 && together(q, sat.q) && !seated(q)).map((q) => [q, far(q, sat.q) + (sat.pack && far({ x: q.x + Math.sin(q.dir) * 0.5, z: q.z + Math.cos(q.dir) * 0.5 }, sat.pack) < 0.4 ? 0.8 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, 5).map(([q]) => q);
     if (!seats.length) return;
-    const who = list.filter((p) => !guest(p) && !p.inside && !p.out && !p.seat && !p.aside && !busy(p.k) && p.at?.id !== "company" && !["table", "meal", "hide"].includes(p.at?.id) && !talk?.who.includes(p) && far(p.o, s) < 24).sort((a, b) => far(a.o, s) - far(b.o, s)).slice(0, 2);
+    const who = list.filter((p) => !guest(p) && !p.inside && !p.out && !p.seat && !p.aside && !busy(p.k) && !trip(p) && !p.trip && !p.come && p.at?.id !== "company" && !["table", "meal", "hide"].includes(p.at?.id) && !talk?.who.includes(p) && far(p.o, s) < 24).sort((a, b) => far(a.o, s) - far(b.o, s)).slice(0, 2);
     for (const p of who) for (const q of seats) {
       const to = spots(q, (v) => free(v), (v) => !g.world.place?.parted(v, q, 0)).find((v) => g.world.joined(p.o, v, "hero"));
       if (!to) continue;
@@ -306,7 +302,7 @@ export function createLife(g) {
     // What is ripe does not wait until she has warmed her hands.
     if (p.k === "farmer" && farm.urgent(s)) order.unshift(["work"]);
     // With a log on his shoulder there is only one way.
-    if (p.load && (raising() || !done(p))) order.unshift(["build"]);
+    if (p.load && !done(p)) order.unshift(["build"]);
     else p.load = false;
     for (const [id] of order) { const q = find(p, id); if (q) return go(p, { id, ...q }); }
     // Nothing can be reached: he waits where he is.
@@ -369,6 +365,8 @@ export function createLife(g) {
     const to = q && shelf(p.gate, q.load[0][0]);
     p.long = to ? [p.gate, ...g.world.path(p.gate, to), to].reduce((n, v, i, l) => n + (i ? far(v, l[i - 1]) : 6), 0) / LADEN : 30;
     if (q && !quiet) q.till = Math.max(q.till, s.time + WHILE + p.long);
+    // From now on it waits for him: a window or some work with his own hands may be before the hero's eyes when it is time.
+    if (q) q.far = 1;
   }
   // He is away. As soon as it is time, and nobody is at the house, he can be seen again.
   function outside(p) {
@@ -379,7 +377,6 @@ export function createLife(g) {
     p.o.g.visible = true;
     place(p);
     if (!q) return;
-    // From now on it waits for him.
     q.here = 1;
     lift(p, burden.keyOf(q.load));
   }
@@ -487,7 +484,6 @@ export function createLife(g) {
       if (far(o, p.out) < 0.1) { p.out = null; p.at = null; }
     } else if (alarm) {
       // Home, as fast as he can. Whoever does not find the way in time is taken for being inside.
-      if (p.trip === "out") { staysHome(s, p.k); p.trip = ""; }
       if (p.at?.id !== "hide") { p.aside = null; p.load = false; go(p, { id: "hide", ...(open(p) ? refuge(p) : step(p)) }, HURRY); p.late += 3; }
       // In his chamber he crouches in the corner. Whoever has none runs into the house.
       if (room(p)) { if (!p.way.length || p.late < 0 || far(o, p.at) < 0.2) hide(p); else v = follow(p, dt); }
@@ -512,7 +508,7 @@ export function createLife(g) {
         p.duty = busy(p.k);
         p.thing = d < SHY && !p.way && !(p.duty && at?.id === "work") ? blocking(p) : null;
         // He has an order and is somewhere else: he leaves what he does and goes to his station.
-        if (p.duty && at && (at.id !== "work" || at.duty !== p.duty) && !["hide", "table", "meal", "side"].includes(at.id) && !at.low && !council && !(p.again > now) && !talk?.who.includes(p)) {
+        if (p.duty && at && (at.id !== "work" || at.duty !== p.duty) && !["hide", "table", "meal", "side", "store"].includes(at.id) && !at.low && !council && !(p.again > now) && !talk?.who.includes(p)) {
           if (p.pal) p.pal = p.pal.pal = null;
           Object.assign(p, { at: null, way: null, aside: null, was: null });
           return void (p.v += (0 - p.v) * Math.min(1, dt * 10));
@@ -868,6 +864,8 @@ export function createLife(g) {
       if (danger !== alarm) { alarm = danger; if (danger) stop(EVERY); else for (const p of list) if (!p.inside) p.at = p.way = null; }
       // Hunger stops the work at once, and the first meal starts it again.
       if (idle(s) !== faint) { faint = !faint; for (const p of list) if (!p.inside && !p.seat && !p.out && !alarm) p.at = p.way = null; }
+      // Nobody sets out while they hide, and what he would have found does not come by itself. Whoever is through the gate already goes on.
+      if (alarm) for (const p of list) if (trip(p) && !p.gone && !p.off && p.trip !== "back") { staysHome(s, p.k); p.trip = ""; }
       // guard: he fights, see guards.js.
       join();
       for (const p of list) if (!p.guard) { live(p, dt); draw(p, dt); }
@@ -916,8 +914,14 @@ export function createLife(g) {
     // Those who have come, the one the hero sees best first.
     there: () => list.filter((p) => !guest(p) && !p.inside && !p.way && p.at?.id === "fire").sort((a, b) => b.o.x + b.o.z - a.o.x - a.o.z).map((p) => p.o),
     many: () => list.filter((p) => !guest(p) && !p.inside).length,
-    // His master has something to do now: he leaves what he does and goes there.
-    hurry(k) { const p = list.find((v) => v.k === k); if (!p || p.inside || p.out || p.seat || p.trip || alarm || council || (p.at?.id === "work" && (p.at.duty || null) === busy(k))) return; if (p.pal) p.pal = p.pal.pal = null; Object.assign(p, { rush: true, look: 0, again: 0, at: null, way: null, aside: null, was: null }); },
+    // His master has something to do now: he leaves what he does and goes there. Whoever was about to go out, or is on his way, turns around for it.
+    hurry(k) {
+      const p = list.find((v) => v.k === k), turns = !!p && !!trip(p) && !p.gone && p.trip !== "back" && !alarm;
+      if (turns) { staysHome(s, k); Object.assign(p, { trip: "", come: p.off ? p.gate : null, off: null }); }
+      if (!p || p.inside || p.out || p.seat || p.trip || p.come || alarm || council || (!turns && p.at?.id === "work" && (p.at.duty || null) === busy(k))) return;
+      if (p.pal) p.pal = p.pal.pal = null;
+      Object.assign(p, { rush: true, look: 0, again: 0, at: null, way: null, aside: null, was: null });
+    },
     // The yard is laid out anew while somebody is on his way out or home: he goes on from where he was. Out in the grass nobody looks at him.
     resume(p, was) { if (!p.gone || alarm || !was.trip || was.gone || was.off || was.come) return; Object.assign(p, { gone: false, inside: false, trip: was.trip === "back" ? "back" : "" }); p.o.empty = false; p.o.g.visible = true; if (p.trip) trip(p).here = 1; },
     // Somebody comes through this gate.

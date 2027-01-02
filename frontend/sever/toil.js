@@ -6,7 +6,7 @@ import * as labor from "./labor.js";
 import * as works from "./works.js";
 import { ITEMS, forged } from "./data.js";
 import { glyph } from "./icons.js";
-import { due, left, part, span, titleOf } from "./site.js";
+import { due, part, titleOf } from "./site.js";
 
 // What his hands do, by the station and by the thing.
 const AT = { saw: "saw", sawmill: "saw", bench: "nail", loom: "sew", smithy: "nail", gunbench: "file", garage: "turn" };
@@ -52,8 +52,8 @@ export function createToil(g) {
   // ---------- the plates ----------
   // What hangs over a station: his own work first, then what its master has in his hands. Of a single thing it says the name.
   function plateOf(t, busy) {
-    // A part of the house that is being built.
-    if (t === "site") return { k: "site", art: glyph("craft"), cls: "his", text: titleOf(s.site), small: due(s) ? "готово" : span(left(s)), full: part(s) * 100, far: 60 };
+    // A part of the house that is begun: so much of it is done.
+    if (t === "site") return { k: "site", art: glyph("craft"), cls: "his", text: titleOf(s.site), small: due(s) ? "готово" : "", full: part(s) * 100, far: 60 };
     const q = labor.mineOf(s, t);
     if (q) {
       const fire = labor.burns(t, q), own = labor.ownOf(q.k), done = q.done * labor.batch(q.k), all = q.n * labor.batch(q.k);

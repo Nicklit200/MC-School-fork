@@ -48,15 +48,19 @@ const LEAVE = { log: 10, birchlog: 4, oaklog: 4, maplelog: 4, iron: 4, copper: 4
 // Logs are the fire of the furnace as well, coal goes into powder and ingots into nails: so much more the one leaves to the other, [whom, how many].
 const SHARED = { carpenter: { log: ["smelter", 8] }, smelter: { coal: ["gunsmith", 6], ingot: ["gunsmith", 4] } }, others = (s, k, w) => { const [who, n] = SHARED[w]?.[k] || []; return who && self(s, who) ? n : 0; };
 const dearest = (s, k) => Object.keys(PARTS).reduce((n, id) => Math.max(n, next(s, id)?.cost[k] || 0), 0);
-export const leave = (s, k) => Math.max(LEAVE[k] ?? 2, dearest(s, k), pinned(s)?.need.find(([q]) => q === k)?.[2] || 0) + kept(s, k);
+export const least = (k) => LEAVE[k] ?? 2;
+export const leave = (s, k) => Math.max(least(k), dearest(s, k), pinned(s)?.need.find(([q]) => q === k)?.[2] || 0) + kept(s, k);
 // How long the food lasts is asked for every dish and everything that goes into it, so it is worked out once for every moment of the game.
 let asked = {};
 const lasts = (s) => (asked.s === s && asked.at === s.time ? asked.days : (asked = { s, at: s.time, days: status(s)?.days ?? 0 }).days);
 // So many of it this one may take for what nobody has asked him for.
 export const spare = (s, k, w) => (ITEMS[k].food && !(lasts(s) >= DAYS) ? 0 : Math.max(0, sumOf(s.chest, k) - leave(s, k) - others(s, k, w)));
-// So many of a thing still find a place, and the last ones on the shelves are kept free for what the hero brings himself.
-const FREE = 12, spaces = (s) => Math.max(0, room(s) - used(s) - Math.ceil(room(s) / FREE));
-export const tight = (s) => !spaces(s);
+// So many of a thing still find a place, and the last ones on the shelves are kept free for what the hero brings himself: the twelfth part of
+// them, and once more for everybody else who goes out, for what they bring comes on top of all the rest. LOAD: never more than he carries home
+// at once.
+const FREE = 12, LOAD = 48, going = (s) => Object.keys(ROOM).filter((w) => walks(s, w)).length;
+const spaces = (s, n = 1) => Math.max(0, room(s) - used(s) - Math.min(LOAD, Math.ceil(room(s) / FREE) * n));
+export const tight = (s, w) => !spaces(s, walks(s, w) ? going(s) : 1);
 export const place = (s, k) => { const most = ITEMS[k].max || 1; return s.chest.reduce((n, o) => n + (o?.k === k ? Math.max(0, most - o.n) : 0), 0) + spaces(s) * most; };
 
 // ---------- the way out and home ----------
@@ -90,9 +94,9 @@ const fitting = (s, n) => { const all = [...new Set(["moto", "grom"].flatMap((k)
 // out, lacks: what an order of his waits for. First a load with something of that, then one of which nothing is missing, then one of which there
 // is at least something. Titanium he only ever finds by luck.
 export function find(s, w, n = 0, lacks = []) {
-  const row = LOADS[w] || [], lies = tally(s.chest), free = spaces(s);
-  // So many of it still find a place, and are wanted.
-  const fits = (k) => { const most = ITEMS[k].max || 1, had = lies[k] || 0; return Math.max(0, Math.min(Math.ceil(had / most) * most - had + free * most, k in ENOUGH ? ENOUGH[k] - had : Infinity)); };
+  const row = LOADS[w] || [], [first] = Object.keys(row[0] || {}), lies = tally(s.chest), free = spaces(s, going(s));
+  // So many of it still find a place, and are wanted. Of what he goes out for above all there is a pile as long as one can stand anywhere.
+  const fits = (k) => { const most = ITEMS[k].max || 1, had = lies[k] || 0, piles = Math.max(free, k === first && !had && spaces(s) ? 1 : 0); return Math.max(0, Math.min(Math.ceil(had / most) * most - had + piles * most, k in ENOUGH ? ENOUGH[k] - had : Infinity)); };
   let whole = null, some = null;
   for (let i = 0; i < row.length; i++) {
     const all = Object.entries(row[(n + i) % row.length]).map(([k, m]) => [k === "part" ? fitting(s, n) : k, m]), load = all.filter(([k]) => k && open(s, k)).map(([k, m]) => [k, Math.min(m, fits(k))]).filter(([, m]) => m > 0);
@@ -114,7 +118,8 @@ export const BEGINS = {
   mechanic: ["Бензин теперь на мне. Мотор любит порядок.", "Детали теперь сниму сам, с любой развалины."],
   farmer: ["Обеды теперь на мне, цыплятки.", "За ягодами теперь хожу сама. И за семенами."],
 };
-export const stepOf = (s, w) => (walks(s, w) ? 2 : self(s, w) ? 1 : 0);
-// He has not said it yet.
-export const news = (s, w) => { const n = stepOf(s, w); return n > (s.count["self:" + w] || 0) ? BEGINS[w][n - 1] : ""; };
-export const told = (s, w) => { s.count["self:" + w] = stepOf(s, w); };
+// Which of the two he has told of already. In the first version of this it was one number, and 2 stood for both of them.
+const TOLD = ["self:", "goes:"], heard = (s, w, i) => s.count[TOLD[i] + w] > 0 || s.count["self:" + w] > 1;
+// He has not said it yet. Whoever can do both already says only the last of it, and Галина may go out before she cooks.
+export const news = (s, w) => { const i = [1, 0].find((n) => far(s, w, n) && !heard(s, w, n)); return i === undefined ? "" : BEGINS[w][i]; };
+export const told = (s, w) => TOLD.forEach((id, i) => { if (far(s, w, i) && !heard(s, w, i)) s.count[id + w] = 1; });

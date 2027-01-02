@@ -1,0 +1,43 @@
+# Every test of the page, cut into six parts that run at the same time: the survival game alone has more of them than one machine gets through in
+# the twenty minutes the other workflows give it. Runs for every pull request that touches the game.
+name: Survival game tests
+on:
+  pull_request:
+    branches: [integration/railway-and-ux]
+    paths:
+      - 'frontend/sever/**'
+      - 'frontend/src/racer/**'
+      - 'frontend/src/test/**'
+      - 'frontend/vitest.config.ts'
+      - 'frontend/package*.json'
+      - '.github/workflows/sever-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sever-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: game tests ${{ matrix.part }} of 6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # By default one core stays idle.
+      - run: npx vitest run --maxWorkers=100% --shard=${{ matrix.part }}/6
+      - if: matrix.part == 1
+        run: npm run build

@@ -6,7 +6,7 @@ import { form, lives } from "./people.js";
 import { PARTS, homeOf } from "./estate.js";
 import { arrange, stow, wider } from "./stock.js";
 import { beds, hers, kept, made as growing, ripe, starving, tend } from "./field.js";
-import { self } from "./forage.js";
+import { least, self } from "./forage.js";
 
 // ---------- the numbers ----------
 // A day of the settlement in seconds of play, the meals in it, and how much food one person needs for all of them. One unit
@@ -83,9 +83,9 @@ const LACK = { [SWEET]: "сладкого", [MEATY]: "мяса, тушёнки �
 // What would go into it for everybody who lives here now: list of [what, how many], or lack: what is missing, in words and in
 // the same numbers as on the plate. What was in the pot the last time comes last, so that every day tastes different as long
 // as there is a choice.
-// meals: for so many of them, a whole day if nothing else is said.
-export function recipe(s, id, meals = TIMES) {
-  const { need, parts } = DISHES[id], heads = Math.max(1, souls(s).length), all = larder(s).filter((o) => o.free), old = s.village?.late || [], list = [];
+// meals: for so many of them, a whole day if nothing else is said. modest: some of everything stays on the shelves.
+export function recipe(s, id, meals = TIMES, modest = false) {
+  const { need, parts } = DISHES[id], heads = Math.max(1, souls(s).length), all = larder(s).filter((o) => o.free).map((o) => (modest ? { ...o, units: Math.max(0, o.n - o.kept - least(o.k)) * unitOf(o.k) } : o)), old = s.village?.late || [], list = [];
   for (const [fits, share] of parts) {
     const units = (heads * need * share * meals) / TIMES, much = (k) => Math.max(1, Math.round(units / unitOf(k))), left = all.filter((v) => fits.includes(v.k) && v.units && !list.some(([k]) => k === v.k));
     const o = left.filter((v) => v.units >= much(v.k) * unitOf(v.k)).sort((a, b) => old.includes(a.k) - old.includes(b.k))[0];
@@ -108,10 +108,10 @@ function blend(all, units) {
 export const HOLDS = TIMES * 2;
 export const roomy = (s) => (s.village?.pot.length || 0) + TIMES <= HOLDS;
 // Cooks for a day, or for so many meals. Returns how much food went in, or nothing.
-export function cook(s, id, meals = TIMES) {
+export function cook(s, id, meals = TIMES, modest = false) {
   const v = s.village;
   if (!v || s.zone || !DISHES[id] || !built(s, "pot") || !roomy(s)) return 0;
-  const { list } = recipe(s, id, meals);
+  const { list } = recipe(s, id, meals, modest);
   if (!list.length) return 0;
   for (const [k, n] of list) cut(s, k, n);
   arrange(s);
@@ -121,17 +121,17 @@ export function cook(s, id, meals = TIMES) {
   return list.reduce((a, [k, n]) => a + n * unitOf(k), 0);
 }
 // Every day by itself: what he has chosen, and when there is not enough for that, something simpler. Without a word from him Галина cooks a good
-// dinner in her big kitchen, see forage.js. NONE: he has said that nobody is to cook by himself.
-export const NONE = "none";
+// dinner in her big kitchen, see forage.js, and leaves him some of everything it takes. NONE: he has said that nobody is to cook by himself.
+export const NONE = "none", unasked = (s) => !s.village.auto;
 export const daily = (s) => (s.village.auto === NONE ? "" : s.village.auto || (self(s, "farmer") ? "dinner" : ""));
 export function choose(s, id) { s.village.auto = daily(s) === id ? (self(s, "farmer") ? NONE : "") : id; }
-const next = (s) => (daily(s) && built(s, "pot") ? Object.keys(DISHES).slice(0, Object.keys(DISHES).indexOf(daily(s)) + 1).reverse().find((id) => !recipe(s, id).lack) || "" : "");
+const next = (s) => (daily(s) && built(s, "pot") ? Object.keys(DISHES).slice(0, Object.keys(DISHES).indexOf(daily(s)) + 1).reverse().find((id) => !recipe(s, id, TIMES, unasked(s)).lack) || "" : "");
 function kettle(s, v) {
   if (!daily(s) || !built(s, "pot") || v.pot.length) return 0;
   const id = next(s);
-  if (id) return cook(s, id);
+  if (id) return cook(s, id, TIMES, unasked(s));
   // Not enough for the whole day: then for two meals, or for one.
-  for (let i = TIMES - 1; i; i--) { const n = cook(s, Object.keys(DISHES)[0], i); if (n) return n; }
+  for (let i = TIMES - 1; i; i--) { const n = cook(s, Object.keys(DISHES)[0], i, unasked(s)); if (n) return n; }
   return 0;
 }
 

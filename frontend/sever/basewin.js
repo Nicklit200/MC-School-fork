@@ -4,7 +4,7 @@
 // grows afterwards: growth.js, how the window looks: base.css.
 import * as T from "three";
 import { U } from "./batch.js";
-import { FOLK, ITEMS } from "./data.js";
+import { ITEMS } from "./data.js";
 import { count } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { sketch } from "./places.js";
@@ -86,13 +86,13 @@ export function createBase(g) {
     const harm = hurt?.n ? hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n : "", head = "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>", named = (cost) => (pick && cost?.[pick] ? '<p class="say thing"><b>' + ITEMS[pick].name + "</b> " + (g.from(pick) || "") + "</p>" : "");
     // As long as there is something to mend with, that comes before anything better.
     if (harm && mendable(s) && !s.wave) return head + '<div class="body"><div class="hurt"><p>' + harm + "</p>" + named(hurt.cost) + chips(hurt.cost) + '</div></div><footer><button data-op="fix" class="gold">Починить</button></footer>';
-    // It is being built just now: how long still, who is at it, and that he can take a hand in it himself.
+    // It is begun: so much of it is done, and he goes on with it himself.
     if (s.site?.id === id) return head +
-      '<div class="body"><div class="going"><ul class="halves"><li class="own' + (s.site.hand > 0.999 ? " done" : "") + '">' + glyph("craft") + "<span>Своими руками</span><b>" + (s.site.hand > 0.999 ? glyph("check") : "сразу готово") + '</b><i class="line"><i></i></i></li><li class="alone">' + glyph("clock") + '<span>Или само</span><b class="left"></b><i class="line"><i></i></i></li></ul><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, даже пока вас нет</span>") + "</p></div>" +
-      '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + shows(cur.shows) + "</div>" +
-      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">' + (s.site.hand ? "Достроить" : "Построить") + " руками<small>и сразу готово</small></button></footer>" : works.due(s) ? '<p class="done">' + glyph("check") + "Готово, закройте окно и смотрите</p>" : s.wave ? '<p class="stop">В атаку никто не строит</p>' : '<p class="done">' + glyph("check") + "Готово</p>");
+      '<div class="body"><div class="going"><p>' + glyph("craft") + "<span>" + (works.part(s) ? "Уже начато" : "Материал на месте") + '</span></p><i class="line"><i style="width:' + Math.round(works.part(s) * 100) + '%"></i></i></div><ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + shows(cur.shows) + "</div>" +
+      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">' + (works.part(s) ? "Достроить" : "Построить") + "<small>своими руками</small></button></footer>" : works.due(s) ? '<p class="done">' + glyph("check") + "Готово, закройте окно и смотрите</p>" : '<p class="stop">Сначала отбейте атаку</p>');
     return head + '<div class="body">' + (stop ? '<p class="stop">' + stop + "</p>" : named(n?.cost) || who || '<p class="say">' + (harm || cur.say) + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + shows(cur.shows) + (n ? chips(n.cost) : "") + "</div>" +
-      (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? "<footer>" + pins.button(s, "part:" + id, { glyph }) + '<button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
+      // Something else is begun: from here it is one tap as well.
+      (n && works.mayHelp(s) ? '<footer><button data-op="help" class="gold">' + (works.part(s) ? "Достроить" : "Построить") + "<small>" + works.titleOf(s.site).toLowerCase() + "</small></button></footer>" : call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? "<footer>" + pins.button(s, "part:" + id, { glyph }) + '<button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>своими руками</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
   }
   function draw() {
     const ready = many(s);
@@ -103,7 +103,6 @@ export function createBase(g) {
     }
     const html = text();
     if (html !== card) root.querySelector("aside").innerHTML = card = html;
-    tick();
     root.querySelectorAll("nav button").forEach((b, n) => {
       const i = IDS[n], l = levelOf(s, i), pic = shots.get(key(i));
       b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (s.site?.id === i ? " site" : "") + (i === "fence" && damage(s).n ? " bad" : "");
@@ -111,17 +110,6 @@ export function createBase(g) {
       const p = b.firstChild; if (pic && p.dataset.k !== key(i)) { p.dataset.k = key(i); p.style.backgroundImage = "url(" + pic + ")"; }
     });
     todo = IDS.filter((i) => !shots.has(key(i)));
-  }
-  // What changes while he looks at it. The button under his finger stays the same one.
-  function tick() {
-    const q = s.site?.id === id && root.querySelector(".going .left");
-    if (!q) return;
-    // The game stands still while he looks, the clock on the wall does not.
-    works.work(s);
-    const text = works.due(s) ? "готово" : "ещё " + works.span(works.left(s));
-    if (q.textContent !== text) q.textContent = text;
-    root.querySelector(".going .own .line i").style.width = (s.site.hand * 100).toFixed(1) + "%";
-    root.querySelector(".going .alone .line i").style.width = (works.part(s) * 100).toFixed(1) + "%";
   }
   // The signs over what can be built now.
   function flags() {
@@ -178,8 +166,8 @@ export function createBase(g) {
     if (op === "thing") { pick = pick === a ? "" : a; g.play("click"); return draw(); }
     if (op === "pin") { g.pin(b.dataset.op.slice(4)); return draw(); }
     if (op === "fix") { const n = g.fix(); if (n) { g.play("build"); draw(); } return; }
-    if (op === "help") { close(); return g.help(); }
-    if (op === "build" && can(s, id)) { const i = id; if (g.build(i)) leave(); else draw(); }
+    // From here on he stands there himself, see handiwork.js. What is begun he goes on with.
+    if (op === "help" || (op === "build" && can(s, id))) { close(); return op === "help" ? g.help() : g.build(id); }
   });
   root.addEventListener("pointerdown", (e) => { if (e.target.closest("aside, nav, button")) return; grab = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, a: aim, far: 0 }; root.setPointerCapture?.(e.pointerId); });
   root.addEventListener("pointermove", (e) => { if (!grab) return; grab.far = Math.max(grab.far, Math.hypot(e.clientX - grab.x0, e.clientY - grab.y0)); if (grab.far > 7) aim = clamp(grab.a - (e.clientX - grab.x0) * 0.0062, YAW - TURN, YAW + TURN); });
@@ -225,8 +213,6 @@ export function createBase(g) {
   }
   // Shut again before the picture had moved at all: then nothing has to glide back.
   function close() { if (!on) return; tidy(); g.play("click"); if (!k) g.still(false); }
-  // The part grows now: the picture goes on from here, see growth.js.
-  function leave() { tidy(); k = 0; shade(false); }
 
   // Called when the usual picture is set, in every frame.
   function look(dt) {
@@ -236,7 +222,6 @@ export function createBase(g) {
     if (!k) { cam.clearViewOffset(); g.still(false); return; }
     t += dt;
     if (on) g.frame(dt);
-    if (on && beat % 20 === 0) { if (!s.site && root.querySelector(".going")) draw(); else tick(); }
     const e = ease(k), m = 1 - Math.exp(-dt * 6), home = g.eye(), { dir } = g.world.mood, { fog } = scene;
     yaw += (aim - yaw) * (1 - Math.exp(-dt * 12));
     far += (want - far) * m;
@@ -264,6 +249,5 @@ export function createBase(g) {
     else if (k === 1 && !due && todo.length && beat % 2) { const i = todo[0]; shots.set(key(i), shot(i)); draw(); }
     flags();
   }
-  return { open, close, look, leave, choose, get on() { return on || k > 0; }, get id() { return id; }, get focus() { return on || k ? { x: 400, z: 400 } : null; }, get heart() { return on ? mid : null; }, refresh: () => on && draw(), shots, key(e) { if (e.code === "Escape" || e.code === "KeyB") close(); else if (e.code === "ArrowLeft") aim = clamp(aim - 0.12, YAW - TURN, YAW + TURN); else if (e.code === "ArrowRight") aim = clamp(aim + 0.12, YAW - TURN, YAW + TURN); } };
+  return { open, close, look, choose, get on() { return on || k > 0; }, get id() { return id; }, get focus() { return on || k ? { x: 400, z: 400 } : null; }, get heart() { return on ? mid : null; }, refresh: () => on && draw(), shots, key(e) { if (e.code === "Escape" || e.code === "KeyB") close(); else if (e.code === "ArrowLeft") aim = clamp(aim - 0.12, YAW - TURN, YAW + TURN); else if (e.code === "ArrowRight") aim = clamp(aim + 0.12, YAW - TURN, YAW + TURN); } };
 }
-void FOLK;

@@ -50,6 +50,21 @@ export async function toggle() {
 // Before the page is left, see start.js: null, or a promise that what he is just saying is put away.
 export const end = () => sign?.end() || null;
 
+const mark = (on) => { try { if (on) localStorage.setItem(MINE, "1"); else localStorage.removeItem(MINE); } catch { /* Storage may be blocked. */ } };
+// Eight digits make this phone his, also on the start page, before there is a game, see open.js. done: what comes after the right ones.
+export function offer(done = () => {}) {
+  takers.set(DIGITS, async (code) => {
+    let r;
+    try { r = await post("/pair", { code }, 15000); } catch { return { ok: false, line: "Нет связи. Попробуйте ещё раз" }; }
+    if (!r.ok) return { ok: false, line: r.status === 404 ? "Код не подошёл" : r.status === 429 ? "Много попыток. Подождите час" : "Не получилось. Попробуйте ещё раз" };
+    takers.delete(DIGITS);
+    mark(true);
+    putOff(false);
+    await done();
+    return { ok: true, line: "Микрофон включён" };
+  });
+}
+
 // game: its module, for what it says of itself. open: by the open link.
 export async function begin(game, open) {
   const give = async (send) => {
@@ -57,7 +72,6 @@ export async function begin(game, open) {
     if (!isOff()) await make();
   };
   if (!open) return give(bySite);
-  const mark = (on) => { try { if (on) localStorage.setItem(MINE, "1"); else localStorage.removeItem(MINE); } catch { /* Storage may be blocked. */ } };
   let his = false;
   try {
     const r = await post("/me", {}, 15000);
@@ -69,14 +83,5 @@ export async function begin(game, open) {
     try { his = !!localStorage.getItem(MINE); } catch { /* Storage may be blocked. */ }
   }
   if (his) return give(byLink);
-  takers.set(DIGITS, async (code) => {
-    let r;
-    try { r = await post("/pair", { code }, 15000); } catch { return { ok: false, line: "Нет связи. Попробуйте ещё раз" }; }
-    if (!r.ok) return { ok: false, line: r.status === 404 ? "Код не подошёл" : r.status === 429 ? "Много попыток. Подождите час" : "Не получилось. Попробуйте ещё раз" };
-    takers.delete(DIGITS);
-    mark(true);
-    putOff(false);
-    await give(byLink);
-    return { ok: true, line: "Микрофон включён" };
-  });
+  offer(() => give(byLink));
 }
