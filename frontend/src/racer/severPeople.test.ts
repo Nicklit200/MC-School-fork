@@ -397,16 +397,18 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
   it.each(['pistol', 'rifle', 'chainsaw'])('%s: he looks at somebody with his head and with what he holds while his legs go aside', (k) => {
     const { r, m } = holding(k, Math.PI), yaw = (o: any, v = new T.Vector3(0, 0, 1)) => { const d = v.applyQuaternion(o.getWorldQuaternion(new T.Quaternion())); return Math.atan2(d.x, d.z) }
     const look = (veer: number) => {
+      // As the game does it: how far aside they go belongs to him, whoever holds a gun asks for it.
+      r.veer = veer
       pose(r, { idle: 1, aim: k === 'chainsaw' ? 0 : 1, move: 1 }); sidle(r, veer); people.stand(r, 1, 0)
       if (k === 'chainsaw') brace(r, m, { run: 1, move: 1 })
       people.hands(r, { tool: k, gun: k === 'chainsaw' ? 0 : 1, power: k === 'chainsaw' })
       r.g.updateMatrixWorld(true)
       return [yaw(r.head), yaw(m, new T.Vector3(0, 1, 0)), yaw(r.torso)]
     }
-    const straight = look(0)
+    const straight = look(0), hips = r.hips.rotation.y
     for (const veer of [1.2, -1.2, 0.6]) {
       const now = look(veer)
-      expect(r.hips.rotation.y).toBe(veer)
+      expect(r.hips.rotation.y - hips, k + ' ' + veer).toBeCloseTo(veer, 2)
       now.forEach((v, i) => expect(Math.abs(v - straight[i]), k + ' ' + veer + ' ' + i).toBeLessThan(0.15))
     }
     dispose(r.g)

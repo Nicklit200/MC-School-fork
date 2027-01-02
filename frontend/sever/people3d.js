@@ -372,7 +372,8 @@ export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {
   // The leg he stands on is nearly straight, that decides how high his hips are.
   const on = onto(lazy > 0 ? 1 : 0), high = sqrt(max(0.1, 0.8865 ** 2 - on.x(0.9) ** 2 - on.z ** 2)) + 0.03 - 0.095 * abs(sin(tilt)) + breath * 0.0012;
   r.hips.position.x = hx * k;
-  r.hips.rotation.set(0, 0, tilt * k); r.hips.position.z = 0;
+  // Whoever goes beside himself still does so, see sidle() in models.js: that ends as he comes to rest.
+  r.hips.rotation.set(0, r.hips.rotation.y * (1 - k), tilt * k); r.hips.position.z = 0;
   mixed(r.hips.position, "y", high, k);
   r.legs.forEach((leg, i) => {
     const f = onto(i), x = f.x(high), y = f.y(high), v = acos(clamp((x * x + y * y + f.z * f.z - THIGH * THIGH - SOLE * SOLE) / (2 * THIGH * SOLE), -1, 1)), out = f.s * (i ? 0.2 : 0.3), l = THIGH + SOLE * cos(v), back = SOLE * sin(v), side = Math.asin(clamp((x + back * sin(out)) / (l * cos(out)), -1, 1));
