@@ -21,7 +21,8 @@
 #gunshop:is([data-phase="care"], [data-phase="try"], [data-phase="fasten"]) .rack { pointer-events: none; }
 #gunshop:is(.near, [data-phase="care"], [data-phase="try"]) .care { opacity: 0; pointer-events: none; }
 #gunshop:is(.near, [data-phase="care"]) .try { opacity: 0; pointer-events: none; transform: translateY(calc(var(--p) * 12)); }
-#gunshop[data-phase="try"] :is(.bars, header) { opacity: 0.14; }
+#gunshop[data-phase="try"] header { opacity: 0.14; }
+#gunshop[data-phase="try"] .bars { opacity: 0; }
 #gunshop[data-phase="care"] .bars { opacity: 0.3; }
 
 /* What it is called, and how much of it is left. */

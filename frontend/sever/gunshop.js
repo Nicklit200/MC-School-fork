@@ -340,7 +340,7 @@ export function createGunshop(g) {
     // So near that what belongs there fills the room above the row, and a good piece of the gun is with it.
     function nearer(pace = 13) {
       const q = spectre || fitted.get(picked) || [...fitted.values()].find((p) => p.place === place), { yaw, roll } = SIDE[place], [x, y, z] = q ? [q.c.x, q.c.y, q.c.z] : pointOf(place), wide = q ? max(0.2, q.long.y) : 0.26, high = q ? max(0.12, q.long.z) : 0.2;
-      stage.look({ yaw, roll, zoom: clamp(min(232 / (wide * S), 158 / (high * S)), 1.3, 3), at: [x, y - (place === "muzzle" ? wide * 0.03 : 0), z + high * (place === "mag" ? 0.2 : -0.08)], lift: 22 }, pace);
+      stage.look({ yaw, roll, zoom: clamp(min(232 / (wide * S), 158 / (high * S)), 1.3, 3), at: [x, y - (place === "muzzle" ? wide * 0.03 : 0), z + high * (place === "mag" ? 0.13 : -0.08)], lift: 22 }, pace);
     }
     const home = (pace = 9) => (place ? nearer(pace) : stage.look({}, pace));
     function enter(where, id = "") {
