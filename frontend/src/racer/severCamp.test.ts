@@ -319,6 +319,8 @@ describe('Sever: the fire in a camp, in the game', () => {
     const got = labor.yieldOf(10, 1), lie = g.world.objects.filter((o: any) => o.fell); expect([got, has('meat', 'roast'), lie.length]).toEqual([11, [0, got - lie.reduce((a: number, o: any) => a + o.loot[0].n, 0)], +(has('roast')[0] < got)])
     go({ meat: 10, log: 5 }, { times: 2, slots: 0 }); s.bag[1] = inv.make('log', 5); sit(10); play(60)
     const down = g.world.objects.filter((o: any) => o.fell).flatMap((o: any) => o.loot.map((v: any) => [v.k, v.n])); expect([has('meat', 'log', 'roast'), down, $('#toast').textContent]).toEqual([[0, 1, 10], [['roast', 1]], 'Рюкзак полон, остальное лежит рядом'])
+    // It lies between him and the fire, and when he sits down once more it is not before his eyes.
+    const own = new Set<any>(); g.world.objects.find((o: any) => o.fell).g.traverse((m: any) => m.isMesh && own.add(m.geometry)); expect(own.size).toBeGreaterThan(0); bag(s, { meat: 3, log: 1 }); sit(3); let there = false; now().scene.traverse((m: any) => { there ||= own.has(m.geometry) }); expect(there).toBe(false); now().drop()
     // Three of ten: the meat stays where it is, and there is no place for the roast.
     go({ meat: 10, log: 5 }, { times: 2, slots: 0 }); const had = has(); sit(3); expect([g.crafts.on, g.panel.mode, has(), $('#toast').textContent]).toEqual([false, 'fire', had, 'Ваш инвентарь полон'])
   })

@@ -592,9 +592,10 @@ const glade = ({ at: [x, y, z] }) => ({ root: new T.Group(), W: { houses: [], fl
 const FAR = 14, MORE = 1.5, BLADES = 1600, ELBOW = 0.6;
 function scenery(world, { at: [x, , z], turn = 0, not = [], far = FAR }) {
   const out = new T.Group(), root = world?.root, things = new Map((world?.objects || []).filter((o) => o.g).map((o) => [o.g, o])), c = V();
-  // What he has ridden or pushed up to it himself may stand where his eyes are now: then it is left out. From the thing before him to behind his back, half a metre at a time.
-  const rides = new Set([...[...things].filter(([, o]) => o.t === "bike" || o.t === "moto").map(([g]) => g), ...(world?.cars || []).map((q) => q.model)]), box = new T.Box3();
-  const blocks = (o) => rides.has(o) && !!box.setFromObject(o) && [0, 0.5, 1, 1.5].some((k) => box.distanceToPoint(c.set(x + sin(turn) * k, clamp(0.5, box.min.y, box.max.y), z + cos(turn) * k)) < ELBOW);
+  // What he has left there himself may be where his eyes are now: what he came on, a car he has pushed, his backpack from the time before. Then it is left out. From the thing before him to
+  // behind his back, half a metre at a time.
+  const his = new Set([...[...things].filter(([, o]) => ["bike", "moto", "pouch"].includes(o.t)).map(([g]) => g), ...(world?.cars || []).map((q) => q.model)]), box = new T.Box3();
+  const blocks = (o) => his.has(o) && !!box.setFromObject(o) && [0, 0.5, 1, 1.5].some((k) => box.distanceToPoint(c.set(x + sin(turn) * k, clamp(0.5, box.min.y, box.max.y), z + cos(turn) * k)) < ELBOW);
   const lend = (m) => {
     const q = m.material, g = m.geometry;
     // A leaf on its way down would hang still in the air.
