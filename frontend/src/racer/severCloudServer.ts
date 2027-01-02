@@ -101,11 +101,12 @@ export const tick = async (ms = 0) => { await vi.advanceTimersByTimeAsync(ms); f
 const windows = new Map<Map<string, string>, Set<any>>()
 // A phone. open(): the page is opened, as start.js and game.js do it. play(): he plays for so many seconds, and the game writes itself down.
 export function createPhone(server: Server, { link = true, box = new Map<string, string>(), jar = { cookie: '' } } = {}) {
-  const k = names(link), way = { full: false, blocked: false }
+  const k = names(link), way = { full: false, blocked: false, longest: Infinity }
   const store = {
     getItem: (key: string) => { if (way.blocked) throw new Error('blocked'); return box.get(key) ?? null },
     setItem: (key: string, v: string) => {
-      if (way.blocked || way.full) throw new Error('full')
+      // longest: small notes still find room, a whole game does not.
+      if (way.blocked || way.full || String(v).length > way.longest) throw new Error('full')
       box.set(key, String(v))
       for (const o of windows.get(box) || []) if (o !== p && o.win && !o.life.gone) setTimeout(() => o.win.dispatchEvent(Object.assign(new Event('storage'), { key, newValue: String(v) })), 5)
     },
@@ -117,7 +118,9 @@ export function createPhone(server: Server, { link = true, box = new Map<string,
     local: () => JSON.parse(box.get(k.KEY) || 'null'),
     // All that the browser has thrown away. A cookie of the server stays.
     clear() { box.clear() },
-    async open({ choose = 'there', account = link ? null : server.account }: { choose?: 'there' | 'here' | ''; account?: any } = {}) {
+    // code: he types it on the start page and takes the game behind it. meanwhile: what happens while the place is still being built: the game
+    // has been read by then, and it has not begun yet.
+    async open({ choose = 'there', account = link ? null : server.account, code = '', meanwhile }: { choose?: 'there' | 'here' | ''; account?: any; code?: string; meanwhile?: () => unknown } = {}) {
       p.page = Object.assign(new EventTarget(), { hidden: false })
       p.win = Object.assign(new EventTarget(), { navigator: { cookieEnabled: !way.blocked }, sessionStorage: { removeItem() {} } })
       p.lines = []; p.offers = []
@@ -130,12 +133,14 @@ export function createPhone(server: Server, { link = true, box = new Map<string,
       p.found = found
       if (found.ask && choose) await Promise.all([choose === 'there' ? found.ask.take() : found.ask.stay(), tick(50)])
       if (found.ask && !choose) return p
+      if (code) { let done = false; c.find(code).then((r: any) => c.take(r.card)).then((line: string) => { done = true; if (line) p.lines.push(line) }); for (let i = 0; i < 400 && !done; i++) await tick(50) }
       // The game is loaded: it reads what lies there.
       await Promise.all([c.claim(), tick(200)])
       const raw = c.handed ?? (way.blocked ? null : box.get(k.KEY) ?? null)
       p.s = inv.restore(raw, null)
       let wiped = false
       p.save = () => { if (!wiped && !life.gone) p.fine = c.save(p.s) }
+      await meanwhile?.()
       c.join({ s: p.s, raw, save: () => p.save(), say: (t: string) => p.lines.push(t), idle: () => p.idle, offer: (o: any) => p.offers.push(o), stop: () => { wiped = true }, again: () => { p.reloads++ } })
       p.reset = () => { p.save(); c.reset(); wiped = true; for (const q of [k.KEY, k.LAST, k.OLD]) box.delete(q) }
       p.save()

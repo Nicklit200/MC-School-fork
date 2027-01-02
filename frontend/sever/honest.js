@@ -78,7 +78,7 @@ const things = list(or(nothing, thing), { hole: null });
 const work = shaped({ k: id, n: num(0, 1e6), done: num(0, 1e6), t: num(), all: num(), full: num(), own: num(), took: count, worn: count, more: count });
 const SHAPE = {
   // What the versions before have left behind, see restore().
-  v: state, story: state, begun: state, cleared: state, rides: state, parts: state, arms: state, crafts: state, allied: state, autos: state, fog: state, learns: state, tenth: state, mortal: state, nodes: state, pace: state,
+  v: state, story: state, begun: state, cleared: state, rides: state, parts: state, arms: state, crafts: state, allied: state, autos: state, fog: state, learns: state, tenth: state, mortal: state, nodes: state, pace: state, rolls: state,
   look: or(nothing, shaped({ sex: whole(0, 1), skin: whole(0, LOOKS.skin.length - 1), tone: whole(0, LOOKS.tone.length - 1), hair: whole(0, LOOKS.hair.length - 1), beard: whole(0, LOOKS.beard.length - 1), name: words(24) })),
   zone: whole(0, 99), x: spot, z: spot, l: whole(-9, 99), due: whole(0, 99), dueAt: id, bound: or(nothing, id),
   xp: num(0, 1e8), hp: num(0, 1000), food: num(0, 200), water: num(0, 200), kills: whole(0, 1e9), time: num(0, 1e9), trips: whole(0, 1e7), step: whole(0, 1e4),
@@ -101,6 +101,8 @@ const SHAPE = {
   // Which wood it is, see wild.js.
   wild: shaped({ zone: num(), seed: num(), trips: num(), dry: num(), seen: num(), ground: id, sky: id, spot: id, event: or(nothing, id), last: list(id), past: list(id) }),
   roads: each(shaped({ v: num(), of: num(), dead: list(id), been: flag, open: flag })),
+  // The backpack he has lost, and what is in it, see fallen.js.
+  fallen: shaped({ at: shaped({ road: id, m: num(), x: num(), zone: whole(0, 99), spot: id, seed: num(), z: num(), l: whole(-9, 99), out: num() }), back: or(nothing, thing), list: things, got: num() }, { must: ["at"] }),
   // What he is told once, see news() in game.js: texts of the game, and what came back to the storehouse.
   news: shaped({ moved: list(words(LONG)), estate: list((v) => (Array.isArray(v) && id(v[0]) !== undefined && Number.isFinite(v[1]) ? [v[0], v[1]] : undefined)) }),
   // The name of this game, and in which pages it was played, see cloud.js.

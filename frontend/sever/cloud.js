@@ -208,9 +208,10 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
 
   // ---------- several windows ----------
   // leaf: this page in the line of the game. Only the page that was opened last writes the game down: the others sleep until he comes back.
-  // lies: what this page has written down last, or read. mute: where not even a name can be written nobody knows who else is there, and
-  // then no window ever waits for another one. safe: up to which second of the game it has been written down.
-  let leaf = "", asleep = false, lies = null, mute = false, safe = 0;
+  // lies: what this page has written down last, or read. found: what lay here when the game was read. mute: where not even a name can be
+  // written nobody knows who else is there, and then no window ever waits for another one. safe: up to which second of the game it has been
+  // written down.
+  let leaf = "", asleep = false, lies = null, found = null, mute = false, safe = 0;
   function claim() {
     leaf ||= me() + random(4);
     try { const box = store(), was = box.getItem(names.PAGE); box.setItem(names.PAGE, leaf); mute = false; return !!was && was !== leaf; } catch { mute = true; return false; }
@@ -237,7 +238,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // and nothing would be left of it: then it waits for his next tap.
   function awake() {
     const [owner, there] = look();
-    if (owner !== leaf) {
+    if (owner !== leaf || asleep) {
       if (there && there !== lies && stranger(there, g.s) !== "old") {
         asleep = true;
         if (win.navigator.onLine === false) g.say(LINES.away, 5000); else g.again();
@@ -264,8 +265,9 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // The game writes itself down, every few seconds and in the middle of a picture. false: there is no room.
   function save(s) {
     // Without its start page nothing of this happens: in the tests of the game, and in a viewer.
-    if (!on) try { store().setItem(names.KEY, JSON.stringify(s)); return true; } catch { return false; }
-    if (asleep) return true;
+    if (!ready) try { store().setItem(names.KEY, JSON.stringify(s)); return true; } catch { return false; }
+    // The place is still being built: nothing has been played here, and what was read a moment ago may not be the newest any more, see join().
+    if (!on || asleep) return true;
     const [owner, there] = look(), other = there && there !== lies ? stranger(there, s) : "old";
     let fine = true;
     // Another window was opened after this one. If it is gone again, what it has left behind is the newest game.
@@ -390,14 +392,18 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     on = true;
     g = game;
     const { s, raw } = g;
-    claim();
     let was = null;
-    lies = raw || null;
+    leaf ||= me() + random(4);
+    lies = found;
     safe = s.time || 0;
     try { was = raw ? JSON.parse(raw) : null; } catch { /* A new one. */ }
+    // He may have gone back to another window while this one was still being built, and have played on there. Then the newest game is the one
+    // that lies here now, and this window waits for his tap like every other one that was opened before.
+    const [, there] = look(), late = !!there && there !== raw && there !== found && stranger(there, { line: was ? lineOf(was, raw) : {} }) !== "old";
+    if (late) doze(); else claim();
     // What could not be read has become a new game. The old one stays beside it, and nothing of its line is in the new one.
     const goes = !!was && (was.id ? s.id === was.id : (s.time || 0) >= (was.time || 0));
-    if (was && !goes && begun(was)) aside({ raw, line: lineOf(was, raw) });
+    if (was && !goes && !late && begun(was)) aside({ raw, line: lineOf(was, raw) });
     if (!goes) delete s.id;
     s.id ||= random(10);
     s.line = Object.fromEntries(Object.entries(goes ? lineOf(was, raw) : {}).slice(1 - PAGES));
@@ -666,7 +672,8 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     // The start page has told him already.
     told() { news = ""; },
     watch(f) { eyes = f; },
-    get handed() { here(); return handed; },
+    // The game is read in this very moment, see game.js. What is in here had no room in the browser, and is given from hand to hand.
+    get handed() { here(); try { found = store().getItem(names.KEY); } catch { found = null; /* Blocked. */ } return handed; },
     get state() { const n = read(); return { on, code: codeOf(n), at: n.at || 0, way, rival, waits: tries > 0, refused, begun: begun(state), blind, left: !!beside() }; },
   };
 }

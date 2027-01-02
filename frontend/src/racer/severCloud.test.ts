@@ -1005,6 +1005,42 @@ describe('Sever: several windows', () => {
     expect(a.reloads).toBe(1)
   })
 
+  it('he goes back to the first one while the second one is still being built, and plays there for an hour: nothing of that is run over', async () => {
+    const server = createServer(), a = await played(server)
+    a.hide(); await tick(300)
+    const b = createPhone(server, { box: a.box, jar: a.jar })
+    await b.open({ meanwhile: async () => {
+      // He puts the second one away: it has read the game, and it has nothing to write down yet.
+      const was = a.box.get(a.k.KEY)
+      b.hide(); await tick(100)
+      expect(a.box.get(a.k.KEY)).toBe(was)
+      a.show(); await tick(100)
+      await a.play(3600, { step: 12, xp: 2000 })
+      a.hide(); await tick(300)
+      // The phone wakes the other one up, and it goes on building. It also writes its game down every few seconds, see game.js.
+      b.page.hidden = false; b.save()
+    } })
+    expect([a.reloads, a.local().step, b.lines, b.reloads]).toEqual([0, 12, [LINES.window], 0])
+    await b.play(40)
+    expect([a.local().step, a.local().time, server.game().step]).toEqual([12, a.s.time, 12])
+    // With his next tap there he has the newest game.
+    b.win.dispatchEvent(new Event('pointerdown'))
+    expect([b.reloads, a.local().step, a.box.has(a.k.BEFORE)]).toEqual([1, 12, false])
+    await b.open()
+    expect([b.found, b.s.step, b.s.time]).toEqual([{ line: '' }, 12, a.s.time])
+  })
+
+  it('the same for the last seconds only, and for a second one in which nothing has changed at all', async () => {
+    const server = createServer(), a = await played(server), b = createPhone(server, { box: a.box, jar: a.jar })
+    await b.open({ meanwhile: async () => { a.win.dispatchEvent(new Event('pointerdown')); await a.play(8, { food: 44 }) } })
+    b.win.dispatchEvent(new Event('pointerdown'))
+    expect([a.local().food, b.reloads]).toEqual([44, 1])
+    await b.open({ meanwhile: async () => { a.win.dispatchEvent(new Event('pointerdown')); await tick(100) } })
+    expect([b.s.food, b.lines, b.reloads]).toEqual([44, [], 1])
+    await b.play(40, { food: 41 })
+    expect(a.local().food).toBe(41)
+  })
+
   it('a page of the version before is still open somewhere and writes its old game down: the newer one comes back', async () => {
     const server = createServer(), a = await played(server), old = a.box.get(a.k.KEY)!
     await a.play(400, { step: 12 })
@@ -1095,6 +1131,27 @@ describe('Sever: the browser loses something', () => {
     await p.open(); await p.play(7200, { step: 12 }); await p.close()
     expect([p.local().step, c.handed]).toEqual([12, null])
     expect((await wait<any>(c.mine())).title).toBe(titleOf(12))
+  })
+
+  it('the game of a friend had no room: his own one, which still lies here, keeps its own code and the way back to it', async () => {
+    const server = createServer(), friend = await played(server, { step: 20, xp: 9000 }), theirs = friend.note().code
+    await friend.close()
+    const p = await played(server), own = p.note().code
+    await p.close()
+    p.way.longest = 1000
+    await p.open({ code: theirs })
+    expect([p.s.step, p.local().step, p.note().code, p.lines]).toEqual([20, 7, theirs, []])
+    await p.play(80)
+    expect([server.game(theirs).time > p.s.time - 70, server.game(own).step, p.c.state.left]).toEqual([true, 7, true])
+    expect((await wait<any>(p.c.earlier())).card).toMatchObject({ code: own, title: titleOf(7) })
+    // There is room again: then it lies beside, and it goes back to its own copy and not over that of the friend.
+    p.way.longest = Infinity
+    await p.play(40)
+    expect([p.local().step, p.c.state.left]).toEqual([20, true])
+    expect(await wait(p.c.back())).toBe('')
+    await p.open()
+    await p.play(80)
+    expect([p.s.step, p.note().code, server.game(own).step, server.game(own).time > p.s.time - 70, server.game(theirs).step]).toEqual([7, own, 7, true, 20])
   })
 
   it('there is no room for the game any more: what was put aside goes first', async () => {
