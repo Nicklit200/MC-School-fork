@@ -389,8 +389,9 @@ export function createWorld(scene, s, arrive) {
     if (s.spots.truck) set(objects.find((o) => o.t === "truck"), ...s.spots.truck);
     for (const q of s.ruins) add("rubble", q.x, q.z, q.rot, { ruin: q });
   }
-  // In the big places boxes stand about outside as well, other ones every time.
-  if (PLACES[zone]?.n) for (const [x, z] of corners(s, zone, (x, z) => free(x, z, 0.7) && !place.hits(x, z, 0.62) && (arrive || Math.hypot(x - s.x, z - s.z) > 0.7))) node("crate", x, z);
+  // In the big places boxes stand about outside as well, other ones every time. Many of them stand right at a wall or at a thing: a gap nobody fits
+  // through is worse than none.
+  if (PLACES[zone]?.n) for (const [x, z] of corners(s, zone, (x, z) => free(x, z, 0.7) && !place.hits(x, z, 0.5) && (arrive || Math.hypot(x - s.x, z - s.z) > 0.7))) node("crate", x, z);
   // What lies in all of them is worked out at once, see haul.js: by the number of the box in the plan.
   const dealt = new Map(), which = (t) => plan.flatMap((q, i) => (q.t === t ? [i] : []));
   let odd = new Set(place?.deal?.held.keys());
