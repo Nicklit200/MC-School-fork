@@ -56,9 +56,10 @@ export const handFor = (s, k) => { const list = ways(s, k); return freeFor(s, k)
 
 // ---------- what his buttons do ----------
 // Which place each of them serves. The large one strikes, the one above it shoots. Whatever else he has at hand has a round one of its own: what
-// heals in the place of the heart, all the rest beside it. What does nothing by itself, like a disc for the saw, has none.
+// heals in the place of the heart, all the rest beside it. What does nothing by itself, like a disc for the saw, has none. A gun that does not fire
+// any more keeps its button only as long as there is no other one.
 export function buttons(s) {
-  const at = { hit: bladePlace(s), fire: gunPlace(s), off: "", quick: "", more: "" };
+  const at = { hit: bladePlace(s), fire: gunPlace(s) || first(s, (o) => slot(o?.k) === "gun"), off: "", quick: "", more: "" };
   const rest = HANDS.filter((p) => { const o = s.gear[p]; return o && p !== at.hit && p !== at.fire && kindOf(o.k) !== "tool" && (slot(o.k) !== "gun" || fires(o)); });
   at.quick = rest.find((p) => cures(s.gear[p])) || "";
   for (const p of rest) if (p !== at.quick) at[!at.off ? "off" : !at.quick ? "quick" : "more"] = p;
