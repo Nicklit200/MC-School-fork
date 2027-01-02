@@ -1537,7 +1537,10 @@ function ringed(share) { if (share === ring7) return; const b = $("fire"); if (s
 const front1 = (g) => { loader.take(magOf(g) ? g : null, fillOf(s, g)); return loader; };
 // He loads it by himself, also while he walks. A blow, a roll, work and everything else that takes his hands breaks it off, and he begins anew.
 function loads(dt) {
-  const g = gunOf(s), what = front1(g).step(dt, swing <= 0 && !job && !roll && !placing && !powered(held?.k) && !taken2(), !hero.fine || guns.ready(looks(g)));
+  const g = gunOf(s);
+  // Nothing he could load: whatever he was at is over.
+  if (!g) { loader.take(null); fetch = false; guns.load(null); return ringed(null); }
+  const what = front1(g).step(dt, swing <= 0 && !job && !roll && !placing && !powered(held?.k) && !taken2(), !hero.fine || guns.ready(looks(g)));
   fetch = what === "wants" || (fetch && loader.empty && loader.t === null);
   if (what === "done") { doing.end(); guns.load(null); $("fire").classList.remove("filled"); void $("fire").offsetWidth; $("fire").classList.add("filled"); }
   guns.load(loader.share);

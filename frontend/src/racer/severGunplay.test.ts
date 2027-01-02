@@ -275,3 +275,112 @@ describe('Sever guns: loading is a rule', () => {
     expect(specOf('pistol').dmg).toBe(40)
   })
 })
+
+describe('Sever guns: in the yard', () => {
+  let g: any, s: any
+  const $ = (q: string) => document.querySelector(q) as HTMLElement, STEP = 1 / 30
+  const run = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec - 1e-9; t += STEP) { g.update(STEP); g.animate(STEP); if (each?.()) return t + STEP } return null }
+  const down = (q: string) => ($(q) as any).onpointerdown({ pointerId: 1, timeStamp: performance.now() }), up = (q: string) => ($(q) as any).onlostpointercapture({}), press = (q: string) => { down(q); up(q) }
+  const make = (k: string, w = 900, ...mods: string[]) => ({ k, n: 1, w, ...(mods.length ? { mods } : {}) }), axe = () => ({ k: 'axe', n: 1, w: 40 })
+  const has = (gear: object, skills: object = {}) => { s.skills = skills; Object.assign(s.gear, { weapon: null, gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: { k: 'jacket', n: 1, w: 200 }, legs: null, feet: null }, gear); s.bag.fill(null); g.changed(true); g.hud() }
+  const foe = (far = 3) => { const f = g.spawn('heavy', s.x + far, s.z); Object.assign(f, { hp: 1e6, wait: 1e6, alert: true }); f.spec = { ...f.spec, speed: 0 }; return f }
+  // What is to be read and seen of it.
+  const loads = () => $('.does').classList.contains('on') && $('.does').textContent === 'Перезаряжаюсь', line = () => $('.doing').classList.contains('on'), ring = () => ($('#fire').classList.contains('fills') ? +$('#fire').style.getPropertyValue('--fill') : null)
+  const held = () => g.hero().hold.children.find((o: any) => o.visible)?.userData.live?.k || ''
+  // Keeps his thumb down until so many shots are gone.
+  const shoots = (n: number, of = s.gear.gun) => { const from = of.w; down('#fire'); const t = run(60, () => from - of.w >= n); up('#fire'); return t }
+  beforeAll(async () => {
+    body()
+    localStorage.clear()
+    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
+    // @ts-ignore: plain JS game module
+    const game = await import('../../sever/game.js')
+    await game.ready
+    g = (window as any).sever; s = g.s
+    s.look = { ...LOOK, name: 'Робот' }
+  })
+  beforeEach(() => {
+    if (g.panel.mode) g.panel.close(true)
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    for (const q of ['#hit', '#off', '#fire']) up(q)
+    g.stick(0, 0); g.setAuto(false)
+    Object.assign(s, { zone: 0, x: 14, z: 14, hp: 100, food: 100, water: 100, step: 99, buff: null, riding: '', built: [] })
+    has({ gun: make('pistol') }); g.face(Math.PI / 2); run(4)
+  })
+
+  it('twelve shots, then it is empty: the line fills, the word stands over his head, the ring closes, and he goes on by himself', () => {
+    expect(g.hero().fine).toBeTruthy()
+    foe()
+    const o = s.gear.gun, at: number[] = [], shares: number[] = [], rings: number[] = []; let t = 0, w = o.w
+    down('#fire')
+    run(7.2, () => { t += STEP; if (o.w < w) { w = o.w; at.push(t) } if (loads()) { expect(line()).toBe(true); rings.push(ring()!); shares.push(+/-?[\d.]+/.exec(($('.doing i') as any).style.transform)![0]) } return false })
+    up('#fire')
+    expect(at.length).toBeGreaterThan(13)
+    const gaps = at.slice(1).map((v, i) => v - at[i])
+    for (let i = 0; i < 11; i++) expect(gaps[i], 'shot ' + i).toBeLessThan(ITEMS.pistol.rate + 2 * STEP)
+    expect(Math.abs(gaps[11] - (MAG.SETTLE + ITEMS.pistol.fill))).toBeLessThan(3 * STEP)
+    expect([rings.length > 20, rings[0] < 0.1, rings.at(-1)! > 0.9, rings.every((v, i) => !i || v >= rings[i - 1])]).toEqual([true, true, true, true])
+    expect(shares.at(-1)! > shares[0] + 60).toBe(true)
+    expect([loads(), ring()]).toEqual([false, null])
+    // No digit anywhere on the button.
+    expect($('#fire').textContent).toBe('')
+  })
+  it('a blow breaks it off, and afterwards he begins anew; nothing is lost by it', () => {
+    has({ weapon: axe(), gun: make('pistol') }); run(1); const f = foe(1.2)
+    shoots(12); expect(run(2, loads)).not.toBe(null); run(0.3); const was = ring()!
+    press('#hit'); run(0.1); expect([was > 0.2, loads(), ring()]).toEqual([true, false, null])
+    expect(MAG.shotsIn(s.gear.gun)).toBe(0)
+    g.foes.splice(g.foes.indexOf(f), 1)
+    // The gun comes into his hands again for it.
+    expect(run(3, loads)).not.toBe(null); expect(held()).toBe('pistol'); expect(ring()!).toBeLessThan(0.15)
+    expect(run(2, () => !loads())).not.toBe(null); expect(MAG.shotsIn(s.gear.gun)).toBe(12)
+  })
+  it('an open window breaks it off as well, and while he walks he goes on with it', () => {
+    foe(); shoots(12); expect(run(2, loads)).not.toBe(null); run(0.3)
+    g.panel.open('bag'); g.panel.close(true); run(STEP); expect([loads(), MAG.shotsIn(s.gear.gun)]).toEqual([false, 0])
+    expect(run(2, loads)).not.toBe(null)
+    const x = s.x; g.stick(0.7, 0.7); run(0.5); expect([loads(), Math.hypot(s.x - x) > 0.3]).toEqual([true, true]); g.stick(0, 0)
+  })
+  it('in a quiet moment he fills it up by himself', () => {
+    const f = foe(); shoots(3); g.foes.splice(g.foes.indexOf(f), 1)
+    expect(MAG.shotsIn(s.gear.gun)).toBe(9)
+    expect(run(MAG.QUIET - 0.3, loads)).toBe(null); expect(run(1, loads)).not.toBe(null)
+    run(1.2); expect([loads(), MAG.shotsIn(s.gear.gun)]).toEqual([false, 12])
+  })
+  it('with the first one empty a tap on the small button brings the other one, and it is loaded', () => {
+    const a = make('pistol'), b = make('smg'); has({ weapon: a, gun: b }); run(1); foe()
+    shoots(12, a); expect(MAG.shotsIn(a)).toBe(0)
+    press('#off'); expect([s.gear.weapon.k, s.gear.gun.k]).toEqual(['smg', 'pistol'])
+    const w = b.w; down('#fire'); const t = run(3, () => b.w < w); up('#fire')
+    expect([t! < swap(s) + 0.15, t! > 0.5, loads()]).toEqual([true, true, false])
+    // The empty one is loaded as soon as it is in front again.
+    press('#off'); expect(s.gear.weapon).toBe(a); expect(run(3, loads)).not.toBe(null)
+  })
+  it('the larger magazine holds twice as many, and quick hands are done sooner', () => {
+    has({ gun: make('pistol', 900, 'bigmag') }); run(1); foe()
+    shoots(13); expect(MAG.shotsIn(s.gear.gun)).toBe(11)
+    has({ gun: make('rifle') }, { hands: 5 }); run(1.5); shoots(5); const from = run(2, () => MAG.shotsIn(s.gear.gun) === 5)
+    expect(Math.abs(from! - (MAG.SETTLE + ITEMS.rifle.fill * (1 - hasty(s))))).toBeLessThan(4 * STEP)
+  })
+  it('a gun on his back takes a moment until it goes off, one in his hands does not', () => {
+    const o = make('rifle'); has({ weapon: axe(), gun: o }); run(1.5); foe()
+    expect(held()).toBe('')
+    let w = o.w; down('#fire'); const first = run(2, () => o.w < w)!; up('#fire')
+    expect([first > 0.3, first < 0.6, held()]).toEqual([true, true, 'rifle'])
+    run(1); w = o.w; down('#fire'); const next = run(2, () => o.w < w)!; up('#fire'); expect(next).toBeLessThan(2.5 * STEP)
+    // As long as somebody is near it stays in his hands, and afterwards it goes back to its place.
+    run(4); expect(held()).toBe('rifle'); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); run(7.5); expect(held()).toBe('')
+    expect(g.hero().kit.list.find((v: any) => v.k === 'rifle').away.visible).toBe(true)
+  })
+  it('without a gun nothing of all this is there', () => {
+    has({ weapon: axe() }); foe(); run(3); press('#fire'); run(1); expect([loads(), ring(), held(), $('#fire').hidden]).toEqual([false, null, '', true])
+  })
+  it('one that jams is hit with the flat hand and hangs down, once', () => {
+    has({ gun: make('pistol', 1) }); run(1); foe(); down('#fire'); run(0.2); up('#fire')
+    expect(s.gear.gun.w).toBe(0)
+    const open: boolean[] = [], shut = g.hero().fine.geometry; run(1.3, () => { open.push(g.hero().fine.geometry !== shut); return false })
+    expect(new Set(open).size).toBe(2)
+    run(1.5); g.hero().g.updateMatrixWorld(true); const m = g.hero().hold.children[0], a = on(m, [0, 0]), b = on(m, [1, 0])
+    expect(b.y).toBeLessThan(a.y - 0.3)
+  })
+})
