@@ -124,8 +124,8 @@ export const timesOf = (o) => Math.min(BEST.length - 1, Math.max(0, Math.floor(+
 export const bestOf = (o) => (lasts(o?.k) ? BEST[timesOf(o)] : 1);
 // What the next mending would give back. After the last one there is none.
 export const nextOf = (o) => (lasts(o?.k) && BEST[timesOf(o) + 1]) || 0;
-// Worth his while as soon as there is something to be won.
-export const wantsCare = (o) => !!o && Number.isFinite(o.w) && o.w < fullOf(o) * nextOf(o) * 0.9;
+// Worth his while only when at least half of what it gives back is used up: it can be done three times, and before that he would throw one of them away.
+export const wantsCare = (o) => !!o && Number.isFinite(o.w) && o.w < (fullOf(o) * nextOf(o)) / 2;
 // It has served: it has jammed once more, and nothing helps any longer. He takes it apart. What he has put on it is his again, and some of what it was made of.
 export const spent = (o) => jammed(o) && !nextOf(o);
 export const SCRAP = {

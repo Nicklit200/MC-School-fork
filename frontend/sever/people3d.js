@@ -542,7 +542,8 @@ export function hands(r, { tool = "", other = "", act = 0, left = 0, gun = 0, po
   } else if (gun > 0 && holds) {
     // A long one lies at his shoulder, that side goes back and the other hand carries it in front. A short one is held with both.
     const kick = max(0, gun - 1), short = SHORT.includes(tool), side = short ? 0.3 : 0.78;
-    r.torso.rotation.y = side; r.head.rotation.y = -side;
+    // Wherever his legs go, see sidle() in models.js.
+    r.torso.rotation.y = side - r.hips.rotation.y; r.head.rotation.y = -side;
     inward(r);
     spot.set(short ? 0.06 : 0.13, 1.37, (short ? 0.47 : 0.38) - 0.045 * kick); lie.setFromAxisAngle(X, P / 2 - 0.16 * kick);
     if (tool === "minigun") { spot.y = 1.2; }
