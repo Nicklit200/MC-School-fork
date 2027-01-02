@@ -44,7 +44,7 @@ export const PLAZA = {
     b.lathe("*plain", 0xe8ecec, [[1.25, 0], [1.3, 0.95]], 0, 0, 0, 26).lathe("grain", 0xa87848, [[1.42, 0.95], [1.42, 1.02], [0.9, 1.02], [0.9, 0.95]], 0, 0, 0, 26).lathe("*plain", 0xd0d4d4, [[0.95, 0.95], [0.95, 0]], 0, 0, 0, 26).lathe("*plain", 0x2a6ac0, [[1.27, 0.4], [1.29, 0.62]].map(([r, y]) => [r + 0.012, y]), 0, 0, 0, 26);
     times(3, (i) => b.box("*plain", 0x20262a, sin(i * 2.1) * 1.14, 1.02, cos(i * 2.1) * 1.14, 0.4, 0.28, 0.04, 0, i * 2.1)); b.sign("sheet1", 0.5, 1.03, 1.02, 0.2, 0.27, 0, { lean: -E, roll: 0.4 });
     b.on({ tall: true }, () => { b.rod("*metal", CHROME, 0, 0, 0, 0, 2.5, 0, 0.05, 8).box("*plain", 0x2a6ac0, 0, 2.2, 0, 1.6, 0.62, 0.12); for (const t of [0, P]) b.frame(0, 0, 0, 0, t, 0, () => neon(b, W, "ИНФО", { y: 2.32, z: 0.07, h: 0.38, d: 0.03, hex: 0xe8f4ff })); });
-    const [X, Z] = W.world(0, 0); for (let i = 0; i < 8; i++) { const a = i * 0.785; W.solids.push({ x: X + sin(a) * 1.16, z: Z + cos(a) * 1.16, hw: 0.46, hd: 0.2, turn: a }); } W.solids.push({ x: X, z: Z, hw: 0.8, hd: 0.8, turn: 0 });
+    const [X, Z] = W.world(0, 0), r = 1.38; W.solids.push({ x: X, z: Z, hw: r, hd: r, turn: 0, h: 1, name: "info8", round: r, test: (x, z, m) => Math.hypot(x - X, z - Z) < r + m });
   }],
   // Round, with mirrors around its middle. It bears the gallery, and it can bear a row of trolleys as well.
   column8: [0.84, 0.84, 3.2, (b, o) => b.on({ tall: true }, () => { b.lathe("*plain", o.hex ?? 0xe6e2d6, [[0.48, 0], [0.48, 0.18], [0.4, 0.24], [0.4, 3.05], [0.52, 3.2]], 0, 0, 0, 18).lathe("*metal", 0xa8bcc4, [[0.415, 0.5], [0.415, 2.3]], 0, 0, 0, 18).ring("*metal", GOLD, 0, 0.5, 0, 0.415, 0.022, 0, 0, 0, 18, 4).ring("*metal", GOLD, 0, 2.3, 0, 0.415, 0.022, 0, 0, 0, 18, 4); })],

@@ -67,7 +67,7 @@ const WOODS = {
       if (w.event !== "convoy") {
         L.put("car", c[0] + side * 1.1, c[1], c[2] + side * 0.35, { hex: pick([0x7f9aa6, 0xb0483a, 0x55735c, 0xc89a48]), kind: pick(["sedan", "hatch", "van"]), old: true, leaves: 2 });
         const far = at(-14); L.put("car", far[0] - side * 1.7, far[1], far[2] + 1.2, { burnt: true });
-        L.put("stop", q[0] - side * 5, q[1] - 1.5, -side * P / 2); L.put("busstop", q[0] - side * 3.2, q[1] - 3.9, 0); L.put("bin", q[0] - side * 3.7, q[1] + 1, 0);
+        L.put("stop", q[0] - side * 5, q[1] - 1.5, -side * P / 2); L.put("busstop", q[0] - side * 3.2, q[1] - 3.9, 0); L.put("bin", q[0] - side * 3.6, q[1] + 1.2, 0);
         L.nook(q[0] - side * 5.2, q[1] - 4.6);
       } else L.site = { x: at(1)[0], z: 1, turn: at(1)[2], side };
       L.windfall(at(-19)[0] + side * 4.4, -19, side * 1.9, 6.4, 0.25);
@@ -86,7 +86,7 @@ const WOODS = {
       L.path([[cx + R + 2.6, cz - 1], [12, -6], [E + 6, r(-12, -4)]], 1.1);
       L.trees = (x, z) => min(1, max(0, (hypot(x - cx, z - cz) - R - 2.6) / 3));
       const [px, pz] = pier;
-      L.put("seat", px + 1.9, pz + 1.5, -1.9); L.put("bucket", px + 1.2, pz + 2.4, 0); L.put("rod", px - 1.6, pz + 0.2, -P / 2 - 0.3, { solid: 0, lift: 0.1 });
+      L.put("seat", px + 1.9, pz + 1.5, -1.9); L.put("bucket", px + 1.5, pz + 1.76, 0); L.put("rod", px - 1.6, pz + 0.2, -P / 2 - 0.3, { solid: 0, lift: 0.1 });
       L.at(cx - R * 0.35, cz - R * 0.5, 2.1).shade(1.2, 3, 0.5); boat(L, cx - R * 0.35, cz + R * 0.2, 0.7);
       L.windfall(cx + 2.2, cz - R - 1.2, 2.5, 6.4, 0.24);
       L.nook(px + 2.8, pz - 1.6); L.nook(-12, -11);
@@ -157,7 +157,7 @@ const WOODS = {
       for (const [x, z, t, l, n] of [[sx + side * 4.3, E - 9, 0.06, 5, 6], [cx - side * 4.6, 3.4, 0.2, 4.6, 7], [cx + side * 5.8, -1.6, P / 2 + 0.1, 5.2, 5]]) { L.at(x, z, t); stack(b, l, n); L.box(x, z, n * 0.2, l / 2, t, { h: 1.3 }); L.keep(x, z, l / 2 + 0.9); }
       L.put("tractor", cx + side * 0.2, -3.4, side * 0.5 + P); L.put("wagon", cx - side * 1, 1.6, side * 0.35, { load: "logs" });
       times(24, () => { for (let i = 0; i < 9; i++) { const x = cx + wob(23), z = wob(22) + 1; if (L.clear(x, z, 1) && L.free(x, z, 2.1)) { L.put("stump", x, z, rand() * 6); L.keep(x, z, 0.9); if (rand() < 0.5) L.at(x + wob(0.5), z + wob(0.5)).mark("sand", 0xf0d8a8, 0, 0, 1.8, 1.6, rand() * 6, 0.7, 0.013); break; } } });
-      L.put("woodpile", cx - side * 8.4, -3.2, side * P / 2); L.put("barrel", cx - side * 7.6, -0.8, 0, { hex: 0x9a4a30 });
+      L.put("woodpile", cx - side * 8.4, -3.2, side * P / 2); L.put("barrel", cx - side * 7.6, -0.74, 0, { hex: 0x9a4a30 });
       L.nook(cx - side * 8, 1); L.nook(cx + side * 8.6, 3.6); L.lamp(cx - side * 7.4, -1.4, 2);
     },
   },
@@ -381,8 +381,8 @@ function ruin(L, x, z, w, d, low = false) {
   }, a = w / 2, c = d / 2;
   L.paint.area(0, ...L.rect(x - a, z - c, x + a, z + c), 0.75);
   wall(x - a, z - c, x + a * 0.2, z - c); wall(x + a * 0.6, z - c, x + a, z - c); wall(x - a, z - c, x - a, z + c * 0.6); wall(x + a, z - c, x + a, z - c * 0.1); wall(x + a, z + c * 0.55, x + a, z + c); wall(x - a, z + c, x - a * 0.3, z + c); wall(x + a * 0.25, z + c, x + a, z + c);
-  // The stove with its chimney.
-  const sx = x - a * 0.45, sz = z - c * 0.4;
+  // The stove with its chimney, in the corner of both walls.
+  const sx = x - a + 0.88, sz = z - c + 0.76;
   L.at(sx, sz).shade(1.4, 1.2, 0.6).box("brick", 0xf0e8dc, 0, 0, 0, 1.3, 1.3, 1.05).box("plain", 0x14100e, 0.1, 0.45, 0.53, 0.5, 0.42, 0.02).box("brick", 0xdcd0c0, 0, 1.3, -0.2, 0.7, 0.3, 0.6).on({ tall: true }, () => b.box("brick", 0xe0d4c6, 0, 1.6, -0.2, 0.55, low ? 0.7 : 1.9, 0.5));
   L.box(sx, sz, 0.66, 0.54, 0, { tall: true });
   times(5, () => L.put("rubble", x + wob(w * 0.7), z + wob(d * 0.7), rand() * 3, { k: 0.45, solid: 0 }));

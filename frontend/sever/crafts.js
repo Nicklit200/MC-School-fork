@@ -1,12 +1,13 @@
-// He smelts, saws and weaves himself, through his own eyes: the one door to these games. open(t): the station in the yard. One log, one crucible
-// or one picture on the loom stands for the whole order: how well he does it decides how many come out of it, see yieldOf() in labor.js. What he makes is his at once,
-// piece by piece, and what the rest of the game has to hear of it is told when he has gone.
-// The eyes, the hands and the thumb: handiwork.js, the furnace: foundry.js and melt.js, the saw: sawing.js and rip.js,
-// the loom: weaving.js and weave.js.
+// He smelts, saws, weaves and roasts himself, through his own eyes: the one door to these games. open(t): the station in the yard, open("fire", n): so many pieces of meat over the campfire. One log, one
+// crucible, one picture on the loom, one piece of meat stands for the whole order: how well he does it decides how many come out of it, see yieldOf() in labor.js. What he makes is his at once,
+// and what the rest of the game has to hear of it is told when he has gone.
+// The eyes, the hands and the thumb: handiwork.js, the furnace: foundry.js and melt.js, the saw: sawing.js and rip.js, the loom: weaving.js and weave.js, the fire: roasting.js and sear.js.
+import * as pit from "./campfire.js";
 import { tempo } from "./deeds.js";
 import { createHandiwork } from "./handiwork.js";
 import * as labor from "./labor.js";
 import { foundry } from "./foundry.js";
+import { roasting } from "./roasting.js";
 import { sawing } from "./sawing.js";
 import { more } from "./sets.js";
 import { brisk } from "./skills.js";
@@ -16,14 +17,29 @@ import { weaving } from "./weaving.js";
 // Where he stands: the wing, the one thing in it that the deed takes apart, and the deed. top: how many looks that wing has, sun: where it stands.
 const FURNACE = { id: "smeltery", only: "furnace", deed: foundry }, SAW = { id: "carpentry", only: "sawtable", deed: sawing }, LOOM = { id: "tailor", only: "loom", deed: weaving, top: 3, sun: [-78, 21, -78, 21] };
 const SHOP = { furnace: FURNACE, smeltery: FURNACE, saw: SAW, sawmill: SAW, loom: LOOM };
+// The fire in the yard, and the way he looks over it at home: to his house. Elsewhere he sits where he stood.
+const FIRE = "fire", MEAT = "roast", HOME = -0.47;
 // So long the coals stay hot. So often he has done it until nothing is written there any more, and until he does it in his sleep.
 const HOT = 90, READS = 2, DEFT = 4;
 
 // g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, top, spent, end, goes, sure, line, lost }), and
-// alone(t): this device cannot show it, so it is made as it was before there was a game for it. keep(): writes the game down.
+// alone(t, n): this device cannot show it, so it is made as it was before there was a game for it. keep(): writes the game down.
 export function createCrafts(g) {
   const { s } = g, warm = {}, eyes = createHandiwork({ ...g, flow(dt) { s.time += dt; spent += dt; } });
   let spent = 0, broken = false, fresh = false;
+  // What his hands know of it by now. goes: so often he has done it. hand: under this name they know it, see knack() in labor.js. With every time everything goes faster, as at the table.
+  const trained = (t, k, goes, hand = k) => ({ t, k, nth: timesOf(s, hand), first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT, brief: (1 - brisk(s)) / paceOf(s, hand) });
+  // He has done it once more. Work without a mistake, or with a small one, see table.js.
+  function learns(t, k, key, skill) { if (skill >= 0) clean(s, k); s.count[key] = (s.count[key] || 0) + 1; counted(s, k); warm[t] = s.time; fresh = true; return mastered(s, k); }
+  // Shows it to him. over(): he is through, or has gone. alone(): it cannot be shown.
+  function shows(id, level, k, script, over, alone) {
+    broken = true;
+    tempo.of = paceOf(s, k);
+    const ok = eyes.open(id, level, { script: { shift: true, rounds: [{ do: [["job"]] }], ...script }, done: () => { tempo.of = 1; if (!broken) over(); } });
+    broken = false;
+    if (!ok) { tempo.of = 1; alone(); }
+    return ok;
+  }
   // What his hands know is there at once: all that is left of it, and exactly that. More than he has asked for only comes out of work he does himself.
   function swift(t, k) {
     let n = 0, top = 0, end = "";
@@ -31,7 +47,8 @@ export function createCrafts(g) {
     if (n) { g.made(k, n); counted(s, labor.knack(t, k)); }
     return { n, top, end };
   }
-  function open(t) {
+  function open(t, many = 1) {
+    if (t === FIRE) return grill(many);
     const q = labor.mineOf(s, t), shop = SHOP[t];
     if (eyes.on || !shop || !q || !labor.played(t, q.k)) return false;
     const { k } = q, key = "go:" + shop.id, hand = labor.knack(t, k);
@@ -45,9 +62,7 @@ export function createCrafts(g) {
     // top: what his trained hand has got out of it besides, it is no work of his.
     const credit = (v) => { fresh = true; if (v.third) third += v.n; if (v.top) { top += v.n; return; } n += v.n; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; };
     const job = {
-      t, k, all, nth: timesOf(s, hand), first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT,
-      // With every time everything goes faster, as at the table.
-      brief: (1 - brisk(s)) / paceOf(s, hand),
+      ...trained(t, k, goes, hand), all,
       // Is there one more to be won, and so many of the order are gone when so much of it went wrong.
       prize: labor.yieldOf(all, 1) > all, costs: (skill) => Math.max(0, all - labor.yieldOf(all, skill)),
       // One of them, good or spoilt. Somebody may have taken the material from the shelves meanwhile: then there is none.
@@ -69,29 +84,41 @@ export function createCrafts(g) {
         while (laid < Math.min(got, all) && job.piece());
         while (lost < all - got && job.piece(false));
         if (laid + lost === all) { while (won < got - all) job.gift(); line = labor.verdict(k, all + due, got + third, skill); }
-        // Work without a mistake, or with a small one, see table.js.
-        if (skill >= 0) clean(s, hand);
-        s.count[key] = goes + 1; counted(s, hand); warm[t] = s.time; sure = mastered(s, hand); fresh = true;
+        sure = learns(t, hand, key, skill);
         return { good: laid - had[0], bad: lost - had[1], more: won - had[2], third: third - had[3], line };
       },
     };
-    broken = true;
-    tempo.of = paceOf(s, hand);
-    const ok = eyes.open(shop.id, Math.min(shop.top || 2, Math.max(1, s.estate?.[shop.id] || 1)), {
-      script: { shift: true, room: { only: [shop.only] }, sun: shop.sun || [96, 12, 96, 12], from: 0.55, deeds: { job: (k2) => shop.deed(k2, job) }, rounds: [{ do: [["job"]] }] },
-      done: () => {
-        tempo.of = 1;
-        if (broken) return;
-        // A picture nobody has finished is no cloth: the grass for it lies on the shelves again.
-        if (shop === LOOM && labor.mineOf(s, t)) labor.drop(s, t);
-        g.after({ t, k, n, top, spent, end, sure, line, lost, goes: s.count[key] || 0 });
-      },
-    });
-    broken = false;
-    if (!ok) { tempo.of = 1; g.alone(t); }
-    return ok;
+    return shows(shop.id, Math.min(shop.top || 2, Math.max(1, s.estate?.[shop.id] || 1)), hand, { room: { only: [shop.only] }, sun: shop.sun || [96, 12, 96, 12], from: 0.55, deeds: { job: (k2) => shop.deed(k2, job) } },
+      // A picture nobody has finished is no cloth: the grass for it lies on the shelves again.
+      () => { if (shop === LOOM && labor.mineOf(s, t)) labor.drop(s, t); g.after({ t, k, n, top, spent, end, sure, line, lost, goes: s.count[key] || 0 }); }, () => g.alone(t));
   }
-  return { open, get on() { return eyes.on; }, get now() { return eyes.now; }, 
+  // The fire is no station: nothing lies there before he begins, and until he takes his piece off the iron nothing of it is used up, see campfire.js. So he may leave before that,
+  // and has lost nothing. many: so many pieces he wants.
+  function grill(many) {
+    const t = FIRE, k = MEAT, key = "go:campfire", all = Math.min(Math.floor(many), pit.most(s)), goes = s.count[key] || 0, o = g.world?.()?.objects?.find((v) => v.t === FIRE);
+    if (eyes.on || !(all >= 1)) return false;
+    if (!pit.fits(s, all)) { g.play("full"); g.say(g.nowhere()); return false; }
+    const makes = (got) => { const n = pit.serve(s, all, got); if (n) { fresh = true; g.made(k, n); } return n; };
+    if (mastered(s, k)) { const n = makes(all); counted(s, k); g.after({ t, k, n, top: 0, spent: 0, end: "", goes: 0 }); return true; }
+    let n = 0, sure = false, line = "", lost = 0;
+    spent = 0;
+    const job = {
+      ...trained(t, k, goes), all, side: goes < READS || Math.random() < 0.5 ? -1 : 1,
+      // He takes it off the fire: now all of it is his, before the cut shows how well it is done. As above. well: his hands have learned something from it. The first piece costs nothing, but
+      // one that has gone to coal is no clean work for all that.
+      rest(skill, well = skill >= 0) {
+        const want = labor.yieldOf(all, skill);
+        n = makes(want);
+        if (n) { s.count["by:" + k] = (s.count["by:" + k] || 0) + n; line = labor.verdict(k, all, want, skill); }
+        lost = Math.max(0, all - n); sure = learns(t, k, key, well ? skill : -1);
+        return { good: Math.min(n, all), bad: lost, more: Math.max(0, n - all), line };
+      },
+    };
+    if (!o) { g.alone(t, all); return false; }
+    return shows("campfire", 1, k, { open: { at: [o.x, o.g?.position.y || 0, o.z], turn: s.zone ? Math.atan2(s.x - o.x, s.z - o.z) : HOME, not: [FIRE] }, sun: [0, 20, 0, 12], from: 0.94, deeds: { job: (k2) => roasting(k2, job) } },
+      () => g.after({ t, k, n, top: 0, spent, end: "", sure, line, lost, goes: s.count[key] || 0 }), () => g.alone(t, all));
+  }
+  return { open, get on() { return eyes.on; }, get now() { return eyes.now; },
     // What is ready is written down in the same picture: the page may go away without a word.
     frame(dt) { eyes.frame(dt); if (fresh) { fresh = false; g.keep?.(); } }, close: () => eyes.close() };
 }

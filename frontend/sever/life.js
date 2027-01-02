@@ -22,6 +22,8 @@ import { createPlate } from "./bubble.js";
 import { SEATS, SIT, beside as access } from "./pot.js";
 import { idle } from "./village.js";
 import { GATES, SHELTER } from "./plot.js";
+import { spots, wordOf } from "./seats.js";
+import { sit } from "./sitting.js";
 
 const CALM = 1.35, ASIDE = 2.6, HURRY = 4.3, SHY = 2, EVERY = 90, AGAIN = 2400, NEAR = 7.5;
 // Out of the yard he walks a little faster, with something on his shoulder a little slower. OUT: so far before the gate the way through the grass
@@ -207,14 +209,14 @@ export function createLife(g) {
     door: (p) => room(p) ? [{ ...step(p), look: beside(p.home, 0, 6), low: !!p.home.home?.bag }] : [{ ...beside(p.home, 0.9, 1.9), look: beside(p.home, 1.1, 6) }, { ...step(p), look: beside(p.home, 0, 6) }],
     // Whoever stands somewhere with time to spare gets a visit, the one the hero can see first.
     chat(p) {
-      const q = list.filter((v) => v !== p && v.at && !v.way && !v.pal && !v.inside && v.at.id !== "well" && !guest(v)).sort((a, b) => far(a.o, s) - far(b.o, s))[0];
+      const q = list.filter((v) => v !== p && v.at && !v.way && !v.pal && !v.inside && !["well", "company"].includes(v.at.id) && !guest(v)).sort((a, b) => far(a.o, s) - far(b.o, s))[0];
       return q ? round(q.o, 1.25, 12).map((v) => ({ ...v, look: q.o, pal: q })) : [];
     },
   };
   const taken = (p, q) => list.some((v) => v !== p && !v.inside && far(v.way ? v.at || v.o : v.o, q) < 0.8);
   // The first place of this kind that is free, that he can reach, and where nobody stands. shy: so far from the hero. Whoever
   // has an order works beside him at the same station.
-  const find = (p, id, shy = id === "work" && busy(p.k) ? 0.75 : ["work", "fire", "well"].includes(id) ? SHY + 0.2 : 1.2) => PLACES[id](p).find((q) => free(q) && far(q, s) > shy && !taken(p, q) && g.world.joined(p.o, q, "hero"));
+  const find = (p, id, shy = id === "work" && busy(p.k) ? 0.75 : ["work", "fire", "well"].includes(id) ? SHY + 0.45 : 1.2) => PLACES[id](p).find((q) => free(q) && far(q, s) > shy && !taken(p, q) && g.world.joined(p.o, q, "hero"));
 
   // It is time to eat. Whoever finds a seat at the common table comes there when something hot is ready, all the others stand
   // around the fire with a tin in their hands.
@@ -232,13 +234,48 @@ export function createLife(g) {
   }
   // He sets out for his seat, or to the fire. Whoever does not get there the first time tries again, see next().
   function eat(p) {
-    const o = supper.hot && table(), seat = o && SEATS.map((q) => { const to = access(q); return { id: "table", ...beside(o, to.x, to.z), seat: { ...beside(o, q.x, q.z), dir: (o.rot || 0) + q.face } }; }).find((v) => free(v) && !list.some((w) => w !== p && w.at?.seat && far(w.at.seat, v.seat) < 0.3) && g.world.joined(p.o, v, "hero")), at = seat || find(p, "fire");
+    const o = supper.hot && table(), his = g.sat?.()?.q, seat = o && SEATS.map((q) => { const to = access(q); return { id: "table", ...beside(o, to.x, to.z), seat: { ...beside(o, q.x, q.z), dir: (o.rot || 0) + q.face } }; }).find((v) => free(v) && !list.some((w) => w !== p && w.at?.seat && far(w.at.seat, v.seat) < 0.3) && !(his && far(his, v.seat) < 0.3) && g.world.joined(p.o, v, "hero")), at = seat || find(p, "fire");
     if (!at) return false;
     if (p.pal) p.pal = p.pal.pal = null;
     Object.assign(p, { aside: null, load: false });
     go(p, seat || { id: "meal", ...at, hands: "tin" });
     p.left = between(17, 25);
     return true;
+  }
+  // Has somebody this place already, or is he on his way to it?
+  const seated = (q) => list.some((p) => [p.seat, p.at?.seat].some((v) => v && Math.hypot(v.x - q.x, v.z - q.z) < 0.35));
+  // The hero sits somewhere: after a while whoever is free comes and sits down beside him, at the same table, on the same sofa or at the fire.
+  // He stays as long as the hero does, and has a word to say.
+  let asked = 0;
+  const LOGS = ["log", "plank"], together = (a, b) => { const d = far(a, b); return LOGS.includes(a.kind) && LOGS.includes(b.kind) ? d < 5 : a.top && b.top ? d < 2.1 : d < (a.kind === b.kind ? 1.7 : 2.6); };
+  function join() {
+    if (asked > now) return;
+    asked = now + 0.5;
+    const sat = g.sat?.(), mates = list.filter((p) => p.at?.id === "company");
+    for (const p of mates) {
+      if (!sat || busy(p.k) || !together(p.at.seat.q, sat.q)) { p.left = Math.min(p.left, p.seat ? 0.6 + dice() * 2.4 : -1); if (!p.seat) p.at = p.way = null; continue; }
+      if (!p.seat) continue;
+      p.left = Math.max(p.left, 4);
+      if (p.said || word || p.sit < 0.95 || p.t < 1.4) continue;
+      // As soon as nobody else talks.
+      const text = wordOf(p.k, p.at.seat.q, dice);
+      api.tell((k) => (k === p.k ? text : null), 6, () => (p.said = true));
+    }
+    if (!sat || alarm || council || sat.q.l || mates.length > 1 || sat.since < (mates.length ? 24 : 6)) return;
+    const seats = (g.world.place?.W.seats || []).filter((q) => q !== sat.q && !q.l && far(q, sat.q) > 0.4 && together(q, sat.q) && !seated(q)).map((q) => [q, far(q, sat.q) + (sat.pack && far({ x: q.x + Math.sin(q.dir) * 0.5, z: q.z + Math.cos(q.dir) * 0.5 }, sat.pack) < 0.4 ? 0.8 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, 5).map(([q]) => q);
+    if (!seats.length) return;
+    const who = list.filter((p) => !guest(p) && !p.inside && !p.out && !p.seat && !p.aside && !busy(p.k) && p.at?.id !== "company" && !["table", "meal", "hide"].includes(p.at?.id) && !talk?.who.includes(p) && far(p.o, s) < 24).sort((a, b) => far(a.o, s) - far(b.o, s)).slice(0, 2);
+    for (const p of who) for (const q of seats) {
+      const to = spots(q, (v) => free(v), (v) => !g.world.place?.parted(v, q, 0)).find((v) => g.world.joined(p.o, v, "hero"));
+      if (!to) continue;
+      if (p.pal) p.pal = p.pal.pal = null;
+      Object.assign(p, { load: false, carry: null, said: false });
+      go(p, { id: "company", x: to.x, z: to.z, seat: { x: q.x, z: q.z, dir: q.dir, q } });
+      p.left = 30;
+      asked = now + 3;
+      return;
+    }
+    asked = now + 4;
   }
   // Somebody has given him something to do: that is why he goes there now, and stays longer than usual.
   // Where he has something in his hands now, or nothing.
@@ -364,9 +401,13 @@ export function createLife(g) {
   // ---------- one step ----------
   const turn = (p, a, k) => { p.dir += angle(a - p.dir) * Math.min(1, k); };
   function shift(o, dx, dz) {
-    const w = g.world, inside = w.blocked(o.x, o.z, 0.18, "hero");
+    const w = g.world, inside = w.blocked(o.x, o.z, 0.18, "hero"), { x, z } = o, want = Math.hypot(dx, dz);
     if (inside || !w.blocked(o.x + dx, o.z, 0.2, "hero")) o.x += dx;
     if (inside || !w.blocked(o.x, o.z + dz, 0.2, "hero")) o.z += dz;
+    // At the end of a log, or at a corner, he goes along it and does not stay there.
+    if (want < 1e-4 || Math.hypot(o.x - x, o.z - z) > want * 0.3) return;
+    const side = o.lean || 1;
+    for (const k of [side, -side]) for (const a of [0.5, 1, 1.35, 1.65]) { const c = Math.cos(a) * 0.8, n = Math.sin(a) * k * 0.8, X = x + dx * c + dz * n, Z = z + dz * c - dx * n; if (!w.blocked(X, Z, 0.2, "hero")) { o.x = X; o.z = Z; o.lean = k; return; } }
   }
   // Walks towards a point and says how fast he really was.
   function walk(p, to, speed, dt, ghost) {
@@ -524,7 +565,7 @@ export function createLife(g) {
     // Now it lies there.
     if (p.at.id === "store") { p.trip = ""; g.lay?.(p); }
     if (["table", "meal"].includes(p.at.id)) p.fed = true;
-    if (p.at.seat) { p.seat = { ...p.at.seat, back: { x: p.o.x, z: p.o.z } }; g.play("eat", loud(p, 0.35)); }
+    if (p.at.seat) { p.seat = { ...p.at.seat, back: { x: p.o.x, z: p.o.z } }; g.play(p.at.seat.q ? "rustle" : "eat", loud(p, 0.35)); }
     if (!p.at.pal) return;
     // The one he came to see is still there: they stand face to face for a while.
     const q = p.at.pal;
@@ -602,18 +643,22 @@ export function createLife(g) {
     // On the bench, or on the ground at the fire when they are hungry: hips down, knees up.
     const low = !p.seat && !!p.at?.low && !p.way && !p.aside, down = p.seat && far(o, p.seat) < 0.07 && p.left >= 0 && !alarm;
     p.sit += ((down || low ? 1 : 0) - p.sit) * Math.min(1, dt * 7);
-    if (p.sit > 0.01) {
+    if (p.seat?.q) p.chair = p.seat.q;
+    if (p.sit < 0.02 || low) p.chair = null;
+    if (p.sit > 0.01 && !p.chair) {
       p.deep = down ? 0 : low ? 1 : p.deep;
       rig.hips.position.y = mix(rig.hips.position.y, p.deep ? 0.17 : SIT + 0.12, p.sit);
       for (const { up, low: shin } of rig.legs) { up.rotation.x = mix(up.rotation.x, p.deep ? -1.95 : -1.48, p.sit); shin.rotation.x = mix(shin.rotation.x, p.deep ? 1.75 : 1.5, p.sit); }
     }
     // What his hands do comes and goes softly.
-    const speaks = talk && talk.who[talk.i] === p && talk.text, name = speaks ? "tell" : p.lit ? p.at.hands : loaded(p) ? loaded(p).split("_")[0] : p.v < 0.2 && !p.aside ? p.k : null;
+    const speaks = talk && talk.who[talk.i] === p && talk.text, name = p.chair ? null : speaks ? "tell" : p.lit ? p.at.hands : loaded(p) ? loaded(p).split("_")[0] : p.v < 0.2 && !p.aside ? p.k : null;
     if (name && name !== p.hands) { if (p.w > 0.05) p.w -= dt * 6; else { p.hands = name; p.w = 0; } } else p.w += ((name ? 1 : 0) - p.w) * Math.min(1, dt * 7);
     if (p.hands) {
       gesture(rig, p.hands, p.lit ? p.t : now, Math.max(0, Math.min(1, p.w)));
     }
     if (p.k === "mechanic") { p.dt = dt; posture(p, p.t, Math.max(0, Math.min(1, p.w))); }
+    // On a chair, a sofa or a log he sits like the hero does, see sitting.js.
+    if (p.chair) sit(rig, p.chair, p.idle, p.sit * p.sit * (3 - 2 * p.sit), p.k.length);
     // His head follows whoever is near.
     const d = far(o, s), eye = p.lit && d > 1.8 ? 0 : d < 5 ? Math.max(-1, Math.min(1, angle(Math.atan2(s.x - o.x, s.z - o.z) - p.dir))) : 0;
     p.eye += ((Math.abs(eye) > 0.95 && !p.aside ? 0 : eye) - p.eye) * Math.min(1, dt * 5);
@@ -684,10 +729,11 @@ export function createLife(g) {
     return put(p, look);
   }
   function put(p, look = 2) {
-    const [x, y] = g.point(p.o.x, 2.12 + floor(p.o), p.o.z);
-    if (look < 2) return plate.over(x, y, look);
-    const [hx, bottom] = g.point(s.x, 0, s.z), [, top] = g.point(s.x, 1.9, s.z);
-    return plate.over(x, y, look, [{ left: hx - 14, right: hx + 14, top, bottom }]);
+    const over = (tall, more) => { const [x, y] = g.point(p.o.x, tall + floor(p.o), p.o.z); return plate.over(x, y, look, more); };
+    if (look < 2) return over(p.tall || 2.12);
+    // Whoever sits has his head lower. If the hero sits behind him there is room for it higher up, over both of them.
+    const [hx, bottom] = g.point(s.x, 0, s.z), [, top] = g.point(s.x, g.sat?.() ? 1.4 : 1.9, s.z);
+    return [2.12 - p.sit * 0.5, 2.12].some((v) => over((p.tall = v), [{ left: hx - 14, right: hx + 14, top, bottom }]));
   }
   const long = (text) => Math.max(2.2, Math.min(3.6, 1.35 + text.length * 0.05));
   // Somebody has a word to say for once, see settle.js: whoever stands nearest says it, before any small talk. words: what
@@ -756,8 +802,8 @@ export function createLife(g) {
   }
 
   // ---------- what the game calls ----------
-  return {
-    get list() { return list; }, get talk() { return talk; }, get hush() { return hush; }, set hush(v) { hush = v; }, said,
+  const api = {
+    seated, get list() { return list; }, get talk() { return talk; }, get hush() { return hush; }, set hush(v) { hush = v; }, said,
     // The yard was laid out anew: everybody is somewhere on his round already.
     start() {
       stop(EVERY / 2);
@@ -823,6 +869,7 @@ export function createLife(g) {
       // Hunger stops the work at once, and the first meal starts it again.
       if (idle(s) !== faint) { faint = !faint; for (const p of list) if (!p.inside && !p.seat && !p.out && !alarm) p.at = p.way = null; }
       // guard: he fights, see guards.js.
+      join();
       for (const p of list) if (!p.guard) { live(p, dt); draw(p, dt); }
       houses(dt);
       speak(dt);
@@ -878,4 +925,5 @@ export function createLife(g) {
     // The one the hero could talk to, if there is nothing else for his hand.
     close() { let best = null, bd = 1.55; for (const p of list) { const d = far(p.o, s); if (!p.inside && !p.out && d < bd) { bd = d; best = p.o; } } return best; },
   };
+  return api;
 }
