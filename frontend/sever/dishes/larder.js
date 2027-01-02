@@ -78,8 +78,10 @@ const turned = (name, { own = [], vertex = "", place = "", head = "", paint, ...
   const tell = own.map(([n, k]) => "varying " + (k > 1 ? "vec" + k : "float") + " v" + n + "; ").join("");
   return shaded(dye(name, { vertex: TURNED.vertex + own.map(([n, k]) => "attribute " + (k > 1 ? "vec" + k : "float") + " " + n + "; ").join("") + tell + vertex, place: TURNED.place + own.map(([n]) => "v" + n + " = " + n + "; ").join("") + place, head: TURNED.head + tell + head, flat: TURNED.flat, paint: TURNED.open + paint, ...more }));
 };
-// They themselves: each is { p, q, s }, and what its paint wants of it. own: as above. put(i): it has moved, tell(name, i, values): something about it has changed.
-export function flock(geo, mat, n, own = []) {
+// They themselves: each is { p, q, s }, and what its paint wants of it. own: as above. put(i): it has moved, tell(name, i, values): something about it has changed. Two flocks may have the same shape:
+// they share its corners, but what is told about one of them is its own.
+export function flock(shape, mat, n, own = []) {
+  const geo = new T.BufferGeometry().setIndex(shape.index); for (const [k, a] of Object.entries(shape.attributes)) geo.setAttribute(k, a);
   const m = new T.InstancedMesh(geo, mat, n), X = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0), S = new T.Vector3(), all = Object.fromEntries(own.map(([name, k]) => { const a = new T.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(T.DynamicDrawUsage); geo.setAttribute(name, a); return [name, a]; }));
   m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (let i = 0; i < n; i++) m.setMatrixAt(i, none);
   return { m, all, put(i, p, q, s) { m.setMatrixAt(i, X.compose(p, q, typeof s === "number" ? S.setScalar(s) : s)); m.instanceMatrix.needsUpdate = true; }, hide(i) { m.setMatrixAt(i, none); m.instanceMatrix.needsUpdate = true; }, tell(name, i, v) { const a = all[name], k = a.itemSize; if (k > 1) a.array.set(v, i * k); else a.array[i] = v; a.needsUpdate = true; } };
@@ -124,12 +126,16 @@ export const squashed = (name = "squashed") => turned(name, {
   head: "uniform float level, thick, glow; uniform vec3 hue; float coated = 0., skin = 0.; ",
   paint: `
     float sd = vkind.x; vec4 A = grain3(1.5, sd * 3.7), B = grain3(4.4, sd * 5.1); float cube = step(1.5, vkind.w), s = mix(1., sqrt(max(.1, 1. - ${THIN.pumpkin} * vL.x * vL.x)), vkind.w * (1. - cube)); vec2 w = vec2(1. - vL.z, vL.y + 1.) / s; float d = length(w) * .5, a = atan(w.y, w.x);
-    skin = smoothstep(.925, .955, d + (A.r - .5) * .03) * (1. - cube); float seeds = smoothstep(.62, .2, d) * (1. - cube), line = smoothstep(.84, .925, d) * (1. - skin) * (1. - cube), fibre = mix(A.b, B.b, .5);
+    skin = smoothstep(.925, .955, d + (A.r - .5) * .03) * (1. - cube); float seeds = smoothstep(.62, .2, d) * (1. - cube), line = smoothstep(.84, .925, d) * (1. - skin) * (1. - cube), fibre = mix(mix(A.b, B.b, .5), .2 + .5 * A.r + .25 * (B.g - .5), cube * .8);
     vec3 flesh = mix(${lin(0xe66c06)}, ${lin(0xf99c2c)}, fibre * .8 + (A.r - .5) * .5); flesh = mix(flesh, ${lin(0xcf5a08)}, seeds * (.35 + .4 * smoothstep(.45, .7, B.b))); flesh = mix(flesh, ${lin(0xf3cf6a)}, line * .55);
     // It gets darker, softer and lets the light through.
-    flesh = mix(flesh, mix(${lin(0xc65306)}, ${lin(0xf0921e)}, fibre * .7 + B.r * .3), min(1., vkind.y) * .8); flesh = mix(flesh, ${lin(0x5a2a0c)}, clamp(vkind.y - 1., 0., 1.) * (.35 + .9 * smoothstep(.35, .65, A.g)));
+    flesh = mix(flesh, mix(${lin(0xc65306)}, ${lin(0xf0921e)}, fibre * .7 + B.r * .3), min(1., vkind.y) * .8);
+    // A cube in the soup: pale and dull as long as it is hard, deep and shining from the moment on when he can crush it.
+    float ripe = cube * smoothstep(.72, 1., vkind.y), late = clamp(vkind.y - 1., 0., 1.); flesh = mix(flesh, mix(mix(${lin(0xee861a)}, ${lin(0xfbab3e)}, fibre * .8 + (A.r - .5) * .4), mix(${lin(0xc94604)}, ${lin(0xee7a10)}, fibre * .8 + (A.r - .5) * .4), ripe), cube * .82);
+    // Whatever has been in there for too long frays and turns brown.
+    flesh = mix(flesh, mix(${lin(0x8a420e)}, ${lin(0x56260a)}, smoothstep(.3, .7, B.g)), late * (.3 + .45 * smoothstep(.25, .8, A.g * .6 + B.r * .4)));
     vec3 rind = mix(${lin(0xa83c0a)}, ${lin(0xe07c24)}, smoothstep(.2, .8, .5 + .5 * cos(a * 11.) + (A.r - .5) * .8)); rind = mix(rind, ${lin(0x6f7a2e)}, .5 * smoothstep(.62, .8, A.g)); vec3 c3 = mix(flesh, rind, skin);
-    gloss = mix(mix(.4, .2, min(1., vkind.y)), .34, skin); lie = slope3(1.5, sd * 3.7) * mix(.24, .12, skin) + slope3(4.4, sd * 5.1) * mix(.3, .1, skin);
+    gloss = mix(mix(.4, .2, mix(min(1., vkind.y), ripe, cube)), .34, skin); lie = slope3(1.5, sd * 3.7) * mix(.24, .12, skin) + slope3(4.4, sd * 5.1) * mix(.3, .1, skin);
     coated = max(vkind.z * mix(.3, 1., smoothstep(.66, .36, A.g * .55 + B.r * .45)), smoothstep(level + .004 + .004 * (A.r - .5), level - .001, vY) * step(.0004, level));
     vec3 through = c3 * mix(vec3(1.), normalize(hue + .02) * 1.1, .55) + hue * .4, film = hue * (.8 + .8 * A.r); c3 = mix(c3, mix(through, film, thick * (.35 + .4 * smoothstep(.55, .3, A.g))), coated); gloss = mix(gloss, .11, coated); lie *= 1. - .45 * coated; diffuseColor = vec4(c3, 1.);`,
   light: "totalEmissiveRadiance += mirror(normal, eye, mix(.3, .08, coated)) * sheen(normal, eye, mix(.035, .05, coated)) * mix(.6, 1., max(coated, min(1., vkind.y))) + diffuseColor.rgb * mix(.1, .22, clamp(2. - vkind.y, 0., 1.) * min(1., vkind.y) * (1. - coated)) * (1. - .6 * skin) * (1. + glow);",

@@ -63,7 +63,7 @@ more(({ tone, hiss, rnd: r, sfx, echo }) => ({
 // ---------- his hands at it ----------
 export function cook(K, o) {
   const { k, S, F } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), a0 = FIRES[MAIN], peel = gourd(), flesh = squashed(), stew = potful(), dipped = potful(), eaten = potful(), pips = plainly("soupseed", [0xd8c088, 0xf4e8c4], 0xc8a468), gold = plainly("soupcorn", [0xe09a14, 0xffd548], 0xb06410), paints = [peel, flesh, stew, dipped, eaten, pips, gold];
-  for (const m of [stew, dipped, eaten]) { const u = m.userData.uni; u.c0.value.setHex(0xf3bd74); u.c1.value.setHex(0xe86404); u.c2.value.setHex(0xd24408); u.warm.value = 0.16; }
+  for (const m of [stew, dipped, eaten]) { const u = m.userData.uni; u.c0.value.setHex(0xf7ba70); u.c1.value.setHex(0xe86404); u.c2.value.setHex(0xd24408); u.warm.value = 0.16; }
   // ---------- what stands there ----------
   const tray = new T.Group(), wood = board(), blade = knife(), table = K.at(TABLE.a - 0.01, TOP, 0.02); wood.rotation.y = P; tray.add(wood); tray.position.copy(table); tray.quaternion.copy(F.q); K.put(tray); K.put(blade); blade.visible = true;
   // Both halves, with seeds in their hollow, and a stem that stays at one of them.
@@ -132,7 +132,7 @@ export function cook(K, o) {
   }
 
   // ---------- in the pot ----------
-  const jet = { puff: 0, blub: 0 }; let stirred = 0, glow = 0; const bitsOf = [];
+  const jet = { puff: 0, blub: 0 }; let stirred = 0, glow = 0;
   function swims(t, dt) {
     q.cubes.forEach((c, i) => {
       if (!c.in || c.end >= 1) return; const s0 = c.r * M;
@@ -147,7 +147,7 @@ export function cook(K, o) {
   k.alive.push((t, dt) => {
     for (const m of paints) m.userData.uni.t.value = t % 173; const u = stew.userData.uni, thick = ease(clamp(q.brown * 1.1)), done = q.phase === "smooth"; glow += ((done ? 1 : 0) - glow) * (1 - exp(-dt * 2.4)); if (cubes.m.visible) swims(t, dt);
     soup.boil(hot * (stage === "knife" ? 0.7 : 1), thick, dt, (v) => { if (stage !== "knife" || Math.random() < 0.4) k.play("cook-blub", (0.24 + 0.3 * thick) * hot * (stage === "knife" ? 0.5 : 1), clamp(0.3 * v + 0.7 * thick)); });
-    u.thick.value = thick * 0.9; u.hot.value = hot * 0.8; u.fat.value = 0.34 * (1 - 0.6 * thick); u.warm.value = 0.13 + 0.1 * thick + 0.06 * glow; flesh.userData.uni.level.value = deep + 0.0002; flesh.userData.uni.hue.value.copy(u.c0.value).lerp(u.c1.value, clamp(q.brown * 1.2)).multiplyScalar(0.8); flesh.userData.uni.thick.value = 0.35;
+    u.thick.value = thick * 0.9; u.hot.value = hot * 0.8; u.fat.value = 0.34 * (1 - 0.6 * thick); u.warm.value = 0.13 + 0.09 * thick + 0.05 * glow; u.silk.value = max(0.35 * thick, glow); flesh.userData.uni.level.value = deep + 0.0002; flesh.userData.uni.hue.value.copy(u.c0.value).lerp(u.c1.value, clamp(0.35 + q.brown)).multiplyScalar(0.34); flesh.userData.uni.thick.value = 0.15;
     soup.lay({ color: done ? (n) => { const v = shown(q, n); return v + (1.02 - v) * glow; } : (n) => shown(q, n), soot: q.lost ? (n) => q.s[n] * 0.5 * (1 - 0.3 * glow) : null, swims: q.cubes.filter((c) => c.in && !c.gone && c.wet > 0), spoon: q.pool.in ? q.pool : null, wakes: q.pool.wakes, thick });
     if ((jet.puff -= dt) < 0) { jet.puff = 0.11; const a = rnd(0, 7), r = sqrt(Math.random()) * 105; K.steam.add(g.localToWorld(at.set(cos(a) * r * M, deep + 0.02, sin(a) * r * M)), rnd(0.1, 0.17), rnd(0.22, 0.38) * (1 - 0.35 * thick) * S.fog * hot, 0, rnd(0.9, 1.4)); }
     voice("boil", (0.24 + 0.26 * (1 - thick)) * hot * (stage === "knife" ? 0.55 : 1), clamp(0.3 - 0.2 * thick), 1); if (stirred > 0.01) voice("stir", clamp(stirred) * (0.25 + 0.4 * thick), 0.7 - 0.5 * thick, 1); stirred *= exp(-dt * 9);
@@ -186,7 +186,9 @@ export function cook(K, o) {
   function level(u) { const r = (0.04 + (BOWL.wide - 0.04) * sqrt(u)) / BOWL.wide; filled.m.visible = u > 0.02; filled.m.position.y = BOWL.bed + 0.005 + (LEVEL - BOWL.bed - 0.005) * u; filled.m.scale.set(r, 1, r); }
   // Cream runs over it in a spiral. u: how far it has got.
   const TURNS = 2.35, WIDE2 = [13, 80], ribbon = (u) => (x, z) => { const r = hypot(x, z), a = (Math.atan2(z, x) / (2 * P) + 1.2) % 1; let v = 0; for (let n = 0; n < 4; n++) { const t = (n + a) / TURNS; if (t > u) break; const far = abs(r - (WIDE2[0] + (WIDE2[1] - WIDE2[0]) * t)), w = 8.5 * (1 - 0.35 * t) * min(1, (u - t) * 9 + 0.15); v = max(v, clamp(1.1 * (1 - (far / w) ** 2))); } return v; };
-  const browns = (x, z) => (q.lost ? clamp((q.lost / q.cubes.length) * (0.25 + 2.3 * (0.5 + 0.5 * sin(0.06 * x + 0.03 * z + 2 * sin(0.04 * z - 0.02 * x)))  ** 2)) : 0), tint = (x, z) => 0.97 + 0.05 * sin(x * 0.05) * sin(z * 0.06 + 1);
+  // What has fallen apart by itself swims in there as brown threads, more of them the more he has lost.
+  const line = (v, w) => clamp(1.15 - abs(sin(v)) / w), share = () => q.lost / q.cubes.length, browns = (x, z) => { if (!q.lost) return 0; const s = share(), a = 0.055 * x + 0.021 * z + 1.5 * sin(0.034 * z - 0.021 * x + 1.1) + 0.55 * sin(0.083 * x + 0.047 * z), b = 0.048 * z - 0.03 * x + 1.3 * sin(0.04 * x + 2.2) + 0.5 * sin(0.07 * z - 0.05 * x + 0.6); return clamp(0.3 + 1.1 * s) * max(line(a, 0.16 + 0.3 * s), s > 0.3 ? 0.85 * line(b, 0.1 + 0.3 * s) : 0) + 0.16 * s; };
+  const tint = (x, z) => 0.97 + 0.05 * sin(x * 0.05) * sin(z * 0.06 + 1);
   return {
     view,
     log: () => ({ cubes: q.cubes.length, crushed: q.crushed, lost: q.lost }),
@@ -200,7 +202,7 @@ export function cook(K, o) {
     },
     *plate() {
       const goal = V().copy(serving.position).addScaledVector(UP, BOWL.high + 0.036), p = V(), p1 = V(), low = V(); K.fire(MAIN, 0.35); hot = 0.4; k.stand(K.view.give.p, K.view.give.at, 4); k.line(null); let heard = false;
-      for (const m of [dipped, eaten]) { const u = m.userData.uni; u.thick.value = 0.8; u.fat.value = 0.2; u.warm.value = 0.2; u.gleam.value = 0.035; } eaten.userData.uni.fleck.value = 0; filled.lay({ color: tint, soot: browns }); load.lay({ color: tint, soot: browns, high: (x, z) => 5 * max(0, 1 - (x * x + z * z) / 1500) });
+      for (const m of [dipped, eaten]) { const u = m.userData.uni; u.thick.value = 0.8; u.fat.value = 0.2; u.warm.value = 0.2; u.gleam.value = 0.035; u.silk.value = 1; } eaten.userData.uni.fleck.value = 0; filled.lay({ color: tint, soot: browns }); load.lay({ color: tint, soot: browns, high: (x, z) => 5 * max(0, 1 - (x * x + z * z) / 1500) });
       yield* over(0.56, (u) => { const w = ease(min(1, u * 1.9)), v = ease(max(0, u * 1.9 - 0.9)); g.localToWorld(p.set(0.03 + 0.05 * (1 - w), deep + 0.1 * (1 - w) - 0.03 * w * (1 - v) + 0.085 * v, 0.03)); K.wield(scoop, p, { pot: { at: g.position }, yaw: -0.6, tip: 0.5 * sin(w * P) * (1 - v), stiff: 44 }); load.m.visible = u > 0.52; load.m.position.y = -0.004; crushes(q, k.dt, null); if (u > 0.45 && !heard) { heard = true; k.play("cook-plop", 0.8, 0.9); soup.ring(30, 30, 5); } });
       p1.copy(p); low.copy(goal).addScaledVector(F.u, 0.03); yield* over(0.36, (u) => hovers(p.lerpVectors(p1, goal, ease(u)).addScaledVector(UP, 0.03 * sin(u * P))));
       p1.copy(p); let poured = false;

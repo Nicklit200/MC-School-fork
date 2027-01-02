@@ -11,15 +11,15 @@ export const SEEN = 0.1452, SIZE = (HALF * 2) / 1000, SMALL = { n: 62, size: 0.2
 const LIES = `uniform sampler2D sheet; uniform vec2 wide2; ${SPLINE} vec4 lies(vec2 p) { return spline(sheet, p / wide2.x + .5, wide2.y); }`;
 // sheet: four numbers for every place: how much of the colour has run there, how much soot, how much cream, and how high it stands, in millimetres. c0: what it is at first, c1: with all of its colour in it,
 // c2: what swims on it as little eyes of fat. hot: how hard it boils, thick: how thick it is, fat: how many eyes, wide: how wide the vessel is there, fleck: little bits of green and pepper in it. warm: how much light comes out of it,
-// gleam: how much more it shines than a stew does.
+// gleam: how much more it shines than a stew does, silk: from 0 to 1: how smooth it is.
 export const potful = () => dye("potful", {
-  transparent: true, uni: { sheet: null, wide2: new T.Vector2(SIZE, N), c0: new T.Color(0xe8842a), c1: new T.Color(0x733a17), c2: new T.Color(0xf2a437), hot: 0, thick: 0, fat: 0.5, wide: SEEN, fleck: 0, warm: 0.1, gleam: 0 },
-  vertex: "varying vec2 vG; " + LIES, place: "vG = position.xz; transformed.y += lies(position.xz).a * .001;", head: "uniform float hot, thick, fat, wide, fleck, warm, gleam; uniform vec3 c0, c1, c2; varying vec2 vG; float wet = 1.; " + LIES,
+  transparent: true, uni: { sheet: null, wide2: new T.Vector2(SIZE, N), c0: new T.Color(0xe8842a), c1: new T.Color(0x733a17), c2: new T.Color(0xf2a437), hot: 0, thick: 0, fat: 0.5, wide: SEEN, fleck: 0, warm: 0.1, gleam: 0, silk: 0 },
+  vertex: "varying vec2 vG; " + LIES, place: "vG = position.xz; transformed.y += lies(position.xz).a * .001;", head: "uniform float hot, thick, fat, wide, fleck, warm, gleam, silk; uniform vec3 c0, c1, c2; varying vec2 vG; float wet = 1.; " + LIES,
   paint: `
-    float e = .0032, R = length(vG) / wide; vec2 bent = vG + .0035 * (texture2D(hills, vG / .17 * 1.7).gr - .5); vec4 A = lies(bent), X = lies(bent + vec2(e, 0.)), Z = lies(bent + vec2(0., e)), G = texture2D(hills, vG / .17 * 1.3 + vec2(.004, .003) * t), H = texture2D(hills, vG / .17 * 3.6 + .3);
+    float e = .0032, R = length(vG) / wide; vec2 bent = vG + .0035 * (1. - .88 * silk) * (texture2D(hills, vG / .17 * 1.7).gr - .5); vec4 A = lies(bent), X = lies(bent + vec2(e, 0.)), Z = lies(bent + vec2(0., e)), G = texture2D(hills, vG / .17 * 1.3 + vec2(.004, .003) * t), H = texture2D(hills, vG / .17 * 3.6 + .3);
     vec2 q = clamp(vec2(A.a - X.a, A.a - Z.a) / (e * 1000.), -1.3, 1.3); float v = clamp(A.r + ((G.r - .5) * .22 + (H.g - .5) * .14) * smoothstep(.02, .3, A.r), 0., 1.35);
     // Where the colour runs its edges are a little warmer than both.
-    vec3 c = mix(c0, c1, smoothstep(0., 1.02, v)); c *= 1. + .28 * smoothstep(.06, .3, v) * smoothstep(.75, .35, v); c = mix(c, c1 * .68, smoothstep(1., 1.35, v)); c *= .88 + .24 * mix(G.g, H.r, .5); c = mix(c, ${"vec3(.011, .007, .005)"}, clamp(A.g, 0., 1.) * .94);
+    vec3 c = mix(c0, c1, smoothstep(0., 1.02, v)); c *= 1. + .28 * smoothstep(.06, .3, v) * smoothstep(.75, .35, v); c = mix(c, c1 * .68, smoothstep(1., 1.35, v)); c *= mix(.88 + .24 * mix(G.g, H.r, .5), 1., .6 * silk); c = mix(c, ${"vec3(.011, .007, .005)"}, clamp(A.g, 0., 1.) * .94);
     // At the wall of the vessel it is a little darker. Cream: it lies on top in ribbons.
     c *= mix(.72, 1., smoothstep(1.01, .86, R)); c = mix(c, c * .86, smoothstep(.02, .3, A.b)); c = mix(c, vec3(.83, .77, .66), smoothstep(.22, .58, A.b));
     // Little eyes of fat, more of them where it is thin and at the wall. And green, and pepper.
@@ -27,9 +27,9 @@ export const potful = () => dye("potful", {
     c = mix(c, mix(c, c2, .5) * (1. + .5 * smoothstep(.55, .95, l)), fl * .55); vec4 p1 = beads(vG * .97 + .02, .0098, fleck, 0.), p2 = beads(vG * 1.04 + .07, .0061, fleck * .8, 0.); c = mix(c, mix(vec3(.05, .13, .018), vec3(.012, .01, .008), step(.5, fract(floor(vG.x / .0098) * .37 + floor(vG.y / .0098) * .61))), p1.w * step(length(p1.xy * vec2(1., 1.7)), .8)); c = mix(c, vec3(.014, .011, .009), p2.w * step(length(p2.xy), .5));
     // It boils: small ones while it is thin, and the thicker it gets the fewer and the larger.
     vec4 b = beads(vG + .013, mix(.02, .03, thick), hot * mix(.8, .5, thick) * smoothstep(1., .5, R), mix(2.6, 1.3, thick)), b2 = beads(vG + .05, .0105, hot * mix(.9, .45, thick) * smoothstep(1.05, .6, R), 3.); vec2 dome = b.xy * b.w * smoothstep(0., .9, length(b.xy)) * .8 + b2.xy * b2.w * .6; c = mix(c, c * 1.3 + c2 * .03, max(b.w, b2.w) * .5);
-    vec2 s = ripple(vG) * mix(.03, .007, thick) + (texture2D(slopes, vG / .17 * 1.6 + vec2(.003, .002) * t).rg - .5) * mix(.05, .13, thick) + (texture2D(slopes, vG / .17 * .55).rg - .5) * .2 * thick; lie = vec3(-q.x + s.x - dome.x - od.x * fl * .25, 0., -q.y + s.y - dome.y - od.y * fl * .25);
+    vec2 s = ripple(vG) * mix(.03, .007, thick) + ((texture2D(slopes, vG / .17 * 1.6 + vec2(.003, .002) * t).rg - .5) * mix(.05, .13, thick) + (texture2D(slopes, vG / .17 * .55).rg - .5) * .2 * thick) * (1. - .82 * silk); q *= 1. - .45 * silk; lie = vec3(-q.x + s.x - dome.x - od.x * fl * .25, 0., -q.y + s.y - dome.y - od.y * fl * .25);
     wet = mix(1., .7, clamp(A.b, 0., 1.)); gloss = mix(.1, .24, thick); diffuseColor = vec4(c, smoothstep(1., .994, R));`,
-  light: "vec3 m = mirror(normal, eye, mix(.14, .2, thick)) * sheen(normal, eye, mix(.045, .024, thick) + gleam) * wet; totalEmissiveRadiance += m * mix(vec3(1.), c1 * 3. + .5, .6) + diffuseColor.rgb * warm;",
+  light: "vec3 m = mirror(normal, eye, mix(.14, .2, thick)) * sheen(normal, eye, mix(.045, .024, thick) + gleam) * wet; m = min(m, vec3(mix(.9, .22, silk))); totalEmissiveRadiance += m * mix(vec3(1.), c1 * 3. + .5, .6) + diffuseColor.rgb * warm;",
 });
 export const disc = (r, rings, n) => { const pos = [], nor = [], idx = []; for (let i = 0; i <= rings; i++) for (let j = 0; j <= n; j++) { const a = (j / n) * 2 * P, q = (i / rings) * r; pos.push(sin(a) * q, 0, cos(a) * q); nor.push(0, 1, 0); } for (let i = 0; i < rings; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j, b = a + n + 1; if (i) idx.push(a, b, a + 1); idx.push(a + 1, b, b + 1); } const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g; };
 
