@@ -64,7 +64,7 @@ function shell(c, { w, mouth, knee, end, fore, aft, guard }, light) {
 // Whatever hangs on the belt would stand in the way of a holster below it: then it goes to the other side.
 const inWay = ([where, side], taken) => taken.includes((where === "belt" ? "thigh," : where === "thigh" ? "belt," : "-") + side);
 // On which side: see above, 0 is the middle. look: a gun with what is on it. Returns the thing that is shown or hidden. Its userData: on: what stays on him without it, the leather
-// and the strap, place and side: where, for the hand that gets it from there, see gunhold.js.
+// and the strap, place and side: where, for the hand that gets it from there, see gunhold.js, low, top: how long it is below and above the place where he holds it.
 function hang(rig, k, [where, s1], { body, back }, look = k) {
   const it = ITEMS[k], holder = new T.Group(), m = item(look).mesh(holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = where === "back" && it.slot === "gun" ? "rear" : where, u = SMALL[place] * sizeOf(k), top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
   let g;
@@ -120,7 +120,7 @@ function hang(rig, k, [where, s1], { body, back }, look = k) {
   g.add(holder);
   // Nobody misses the shadow of what hangs on him, and it would be drawn twice.
   g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  Object.assign(holder.userData, { on: g, thing: m, place: place === "rear" ? (back && s1 ? "side" : "back") : place, side: s1 });
+  Object.assign(holder.userData, { on: g, thing: m, place: place === "rear" ? (back && s1 ? "side" : "back") : place, side: s1, low: whole.low, top: whole.top });
   return holder;
 }
 // His knife in its sheath, in front on the belt.
@@ -157,18 +157,23 @@ export { wields };
 export function kitOut(rig, { gear }) {
   const now = [gear.weapon && looks(gear.weapon), gear.quick && looks(gear.quick), gear.gun && looks(gear.gun), gear.knife?.k, gear.body?.k, !!gear.back].join();
   if (rig.kit?.now === now) return;
+  // What hangs on him already stays where it is, also when two things have changed their places: or it would jump from one shoulder to the other before his hand gets there.
+  const was = new Map((rig.kit?.list || []).filter((o) => o.at).map((o) => [o.look, o.at]));
   for (const o of rig.kit?.list || []) for (const g of [o.hand, o.stays || o.away]) if (g) { g.removeFromParent(); dispose(g); }
   const on = { body: gear.body?.k, back: !!gear.back }, list = [], taken = [], { knife } = gear;
   if (!rig.other) { rig.other = new T.Group(); rig.other.position.set(0, -0.03, 0.03); rig.arms[0].hand.add(rig.other); }
   let pouches = 0, little = 0;
   // What his hands do not hold anyway hangs where one sees it best, and they come last.
   const { right, left } = grips(gear), busy = (p) => p === right || p === left;
+  // A nail that somebody else of them has already.
+  const kept = (v, me) => HANDS.some((p) => gear[p] && looks(gear[p]) !== me.look && was.get(looks(gear[p]))?.join() === v.join());
   for (const slot of [...HANDS].sort((a, b) => busy(a) - busy(b))) {
-    const k = gear[slot]?.k, kind = kindOf(k), o = { slot, k };
+    const k = gear[slot]?.k, kind = kindOf(k), o = { slot, k, look: k && looks(gear[slot]) };
     if (!k) continue;
     if (kind === "cure") o.away = pouch(rig, on.body, pouches++);
     else if (kind === "weapon" || kind === "gun" || ON_BACK.includes(k)) {
-      const all = nails(k, slot), at = all.find((v) => !taken.includes(v.join()) && !inWay(v, taken)) || all.at(-1);
+      const all = nails(k, slot), free = (v) => !taken.includes(v.join()) && !inWay(v, taken), at = all.find((v) => v.join() === was.get(o.look)?.join() && free(v)) || all.find((v) => free(v) && !kept(v, o)) || all.find(free) || all.at(-1);
+      o.at = at;
       taken.push(at.join());
       o.away = hang(rig, k, at, on, looks(gear[slot]));
       o.stays = o.away.userData.on;
