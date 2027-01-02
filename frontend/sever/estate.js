@@ -109,10 +109,19 @@ export const roomy = (id, level) => level >= (ROOMS[id] || 99);
 // How the house is drawn and walked through: as it is, or with the rooms that are being built.
 export const plan = (s) => (s.site && roomy(s.site.id, s.site.to) ? { ...s.estate, [s.site.id]: s.site.to } : s.estate);
 
-// Which part a task means: "build:saw", "up:gunbench". lvl: how far it has to be then.
+// Which part a task means: "build:saw", "up:gunbench", and "room:farm" for the next level of a part, whatever that is. lvl: how far it has
+// to be then.
 export function aimOf(s, goal) {
+  const [kind, room] = goal.split(":");
+  if (kind === "room") return { id: room, lvl: levelOf(s, room) + 1 };
   for (const id of IDS) { const i = PARTS[id].levels.findIndex((l, i) => l.goal?.includes(goal) && i >= levelOf(s, id)); if (i >= 0) return { id, lvl: i + 1 }; }
   return null;
+}
+// When the story is told and nobody asks him for anything any more he goes on with his own house: what is begun, then the smallest thing for
+// which everybody is there, and at last what still takes somebody.
+export function errand(s) {
+  const price = (id) => Object.values(next(s, id).cost).reduce((a, n) => a + n, 0), id = s.site?.id || IDS.filter((v) => next(s, v)).sort((a, b) => ready(s, b) - ready(s, a) || price(a) - price(b))[0];
+  return id ? { line: "manor", title: "Ваш дом", id, text: "Построить: " + next(s, id).name.toLowerCase(), goal: "room:" + id } : null;
 }
 // The part a station belongs to.
 export const partOf = (t) => ({ bench: "workshop", gunbench: "workshop", smithy: "workshop", loom: "tailor", saw: "carpentry", sawmill: "carpentry", furnace: "smeltery", smeltery: "smeltery", garage: "garage", carbay: "garage", smallbox: "store", box: "store", wardrobe: "store", barn: "store", field: "farm", coop: "farm", pot: "kitchen", mine: "mine", house: "house" }[t] || null);

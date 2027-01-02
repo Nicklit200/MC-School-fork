@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { START, settleIn } from "./estate.js";
+import { START, errand as manor, settleIn } from "./estate.js";
 import { WAKE } from "./plot.js";
 import { ROADS, cleared, left, lockOf, returned, total, widened } from "./roads.js";
 import { rearm } from "./rearm.js";
@@ -20,6 +20,7 @@ import { handy } from "./table.js";
 import { MENDS, effort, heals, life, rank, rollPrice, roomy, solid, spares } from "./skills.js";
 import { check } from "./pins.js";
 import { lose, settleFallen } from "./fallen.js";
+import { STEP } from "./siege.js";
 import { harmless, honest } from "./honest.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
@@ -72,7 +73,7 @@ export function fresh() {
     // No more than his ten pockets can take together with what he has to gather next. And no tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
     // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
-    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, wave: 0, raid: null, hordes: 0, won: false,
+    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null,
     // cast: who sits behind which locked door, drawn when the game begins, see people.js.
     folk: {}, follow: null, allied: 1, autos: 1, cast: {}, plans: {}, track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
@@ -374,8 +375,6 @@ export function afterDeath(s, out = !!s.zone, at = null) {
   s.hp = Math.round(maxHp(s) * 0.7);
   s.food = Math.max(s.food, 45);
   s.water = Math.max(s.water, 45);
-  s.wave = 0;
-  s.raid = null;
   s.follow = null;
   s.l = 0;
   s.open = {};
@@ -414,8 +413,8 @@ const HERE = { 7: "bunker", 8: "city", 12: "air" };
 const about = (s, list) => (HERE[s.zone] && list.find((e) => String(e.goal || "").startsWith(HERE[s.zone] + ":"))) || null;
 export const hereOf = (s) => about(s, errands(s));
 export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s), flight(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar", "order"].includes(e.id)))); // Far out his mind is with the place he is in: its own line comes first, then the others from the last to the first.
-  const mine = about(s, list);
-  return mine ? [mine, ...list.filter((e) => e !== mine).reverse()] : s.zone > 3 ? list.reverse() : list; };
+  const mine = about(s, list), last = !list.length && !current(s) && manor(s);
+  return last ? [last] : mine ? [mine, ...list.filter((e) => e !== mine).reverse()] : s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
 export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }
@@ -530,11 +529,26 @@ function reforge(s) {
   return s;
 }
 function first(s) {
-  s.raid = null;
-  s.wave = 0;
-  if (s.step >= 21) { s.step = 23; s.won = false; s.base = {}; }
+  if (s.step >= 21) { s.step = 23; s.base = {}; }
   else if (s.step === 20) s.step = 22;
   for (const b of s.built) if (isFort(b)) { b.grade = 0; b.hp = GRADES[0].hp; }
+}
+// Until 2027-01-02 a mast stood on the ridge: first a siren that called a horde to his house, then a radio station that called for help, and with
+// that the story ended. Whoever has built it, or had just begun to, gets back what it has cost and is told so once. The story ends with the
+// fence now, and no attack goes on. Called before rearm(): that throws away every station nobody knows any more.
+const MAST = { siren: { ingot: 2, copperbar: 1, tape: 1 }, radio: { chip: 3, ingot: 4, bolts: 4, tape: 2 } };
+function lowered(s) {
+  const level = Math.max(+s.estate?.mast || 0, s.site?.id === "mast" ? +s.site.to || 0 : 0), built = Array.isArray(s.built) ? s.built : [], back = Object.entries(MAST).filter(([t], i) => level > i || built.some((b) => b?.t === t)).flatMap(([, cost]) => Object.entries(cost));
+  for (const [k, n] of back) for (let rest = n; (rest = put(s.chest, s.chest.length, k, rest)) > 0; ) s.chest.push(null);
+  if (back.length) s.news = { ...s.news, mast: true };
+  if (s.step > STEPS.length) Object.assign(s, { step: STEPS.length, base: {} });
+  // He has read how it ends already.
+  if (s.won) s.count["told:end"] = 1;
+  // The dead at his house stay as strong as they were after so many hordes.
+  if (s.hordes > 0) { s.siege = { ...s.siege, won: s.hordes * STEP }; if (s.village) delete s.village.won; }
+  for (const k of Object.keys(s.count)) if (/(^|\d)(build:siren|build:radio|horde|signal|wave)$/.test(k)) delete s.count[k];
+  for (const k of ["wave", "raid", "hordes", "won"]) delete s[k];
+  return s;
 }
 
 // The first edition kept totals in inv. Its loot moves into the storehouse.
@@ -605,7 +619,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return settleFallen(check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, tenth: 0, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount }))))))))))))));
+      return settleFallen(check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(lowered(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, tenth: 0, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })))))), { put, slotCount }))))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

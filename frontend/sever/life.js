@@ -14,6 +14,7 @@ import { homed } from "./carbay.js";
 import { isBig, jobs as inside } from "./halls.js";
 import { busyAt, outOf, stay as staysHome } from "./works.js";
 import { AFTER, besieged } from "./forage.js";
+import { victories } from "./siege.js";
 import { arms, hang, laid, posture, spotOf, strokes, tools } from "./workshop.js";
 import * as burden from "./burden.js";
 import * as farm from "./farmwork.js";
@@ -815,8 +816,8 @@ export function createLife(g) {
       zone = s.zone;
       last = { x: s.x, z: s.z };
       pace.x = pace.z = pace.v = 0;
-      seen = s.hordes;
-      alarm = !!s.wave || !!g.danger?.();
+      seen = victories(s);
+      alarm = !!g.danger?.();
       if (s.zone) return;
       for (const o of g.world.objects.filter((v) => v.rig && v.folk)) {
         const home = g.world.objects.find((v) => v.folk === o.folk && !v.rig);
@@ -858,9 +859,9 @@ export function createLife(g) {
       if (pace.v > 9) pace.x = pace.z = pace.v = 0;
       last.x = s.x;
       last.z = s.z;
-      if (s.hordes > seen) news = { id: "won", t: now };
-      seen = s.hordes;
-      const danger = !!s.wave || (g.danger?.() ?? g.foes.some((f) => f.alert && !f.sleep && !f.spec.timid));
+      if (victories(s) > seen) news = { id: "won", t: now };
+      seen = victories(s);
+      const danger = g.danger?.() ?? g.foes.some((f) => f.alert && !f.sleep && !f.spec.timid);
       if (danger !== alarm) { alarm = danger; if (danger) stop(EVERY); else for (const p of list) if (!p.inside) p.at = p.way = null; }
       // Hunger stops the work at once, and the first meal starts it again.
       if (idle(s) !== faint) { faint = !faint; for (const p of list) if (!p.inside && !p.seat && !p.out && !alarm) p.at = p.way = null; }

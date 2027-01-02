@@ -44,8 +44,8 @@ function study(s, n) {
   s.grom.plans.push(n);
   pull(s, PLANS[n][0], 1);
 }
-// It is worked on in peace, and only at home.
-const away = (s) => (s.zone ? "Сначала вернитесь домой" : s.wave ? "Сначала отбейте атаку" : "");
+// It is worked on only at home.
+const away = (s) => (s.zone ? "Сначала вернитесь домой" : "");
 // What has to be there before anything can be done to it, or nothing: the room, the car in it, the man, the garage. small: he puts small
 // parts into it. That he does by himself as soon as the car stands in there, only what hangs on it takes the mechanic and his hoist.
 export function barred(s, small) {
