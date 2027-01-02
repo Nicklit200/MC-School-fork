@@ -21,6 +21,8 @@ import { SEATS, eyeOf } from '../../sever/gunextras.js'
 import { MEASURES, Y, Z } from '../../sever/gunpistol.js'
 // @ts-ignore: plain JS game module
 import { FITS } from '../../sever/gunmods.js'
+// @ts-ignore: plain JS game module
+import { weld as onto } from '../../sever/mounts.js'
 
 // These have been drawn anew. ALL: these as well, in the old shapes and the new stuff.
 const DRAWN = ['pistol', 'smg'], ALL = ['zipgun', 'pistol', 'shotgun', 'rifle', 'crossbow', 'smg', 'minigun']
@@ -124,6 +126,16 @@ describe('Sever: near and far', () => {
     g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0], 3))
     const w = weld(g)
     expect([w.attributes.position.count, [...w.index.array]]).toEqual([4, [0, 1, 2, 0, 2, 3]])
+  })
+  it('is welded onto him for the road: once, with few corners, and it still knows what it is made of', () => {
+    const hip = new T.Group(), gun = arm('smg+laser').mesh(hip), few = many(gun.levels[1].object), to = new T.Group()
+    onto([hip], [hip], to)
+    expect(to.children.reduce((n: number, m: any) => n + m.geometry.attributes.position.count / 3, 0)).toBe(few)
+    const steel = to.children.find((m: any) => m.material === gunmetal()) as any, { skin, position } = steel.geometry.attributes
+    expect([skin.count, skin.itemSize]).toEqual([position.count, 4])
+    expect(new Set(Array.from({ length: skin.count }, (_, i) => skin.getX(i))).size, 'steel, wood, rubber and more').toBeGreaterThan(3)
+    // Nothing of it hangs there a second time.
+    expect(many(hip)).toBe(0)
   })
   it('is forged once and copied from then on: each has corners of its own', () => {
     const a = arm('pistol').mesh(), b = arm('pistol').mesh(), one = (g: any) => g.levels[0].object.children[0].geometry

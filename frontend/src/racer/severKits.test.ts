@@ -85,22 +85,23 @@ describe('Sever kits, what is written down', () => {
   // A name that is drawn twice makes two pieces, and only the last of them moves or goes away: rust that stays however long he files. And where the
   // broken edge is wider than the frame around an opening, the opening closes, and what he puts in there is never seen.
   it('draws every piece that moves only once, and what is cut out of something is open', () => {
-    const size = (l: number[][]) => Math.abs(l.reduce((a, [x, y], i) => a + x * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * y, 0)) / 2
     // Every thing has its own brush: weapons another one than an axe.
     const made = (of: any, kit: any) => { const own: any = () => of(new Kit(), own); return of(kit, own) }
-    const face = (of: any, pts: number[][], thick: number, more: object) => {
-      const k = new Kit()
+    const within = (l: number[][], [x, y]: number[]) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c }
+    // How much of its openings one can look through: so many of the places in them are covered by nothing.
+    const clear = (of: any, pts: number[][], thick: number, more: any) => {
+      const k = new Kit(), tris: number[][][] = [], spots: number[][] = []
       made(of, k).slab('shiny', 0xffffff, pts, thick, { ...more, x: 0 })
-      let a = 0
-      for (const geo of Object.values(k.parts).flat() as any[]) { const p = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < p.count; i += 3) if (n.getX(i) < -0.99 && n.getX(i + 1) < -0.99) a += size([0, 1, 2].map((j) => [p.getY(i + j), p.getZ(i + j)])) }
-      return a
+      for (const geo of Object.values(k.parts).flat() as any[]) { const p = geo.attributes.position, I = geo.index; for (let i = 0; i < (I || p).count; i += 3) tris.push([0, 1, 2].map((j) => { const v = I ? I.getX(i + j) : i + j; return [p.getY(v), p.getZ(v)] })) }
+      for (const h of more.hole as number[][][]) { const ys = h.map((c) => c[0]), zs = h.map((c) => c[1]), on = (l: number[], u: number) => Math.min(...l) + (Math.max(...l) - Math.min(...l)) * u; for (let i = 0; i < 49; i++) { const at = [on(ys, ((i % 7) + 0.53) / 7), on(zs, (Math.floor(i / 7) + 0.47) / 7)]; if (within(h, at)) spots.push(at) } }
+      return spots.filter((at) => !tris.some((t) => within(t, at))).length / spots.length
     }
     const look = (what: string, draw: (o: any) => void, of: any) => {
       const names: string[] = [], open: any[][] = []
       const spy = (o: any): any => new Proxy(o, { get: (q, m) => typeof q[m] !== 'function' ? q[m] : (...a: any[]) => { if (m === 'own') names.push(a[0]); if (m === 'slab' && a[4]?.hole?.length) open.push(a); const r = q[m](...a); return r && typeof r === 'object' && r.slab ? spy(r) : r } })
       draw(spy(made(of, new Kit())))
       expect(names.filter((n, i) => names.indexOf(n) !== i), what + ': twice').toEqual([])
-      for (const [, , pts, thick, more] of open) { const gap = face(of, pts, thick, { ...more, hole: [] }) - face(of, pts, thick, more), all = more.hole.reduce((a: number, h: number[][]) => a + size(h), 0); expect(gap / all, what + ': how much of its opening is open').toBeGreaterThan(0.6) }
+      for (const [, , pts, thick, more] of open) expect(clear(of, pts, thick, more), what + ': how much of its opening is open').toBeGreaterThan(0.6)
     }
     for (const k of Object.keys(KITS)) for (const p of KITS[k].parts) look(k + ' ' + p.id, p.draw, brushOf(k))
     for (const k of Object.keys(FITS)) drawsOf(k).forEach((p: any, i: number) => look(k + ' ' + (p.id || i), p.draw, brushOf(k)))
