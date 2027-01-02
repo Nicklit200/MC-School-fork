@@ -14,8 +14,6 @@ import { GATES, WINGS } from '../../sever/plot.js'
 // @ts-ignore: plain JS game module
 import { FOLK } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
-import * as site from '../../sever/site.js'
-// @ts-ignore: plain JS game module
 import { createScaffold, frameOf, phases, stateAt } from '../../sever/scaffold.js'
 // @ts-ignore: plain JS game module
 import { U } from '../../sever/batch.js'
@@ -35,8 +33,7 @@ const LEVELS: [string, number][] = E.IDS.flatMap((id: string) => Array.from({ le
 // The yard with a site in it that is p done. levels: how far everything else is.
 function yard(id: string, to: number, p: number, levels: object) {
   const s = Object.assign(inv.fresh(), { zone: 0, x: HOME.x, z: HOME.z, folk: Object.fromEntries(ALL.map((k) => [k, { x: 0, z: 9, t: 0 }])), town: { at: 1 }, estate: { ...E.START, workshop: 1, ...levels, [id]: to - 1 } }) as any
-  const all = site.secsOf(id, to)
-  s.site = { id, to, t: all * p, all, hand: 0, at: s.time }
+  s.site = { id, to, hand: p }
   E.sync(s)
   const scene = new Scene(), w = createWorld(new Group(), s, true) as any
   const sc = createScaffold({ s, scene, play() {}, burst() {}, puff() {}, near: () => 0, cost: (i: string, l: number) => E.PARTS[i].levels[l - 1].cost, get world() { return w } }) as any
@@ -81,7 +78,7 @@ describe('Sever scaffold: how far it is', () => {
   })
 
   it('lets new walls grow course by course, and the roof at the end from the eaves up', () => {
-    const { s, w, sc } = yard('smeltery', 2, 0, { house: 1 }), lines = sc.state.lines, top = sc.state.top, at = (p: number) => { s.site.t = s.site.all * p; sc.update(1) }
+    const { s, w, sc } = yard('smeltery', 2, 0, { house: 1 }), lines = sc.state.lines, top = sc.state.top, at = (p: number) => { s.site.hand = p; sc.update(1) }
     expect(lines.length).toBeGreaterThan(3)
     expect([lines[0].top, top.wait, U.lift.value]).toEqual([0.25, true, 99])
     at(0.3)
@@ -102,7 +99,7 @@ describe('Sever scaffold: how far it is', () => {
     const { s, sc, scene } = yard('house', 2, 0, { workshop: 2, carpentry: 2 }), many = () => sc.heaps.map((h: any) => h.n)
     expect(many().length).toBeGreaterThan(1)
     expect(many().every((n: number) => n === 3)).toBe(true)
-    s.site.t = s.site.all * 0.8; sc.update(1)
+    s.site.hand = 0.8; sc.update(1)
     expect(many().every((n: number) => n === 1)).toBe(true)
     s.zone = 2
     sc.enter()

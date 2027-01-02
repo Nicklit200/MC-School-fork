@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { thumbs, type At } from './severThumbs'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -11,7 +12,8 @@ import { PARTS, START, levelOf, sync } from '../../sever/estate.js'
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
-// The building site in the real game: he presses the button, it takes its time, he takes a hand in it, and then it stands.
+// The building site in the real game: he presses the button, stands in the scene at once, goes through it with his own hands, and it stands.
+// Nothing of it ever waits for a clock.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
   HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
@@ -43,9 +45,7 @@ vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string,
 describe('Sever building site in the game', () => {
   let g: any, s: any
   const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent?.replace(/[\s\u00a0]+/g, ' ').trim() || '', op = (k: string) => $('#base [data-op="' + k + '"]') as HTMLButtonElement
-  // The clock on the wall goes as fast as the game.
-  let wall = Date.now() - 1e8
-  const run = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec; t += 1 / 30) { wall += 1000 / 30; g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, hp: 100 }); g.update(1 / 30); g.animate(1 / 30); if (each?.()) return t } return sec }
+  const run = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec; t += 1 / 30) { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, hp: 100 }); g.update(1 / 30); g.animate(1 / 30); if (each?.()) return t } return sec }
   const rich = (n = 40) => { s.chest = Object.keys(ITEMS).flatMap((k) => Array.from({ length: Math.ceil(n / (ITEMS[k].max || 1)) }, () => ({ k, n: Math.min(n, ITEMS[k].max || 1) }))) }
   // The house at these levels, and who lives there.
   const house = (levels: object = {}, who: string[] = []) => {
@@ -69,108 +69,175 @@ describe('Sever building site in the game', () => {
     await game.ready
     g = (window as any).sever
     s = g.s
-    g.site.clock.now = () => wall
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 60000)
+  // The scene itself is tried in severHands.test.ts. Here it is only written down what it was asked for, and through() says how far he has come.
+  let seen: { id: string; to: number; from: number }[] = [], last: any = null, scene: any = null
+  const through = (share = 1) => { const o = last; last = null; o.done(share) }
   beforeEach(() => {
-    Object.assign(s, { zone: 0, hp: 100, food: 90, water: 60, step: 99, wave: 0, raid: null, buff: null, skills: {}, follow: null, town: undefined, track: 'main' })
+    Object.assign(s, { zone: 0, hp: 100, food: 90, water: 60, step: 99, wave: 0, raid: null, buff: null, skills: {}, follow: null, town: undefined, track: 'main', siege: false })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
     rich()
+    seen = []
+    last = null
+    scene = vi.spyOn(g.handiwork, 'open').mockImplementation(((id: string, to: number, o: any) => { seen.push({ id, to, from: o.from }); last = o; return true }) as never)
   })
+  afterEach(() => scene.mockRestore())
 
   // He opens the window at a part and presses the button.
-  const build = (id: string) => { g.base.open(id); run(0.5); op('build').click(); return run(9, () => !g.growth.on && !g.paused) }
+  const build = (id: string) => { g.base.open(id); run(0.5); op('build').click() }
+  const stands = () => { expect(run(4, () => g.growth.on)).toBeLessThan(3.5); return run(14, () => !g.growth.on && !g.paused) }
 
-  it('begins when he presses the button: paid at once, a short look at it, and then the game goes on', () => {
+  it('one button: it is paid, he stands in the scene at once, and with its last stroke the part stands', () => {
     house({ house: 1, workshop: 1 })
-    const had = inv.sumOf(s.chest, 'log')
+    const had = inv.sumOf(s.chest, 'log'), xp = s.xp
     g.base.open('carpentry')
-    expect(text('#base [data-op="build"]')).toBe('Построить2 мин')
+    expect(text('#base [data-op="build"]')).toBe('Построитьсвоими руками')
     run(0.5)
     op('build').click()
     op('build')?.click()
-    expect([s.site?.id, s.site?.to, levelOf(s, 'carpentry'), had - inv.sumOf(s.chest, 'log')]).toEqual(['carpentry', 1, 0, PARTS.carpentry.levels[0].cost.log])
-    expect([g.growth.on, g.paused]).toEqual([true, true])
-    expect(run(9, () => !g.growth.on && !g.paused)).toBeLessThan(5)
-    // No saw yet, but a trestle where he can take a hand in it.
-    expect([g.world.objects.some((o: any) => o.t === 'saw'), g.scaffold.on, g.scaffold.work.t, levelOf(s, 'carpentry')]).toEqual([false, true, 'site', 0])
+    // No flight of the camera, no second button: the very same moment.
+    expect([seen, s.site, had - inv.sumOf(s.chest, 'log'), g.growth.on, g.base.focus && $('#base').hidden]).toEqual([[{ id: 'carpentry', to: 1, from: 0 }], { id: 'carpentry', to: 1, hand: 0 }, PARTS.carpentry.levels[0].cost.log, false, true])
     // It is written down.
-    expect(inv.restore(JSON.stringify(s), null)).toMatchObject({ site: { id: 'carpentry', to: 1 }, estate: { carpentry: 0 } })
-    // Nothing else can be begun, and the window says why. The part itself shows how far it is.
-    g.base.open()
-    expect(g.base.id).toBe('carpentry')
-    run(1)
-    expect([text('#base .going .left'), !!op('help'), op('build')]).toEqual(['ещё 1 мин', true, null])
-    op('part:store').click()
-    expect([op('build').disabled, text('#base .stop')]).toEqual([true, 'Сначала достроим: пила под навесом'])
-    op('shut').click()
-    run(1)
+    expect(inv.restore(JSON.stringify(s), null)).toMatchObject({ site: { id: 'carpentry', to: 1, hand: 0 }, estate: { carpentry: 0 } })
+    through()
+    expect([g.site.due(s), levelOf(s, 'carpentry')]).toEqual([true, 0])
+    expect(stands()).toBeLessThan(9)
+    expect([s.site, levelOf(s, 'carpentry'), s.count['build:saw'], s.xp > xp, g.world.objects.some((o: any) => o.t === 'saw'), g.scaffold.on]).toEqual([undefined, 1, 1, true, true, false])
+    // The next level is the same again.
+    rich(90)
+    s.folk = { carpenter: { x: 0, z: 0, t: 0, rot: 0 } }
+    g.base.open('carpentry')
+    expect(text('#base [data-op="build"]')).toBe('Улучшитьсвоими руками')
+    run(0.5)
+    op('build').click()
+    expect(seen[1]).toEqual({ id: 'carpentry', to: 2, from: 0 })
+    through()
+    stands()
+    expect(levelOf(s, 'carpentry')).toBe(2)
   })
 
-  it('goes on while he plays and opens windows, rests while they are attacked, and stands before his eyes', () => {
+  it('nothing happens by itself, however long it lies there, and nowhere stands a word about time', () => {
+    house({ house: 1, workshop: 1 }, ['carpenter', 'smelter'])
+    build('store')
+    through(0.4)
+    const day = Date.now() + 864e5, clock = vi.spyOn(Date, 'now').mockReturnValue(day)
+    run(20)
+    clock.mockRestore()
+    expect([s.site, levelOf(s, 'store'), g.growth.on]).toEqual([{ id: 'store', to: 1, hand: 0.4 }, 0, false])
+    // The window opens at it, shows how far it is, and has one button for it. Everything else waits, and it says why.
+    g.base.open()
+    run(1)
+    expect([g.base.id, text('#base .going'), $('#base .going .line i').style.width, text('#base [data-op="help"]'), op('build')]).toEqual(['store', 'Уже начато', '40%', 'Достроитьсвоими руками', null])
+    op('part:smeltery').click()
+    expect([op('build'), text('#base [data-op="help"]'), text('#base .stop')]).toEqual([null, 'Достроитьполки в доме', 'Сначала достройте: полки в доме'])
+    for (const id of Object.keys(PARTS)) { op('part:' + id).click(); expect(text('#base aside'), id).not.toMatch(/\d+ ?(с|сек|мин|ч)(?![а-яё])|ждать|само\b/) }
+    // From any other part it is one tap as well.
+    op('part:kitchen').click()
+    op('help').click()
+    expect([seen.length, seen[1]]).toEqual([2, { id: 'store', to: 1, from: 0.4 }])
+    through(0.4)
+    run(1)
+    expect([text('#plates'), g.site.label(s)].join(' ')).not.toMatch(/\d+ ?(с|мин)(?![а-яё])/)
+  })
+
+  it('goes on where he has left it, at the trestle or from the window, and what he has done stays done', () => {
     house({ house: 1, workshop: 1 })
+    build('kitchen')
+    through(0.5)
+    run(1)
+    expect([g.scaffold.on, g.scaffold.work.t, s.site.hand]).toEqual([true, 'site', 0.5])
+    g.use(g.scaffold.work)
+    expect(seen[1]).toEqual({ id: 'kitchen', to: 1, from: 0.5 })
+    // This time he has gone at once.
+    through(0.5)
+    g.base.open()
+    run(1)
+    op('help').click()
+    expect(seen[2]).toEqual({ id: 'kitchen', to: 1, from: 0.5 })
+    through()
+    expect([g.site.due(s), g.site.mayHelp(s)]).toEqual([true, false])
+    stands()
+    expect([s.site, levelOf(s, 'kitchen')]).toEqual([undefined, 1])
+  })
+
+  it('a robot goes through the real scene, from the button to the finished room', () => {
+    scene.mockRestore()
+    Object.assign(window, { innerWidth: 734, innerHeight: 373 })
+    house({ house: 1, workshop: 1 })
+    build('store')
+    const now = () => g.handiwork.now, { good, fresh } = thumbs(now, () => [innerWidth, innerHeight] as At)
+    expect([g.handiwork.on, now()?.id, now()?.level]).toEqual([true, 'store', 1])
+    fresh()
+    let t = 0
+    for (let still = 0, asked = ''; t < 120 && g.handiwork.on; t += 1 / 30) { const n = now(), how = n.want?.how || ''; if (how !== asked) { asked = how; still = how ? 0.45 : 0 } if ((still -= 1 / 30) <= 0) good(1 / 30); n.step(1 / 30) }
+    expect([g.handiwork.on, g.site.due(s)]).toEqual([false, true])
+    expect(t).toBeLessThan(60)
+    stands()
+    expect([s.site, levelOf(s, 'store'), g.paused]).toEqual([undefined, 1, false])
+  })
+
+  it('stands as well when there is no scene for it, and when one breaks in the middle', () => {
+    house({ house: 1, workshop: 1 })
+    scene.mockReturnValue(false)
+    build('store')
+    expect(g.site.due(s)).toBe(true)
+    stands()
+    expect(levelOf(s, 'store')).toBe(1)
+    scene.mockRestore()
+    rich()
+    const loud = vi.spyOn(console, 'error').mockImplementation(() => {})
     build('carpentry')
-    const t = s.site.t
-    run(4)
-    expect(s.site.t - t).toBeCloseTo(4, 0)
+    expect(g.handiwork.on).toBe(true)
+    vi.spyOn(g.handiwork.now.cam, 'lookAt').mockImplementation(() => { throw new Error('broken') })
+    g.handiwork.frame(1 / 30)
+    expect([g.handiwork.on, loud.mock.calls.length > 0, g.site.due(s)]).toEqual([false, true, true])
+    loud.mockRestore()
+    stands()
+    expect(levelOf(s, 'carpentry')).toBe(1)
+  })
+
+  it('nobody begins while the dead are after him: nothing is paid', () => {
+    house({ house: 1, workshop: 1 })
+    g.base.open('store')
+    run(0.5)
+    const had = JSON.stringify(s.chest), near = vi.spyOn(g.siege, 'near').mockReturnValue(true)
+    op('build').click()
+    near.mockRestore()
+    expect([s.site, seen, JSON.stringify(s.chest) === had, document.body.textContent?.includes('Сначала отбейтесь от зомби')]).toEqual([undefined, [], true, true])
+    run(1)
+    // What is begun waits as well.
+    build('store')
+    through(0.3)
     s.wave = 1
-    const rest = s.site.t
-    wall += 5000
-    g.update(1 / 30)
-    expect(s.site.t).toBeCloseTo(rest, 3)
+    g.use(g.scaffold.work)
+    expect([seen.length, g.site.mayHelp(s)]).toEqual([1, false])
     s.wave = 0
-    s.site.t = s.site.all - 1
-    expect(run(3, () => g.growth.on)).toBeLessThan(1.5)
-    expect([s.site, levelOf(s, 'carpentry'), s.count['build:saw'], g.growth.id]).toEqual([undefined, 1, 1, 'carpentry'])
-    expect(run(12, () => !g.growth.on && !g.paused)).toBeLessThan(9)
-    expect([g.world.objects.some((o: any) => o.t === 'saw'), g.scaffold.on]).toEqual([true, false])
   })
 
   it('waits with the last beam until he can look', () => {
     house({ house: 1, workshop: 1 })
     build('store')
-    s.site.t = s.site.all
+    through()
     g.panel.open('journal')
     for (let i = 0; i < 40; i++) if (!g.paused) g.update(1 / 30)
     expect([!!s.site, levelOf(s, 'store')]).toEqual([true, 0])
     g.panel.close(true)
-    expect(run(2, () => g.growth.on)).toBeLessThan(1)
-    run(12, () => !g.growth.on && !g.paused)
+    stands()
     expect(levelOf(s, 'store')).toBe(1)
   })
 
-  it('stands as soon as he has built it himself, at the trestle or from the window, and what he has done stays done', () => {
+  it('an older game whose time has run out while he was away: it stands before his eyes when he is at home', () => {
     house({ house: 1, workshop: 1 })
-    build('kitchen')
-    const seen: any[] = [], open = vi.spyOn(g.handiwork, 'open').mockImplementation(((id: string, to: number, o: any) => { seen.push([id, to, o.from, Math.round(o.left)]); o.done(seen.length > 1 ? 1 : 0.5) }) as never)
-    const was = g.site.left(s)
-    g.use(g.scaffold.work)
-    const half = (g.site.left(s) / was) * 100
-    expect([seen[0].slice(0, 3), half > 47 && half <= 50]).toEqual([['kitchen', 1, 0], true])
-    // The rest another time, and then there is nothing to wait for.
-    g.base.open()
-    run(1)
-    expect(document.querySelector('#base .halves')!.textContent).toContain('сразу готово')
-    op('help').click()
-    expect([seen[1].slice(0, 3), g.site.due(s), g.site.mayHelp(s)]).toEqual([['kitchen', 1, 0.5], true, false])
-    expect(run(3, () => g.growth.on)).toBeLessThan(2.5)
-    expect(run(14, () => !g.growth.on && !g.paused)).toBeLessThan(12)
-    expect([s.site, levelOf(s, 'kitchen')]).toEqual([undefined, 1])
-    open.mockRestore()
-  })
-
-  it('gets ready while he is out there, and stands before his eyes when he comes home', () => {
-    house({ house: 1, workshop: 1 })
-    build('smeltery')
-    s.site.t = s.site.all - 0.5
+    const old = { ...JSON.parse(JSON.stringify(s)), site: { id: 'smeltery', to: 1, t: 10, all: 90, hand: 0, at: Date.now() - 3600000 } }, again = inv.restore(JSON.stringify(old), null) as any
+    expect(again.site).toEqual({ id: 'smeltery', to: 1, hand: 1 })
+    s.site = again.site
     g.arrive(1)
     run(2)
-    // Out there he only reads that it waits for him.
-    expect([s.zone, g.site.due(s), levelOf(s, 'smeltery'), g.site.waits(s)]).toEqual([1, true, 0, 'Построено: печь, ждёт вас дома'])
+    expect([s.zone, levelOf(s, 'smeltery'), g.site.waits(s)]).toEqual([1, 0, 'Построено: печь, ждёт вас дома'])
     g.arrive(0)
     document.querySelectorAll('.brought').forEach((e) => e.remove())
-    expect(run(4, () => g.growth.on)).toBeLessThan(3)
-    run(14, () => !g.growth.on && !g.paused)
+    stands()
     expect([s.zone, s.site, levelOf(s, 'smeltery'), g.world.objects.some((o: any) => o.t === 'furnace')]).toEqual([0, undefined, 1, true])
   })
 
@@ -178,8 +245,8 @@ describe('Sever building site in the game', () => {
     house({ house: 1, workshop: 1 })
     s.count['open:chest'] = 1
     build('store')
+    through()
     s.chest = Array.from({ length: 15 }, () => ({ k: 'log', n: 20 }))
-    s.site.t = s.site.all
     // With the dead at his door the card would wait until they are gone: severSiege.
     s.siege = false
     g.arrive(1)
@@ -199,19 +266,19 @@ describe('Sever building site in the game', () => {
   it('keeps what he has done with his own hands when the page goes away in the middle of it', () => {
     house({ house: 1, workshop: 1 })
     build('kitchen')
-    const was = g.site.left(s), on = vi.spyOn(g.handiwork, 'on', 'get').mockReturnValue(true), now = vi.spyOn(g.handiwork, 'now', 'get').mockReturnValue({ share: 0.8 } as never)
+    const on = vi.spyOn(g.handiwork, 'on', 'get').mockReturnValue(true), now = vi.spyOn(g.handiwork, 'now', 'get').mockReturnValue({ share: 0.8 } as never)
     window.dispatchEvent(new Event('pagehide'))
     on.mockRestore()
     now.mockRestore()
-    expect([s.site.hand, Math.round((g.site.left(s) / was) * 100) > 17, Math.round((g.site.left(s) / was) * 100) <= 20]).toEqual([0.8, true, true])
-    expect(JSON.parse(localStorage['mindcrafti.sever.v3']).site.hand).toBe(0.8)
+    expect([s.site.hand, JSON.parse(localStorage['mindcrafti.sever.v3']).site]).toEqual([0.8, { id: 'kitchen', to: 1, hand: 0.8 }])
   })
 
   it('does not stop the hero who works by himself', () => {
     const push = (q: string) => ($(q) as any).onpointerdown({ pointerId: 1 })
     house({ house: 1, workshop: 1 })
     build('smeltery')
-    s.site.t = s.site.all
+    through()
+    run(0.6, () => !g.base.on && !g.paused)
     push('#auto')
     expect($('#auto').getAttribute('aria-pressed')).toBe('true')
     run(4, () => g.growth.on)
@@ -220,13 +287,12 @@ describe('Sever building site in the game', () => {
     push('#auto')
   })
 
-  it('shows the way to it while the story waits for it', () => {
+  it('shows the way to what he has begun while the story waits for it', () => {
     house({ house: 1, workshop: 1 })
     build('carpentry')
+    through(0.2)
     Object.assign(s.count, { 'build:bench': 1, 'build:home': 1 })
-    const w = g.goal && (g as any).site.waits(s)
-    expect(w).toMatch(/^Стройка: пила под навесом, ещё \d+ (мин|с)$/)
-    s.zone = 0
+    expect(g.site.waits(s)).toBe('Достройте: пила под навесом')
     g.hud()
     expect(document.body.textContent).not.toMatch(/undefined|NaN/)
   })
@@ -234,8 +300,10 @@ describe('Sever building site in the game', () => {
   it('leaves nothing behind when it is broken off by a new start of the page', () => {
     house({ house: 1, workshop: 2, carpentry: 1 }, ['carpenter'])
     build('house')
-    expect(s.site.id).toBe('house')
+    through(0.6)
+    expect(s.site).toEqual({ id: 'house', to: 2, hand: 0.6 })
     const again = inv.restore(JSON.stringify(s), null) as any
+    expect(again.site).toEqual(s.site)
     Object.assign(s, { site: again.site, estate: again.estate, built: again.built })
     g.load()
     run(1)

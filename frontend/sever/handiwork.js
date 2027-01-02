@@ -33,7 +33,7 @@ const seen = new Set(), kindOf = (w) => w.how + (w.how === "pull" ? " " + w.dir 
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
 
 // g: what the game lends: { R, scene, s, play }, and if it has them: resize, rest, resume, mild (a weak device), threat (somebody is
-// at the gate), world, flow(dt) (what goes on meanwhile). left is told as well and not needed here.
+// at the gate), world, flow(dt) (what goes on meanwhile).
 export function createHandiwork(g) {
   const { s } = g;
   let on = null;
@@ -42,8 +42,8 @@ export function createHandiwork(g) {
     if (on || !script) return false;
     g.rest?.();
     undo.length = 0;
-    // Whatever goes wrong in here: he stands in his yard again, and nothing is lost.
-    try { const w = work(id, level, script, o); on = w.over ? null : w; } catch (e) { console.error(e); on = null; tidy(); o.done?.(clamp(+o.from || 0)); return false; }
+    // Whatever goes wrong in here: he stands in his yard again. false: there was no scene, and whoever has called sees to it.
+    try { const w = work(id, level, script, o); on = w.over ? null : w; } catch (e) { console.error(e); on = null; tidy(); return false; }
     return true;
   }
   // What has to be put back when the picture belongs to the game again, the last thing first.
@@ -553,7 +553,7 @@ export function createHandiwork(g) {
     if (!over2) paint();
     const now = {
       id, level, k, scene, cam, site, took: performance.now() - start, step, paint, leave, el, eye,
-      frame(dt) { g.flow?.(min(dt, 0.1)); if (over2) return; try { step(min(dt, 0.05)); if (!over2) paint(); } catch (e) { console.error(e); finish(share); } },
+      frame(dt) { g.flow?.(min(dt, 0.1)); if (over2) return; try { step(min(dt, 0.05)); if (!over2) paint(); } catch (e) { console.error(e); finish(1); } },
       get share() { return share; }, get phase() { return phase; }, get want() { return k.want; }, skipped, get clock() { return clock; }, get line() { return told > 0 ? bar.textContent : ""; }, get over() { return over2; }, get quit() { return quit; },
       pixels,
     };

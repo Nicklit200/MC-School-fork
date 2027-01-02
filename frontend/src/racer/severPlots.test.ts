@@ -93,9 +93,8 @@ describe('Sever beds in the game', () => {
     g.place('field')
     expect([g.placing, g.base.on, g.base.id]).toEqual([true, true, 'farm'])
     ;(document.querySelector('#base [data-op="build"]') as HTMLButtonElement).click()
-    // What is being built takes its time, see severSitePlay.test.ts: here it is ready at once.
-    run(6, () => {}, true)
-    s.site.t = s.site.all
+    // He builds it himself, see severSitePlay.test.ts: here he is through at once.
+    g.handiwork.close(); for (let i = 0; i < 12 && g.handiwork.on; i++) g.handiwork.frame(1 / 30); g.site.lend(s, 1)
     run(12, () => {}, true)
     expect([g.growth.on, g.base.on, lots().length]).toEqual([false, false, 2])
     if (!g.panel.mode) g.plots.open(lots()[0])

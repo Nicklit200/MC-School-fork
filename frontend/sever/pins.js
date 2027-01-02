@@ -102,5 +102,5 @@ export function html(s, { glyph, art, open = false }) {
 const MADE = { bench: "верстак", loom: "ткацкая", saw: "столярный стол", furnace: "печь", gunbench: "верстак", garage: "гараж", stove: "плита", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" };
 const from = (k) => (RECIPES[k] ? (RECIPES[k].at ? "делают: " + MADE[RECIPES[k].at] : "можно сделать руками") : FROM[k] || "");
 // The button for a window. small: only the sign and one word.
-export const button = (s, id, { glyph }) => (!isPinned(s, id) && !mayPin(s, id) ? "" : '<button data-op="pin:' + id + '" class="pinner' + (isPinned(s, id) ? " on" : "") + '" aria-pressed="' + isPinned(s, id) + '">' + glyph("pin") + "<span>" + (isPinned(s, id) ? "Закреплено" : "Закрепить") + "</span></button>");
+export const button = (s, id, { glyph }) => (!isPinned(s, id) && !mayPin(s, id) ? "" : '<button data-op="pin:' + id + '" class="pinner' + (isPinned(s, id) ? " on" : "") + '" aria-label="' + (isPinned(s, id) ? "Закреплено" : "Закрепить") + '" aria-pressed="' + isPinned(s, id) + '">' + glyph("pin") + "<span>" + (isPinned(s, id) ? "Закреплено" : "Закрепить") + "</span></button>");
 export const said = (name) => "Закреплено: " + low(name);

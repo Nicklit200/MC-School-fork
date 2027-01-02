@@ -32,7 +32,7 @@ const ALL = Object.keys(FOLK), BODY = 0.26, HALL = [1, -5.5]
 // A yard as far as e says. site: what is being built in it just now.
 function yard(e: Estate, site?: { id: string; to: number }) {
   const s = Object.assign(inv.fresh(), { zone: 0, folk: Object.fromEntries(ALL.map((k) => [k, { x: 0, z: 9, t: 0 }])), town: { at: 1 }, estate: { ...E.START, ...e } }) as any
-  if (site) s.site = { ...site, all: 100, t: 50, hand: 0, at: 1 }
+  if (site) s.site = { ...site, hand: 0.5 }
   E.sync(s)
   const w = createWorld(new Group(), s, true) as any
   // Its scaffolding, its trestle and its heaps stand about as well.

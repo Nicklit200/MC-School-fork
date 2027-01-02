@@ -108,6 +108,8 @@ import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
 
 import { BEFORE, KEY, LAST, OLD, TRIP } from "./saves.js";
+import { cloud } from "./cloud.js";
+import { createCloudwin } from "./cloudwin.js";
 import { PICTURES } from "./data.js";
 
 const $ = (id) => document.getElementById(id);
@@ -125,12 +127,15 @@ try {
     clear();
     // A trip the page was loaded again for belonged to the old game.
     sessionStorage.removeItem(TRIP);
+    cloud.reset(raw);
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
 // The game as it was before its yard became one house is kept once, in case something of it is missed. Without room there is no copy.
 try { const raw = localStorage.getItem(KEY); if (raw && !raw.includes('"estate":{') && !localStorage.getItem(KEY + ".yard")) localStorage.setItem(KEY + ".yard", raw); } catch { /* No room, or storage is blocked. */ }
-try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
+// handed: it has come from the server, and the browser had no room for it, see cloud.js. began: the text this game begins with.
+let began = null;
+try { began = cloud.handed ?? localStorage.getItem(KEY); s = restore(began, localStorage.getItem(OLD)); } catch { storage = false; began = cloud.handed; s = began ? restore(began) : fresh(); }
 // Who sits where: drawn once in every game, and written down with it.
 s.cast = draw(s);
 let wiped = false;
@@ -139,7 +144,7 @@ let shelf = null;
 function save() {
   if (wiped) return;
   if (shelf) world.place.remember(shelf.f, shelf.mine());
-  try { localStorage.setItem(KEY, JSON.stringify(s)); storage = true; } catch { storage = false; }
+  storage = cloud.save(s);
 }
 setVolume(s.sound);
 
@@ -818,8 +823,8 @@ function arrive(i, spot = null) {
   shift(s);
   // Back home the outing is over. What he brought stays on him until he puts it away himself.
   if (!i) s.risen = false;
-  // A storehouse that has got ready meanwhile has its places before he puts anything away. Every other part waits for his eyes.
-  if (!i && s.site?.id === "store" && site.work(s)) s.ready = site.finish(s);
+  // A storehouse that is built has its places before he puts anything away. Every other part waits for his eyes.
+  if (!i && s.site?.id === "store" && site.due(s)) s.ready = site.finish(s);
   const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { moved: [], lack: [], from: homeMade() };
   if (parted) { const [who, more] = rig.fitting(parted, rig.fitsNow(s)[parted]); got?.from.push({ who, things: [], more, lack: [], first: true }); stood = parted; stoodAt = clock; }
   const paid = i ? null : rig.swap(s);
@@ -2352,18 +2357,16 @@ const base = createBase({
   help: () => lend(),
   pin(id) { if (pins.toggle(s, id)) say(pins.said(pins.pinned(s).name)); play("click"); changed(); },
 });
-// He presses the button: it is paid, and before his eyes a building site begins, see site.js and scaffold.js.
+// He presses the button: it is paid, and the next moment he stands there with his tools, see site.js and handiwork.js.
 function raisePart(id) {
-  const v = site.begin(s, id);
-  if (!v) { play("full"); return false; }
-  relay();
-  growth.start(id, v.to, [], "found");
-  document.body.classList.remove("basing");
+  if (hunted(10)) { fail("Сначала отбейтесь от зомби"); return false; }
+  if (!site.begin(s, id)) { play("full"); return false; }
+  lend();
   return true;
 }
-// It is ready. Out there he does not see it: it is told when he comes home. At home he looks at it as soon as he has a moment.
+// It is built. He looks at it as soon as he has a moment.
 function stands() {
-  // Out there it only gets ready. That it stands he sees at home, before his eyes.
+  // That it stands he sees at home, before his eyes.
   if (s.zone) return;
   if (s.wave || combat > 0 || hunted(10) || job || mate || taken2() || growth.busy || base.on || moment.on || bubble.busy || workshop.busy || document.querySelector(".brought:not(.gone):not(.kept)")) return;
   const was = world.objects.filter((o) => o.built).map((o) => o.t + ":" + o.built.i), { id, to } = site.finish(s);
@@ -2374,18 +2377,14 @@ function stands() {
   growth.start(id, to, was, roomy(id, to) ? "close" : "");
 }
 let goesOn = false;
-// He builds it himself, see handiwork.js: with the last stroke it stands.
+// He builds it himself, see handiwork.js: with the last stroke it stands. Whoever goes away in the middle goes on another time. Should the
+// scene not be there at all, it stands as well: nothing else would ever finish it. The building site lies in the yard only when he has left it.
 function lend() {
-  if (!s.site) return;
+  if (!s.site || handiwork.on) return;
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
   if (!site.mayHelp(s)) return speak(site.waits(s) + ".");
-  const { id, to, hand } = s.site;
-  handiwork.open(id, to, { from: hand, left: site.left(s), done(share) {
-    const won = site.lend(s, share);
-    if (won > 1 && !site.due(s)) say("Быстрее на " + site.span(won) + ". Ещё " + site.span(site.left(s)));
-    hudAt = 0;
-    save();
-  } });
+  const { id, to, hand } = s.site, done = (share) => { site.lend(s, share); if (!site.due(s) && !scaffold.on) relay(); hudAt = 0; save(); };
+  if (!handiwork.open(id, to, { from: hand, done })) done(1);
 }
 // The yard is laid out anew while he looks at it: everybody and everything stays where it is.
 function relay() {
@@ -2407,9 +2406,8 @@ const growth = createGrowth({
   still(on) { freeze(on, "growing"); if (!on && goesOn) { goesOn = false; if (!s.wave) setAuto(true); } },
   frame: (dt) => life.update(dt),
   folk: (at, look) => life.watch(at, look),
-  get site() { return scaffold; },
-  title(id, level, begun) { if (begun) return void banner(site.begun(s), site.titleOf({ id, to: level })); const p = PARTS[id].levels[level - 1], [k, word] = BOAST[id] || []; banner(k && s.folk[k] && !guest(s, k) ? FOLK[k].name + ": «" + word + "»" : id === "store" ? "Мест на складе: " + room(s) : p.gives[0]?.[1] || p.say, p.name); },
-  done(id, level, begun) { changed(); quests(); unstick(s); if (begun) return; if (s.count["build:carbay"] === 1 && !s.count["once:carbay"]) { s.count["once:carbay"] = 1; speak("Места хватит. Осталось закатить сюда «Гром»."); } },
+  title(id, level) { const p = PARTS[id].levels[level - 1], [k, word] = BOAST[id] || []; banner(k && s.folk[k] && !guest(s, k) ? FOLK[k].name + ": «" + word + "»" : id === "store" ? "Мест на складе: " + room(s) : p.gives[0]?.[1] || p.say, p.name); },
+  done() { changed(); quests(); unstick(s); if (s.count["build:carbay"] === 1 && !s.count["once:carbay"]) { s.count["once:carbay"] = 1; speak("Места хватит. Осталось закатить сюда «Гром»."); } },
 });
 
 // What stands around a part of the house that is being built.
@@ -2581,7 +2579,6 @@ const sitting = createSitting({
 const life = createLife({
   sat: () => (sitting.sits ? { q: sitting.seat, since: sitting.since, pack: sitting.pack } : null),
   s, scene, play, burst, get world() { return world; }, get foes() { return foes; }, clock: () => clock, called: () => bubble.speaker || way?.o, usable: actionable, take: (o) => plots.take(o),
-  site: () => scaffold,
   // The dead are in the yard: whoever does not fight hides. Behind a whole fence they go on with their work.
   danger: () => siege.alarm || foes.some((f) => f.alert && !f.sleep && !f.spec.timid && !f.siege),
   point: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
@@ -2653,16 +2650,19 @@ function sigh(t, k, goes) {
   if (k === "titanbar") once("titan", () => tells(who, "Понял. Дальше титан за мной.")); else once("his:" + who, () => tells(who, WISHES[who][1]));
 }
 
+// The copy on the server: what he sees of it in the settings, and the code for another phone.
+const copy = createCloudwin({ cloud, say, open: (o) => panel.open("dialog", o), live: () => (panel.mode === "settings" ? $("overlay") : null) });
 const panel = createPanel({
-  get table() { return table; }, rig: (k) => rigs.open(k),
+  copy, get table() { return table; }, rig: (k) => rigs.open(k),
   views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, unheard, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, grill, place, travel,
-  // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him.
-  flow(dt) {
+  // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him. t: in whose window he is.
+  flow(dt, t) {
     if (s.zone || s.wave || combat > 0 || hunted(14)) return false;
     s.time += dt;
+    if (t) works.detain(s, t);
     burn(dt);
     if ((incomeAt -= dt) < 0) { mastered(works.work(s)); incomeAt = 0.5; }
     return true;
@@ -2682,8 +2682,8 @@ const panel = createPanel({
   events: HAPPENED,
   pause() { if (base.on) base.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
-  leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
-  reset() { wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } location.reload(); },
+  leave: () => { stash(); $("overlay").dispatchEvent(new Event("leave")); },
+  reset() { save(); cloud.reset(); wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } location.reload(); },
   journey, hands,
   // What he needs for his task: the window before an outing reminds him of it.
   tools: () => goal().tools,
@@ -2815,7 +2815,7 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => { keys.clear(); hitting = other = using = false; save(); });
 // Whoever is in the middle of his own scene when the page goes away keeps what he has done in it.
-const stash = () => { if (handiwork.on && s.site) site.lend(s, handiwork.now?.share || 0); save(); };
+const stash = () => { if (handiwork.on && s.site) site.lend(s, handiwork.now?.share || 0); save(); cloud.flush(); };
 window.addEventListener("pagehide", stash);
 document.addEventListener("visibilitychange", () => { if (document.hidden) stash(); });
 for (const t of ["pointerdown", "pointerup", "touchend"]) window.addEventListener(t, wake);
@@ -3443,8 +3443,8 @@ function wantPart(id) {
 // Somebody makes it already, or it lies over his own fire, and that burns only while he is at home. What he has begun himself he goes on
 // with: there the mark leads.
 const coming = (k, { who, t, sec, own }) => own ? (s.zone ? { zone: 0 } : { at: standing(t), k }) : ({ ...(who || !s.zone ? {} : { zone: 0 }), tip: (who ? FOLK[who].name + " делает: " : t === "stove" ? "На плите: " : "В печи: ") + ITEMS[k].name.toLowerCase() + ", ещё " + (who ? works.span(sec) : labor.secs(labor.rest(labor.mineOf(s, t), s))) });
-// One part of the house is being built: there he can help, once. After that, and out there, it only takes its time.
-const raising = () => ({ ...(s.zone ? (site.due(s) ? { zone: 0 } : {}) : site.mayHelp(s) ? { at: scaffold.work } : {}), tip: site.waits(s) });
+// One part of the house is begun: there he goes on with it.
+const raising = () => ({ ...(s.zone ? { zone: 0 } : site.mayHelp(s) ? { at: scaffold.work } : {}), tip: site.waits(s) });
 // So many as the task still asks for are being made, without him.
 const making = (task) => { if (s.site && aimOf(s, task.goal)?.id === s.site.id) return raising(); const [a, k] = (task.key || "").split(":"), q = a === "craft" ? works.due(s)[k] : null; return q && !q.own && q.n >= task.n - progress(s, task) ? coming(k, q) : null; };
 // The station where something is made, or the big building that has taken its place.
@@ -3887,7 +3887,7 @@ let dark = 0;
 function update(dt) {
   clock += dt;
   s.time += dt;
-  if (s.site && site.work(s)) stands();
+  if (site.due(s)) stands();
   bubble.step(dt, $("banner").className === "on" || siege.near(9));
   // While somebody comes to his help nothing else moves.
   if (moment.on) {
@@ -4282,6 +4282,7 @@ export const ready = textures.then(async () => {
   for (const at of [new URL("./items.webp", import.meta.url), new URL("./things.webp", import.meta.url)]) new Image().src = at.href;
   try { const go = sessionStorage.getItem(TRIP); sessionStorage.removeItem(TRIP); if (go !== null) { const [i, how, spot] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i, spot); } } catch { /* A private window without storage. */ }
   last = performance.now();
+  copy.join({ s, raw: began, save, idle: () => !paused && !midway(), stop: () => (wiped = true), again: () => location.reload() });
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);

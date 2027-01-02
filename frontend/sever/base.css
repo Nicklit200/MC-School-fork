@@ -52,21 +52,12 @@
 #base .hurt button { height: 44px; background: #1c5a52; border-color: #3fd0bb70; }
 #base .done { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; color: #9fe07f; }
 #base .stop { color: #ff9a80; text-align: center; }
-/* What is being built just now: how long still, and who is at it. */
-#base .going { display: grid; gap: 6px; padding: 8px 9px; background: #00000038; border: 1px solid #ffffff1c; border-radius: 3px; }
-#base .going p { display: flex; align-items: center; justify-content: space-between; gap: 5px; line-height: 1.2; }
-#base .going .left { font-weight: 500; color: #9fe6dc; white-space: nowrap; }
+/* What is begun: how far it is. */
+#base .going { display: grid; gap: 7px; padding: 8px 9px; background: #00000038; border: 1px solid #ffffff1c; border-radius: 3px; }
+#base .going p { display: flex; align-items: center; gap: 6px; line-height: 1.2; }
+#base .going svg { width: 16px; height: 16px; color: var(--gold); }
 #base .going .line { display: block; height: 7px; background: #ffffff1c; border-radius: 4px; overflow: hidden; }
-#base .going .line i { display: block; height: 100%; background: var(--teal); }
-#base .halves { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
-#base .halves li { display: grid; grid-template-columns: 17px 1fr auto; align-items: center; gap: 4px 6px; line-height: 1.15; }
-#base .halves svg { width: 16px; height: 16px; color: var(--teal); }
-#base .halves .line { grid-column: 1 / -1; }
-#base .halves b { font-weight: 500; color: #9fe6dc; white-space: nowrap; }
-#base .halves .own svg, #base .halves .own b { color: var(--gold); }
-#base .halves .own .line i { background: var(--gold); }
-#base .going .crew2 { justify-content: flex-start; color: var(--dim); min-height: 28px; }
-#base .going .face { width: 28px; height: 28px; border-radius: 50%; background: #2b4640 center/cover; }
+#base .going .line i { display: block; height: 100%; background: var(--gold); }
 #base footer button small { display: block; font-size: 0.72em; line-height: 1.1; text-transform: none; opacity: 0.8; }
 #base footer button { display: grid; align-content: center; justify-items: center; }
 #base nav .site { border-color: var(--teal); }

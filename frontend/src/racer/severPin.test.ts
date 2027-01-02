@@ -70,7 +70,7 @@ describe('Sever pinned things', () => {
     expect(pins.done(s)).toBe(ITEMS.plank.name)
     // A part of the house: as soon as it is being built. Then the name is that of what he wanted.
     pins.toggle(s, 'part:garage')
-    s.site = { id: 'garage', to: 1, t: 0, all: 420, hand: 0, at: 1 }
+    s.site = { id: 'garage', to: 1, hand: 0 }
     expect(pins.done(s)).toBe('Навес')
     delete s.site
     pins.toggle(s, 'build:bike')

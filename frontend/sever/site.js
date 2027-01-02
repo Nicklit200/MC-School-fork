@@ -1,53 +1,24 @@
-// A new part of his house takes its time: what he has paid for is a building site until it stands. Its minutes are those of the
-// clock on the wall: they pass at home, out there and while the game is shut. It goes faster with everybody who lives with him. Or he
-// builds it himself, see handiwork.js: whoever has done the work has nothing to wait for, it stands at once. One site at a time. Rules and words without a
-// screen, so that tests can cover them. How long: estate.js, how it looks: scaffold.js.
-import { FOLK } from "./data.js";
-import { lives } from "./people.js";
-import { PARTS, SECS, can, levelOf, next, rise, sync } from "./estate.js";
+// A new part of his house is built with his own hands: what he has paid for is a building site until he has been through its scene, see
+// handiwork.js, and with the last stroke it stands. No clock runs here, and nobody ever waits for a wall. Whoever goes away in the middle
+// goes on another time: what he has done stays done. One site at a time. Rules and words without a screen, so that tests can cover them.
+// How it looks meanwhile: scaffold.js.
+import { PARTS, can, levelOf, next, rise, sync } from "./estate.js";
 import { pay } from "./stock.js";
-import { brisk } from "./skills.js";
-
-export const secsOf = (id, level) => SECS[id]?.[level - 1] || 0;
-// How many hands are at it, his own apart: the carpenter counts most, then the one whose own wing it is, everybody else a little.
-const CARPENTER = 0.4, OWNER = 0.25, OTHER = 0.1, MOST = 2;
-export function pace(s, id) {
-  let n = 1;
-  for (const k of Object.keys(FOLK)) if (lives(s, k)) n += k === "carpenter" ? CARPENTER : PARTS[id]?.folk === k ? OWNER : OTHER;
-  // His own trained hand comes on top of all of them.
-  return Math.min(MOST, n) / (1 - brisk(s));
-}
-// Who can be seen working there, the ones who count most first.
-export const crew = (s, id) => Object.keys(FOLK).filter((k) => lives(s, k)).sort((a, b) => (b === "carpenter") - (a === "carpenter") || (PARTS[id]?.folk === b) - (PARTS[id]?.folk === a));
 
 // ---------- the site ----------
-// s.site: { id, to, t, all, hand, at }: which part, which level it becomes, so many seconds of it are done, of how many, how much of
-// it he has built himself, 0 to 1, and until when it has been counted: the time of day. clock: for tests.
-export const clock = { now: () => Date.now() };
-export const part = (s) => (s.site ? Math.min(1, s.site.t / s.site.all) : 0);
-export const due = (s) => !!s.site && s.site.t >= s.site.all;
-// So long it still takes, by the clock on the wall.
-export const left = (s) => (s.site ? Math.max(0, s.site.all - s.site.t) / pace(s, s.site.id) : 0);
+// s.site: { id, to, hand }: which part, which level it becomes, and how much of it he has built, 0 to 1.
+export const part = (s) => s.site?.hand || 0;
+export const due = (s) => part(s) > 0.999;
 // He presses the button: it is paid, and the site begins. Returns it, or nothing.
 export function begin(s, id) {
   if (!can(s, id)) return null;
   const to = levelOf(s, id) + 1;
   pay(s, next(s, id).cost);
-  s.site = { id, to, t: 0, all: secsOf(id, to), hand: 0, at: clock.now() };
+  s.site = { id, to, hand: 0 };
   sync(s);
   return s.site;
 }
-// Counts what has passed since the last time, wherever he was. As long as they are attacked nobody holds a hammer. Says whether it is
-// ready: the game finishes it when he can look, see finish().
-export function work(s) {
-  const v = s.site;
-  if (!v) return false;
-  const now = clock.now(), dt = Math.max(0, (now - v.at) / 1000);
-  v.at = now;
-  if (!s.wave) v.t = Math.min(v.all, v.t + dt * pace(s, v.id));
-  return due(s);
-}
-// It stands: now it is a part of the house. Returns { id, to }.
+// It stands: now it is a part of the house. The game does that when he can look. Returns { id, to }.
 export function finish(s) {
   const { id, to } = s.site;
   delete s.site;
@@ -56,30 +27,18 @@ export function finish(s) {
 }
 
 // ---------- his own hands ----------
-// Whoever goes away in the middle has that much less to wait for, and can do the rest another time. If only a moment would be left, it is ready.
-export const MOMENT = 30;
-export const mayHelp = (s) => !!s.site && !s.zone && !s.wave && s.site.hand < 0.999 && !due(s);
-// share: how much of the scene he has done by now, 0 to 1. With the last stroke of it the house stands. Returns the seconds he has saved.
+export const mayHelp = (s) => !!s.site && !s.zone && !s.wave && !due(s);
+// share: how much of the scene he has done by now, 0 to 1. Less than before is nothing new.
 export function lend(s, share) {
-  const v = s.site;
-  if (!v || !(share > v.hand)) return 0;
-  const was = left(s), hand = Math.min(1, share);
-  v.t = Math.min(v.all, v.t + v.all * (hand - v.hand));
-  v.hand = hand;
-  if (hand > 0.999 || left(s) < MOMENT) v.t = v.all;
-  return was - left(s);
+  if (s.site && share > s.site.hand) s.site.hand = share > 0.999 ? 1 : share;
 }
 
 // ---------- words ----------
-export const span = (sec) => (sec < 50 ? Math.max(5, Math.ceil(sec / 5) * 5) + " с" : Math.max(1, Math.round(sec / 60)) + " мин");
 export const titleOf = ({ id, to }) => PARTS[id].levels[to - 1].name;
 const low = (v) => titleOf(v).toLowerCase();
 // What the hand says before it.
-export const label = (s) => (due(s) ? "Почти готово" : mayHelp(s) ? (s.site.hand ? "Достроить" : "Построить") + " руками или ждать " + span(left(s)) : low(s.site)[0].toUpperCase() + low(s.site).slice(1) + ": ещё " + span(left(s)));
-// How long it takes with those who live here now, for the window of the base before he begins.
-export const promise = (s, id) => span(secsOf(id, levelOf(s, id) + 1) / pace(s, id));
-export const begun = (s) => "Стройка на " + span(left(s));
+export const label = (s) => (due(s) ? "Почти готово" : (part(s) ? "Достроить: " : "Построить: ") + low(s.site));
 // Where the story waits for it.
-export const waits = (s) => (due(s) ? "Построено: " + low(s.site) + (s.zone ? ", ждёт вас дома" : "") : "Стройка: " + low(s.site) + ", ещё " + span(left(s)));
+export const waits = (s) => (due(s) ? "Построено: " + low(s.site) + (s.zone ? ", ждёт вас дома" : "") : "Достройте: " + low(s.site));
 // Told once when he comes home and it has been finished meanwhile.
 export const told = (v) => "Готово: " + low(v);

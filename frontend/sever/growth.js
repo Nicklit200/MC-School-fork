@@ -11,8 +11,7 @@ import { rand } from "./dice.js";
 const SIN = Math.sin(0.62), COS = Math.cos(0.62), P = Math.PI, ease = (k) => k * k * (3 - 2 * k), clamp = (v) => Math.max(0, Math.min(1, v));
 // Seconds: GLIDE: the way of the camera, FRAME: until the last beam is down, RISE: until the ridge is closed, LIGHT: then the
 // lamps go on, STAY: so long he looks at it. Together a good five seconds.
-// BEGUN: so long he looks at a site that begins.
-export const BEGUN = 2.9, GLIDE = 0.7, FRAME = 1.5, RISE = 4, LIGHT = 4.2, STAY = 6.1;
+export const GLIDE = 0.7, FRAME = 1.5, RISE = 4, LIGHT = 4.2, STAY = 6.1;
 const over = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 // What ground the new level takes, how high it is, and from how far away it is looked at.
 export function site(id, level) {
@@ -74,8 +73,8 @@ export function createGrowth(g) {
   }
   const palings = () => g.world.place.W.palings || [];
 
-  // was: what stood there before of the same kind, by what the thing is and where. how: "found": the site begins, only the ground is
-  // cleared. "close": it stands already but for the last things, see scaffold.js.
+  // was: what stood there before of the same kind, by what the thing is and where. how: "close": it stands already but for the last
+  // things, see scaffold.js.
   function start(id, level, was = [], how = "") {
     const q = site(id, level), [x0, z0, x1, z1] = q.r, m = q.soft ? 0 : 0.85;
     // The mast stands on the roof: only what is above it grows.
@@ -102,11 +101,10 @@ export function createGrowth(g) {
       U.rise.value.set(...box);
       U.lift.value = q.from || 0;
     }
-    rows = (how === "found" ? g.site.things() : mine()).filter((o) => !was.includes(o.t + ":" + o.built?.i) && !o.g.userData.work && !o.g.userData.stock && o.g.children.length).map((o) => ({ o, size: o.g.scale.x, done: null }));
+    rows = mine().filter((o) => !was.includes(o.t + ":" + o.built?.i) && !o.g.userData.work && !o.g.userData.stock && o.g.children.length).map((o) => ({ o, size: o.g.scale.x, done: null }));
     bodies(0);
-    if (how === "found") g.site.rise(0);
     if (q.ring && !how) { const c = GATES.drive; q.order = palings().map((p) => p).sort((a, b) => Math.hypot(a.q.x - c.x, a.q.z - c.z) - Math.hypot(b.q.x - c.x, b.q.z - c.z)); q.order.forEach((p) => { p.line.high = p.line.now = 0.02; p.line.hurt = true; p.up = 0; }); g.world.objects.forEach((o) => { if (o.t === "gate") o.g.visible = false; }); g.world.wear(true, true); }
-    g.world.place.W.hush = how !== "found";
+    g.world.place.W.hush = true;
     for (const p of g.world.place.W.rim) p.visible = false;
     g.still(true);
     g.folk({ x: Math.max(-9, Math.min(9, mid.x)), z: Math.max(1.5, Math.min(10, mid.z + 3)) }, mid);
@@ -115,14 +113,12 @@ export function createGrowth(g) {
   // The last word: everything in one piece.
   function stand() {
     if (!on || t >= LIGHT) return;
-    if (on.how === "found") return void (t = Math.max(t, BEGUN));
     t = LIGHT;
     build(0);
   }
   function build(dt) {
     t += dt;
     const q = plan, [x0, z0, x1, z1] = q.r;
-    if (on.how === "found") return begin(dt, q.r);
     // Posts and beams.
     if (q.parts.length) {
       const due = Math.floor(clamp((t - 0.25) / (FRAME - 0.25)) * q.parts.length);
@@ -153,19 +149,6 @@ export function createGrowth(g) {
     if (t < RISE && (knock -= dt) < 0) { knock = 0.13 + rand() * 0.2; g.play(rand() < 0.22 ? "chop" : rand() < 0.2 ? "build" : "nail", 0.55 + rand() * 0.4); }
     if (t >= LIGHT && !lit) { lit = true; clear(); if (q.ring) ring(1); g.world.place.W.hush = false; g.play("level"); g.title(on.id, on.level); }
     if (t >= STAY && !told) { told = true; const { id, level } = on; on = null; g.world.wear(true); g.done(id, level); }
-  }
-  // The first day of a site: the trestle, the heaps and the scaffolding are set up.
-  function begin(dt, [x0, z0, x1, z1]) {
-    g.site.rise(ease(clamp((t - 0.5) / 1.3)));
-    bodies(clamp((t - 0.3) / 1.3));
-    if (t < 1.9 && (knock -= dt) < 0) {
-      knock = 0.12 + rand() * 0.2;
-      g.play(rand() < 0.3 ? "build" : "nail", 0.5 + rand() * 0.4);
-      const v = rand(), flat = rand() < 0.5;
-      g.puff(flat ? x0 + (x1 - x0) * v : x1, 0.3, flat ? z1 : z0 + (z1 - z0) * v, 0xd8ccb4, 3, 0.9);
-    }
-    if (t >= 1.5 && !lit) { lit = true; g.title(on.id, on.level, true); }
-    if (t >= BEGUN + 0.1 && !told) { told = true; const { id, level } = on; on = null; g.site.rise(1); g.done(id, level, true); }
   }
   // The fence comes out of the ground from the great gate to both sides.
   function ring(u) {
