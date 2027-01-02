@@ -4,15 +4,15 @@
 // whether the hero is a man or a woman.
 import { FORT } from "./data.js";
 import { built, current, fortHp, leftOf, levelOf, maxHp } from "./inventory.js";
-import { has, jammed } from "./gunmods.js";
+import { has, jammed, spent } from "./gunmods.js";
 import { room, used } from "./stock.js";
 import { gunOf, inHands } from "./inhand.js";
 import { line } from "./people.js";
 import { beds, coopOf, ripe, starving } from "./field.js";
 import { victories } from "./siege.js";
 
-// One of his guns has jammed and lies in his hand all the same.
-const stuck = (s) => inHands(s).some(jammed);
+// One of his guns has jammed and lies in his hand all the same, and can be mended.
+const stuck = (s) => inHands(s).some((o) => jammed(o) && !spent(o));
 
 const S = "gunsmith", E = "carpenter", T = "smelter", M = "mechanic", G = "farmer";
 // What is going on, read from the state once for every talk. news: what has just happened, homes: who is still building his.

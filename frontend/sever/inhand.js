@@ -18,6 +18,17 @@ export const takes = (s, p, k) => HANDS.includes(p) && opened(s, p) && !!kindOf(
 export const inHands = (s) => HANDS.map((p) => s.gear?.[p]).filter(Boolean);
 export const holding = (s, k) => inHands(s).some((o) => o.k === k);
 
+// ---------- how large it is on him ----------
+// Every weapon is drawn at the size that table and windows need, and that is larger than life: the pistol as long as half his leg. In a hand and on a body it has
+// the size that fits somebody of a metre and three quarters, still a little generous, so that one knows it from above.
+export const SIZE = { pistol: 0.58, zipgun: 0.56, smg: 0.72, shotgun: 0.76, rifle: 0.78, carbine: 0.73, crossbow: 0.76, minigun: 0.85, knife: 0.5, armyknife: 0.52, machete: 0.78, sabre: 0.85, axe: 0.88, bat: 0.93, nailbat: 0.93, crowbar: 0.83, wrench: 0.7 };
+// k: what it is, or a gun with what is on it: "pistol+silencer".
+export const sizeOf = (k) => SIZE[String(k).split("+", 1)[0]] || 1;
+// So far under its barrel his fist closes around the grip of a gun, at the size it is drawn.
+const GRIP = { pistol: 0.1, zipgun: 0.1, smg: 0.1, shotgun: 0.09, rifle: 0.09, carbine: 0.08, crossbow: 0.06 };
+// Makes what item() has drawn fit into a hand. m: that drawing.
+export function fitted(m, k) { const u = sizeOf(k); m.scale.multiplyScalar(u); if (slot(String(k).split("+", 1)[0]) === "gun") m.position.z += (GRIP[String(k).split("+", 1)[0]] || 0) * u; return m; }
+
 // ---------- what is in front ----------
 // The gun he shoots with: the first one that still fires. The weapon he strikes with. What heals him.
 const fires = (o) => slot(o?.k) === "gun" && (o.w ?? 1) > 0, cures = (o) => !!ITEMS[o?.k]?.quick, first = (s, fine) => HANDS.find((p) => fine(s.gear?.[p])) || "";

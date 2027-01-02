@@ -145,7 +145,8 @@ export function wield(r, m, mesh, { draw = null, standing = 1, crouch = 0, calm 
   const w = m.body * (1 - calm), low = crouch * standing * kneel;
   // ---------- his hips and his trunk ----------
   r.held = true;
-  const yaw = q[C.hips] * w * standing, twist = (q[C.twist] + q[C.hips]) * w + r.torso.rotation.y * (1 - w), lean = mix(r.torso.rotation.x, q[C.lean] + crouch * (0.34 - 0.2 * low), w);
+  // veer: his legs go beside or behind him, and his chest looks at somebody, see sidle() in models.js.
+  const veer = r.veer || 0, yaw = q[C.hips] * w * standing + veer, twist = (q[C.twist] + q[C.hips]) * w + (r.torso.rotation.y + veer) * (1 - w), lean = mix(r.torso.rotation.x, q[C.lean] + crouch * (0.34 - 0.2 * low), w);
   r.hips.rotation.y = yaw;
   r.hips.position.y -= q[C.sink] * w * (1 - crouch) + low * 0.12;
   r.hips.position.z = -q[C.lean] * 0.1 * w * standing;
@@ -183,7 +184,7 @@ export function wield(r, m, mesh, { draw = null, standing = 1, crouch = 0, calm 
   if (mesh) {
     mesh.position.set(0, 0, 0);
     laid(r, mesh, o, g);
-    if (draw) mesh.scale.setScalar(v > 0 ? size : m.size);
+    mesh.scale.setScalar(v > 0 ? size : m.size);
     // Only in his fist: then it goes with his arm.
     if (loose > 0) { b.copy(grip).multiplyScalar(-size).applyQuaternion(mesh.quaternion); b.x += FIST[0]; b.y += FIST[1]; b.z += FIST[2]; r.hold.position.lerp(b, loose); r.hold.quaternion.slerp(flip.identity(), loose); }
   }

@@ -5,6 +5,7 @@ import * as T from "three";
 import { createFollow } from "./follow.js";
 import { reveal } from "./gearup.js";
 import { hold } from "./grasp.js";
+import { fitted } from "./inhand.js";
 import { coarsely, dispose, item } from "./models.js";
 import { mount, moves, sit, weld } from "./mounts.js";
 import { jolt } from "./people3d.js";
@@ -49,7 +50,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, ste
   const knife = new T.Group();
   knife.position.set(0, -0.03, 0.03); knife.visible = false;
   r.arms[0].hand.add(knife);
-  item(steel).mesh(knife).rotation.x = P / 2 - 0.25;
+  fitted(item(steel).mesh(knife), steel).rotation.x = P / 2 - 0.25;
   knife.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
   const tumble = createTumble({ all, m, r, moto, knife, bits, puffs, dirt });
 

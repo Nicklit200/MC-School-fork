@@ -6,7 +6,7 @@
 import * as T from "three";
 import { Cage, bent } from "./heldtools.js";
 import { ITEMS } from "./data.js";
-import { HANDS, grips, kindOf, wields } from "./inhand.js";
+import { HANDS, fitted, grips, kindOf, sizeOf, wields } from "./inhand.js";
 import { M, dispose, item } from "./models.js";
 import { looks } from "./gunmods.js";
 import { HOLD } from "./gunmoves.js";
@@ -15,8 +15,8 @@ const { PI: P, max, min } = Math;
 const ON_BACK = ["spear", "fork", "pick", "titanpick", "sledge", "chainsaw", "cutter"], BLADES = ["machete", "sabre"], THIGH = ["pistol", "zipgun"], CHEST = ["smg"];
 // How far his front and his back reach with this on: what hangs there lies on it.
 const FRONT = { jacket: 0.158, flightjacket: 0.162, vest: 0.205, armor: 0.2, titanarmor: 0.2, suit: 0.215, cloak: 0.172, leather: 0.162, platevest: 0.222, platecarrier: 0.222 }, BEHIND = { jacket: 0.15, flightjacket: 0.152, vest: 0.17, armor: 0.18, titanarmor: 0.19, suit: 0.19, cloak: 0.212, leather: 0.15, platevest: 0.196, platecarrier: 0.214 };
-// Everything here is drawn larger than life, so that one knows it from above. What hangs on him is a little smaller, or it would hide him.
-const SMALL = { thigh: 0.74, chest: 0.6, rear: 0.78, back: 0.9, belt: 0.84, knife: 0.5 };
+// What hangs on him has the size it has in his hand, see SIZE in inhand.js, and what is long a little less, or it would hide him.
+const SMALL = { thigh: 1, chest: 0.84, rear: 1, back: 0.9, belt: 0.96, knife: 0.9 };
 const LEATHER = 0x3c2a1e, DARK = 0x241b16, STEEL = 0x9aa6ac, CANVAS = 0x8c8a6c;
 const solid = (c, at) => {
   const g = new T.BufferGeometry();
@@ -54,7 +54,7 @@ const inWay = ([where, side], taken) => taken.includes((where === "belt" ? "thig
 // On which side: see above, 0 is the middle. look: a gun with what is on it. Returns the thing that is shown or hidden. Its userData: on: what stays on him without it, the leather
 // and the strap, place and side: where, for the hand that gets it from there, see gunhold.js.
 function hang(rig, k, [where, s1], { body, back }, look = k) {
-  const it = ITEMS[k], holder = new T.Group(), m = item(look).mesh(holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = where === "back" && it.slot === "gun" ? "rear" : where, u = SMALL[place], top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
+  const it = ITEMS[k], holder = new T.Group(), m = item(look).mesh(holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = where === "back" && it.slot === "gun" ? "rear" : where, u = SMALL[place] * sizeOf(k), top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
   let g;
   m.scale.multiplyScalar(u);
   if (place === "thigh") {
@@ -114,7 +114,7 @@ function hang(rig, k, [where, s1], { body, back }, look = k) {
 // His knife in its sheath, in front on the belt.
 function sheath(rig, body, k) {
   const g = spot(rig.hips, HIPS, [0.112, 0.962, (body ? 0.135 : 0.112) + 0.02]), c = new Cage(), m = item(k).mesh(g), box = (y, x, z) => [[-x, y, -z], [x, y, -z], [x, y, z], [-x, y, z]];
-  m.scale.multiplyScalar(SMALL.knife); m.rotation.set(P, P / 2, 0);
+  m.scale.multiplyScalar(SMALL.knife * sizeOf(k)); m.rotation.set(P, P / 2, 0);
   c.body([box(-0.325, 0.014, 0.01), box(-0.28, 0.036, 0.015), box(-0.055, 0.044, 0.018)], LEATHER);
   c.body([box(-0.085, 0.046, 0.02), box(-0.055, 0.046, 0.02)], STEEL);
   solid(c, g);
@@ -161,7 +161,7 @@ export function kitOut(rig, { gear }) {
       o.away = hang(rig, k, at, on, looks(gear[slot]));
       o.stays = o.away.userData.on;
     } else o.away = onBelt(rig, on.body, k, little++);
-    if (kind === "weapon") { o.hand = new T.Group(); item(k).mesh(o.hand); rig.other.add(o.hand); } else if (kind !== "gun" && kind !== "cure") o.hand = inFist(rig.other, k);
+    if (kind === "weapon") { o.hand = new T.Group(); fitted(item(k).mesh(o.hand), k); rig.other.add(o.hand); } else if (kind !== "gun" && kind !== "cure") o.hand = inFist(rig.other, k);
     list.push(o);
   }
   if (knife) list.push({ slot: "knife", k: knife.k, away: sheath(rig, on.body, knife.k) });

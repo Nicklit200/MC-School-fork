@@ -31,7 +31,8 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
   const isLive = (mesh) => !!mesh?.userData.live;
   function mesh(look) {
     let g = ready.get(look);
-    if (!g) { g = live(look); fits(g, look); g.rotation.x = P; ready.set(look, g); }
+    if (!g) { g = live(look); fits(g, look); g.rotation.x = P; g.userData.size = g.scale.x; ready.set(look, g); }
+    g.scale.setScalar(g.userData.size);
     fist(g, read(look).k);
     g.visible = true;
     return g;

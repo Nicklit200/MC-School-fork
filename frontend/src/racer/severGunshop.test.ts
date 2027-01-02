@@ -289,8 +289,20 @@ describe('Sever: he works on his guns', () => {
     const n = wipe()
     expect(n).toBeGreaterThan(20)
     expect(n).toBeLessThan(150)
-    expect([t().phase, s.gear.gun, has('cloth'), has('spring')]).toEqual(['free', gun('pistol', 400, 'laser'), 8, 8])
-    expect([t().told, $('#gunshop .care').hidden, Math.min(...t().lanes)]).toEqual(['Пистолет как новый', true, 1])
+    expect([t().phase, s.gear.gun, has('cloth'), has('spring')]).toEqual(['free', { ...gun('pistol', 160, 'laser'), fix: 1 }, 8, 8])
+    expect([t().told, $('#gunshop .care').hidden, Math.min(...t().lanes)]).toEqual(['Пистолет снова в строю', true, 1])
+  })
+
+  it('takes one that has served apart: what is on it and what is still good lie on the shelves, and the next gun is before him', () => {
+    s.gear.gun = { ...gun('pistol', 0, 'laser'), fix: 3 }
+    s.gear.quick = gun('smg', 300)
+    const before = ['laser', 'tube', 'cloth', 'spring'].map(has)
+    g.gunshop.open('pistol')
+    expect([$('#gunshop h1').textContent, $('#gunshop .care').hidden, $('#gunshop .care .go').textContent, document.querySelectorAll('#gunshop .care .need').length]).toEqual(['Пистолетотслужил', false, 'Разобрать', 2])
+    ;($('#gunshop .care .go') as HTMLButtonElement).click()
+    run(0.8)
+    expect([s.gear.gun, t().gun.k, t().phase, t().told]).toEqual([null, 'smg', 'free', 'Детали на складе'])
+    expect(['laser', 'tube', 'cloth', 'spring'].map(has)).toEqual([before[0] + 1, before[1] + 1, before[2], before[3]])
   })
 
   it('says of a jammed one that it is jammed, and with too little for mending it says what is missing and leads to where that is made', () => {
@@ -542,7 +554,7 @@ describe('Sever: he works on his guns', () => {
   }
   const comeHome = async () => { g.runner.end(false, 'quit'); await until(() => !g.runner && !g.paused); s.riding = '' }
   // The red line of a laser.
-  const shines = () => { let on = false; g.runner.view.scene.traverse((o: any) => { on ||= o.visible && o.material?.color?.getHex?.() === 0xff3a24 }); return on }
+  const shines = () => { let on = false; g.runner.view.scene.traverse((o: any) => { on ||= o.visible && o.name === 'beam' }); return on }
 
   it('jams on the road, on foot and in the car: it says so, has its sign on the button and stays his', async () => {
     for (const by of WAYS) {
