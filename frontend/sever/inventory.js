@@ -428,7 +428,7 @@ function burglarLine(s) {
   // As long as the town is closed, the doors of the farm have to do. Before that there are none.
   if (!built(s, "furnace") || !(built(s, "moto") || runs(s)) || lockOf(s, 4)) return null;
   const near = !!lockOf(s, 5), door = near ? "door:4" : "door:5", where = near ? "на ферме" : "в городке";
-  if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !have("crowbar")) return { line, title, id: "crowbar", text: "Выковать лом на верстаке", goal: "craft:crowbar" };
+  if (!made("crowbar") && !s.count.pry && !findTool(s, "crowbar") && !have("crowbar")) return { line, title, id: "crowbar", text: "Выковать лом у печи", goal: "craft:crowbar" };
   if (!s.count.pry) return { line, title, id: "pry", text: "Вскрыть ломом дверь " + where, goal: door };
   if (!made("cutter") && !have("cutter")) { const p = ["motor", "battery", "disc"].filter((k) => have(k) >= RECIPES.cutter.cost[k]).length; return { line, title, id: "cutter", text: "Собрать дисковую пилу, найти детали", p, n: 3, goal: "craft:cutter" }; }
   if (rank(s, "lock") < HEAVY) return { line, title, id: "train", text: "Прокачать навык «Взломщик»", p: rank(s, "lock"), n: HEAVY, goal: "skill:lock" };

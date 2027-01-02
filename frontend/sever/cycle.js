@@ -69,7 +69,7 @@ export function mountOf(s, place) {
 // Why nothing of his gets there, in one short line.
 export const WHY = {
   none: "Нужен велосипед", home: "Велосипед ждёт дома", dry: "Мотоциклу нужна канистра бензина", beast: "Нужен мотоцикл", stable: "Мотоцикл ждёт дома", tank: "Мотоциклу нужна канистра бензина",
-  empty: "Бак пуст. Канистры в багажниках, гаражах, депо", car: "Нужен «Гром»", boxed: "«Гром» ждёт дома", thirst: "«Грому» нужны две канистры бензина", broken: "«Гром» разбит. Почините его в гараже", tow: "«Гром» заглох. Домой, Михалыч его притащит",
+  empty: "Бак пуст. Канистры в депо, багажниках, гаражах", car: "Нужен «Гром»", boxed: "«Гром» ждёт дома", thirst: "«Грому» нужны две канистры бензина", broken: "«Гром» разбит. Почините его в гараже", tow: "«Гром» заглох. Домой, Михалыч его притащит",
 };
 
 // ---------- the motorcycle ----------
@@ -257,12 +257,11 @@ export const busyAt = (w) => (w.wait ? "Забираю " + THEM[w.got] : "Обы
 export const FULL = (k) => "Рюкзак полон. " + IT[k] + (k === "bolts" ? " ждут" : " ждёт") + " здесь", STAYS = (k) => IT[k] + " на месте.";
 // Where such a part waits, for the mark and beside the stand at home. near: he stands in that very wood.
 export const awaits = (k, zone, near) => IT[k] + (near ? " ждёт" : ": ждёт " + (zone === 1 ? "в бору" : "в карьере")) + " на старом велосипеде";
-// Beside a thing he lacks: from home it cannot be had on foot. Boards tell which tree they come from.
-const BEYOND = ["oaklog", "maplelog", "chip", "apple", "corn", "gourd", "honey", "jam", "stew", "crackers", "choco", "soda", "kit", "kevlar", "motor", "battery"], TREE = { oaklog: "дуб растёт в Дубовом лесу", maplelog: "клён растёт в Чёрном лесу" };
+// Beside a thing he lacks: what gets him to the nearest place that has enough of it, as long as nothing of his does. Boards tell which tree they come from.
+const AFAR = { oaklog: 9, chip: 3, battery: 3, kevlar: 10, motor: 10, lead: 10, titan: 10, maplelog: 11, apple: 4, honey: 4, nightglass: 7 }, TREE = { oaklog: "дуб растёт в Дубовом лесу", maplelog: "клён растёт в Чёрном лесу" };
 export function afar(s, k) {
-  if (bike(s)) return "";
-  const from = BEYOND.includes(k) ? k : Object.keys(RECIPES[k]?.cost || {}).find((v) => BEYOND.includes(v));
-  return !from ? "" : (from === k ? "" : ", " + (TREE[from] || small(from))) + ", нужен велосипед";
+  const from = AFAR[k] ? k : Object.keys(RECIPES[k]?.cost || {}).find((v) => AFAR[v]), need = from && needOf(s, AFAR[from]);
+  return need ? (from === k ? "" : ", " + (TREE[from] || small(from))) + ", " + need : "";
 }
 // The task beside the story, for somebody who is past the chapter about it and still has none.
 const CHAPTER = STEPS.findIndex((v) => v.tasks[0].key === "own:" + FRAME);
@@ -271,7 +270,7 @@ export function errand(s) {
   const line = "ride", title = "Велосипед";
   return lack(s)[0] === FRAME ? { line, title, id: FRAME, text: "Найти раму велосипеда", goal: "own:" + FRAME } : { line, title, id: "bike", text: "Собрать велосипед", p: done(s, "bike"), n: all("bike"), goal: "build:bike" };
 }
-export const NEWS = "В депо, на ферму, в больницу и городок теперь ездят на велосипеде. Его части снимают со старых велосипедов в бору и карьере.", BACK = "Вы снова дома, добыча на складе.", TIGHT = "Вы снова дома. Склад полон: что не поместилось, осталось в рюкзаке.";
+export const NEWS = "В депо, дубовый лес и на глубокий рудник теперь ездят на велосипеде. Его части снимают со старых велосипедов в бору и карьере.", BACK = "Вы снова дома, добыча на складе.", TIGHT = "Вы снова дома. Склад полон: что не поместилось, осталось в рюкзаке.";
 
 // ---------- older games ----------
 const spotted = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 90;
