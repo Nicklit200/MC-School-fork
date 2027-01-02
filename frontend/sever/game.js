@@ -1,5 +1,5 @@
 import * as T from "three";
-import { ITEMS, BUFFS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
+import { ITEMS, BUFFS, RECIPES, BUILDS, SKILLS, madeAt, makesAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, isCure, remedy, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, howFar, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor } from "./world.js";
@@ -29,6 +29,7 @@ import { createDropped } from "./dropped.js";
 import { createBackpack } from "./backpack.js";
 import * as stray from "./fallen.js";
 import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.js";
+import * as attire from "./sets.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { cutFree, cuts } from "./knives.js";
 import { createRunner } from "./runner.js";
@@ -71,7 +72,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
-import { counted, did, has as tabled, knownLine, mastered as knowsHow, readyLine, shotsFor, showOf } from "./table.js";
+import { counted, did, has as tabled, knownLine, mastered as knowsHow, readyLine, shotsFor, showOf, wearFor } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
 import * as rig from "./rig.js";
@@ -712,6 +713,8 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
       changed(true);
     },
   });
+  // Leather takes half of a fall from what he rides, and on foot he is as fast as what he wears lets him, see sets.js.
+  if (!trial) { runner.run.soft = attire.cushion(s); if (by === "foot") runner.run.smooth *= attire.paceOf(s); }
   const lies = trial || tour ? null : stray.beside(s, road, line);
   if (lies) runner.stray(lies, stray.lookOf(s.fallen), () => { stray.pickUp(s); save(); });
   // On a free road he is as good as there: also when the page is loaded again on the way.
@@ -906,6 +909,8 @@ const hidden = (f) => !!f.den && !f.den.open;
 // come running and do not give up on the way. r: so far everybody hears it, soft: as loud as that only for their ears.
 const SCENT = 9;
 function noise(r, at = s, soft = r) {
+  // His own steps and blows: what he wears makes them louder or quieter, and iron everybody hears, see sets.js.
+  if (!r && at === s) [r, soft] = attire.clatter(s, soft);
   if (r) kinds.heard(r, at);
   siege.heard(Math.max(r, soft), at);
   for (const f of foes) {
@@ -1542,6 +1547,8 @@ function damage(n, from, by = null) {
   float(s, "−" + d, "hurt");
   burst(s.x, 1.2, s.z, [0x7a1512], 4, 0.6, 0.06);
   if (by !== 0) rip(n, by);
+  // Whoever beats his hands against iron hurts himself. It never is his end.
+  if (by?.spec && attire.thorns(s) && dist(by) < 2.4) { by.hp = Math.max(1, by.hp - attire.thorns(s)); by.flash = 0.16; burst(by.x, 1.2, by.z, [0xffd890, 0xffb050], 5, 1.1, 0.04); }
   if (by) note(s, "struck");
   if (job && !job.o.spec) job = null;
   if (s.hp <= 0) return die(from);
@@ -1676,7 +1683,7 @@ function siren() {
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
-const actionable = (o) => !o.empty && !o.hid && (o.deed ? circuit.on(o) : o.t === "car" || o.t === "saddle" || !!o.piece || (!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || torn(o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "garage", "carbay", "wreck", "pot", "patrol", "field", "coop", "site", "rig", ...works.HALLS].includes(o.t) || (o.t === "mate" && o.down));
+const actionable = (o) => !o.empty && !o.hid && (o.deed ? circuit.on(o) : o.t === "car" || o.t === "saddle" || !!o.piece || (!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || torn(o) || ["fire", "well", "bench", "loom", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "garage", "carbay", "wreck", "pot", "patrol", "field", "coop", "site", "rig", ...works.HALLS].includes(o.t) || (o.t === "mate" && o.down));
 // A piece of the fence that wants to be mended, or what is left of one.
 // As long as the dead hang at it his hand is not asked to mend every scratch.
 const torn = (o) => !!o.ruin || (isFort(o.built) && o.built.hp < fortHp(o.built, s) * siege.worn(o) - 0.5);
@@ -1767,6 +1774,8 @@ function use(o, own) {
     play("drink");
     float(s, "+30 воды", "good");
   } else if (o.t === "bench") panel.open("craft", { tab: "bench", recipe: aim.k && (RECIPES[aim.k] || BUILDS[aim.k]) && madeAt(aim.k) === "bench" && !partOf(aim.k) ? aim.k : "machete" });
+  // The loom, and later the machine and the table that stand in its place. What the story or his pin asks for is chosen already.
+  else if (o.t === "loom") panel.open("craft", { tab: "loom", ...(makesAt(aim.k, "loom") ? { recipe: aim.k, times: aim.n } : { recipe: "cloth" }) });
   else if (o.t === "stove") panel.open("craft", { tab: "stove", recipe: RECIPES[aim.k]?.at === "stove" ? aim.k : "skewer" });
   else if (o.t === "site") lend();
   else if (o.t === "board") base.open(nextOf(s, "house") ? "house" : undefined);
@@ -2212,7 +2221,7 @@ function toil(t, k, n) {
   if (k && !labor.start(s, t, k, n)) return play("full");
   const o = standing(t), q = labor.mineOf(s, t);
   // What his hands know is there at once, and he stays where he is.
-  if (labor.waits(s, t) && labor.played(t, q.k) && knowsHow(s, q.k)) return void crafts.open(t);
+  if (labor.waits(s, t) && labor.played(t, q.k) && knowsHow(s, labor.knack(t, q.k))) return void crafts.open(t);
   if (!labor.waits(s, t)) { play(t === "stove" ? "fire" : "smelt"); return changed(); }
   from = panel.mode === "craft" && labor.played(t, q.k) ? { tab: t, times: n, down: document.querySelector("#overlay .list")?.scrollTop } : null;
   panel.close();
@@ -2221,14 +2230,14 @@ function toil(t, k, n) {
 }
 const toils = createToil({ s, play, burst, station: (t) => (t === "site" ? scaffold.plate : standing(t)), dist: (o) => dist(o), art: (k) => panel.art(k), floor: () => floorY, get facing() { return facing; }, panes: () => panes, top: () => ($("settle").hidden ? null : $("settle").getBoundingClientRect()), spot(x, y, z) { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; } });
 // One piece is ready that takes no time at a station: made by hand, or put together on the table. times: how many of them.
-function craft(k, times = 1) {
+function craft(k, times = 1, at = "") {
   const r = RECIPES[k];
   if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит на складе")); }
-  const cast = labor.played(r.at, k);
+  const cast = labor.played(at || r.at, k), hand = labor.knack(at, k);
   // Nobody stands at the fire while they come over the fence.
   if (s.wave && cast) { panel.close(); return fail("Сначала отбейте атаку"); }
   // What his hands know from the table, the furnace or the saw they make without a mistake.
-  const sure = (tabled(k) || cast) && knowsHow(s, k), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? shotsFor(w, 0) : isGun(k) ? w : undefined);
+  const sure = (tabled(k) || cast) && knowsHow(s, hand), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? (isGun(k) ? shotsFor(w, 0) : wearFor(k, 0)) : isGun(k) ? w : undefined);
   if (got === "full") { play("full"); return say(nowhere()); }
   if (!got) return play("full");
   const o = ["saw", "furnace"].includes(r.at) && standing(r.at);
@@ -2237,8 +2246,10 @@ function craft(k, times = 1) {
   if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
   // It comes out as sound as his clean work, but not a piece more: that only comes out of work he does himself, at the table, the saw or the fire.
   let sum = got.n;
+  // The loom gets more out of the same material, whoever weaves: that is what its button says, see sets.js.
+  if (at === "loom") { const n = attire.more(s, k, got.n); if (n) sum += n - bring(s, k, n); }
   // That is one more he has made himself, and what lay half done on the table is done with it. The gunsmith learns from it as well.
-  if (sure && cast) counted(s, k); else if (sure && did(s, k) && lives(s, "gunsmith")) s.watched = k;
+  if (sure && cast) counted(s, hand); else if (sure && did(s, k) && lives(s, "gunsmith")) s.watched = k;
   for (const v of bounty(s, k, times)) { float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k); if (v.k === k) sum += v.n; }
   gainXp(taught(k, got.n));
   event("craft:" + k, got.n);
@@ -2357,7 +2368,7 @@ function relay() {
   cam.position.copy(at);
   cam.quaternion.copy(way);
 }
-const BOAST = { house: ["carpenter", "Вот теперь это дом"], workshop: ["gunsmith", "Здесь можно работать"], carpentry: ["carpenter", "Пахнет смолой. Красота"], smeltery: ["smelter", "Жар держит. Годится"], garage: ["mechanic", "Вот это мастерская. Неси железо"], kitchen: ["farmer", "К столу, пока горячее"], farm: ["farmer", "Земля хорошая. Уродит"], store: ["carpenter", "Мест теперь хватит"], fence: ["gunsmith", "Пусть попробуют"], mast: ["mechanic", "Слышно далеко"], mine: ["smelter", "Пойду копать"] };
+const BOAST = { tailor: ["farmer", "Хоть оденемся по-людски"], house: ["carpenter", "Вот теперь это дом"], workshop: ["gunsmith", "Здесь можно работать"], carpentry: ["carpenter", "Пахнет смолой. Красота"], smeltery: ["smelter", "Жар держит. Годится"], garage: ["mechanic", "Вот это мастерская. Неси железо"], kitchen: ["farmer", "К столу, пока горячее"], farm: ["farmer", "Земля хорошая. Уродит"], store: ["carpenter", "Мест теперь хватит"], fence: ["gunsmith", "Пусть попробуют"], mast: ["mechanic", "Слышно далеко"], mine: ["smelter", "Пойду копать"] };
 const growth = createGrowth({
   cam, sun, scene, play, burst, puff: puffs.add, el: R.domElement, eye: () => camAt,
   get world() { return world; },
@@ -2475,7 +2486,7 @@ const helpers = {
 };
 // The bicycle and the motorcycle: he sits on them and rides himself, see saddle.js.
 const saddle = createSaddle(Object.setPrototypeOf({
-  fail, hunted, whither: () => chooses(), puff: puffs.add, store: (o) => openStore(o), tune: () => panel.open("craft", { tab: "garage", recipe: "moto" }), note: (k) => event(k), hurt: (n, from) => damage(n, from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
+  fail, hunted, whither: () => chooses(), puff: puffs.add, store: (o) => openStore(o), tune: () => panel.open("craft", { tab: "garage", recipe: "moto" }), note: (k) => event(k), hurt: (n, from) => damage(n * attire.cushion(s), from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
 }, helpers));
 const ally = createAlly(helpers), moment = createMoment(helpers);
 // With a wrench he takes apart the cars that stand out there, right where they stand, and everything around him goes on, see stripview.js.
@@ -2586,7 +2597,7 @@ const crafts = createCrafts({
     const back = from;
     from = null;
     // He has seen it often enough, and stands in the window again from which he came: one tap makes the next ones.
-    if (back?.tab === t && n && !showOf(s, k) && !s.wave && !panel.mode) return void panel.open("craft", { ...back, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : line ? (lost ? '<i class="lost">' + line + "</i>" : line) : readyLine(k, n + top) } });
+    if (back?.tab === t && n && !showOf(s, labor.knack(t, k)) && !s.wave && !panel.mode) return void panel.open("craft", { ...back, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : line ? (lost ? '<i class="lost">' + line + "</i>" : line) : readyLine(k, n + top) } });
     if (sure) say(knownLine(k));
     if (end === "short") fail("Материал кончился");
     else if (n) sigh(t, k, goes);
@@ -2967,6 +2978,8 @@ function moveHero(dt) {
       }
     }
   }
+  // What he wears carries him or holds him back, see sets.js.
+  pace *= attire.paceOf(s) * (sneaking ? attire.creep(s) : 1);
   const moving = !!(dx || dz), speed = (sneaking ? 2.3 * skill.creep(s) : 4.5 * skill.fleet(s)) * (skill.rushes(s) && clock - rolledAt < skill.RUSH.long ? skill.RUSH.fast : 1) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * skill.stride(s, swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
   going = [dx, dz];
   if (moving) {
@@ -3118,8 +3131,8 @@ function moveFoe(f, dt) {
   // Noticing the hero: crouching helps, and helps more from behind. Whoever has no eyes only hears him.
   const heard = kinds.hears(f, d, dt);
   if (!f.alert) {
-    // How near he has to come: see stealth.js. Nobody disturbs two who speak with each other.
-    const range = patrol.eyes(f) ?? quiet.eyes(f, s, sneaking);
+    // How near he has to come: see stealth.js, and what he wears hides him, see sets.js. Nobody disturbs two who speak with each other.
+    const range = (patrol.eyes(f) ?? quiet.eyes(f, s, sneaking)) * attire.seenOf(s);
     if (!invite.lull && !cars.hides && !siege.blind(f) && (heard ?? (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
@@ -3823,7 +3836,7 @@ function update(dt) {
   if (roll) tumble(dt); else moveHero(dt);
   if (paused) return;
   // Needs. A fed and watered hero heals slowly outside of a fight.
-  const need = effort(s) / (buffed(s, "full") ? 2 : 1), dry = s.food < 20 || s.water < 20;
+  const need = (effort(s) * attire.thrift(s)) / (buffed(s, "full") ? 2 : 1), dry = s.food < 20 || s.water < 20;
   s.food = Math.max(0, s.food - (dt / skill.USES.food) * need);
   s.water = Math.max(0, s.water - (dt / skill.USES.water) * need);
   // So often he has been hungry or thirsty: the page of the skills has a word of advice for him.

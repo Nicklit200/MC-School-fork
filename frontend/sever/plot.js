@@ -17,7 +17,7 @@ export const DOOR = [0.5, -3.6];
 // The ground each of them takes when it is finished: [left, top, right, bottom].
 export const WINGS = {
   house: [-4, -11, 5, -4], workshop: [-10, -11, -4, -4], kitchen: [5, -11, 11, -4], store: [-4, -17.5, 5, -11],
-  smeltery: [-16.5, -7, -10, 0], carpentry: [-16.5, 0, -10, 7.5], garage: [11, -6, 18, 4],
+  smeltery: [-16.5, -7, -10, 0], carpentry: [-16.5, 0, -10, 7.5], garage: [11, -6, 18, 4], tailor: [-10, -17, -4, -11],
 };
 // The same while there is only a roof on posts: smaller, and closed on one or two sides at most. Each of them reaches so far that
 // its neighbour stands close to it, whether that is a room or a roof as well.
@@ -29,13 +29,15 @@ export const SHEDS = { workshop: [-9.88, -8.8, -4.1, -4], smeltery: [-14.8, -6, 
 export const DOORS = {
   workshop: { dir: "v", line: -4, at: -5.75, w: 1.2 }, kitchen: { dir: "v", line: 5, at: -9.25, w: 1.2 }, store: { dir: "h", line: -11, at: 1.1, w: 1.3 },
   smeltery: { dir: "v", line: -10, at: -5.25, w: 1.1 }, carpentry: { dir: "h", line: 0, at: -11.25, w: 1.2 }, garage: { dir: "v", line: 11, at: -4.75, w: 1.2 }, hall: { dir: "v", line: 5, at: -4.75, w: 1 },
+  tailor: { dir: "h", line: -11, at: -4.75, w: 1.2 }, back: { dir: "h", line: -8.8, at: -4.75, w: 0.9 },
 };
 // Where the part between two others is still missing a small passage leads across its ground: by the part that is missing. It is gone
-// as soon as that one is begun.
-export const PASSAGES = { workshop: [-10, -6.7, -4, -4.4], smeltery: [-12.3, -6.2, -10, 0], kitchen: [5, -5.9, 11, -4] };
+// as soon as that one is begun. back: from the roof over the first bench to the weaving room behind it, until the workshop has walls and
+// reaches as far as that itself.
+export const PASSAGES = { workshop: [-10, -6.7, -4, -4.4], smeltery: [-12.3, -6.2, -10, 0], kitchen: [5, -5.9, 11, -4], back: [-5.7, -11, -4, -8.8] };
 const BEHIND = { workshop: ["smeltery", "carpentry"], smeltery: ["carpentry"], kitchen: ["garage"] };
 // e: how far every part is, site: which one is being built. Which passages there are then.
-export const passages = (e, site) => Object.keys(PASSAGES).filter((id) => !e[id] && site !== id && BEHIND[id].some((k) => e[k] > 0));
+export const passages = (e, site) => Object.keys(PASSAGES).filter((id) => (id === "back" ? e.workshop === 1 && e.tailor > (site === "tailor" ? 1 : 0) : !e[id] && site !== id && BEHIND[id].some((k) => e[k] > 0)));
 // What else has its ground: the terrace, the veranda, the roof for the motorcycle, the yard behind the kitchen, the mine, and the
 // corner that waits for the generator.
 export const TERRACE = [5, -4, 11, 0.2], VERANDA = [-4, -4, 5, -1.7], PORT = [8, 1.7, 11, 4.7], FARM = [5.6, -18.6, 18.6, -11.4], PIT = [-18.2, 9.6, -11.6, 17.2], POWER = [-18.6, -18.4, -11, -8.6];
@@ -52,8 +54,8 @@ export const CLEAR = [...Object.values(WINGS), TERRACE, VERANDA, PORT, FARM, PIT
 export const TRAIL = [["bush", 5.2, 11.4], ["bush", 2.8, 9.2], ["bush", -2.6, -2.6], ["stick", 8.6, 11], ["stick", 3.6, 12.6], ["stick", -1.6, 7.6], ["stick", 6.4, 5.6], ["stick", 1.6, 2.2], ["pebble", 4.2, 14.4], ["pebble", 7.4, 9.8], ["pebble", 1, 11.2], ["pebble", 3.4, 6.6], ["pebble", -1.4, 1.4], ["grass", 6.2, 12.8], ["grass", 1.8, 13.4], ["grass", 5.6, 8.4], ["grass", -0.6, 9.6], ["grass", 3.2, 0.4], ["grass", 6.8, 1.6]];
 // The same things once the court is paved: then they lie on the lawns and along the fence, and nothing on the stones.
 export const LAWN = [["bush", 6.2, 16.6], ["bush", -8.8, 16.4], ["bush", -6.4, 10.2], ["stick", 9.6, 10.4], ["stick", 4.4, 13.8], ["stick", -5.8, 16.4], ["stick", 7.2, 15.2], ["stick", -2.6, 9.4], ["pebble", 3.3, 16.8], ["pebble", 10.4, 12.4], ["pebble", -9, 11.2], ["pebble", -3, 16.9], ["pebble", -10.6, 15.8], ["grass", 8.2, 16.8], ["grass", 3.3, 8.6], ["grass", -7.2, 14.6], ["grass", -5.6, 11.8], ["grass", 10.9, 10.6], ["grass", 4.6, 9.4]];
-export const PINES = [[-17.4, -17.6], [-13, -17.2], [-15.6, -12.6], [-17.8, -9.4], [-7.4, -15.4], [-6, -18.6], [-20.5, -3.6], [-20.4, 5.6], [-9.4, 20.3], [-3.6, 20.5], [5.4, 20.4], [10.6, 20.4], [20.4, 11.6], [20.5, 2.6], [20.4, -7], [20.3, -15], [-7.6, 15.2], [4.6, 16.7]];
-export const STONES = [[-8.4, -12.9], [2.6, 20.2], [-13.4, 20.2], [20.3, 7.4], [20.3, -1.8], [-20.3, 12.6], [7.9, 20.5], [-20.3, -13.4], [-11.6, -20.4]];
+export const PINES = [[-17.4, -17.6], [-13, -17.2], [-15.6, -12.6], [-17.8, -9.4], [-12.6, -14.6], [-20.5, -9.8], [-20.5, -3.6], [-20.4, 5.6], [-9.4, 20.3], [-3.6, 20.5], [5.4, 20.4], [10.6, 20.4], [20.4, 11.6], [20.5, 2.6], [20.4, -7], [20.3, -15], [-7.6, 15.2], [4.6, 16.7]];
+export const STONES = [[-12.5, -10.6], [2.6, 20.2], [-13.4, 20.2], [20.3, 7.4], [20.3, -1.8], [-20.3, 12.6], [7.9, 20.5], [-20.3, -13.4], [-11.6, -20.4]];
 
 // ---------- where everything stands ----------
 // Everything he can use, by part and level: [thing, x, z, turn]. A quarter turn looks east.
@@ -61,7 +63,11 @@ export const AT = {
   chest: [-3.3, -10.58, 0], sofa: [-3.45, -8.2, E], board: [-3.42, -4.55, 2.3], radio: [-2.4, -4.55, P], siren: [2.05, -3.72, 0],
   stove: [[4.25, -10.5, 0], [10.3, -7.72, 0], [10.3, -7.72, 0]],
   shelves: { smallbox: [[-2.25, -10.64, 0], [-0.75, -14.62, 0]], chest: [[-3.3, -10.58, 0], [0.4, -14.6, 0]], box: [[0, 0, 0], [1.75, -14.6, 0]], wardrobe: [[0, 0, 0], [3.7, -14.58, 0]] },
-  bench: [[-6.9, -8.1, 0], [-9.42, -7.15, E]], gunbench: [-5.5, -10.42, 0],
+  bench: [[-6.9, -8.1, 0], [-9.42, -7.15, E]], gunbench: [-6.38, -9.74, E],
+  // The loom, then the table with the sewing machine, then the great table for armour: where he makes what he wears.
+  loom: [[-7.6, -14.7, 0], [-6.9, -13.4, 0], [-6.2, -14, 0]],
+  // The dummy that wears the best he has made: from level two on.
+  mannequin: [null, [-9.2, -14.1, 0.8], [-8.9, -11.85, 0.75]],
   furnace: [[-13.7, -2.7, E], [-15.55, -2.2, E]], saw: [[-12.8, 3.2, E], [-13.4, 4.7, E]],
   bikes: [LEAN.shed.at, LEAN.garage.at], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
   garage: [[13.6, -2.6, 0], [14.8, 0.4, 0]], carbay: [14.8, 0.4, 0],

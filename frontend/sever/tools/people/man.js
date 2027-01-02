@@ -112,7 +112,7 @@ const mirror = (rows) => rows.map((r) => r.map(([x, y, z]) => [-x, y, z]));
 const flat = (list) => list.map((r) => eight(r)), NECK = [[1.488, 0, -0.012, 0.062, 0.062, 0.058, 0.064], [1.525, 0, -0.009, 0.0585, 0.0585, 0.054, 0.062], [1.56, 0, -0.004, 0.057, 0.057, 0.054, 0.07], [1.61, 0, -0.002, 0.056, 0.056, 0.055, 0.08]];
 
 // With something on his body only his neck is seen of it.
-export const BODIES = { jacket: 1, flightjacket: 1, vest: 1, armor: 1, titanarmor: 1, suit: 1 };
+export const BODIES = { jacket: 1, flightjacket: 1, vest: 1, armor: 1, titanarmor: 1, suit: 1, cloak: 1, leather: 1, platevest: 1, platecarrier: 1 };
 const body = [
   { id: "trunk", for: "body:none", size: [220, 200], soft: 0.62, rows: (l) => (l ? her : (r) => r)(TRUNK.map(([y, r]) => half(y, r))), bones: bonesTrunk, paint: trunkPaint, tint: "skin" },
   { id: "arm", for: "body:none", sides: true, size: [110, 240], soft: 0.36, rows: (l) => { const r = [...flat(ARM), point(8, [0.115, 1.462, -0.003])]; return l ? slim(r, 0.206, 0.83) : r; }, bones: bonesArm, paint: armPaint, tint: "skin" },
@@ -245,7 +245,8 @@ const LONG = [
 ];
 const spike = (z, y, h, w) => [[[-w, y - 0.012, z - 0.02], [-w, y - 0.012, z + 0.022], [w, y - 0.012, z + 0.022], [w, y - 0.012, z - 0.02]], [[-w * 0.9, y + h * 0.5, z - 0.024], [-w * 0.8, y + h * 0.42, z + 0.014], [w * 0.8, y + h * 0.42, z + 0.014], [w * 0.9, y + h * 0.5, z - 0.024]], point(4, [0, y + h, z - 0.03])];
 const hair = (id, on, rows, more = {}) => ({ id, for: on, size: [150, 110], soft: 0.12, rows, bones: bonesHead, paint: hairPaint, tint: "hair", reach: 0.05, ...more });
-const bare = (n) => "hair:" + n + "&head:none", under = (n) => ["cap", "helmet", "visor"].map((h) => "hair:" + n + "&head:" + h);
+// His goggles lie over his hair, all of it is seen.
+const bare = (n) => ["none", "goggles"].map((h) => "hair:" + n + "&head:" + h), under = (n) => ["cap", "helmet", "visor"].map((h) => "hair:" + n + "&head:" + h);
 const hairs = [
   hair("hair-short", bare(0), () => [...CAP, point(12, [0, 1.814, -0.014])]),
   hair("hair-fringe", bare(0), () => FRINGE, { ring: false, away: [0, 1.7, 0], size: [110, 80] }),

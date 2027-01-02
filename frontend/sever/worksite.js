@@ -24,6 +24,7 @@ export function areaOf(id, l) {
   if (id === "store") return l > 2 ? WINGS.store : l > 1 ? [-1.6, -15.2, 5, -11] : WINGS.house;
   if (id === "kitchen") return l > 1 ? over(WINGS.kitchen, TERRACE) : WINGS.kitchen;
   if (id === "garage") return over(l > 1 ? WINGS.garage : SHEDS.garage, PORT);
+  if (id === "tailor") return WINGS.tailor;
   if (id === "farm") return FARM;
   if (id === "mine") return PIT;
   if (id === "mast") return WINGS.house;
@@ -260,12 +261,13 @@ export function timber(b, [x0, z0, x1, z1], { axis = "x", rise, y = 2.6, ends = 
 // The roofs of the wings that have rooms, see wings.js: axis, rise, which end is open to its neighbour.
 const ROOF = {
   workshop: () => ({ axis: "x", rise: 1.75, ends: [-1, 1], wall: ["plank", 0xb89470] }), kitchen: () => ({ axis: "x", rise: 1.75, ends: [-1, 1], wall: ["plain", 0xe8dcc4] }),
+  tailor: (e, l) => ({ axis: "x", rise: 1.7, ends: [-1, 1], wall: l > 1 ? ["plain", 0xe8dcc4] : ["plank", 0xc8a880] }),
   smeltery: (e) => ({ axis: "z", rise: 1.9, ends: [-1, 1], hex: 0x4a3a30, wall: ["brick", 0xc8aca0] }), carpentry: (e) => ({ axis: "z", rise: 1.95, ends: [-1, 1], wall: ["plank", 0xd8b488] }),
   garage: () => ({ axis: "z", rise: 1.35, ends: [-1, 1], wall: ["plain", 0xa8aca8], hex: 0x4a545a, step: 2.6, tie: true }), store: (e, l) => (l === 2 ? { axis: "z", rise: 1.6, ends: [-1, 1], wall: ["plank", 0xc0a07c] } : { axis: "z", rise: l > 3 ? 2.7 : 2.4, y: 2.6 + (l > 3 ? 1.1 : 0.35), step: 2.3 }),
   house: (e, l) => (l < 3 ? { axis: "x", rise: [2.1, 2.3, 2.65][l], step: 2.3 } : null),
 };
 // How things stand and hang is told in props.js and places.js: on the floor, or on the nearest wall.
-const WALL = new Set(["target", "neon", "flags", "cupboard", "shelf", "mirror", "picture", "hooks", "toolwall", "hanglamp", "ladder2"]);
+const WALL = new Set(["target", "neon", "flags", "cupboard", "shelf", "mirror", "picture", "hooks", "toolwall", "hanglamp", "ladder2", "yarnshelf", "drygrass", "skeins", "patterns", "platewall"]);
 function place(W, name, x, z, turn, q) {
   if (!WALL.has(name)) return { x, z, y: q.lift ?? W.floorAt(x, z, W.l), wall: false };
   const c = Math.round(cos(turn)), n = Math.round(sin(turn)), v = c ? z : x, u = c ? x : z;

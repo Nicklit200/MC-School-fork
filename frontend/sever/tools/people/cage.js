@@ -131,7 +131,7 @@ export function places(list, sheet = SHEET) {
 // people.bin, little endian, for every piece: its points w * h * 3 Int16 / unit in metres, row by row from below, the same for the woman if lady,
 // joints w * h * 3 Uint8 (in bones), weights w * h * 3 Uint8, together 255, and without soft in the list how soft every point is, w * h Uint8 / 255,
 // then up to a multiple of four. sides: only the side of +x is in the file, the other one is its mirror. people.webp: the colours.
-export function write(list, where) {
+export function write(list, where, sheet = SHEET) {
   const parts = [], table = [];
   let at = 0;
   const put = (a) => { parts.push(Buffer.from(Buffer.from(a.buffer, a.byteOffset, a.byteLength))); at += a.byteLength; }, short = (l) => Int16Array.from(l.flat(), (v) => clamp(round(v * UNIT), -32767, 32767));
@@ -155,5 +155,5 @@ export function write(list, where) {
     if (typeof p.soft === "function") put(Uint8Array.from(his, (v) => clamp(p.soft(v)) * 255));
     if (at % 4) put(new Uint8Array(4 - (at % 4)));
   });
-  return { bin: Buffer.concat(parts), json: { v: 3, sheet: SHEET, unit: UNIT, bones: BONES, pieces: table } };
+  return { bin: Buffer.concat(parts), json: { v: 3, sheet, unit: UNIT, bones: BONES, pieces: table } };
 }

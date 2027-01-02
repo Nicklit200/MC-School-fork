@@ -253,6 +253,7 @@ const PILES = {
   receiver: small((b) => b.box("*metal", 0xaab6bd, 0, 0, 0, 0.13, 0.04, 0.036).box("*metal", 0x20272b, 0.01, 0.04, 0, 0.06, 0.006, 0.022).box("*metal", 0xd2dade, -0.05, 0, 0.034, 0.014, 0.014, 0.04), 0.05),
   powder: small((b) => b.lathe("wood", 0xd09a5c, [[0.038, 0], [0.047, 0.045], [0.038, 0.09], [0, 0.09]], 0, 0, 0, 8).lathe("*metal", 0x4a5258, [[0.046, 0.028], [0.047, 0.04]], 0, 0, 0, 8).lathe("plain", 0x202226, [[0.03, 0.0905], [0, 0.096]], 0, 0, 0, 7), 0.09),
   seeds: small((b, i) => b.box("plain", 0xf0e4bc, 0, 0.004, 0, 0.084, 0.125, 0.018, -0.3).box("plain", mixed(i, 0xd05a34, 0x4f9a34, 0xe0a02c), 0, 0.095, -0.032, 0.086, 0.034, 0.02, -0.3).box("plain", 0x5fae3a, 0, 0.034, 0.003, 0.04, 0.05, 0.016, -0.3), 0.02),
+  nightglass: small((b) => { b.box("plain", 0x1c2020, 0, 0.02, 0, 0.14, 0.045, 0.05); for (const s of [-1, 1]) b.cyl("plain", 0x2c3438, s * 0.045, 0.045, -0.03, 0.033, 0.12, 10, 0.033, Math.PI / 2).cyl("!plain", 0x4ae07a, s * 0.045, 0.045, 0.088, 0.026, 0.006, 10, 0.026, Math.PI / 2); }, 0.08),
   chip: small((b) => b.box("*plain", 0x1f8a48, 0, 0, 0, 0.12, 0.01, 0.09).box("plain", 0x14181a, 0.015, 0.01, 0, 0.042, 0.012, 0.036).box("*metal", 0xf0c04a, -0.05, 0.01, 0, 0.014, 0.006, 0.07), 0.014),
   wire: small((b, i) => ring(b, "*plain", mixed(i, 0xd02a20, 0x1f6ad0), 0, 0.014, 0, 0.048, 0.012, 0, 9, 4), 0.03, 0.06),
   bulb: small((b) => b.ball("!plain", 0xe0a84a, 0, 0.075, 0, 0.034, 0.038, 0.034, 7, 5).lathe("*metal", 0xe0b040, [[0.018, 0], [0.019, 0.042]], 0, 0, 0, 7)),
@@ -297,7 +298,7 @@ const CRATED = ["gourd", "potato", "cabbage", "apple", "corn"];
 export const scaleOf = (k, p) => { const [w, d] = CRATED.includes(k) ? ROOM.crate : roomFor(k); return min(1.25, p.w / w, p.d / d); };
 
 // ---------- one piece at its place ----------
-export const CLOTH = { jacket: 0x5f6a3e, flightjacket: 0x6b4126, vest: 0x46603c, armor: 0x3a4640, titanarmor: 0x4f94c4, suit: 0x8c8a5c, jeans: 0x42597a, pads: 0x4a5444, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb01818, helmet: 0x4a5a44, visor: 0x2c3a46, pack: 0xa07a40, bigpack: 0xb8a468, armypack: 0x5a6a3a };
+export const CLOTH = { jacket: 0x5f6a3e, flightjacket: 0x6b4126, vest: 0x46603c, armor: 0x3a4640, titanarmor: 0x4f94c4, suit: 0x8c8a5c, jeans: 0x42597a, pads: 0x4a5444, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb01818, helmet: 0x4a5a44, visor: 0x2c3a46, pack: 0xa07a40, bigpack: 0xb8a468, armypack: 0x5a6a3a, hood: 0x66743c, cloak: 0x5c6936, softpants: 0x75724c, wraps: 0xbcaa7c, goggles: 0xb2301f, leather: 0x453b3c, chaps: 0x433a3a, highboots: 0x443a3a, mask: 0x87949c, platevest: 0x66727a, greaves: 0x574739, ironboots: 0x87949c, nvhelmet: 0xa89a72, platecarrier: 0x48524f, tacpants: 0x8c8260, assault: 0xa0865a };
 const isCloth = (k) => WEARS.includes(ITEMS[k]?.slot);
 // Clothes keep the picture that is painted on them, so they have a mesh of their own, see clothes(). Folded they are only cloth.
 export const isWorn = (k, p) => isCloth(k) && p.form !== "folded";
