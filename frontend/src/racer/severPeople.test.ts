@@ -222,7 +222,8 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     for (const cap of [null, ...HAS.head]) for (const sex of [0, 1]) for (let hair = 0; hair < LOOKS.hair.length; hair++) for (let beard = 0; beard < LOOKS.beard.length; beard++) check({ sex, skin: hair % LOOKS.skin.length, tone: beard, hair, beard }, wearing({ head: cap }))
     expect(seen.size).toBeGreaterThan(own ? 400 : 20)
     expect(Math.min(...sizes)).toBeGreaterThan(500)
-    if (!own) expect(Math.max(...sizes)).toBeLessThan(6500)
+    // Plates, spikes and a chain from head to foot: the iron set is the heaviest of all.
+    if (!own) expect(Math.max(...sizes)).toBeLessThan(7800)
   })
   it('every look has its hair, its beard and its colour', () => {
     const at = (look: any, gear = {}) => { const r = survivor({ look: { ...LOOK, ...look }, gear: wearing(gear) }), v = [r.fine.geometry, [...r.fine.skeleton.look].map((x) => +x.toFixed(4))] as const; dispose(r.g); return v }
@@ -282,7 +283,8 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     dispose(r.g)
   })
   it('every thing he wears has a picture of its own: where it is worn, with nobody in it', () => {
-    const LOW: Record<string, [number, number]> = { body: [0.6, 1.75], legs: [0, 1.1], feet: [-0.01, 0.35], head: [1.5, 2], back: [0.8, 1.75] }
+    const LOW: Record<string, [number, number]> = { body: [0.6, 1.75], legs: [0, 1.1], feet: [-0.01, 0.42], head: [1.37, 2], back: [0.8, 1.75] }
+    // A hood lies on his shoulders, a scarf around his neck.
     for (const slot of SLOTS) for (const k of WEAR[slot].filter((k) => HAS[slot].includes(k))) {
       const g = people.garment(k), m = g.children[0], p = m.geometry.attributes.position, ys = Array.from({ length: p.count }, (_, i) => p.getY(i)), all = [...p.array, ...m.geometry.attributes.normal.array, ...m.geometry.attributes.uv.array]
       expect(all.every(Number.isFinite), k).toBe(true)

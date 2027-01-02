@@ -398,7 +398,7 @@ function snails() {
 export const KIT = {
   // ---------------------------------------------------------------- crown, visor, a rope between them, and his thumb
   cap: {
-    where: "hand", scale: 465, at: [2, -4], show: "sway", left: "cloth",
+    where: "bench", scale: 465, at: [2, -4], show: "sway", left: "cloth",
     parts: [
       { id: "crown", name: "Верх", at: [-232, 58, 0], from: [0, -0.06], sound: "cloth", act: "settle", draw(o) { lay(o.own("all"), crown({})); } },
       { id: "visor", name: "Козырёк", at: [226, 8, 0], from: [0.06, 0.06], sound: "cloth", draw(o) { lay(o.own("all"), visor({})); }, act: { sec: 0.2, show(u, c) { bend(c.own("all"), visor, { tip: soft(u) }); } } },

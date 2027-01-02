@@ -5,6 +5,7 @@ import { ITEMS } from "./data.js";
 import { cord, partOf, partsOf, round } from "./gunparts.js";
 import { pens, remains } from "./brushes.js";
 import { KITS } from "./kits.js";
+import { mask, rings } from "./chalk.js";
 import { needsPrint } from "./prints.js";
 import { num } from "./guns.js";
 
@@ -32,6 +33,8 @@ function pen(out, belly, own) {
     coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => add(R - x, Array.from({ length: turns * 2 + 1 }, (_, i) => [from + ((to - from) * i) / (turns * 2), z + (i % 2 ? R : -R)]), { open: true }),
     wire: (kind, hex, pts) => (kind === "glow" ? t : add(0.02, pts.map(([x, y, z]) => (belly ? [y, -x] : [y, z])), { open: true })),
     ball: (kind, hex, y, z, r, { x = 0 } = {}) => add(r - x, ring(y, z, r)),
+    // A piece of his clothes: only the line around it.
+    garb(pos) { const flat = []; let top = -1e9; for (let i = 0; i < pos.length; i += 3) { flat.push(pos[i + 1], pos[i + 2]); top = Math.max(top, -pos[i]); } for (const path of rings(mask(flat, 0.007))) add(top, path); return t; },
     own, top: () => (belly ? pen(belly, belly, own) : t),
   };
   return Object.assign(t, pens({ add, ring, round, self: () => t }));

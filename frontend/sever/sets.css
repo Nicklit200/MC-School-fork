@@ -1,0 +1,41 @@
+/* Clothes in sets, see sets.js. In the window of the weaving room every set has its name in its colour and four marks: so many of its
+   pieces he has on. */
+.view-craft .list h3 { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.6em; margin: 0.35em 0 0; font-size: 0.95em; font-weight: 500; color: var(--dim); }
+.view-craft .list h3:first-child { margin-top: 0; }
+.list h3.set { color: rgb(var(--rare)); }
+.list h3.set > i { display: flex; gap: 3px; }
+.list h3.set > i > * { width: 0.5em; height: 0.5em; border-radius: 1px; background: rgb(var(--rare) / 0.22); }
+.list h3.set > i > b { background: rgb(var(--rare)); box-shadow: 0 0 5px rgb(var(--rare) / 0.7); }
+/* What the room becomes next lies over them, no higher than a line: the clothes are what he has come for. */
+.view-craft .list .card.slim { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: 0.6em; min-height: 2.5em; padding: 0.1em 0.6em; opacity: 0.85; text-align: left; }
+/* What a piece costs him needs the whole line: there the pin is only its sign. */
+.make .blue.worn small { padding-right: 1.6em; }
+.make .blue.worn .pinner { padding: 0.5em; border-radius: 50%; }
+.make .blue.worn .pinner span { display: none; }
+.view-craft .list .card.slim > .art { width: 2.3em; height: 2.3em; flex: none; margin: 0; }
+.plan p b.named:is(.r2, .r3, .r4, .r5), .note b.named:is(.r2, .r3, .r4, .r5) { color: rgb(var(--rare)); }
+/* Beside his protection: a boot for how fast he is, an ear for how far he is heard, each with an arrow when it differs from a shirt. */
+.vital .guard b { font-weight: inherit; }
+.vital .guard.more b { color: #7fe08a; }
+.vital .guard.less b { color: #ff8a70; }
+.vital .price { gap: 0.55em; }
+/* From head to foot of one kind: what it gives him, in its colour. */
+.meal.suite { color: rgb(var(--rare)); }
+.meal.suite svg { color: inherit; }
+.meal.suite { transition: opacity 0.2s; }
+.meal.suite.off { opacity: 0.25; }
+.vital .cost { display: inline-flex; align-items: center; gap: 1px; opacity: 0.55; transition: opacity 0.2s; }
+.vital .cost.up, .vital .cost.down { opacity: 1; }
+.vital .cost > em { width: 0.72em; height: 0.72em; font-style: normal; opacity: 0; transition: transform 0.18s, opacity 0.18s; }
+.vital .cost > em svg { display: block; width: 100%; height: 100%; }
+.vital .cost.up > em, .vital .cost.down > em { opacity: 1; }
+.vital .cost.down > em { transform: rotate(180deg); }
+.vital .cost.good, .vital .cost.good svg { color: #7fe08a; }
+.vital .cost.bad, .vital .cost.bad svg { color: #ff8a70; }
+.vital .cost.try > em { animation: costs 0.5s ease-in-out infinite alternate; }
+@keyframes costs { to { translate: 0 -2px; } }
+@media (prefers-reduced-motion: reduce) { .vital .cost.try > em { animation: none; } }
+/* The plan of the house shows what will come out of the weaving room, each thing on its own colour. */
+#base .shows { display: flex; gap: 5px; margin: 5px 0 0; }
+#base .shows > span { flex: 1 1 0; max-width: 38px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 3px; background: linear-gradient(0deg, rgb(var(--rare) / 0.3), rgb(var(--rare) / 0.05) 72%), #00000030; box-shadow: inset 0 -2px 0 rgb(var(--rare) / 0.85); }
+#base .shows .art { width: 90%; height: 90%; }

@@ -77,6 +77,8 @@ export const ITEMS = {
   valve: { name: "Клапан", max: 20, note: "Стальной грибок на пружине." },
   cog: { name: "Шестерня", max: 20, note: "Зубья целы, ступица блестит." },
   piston: { name: "Поршень", max: 8, note: "Алюминиевый, с кольцами и шатуном." },
+  // Two green eyes on a clamp: only the bunker has them, and now and then a soldier. For the best helmet there is.
+  nightglass: { name: "Ночной прибор", max: 2, note: "Два зелёных глаза на зажиме, и они ещё горят. Для шлема спецназа." },
   chip: { name: "Плата", max: 5, note: "Из красных ящиков в депо. Нужна для рации." },
   berry: { name: "Ягоды", max: 20, note: "Немного еды и воды.", food: 8, water: 5, hp: 2, sound: "eat" },
   meat: { name: "Сырое мясо", max: 10, note: "Пожарьте на костре у дома. Сырым есть опасно: отнимает 6 здоровья.", food: 10, hp: -6, sound: "eat" },
@@ -136,7 +138,7 @@ export const ITEMS = {
   // The trading city, see mall.js. Gold and stones are good for nothing but the market on its roof.
   gold: { name: "Золото", max: 10, note: "Кольца и цепочки. Торговцы на крыше торгового города берут их охотно." },
   gem: { name: "Самоцвет", max: 5, note: "Рубины и сапфиры. За такие отдают лучшее, что есть под прилавком." },
-  // The old airfield, see stores12.js. fleet: how much faster whoever wears it is on his feet.
+  // The old airfield, see stores12.js.
   dural: { name: "Дюраль", max: 20, note: "Лёгкий металл с самолётов. На рынке торгового города его меняют на еду." },
   airradio: { name: "Авиационная рация", max: 1, note: "С вышки. Дома слышит дальше: голоса в эфире будут чаще." },
   gnome: { name: "Садовый гном", max: 1, note: "Стоит в саду и держит фонарь. Дома сам найдёт себе место." },
@@ -188,22 +190,45 @@ export const ITEMS = {
   // def: out of a hundred so much of a blow never arrives. wear: so many blows it takes before it is through, see wear.js. Every blow
   // hits one place of his body, and only what he wears there takes it. Measured with a robot: on one outing a clumsy player takes about
   // twenty-two blows in the wood or the quarry and three more on the road there, in the town and the hospital two or three times that.
+  // What it costs him: pace: how fast he is in it, loud: how far his steps and his blows are heard, seen: from how far the dead notice
+  // him. Where nothing is said it is 1, and all he wears is multiplied, see sets.js.
   cap: { name: "Кепка", slot: "head", def: 4, wear: 25, note: "С волком на лбу. Солнце больше не слепит." },
-  helmet: { name: "Каска", slot: "head", def: 12, wear: 75, note: "Стальная. Горожане бьют по голове." },
-  visor: { name: "Шлем с забралом", slot: "head", def: 18, wear: 110, note: "Закрывает и лицо. Такие носил спецназ." },
-  suit: { name: "Костюм сапёра", slot: "body", def: 52, wear: 210, note: "Плиты от шеи до пояса. С ним хватит и лёгкой обуви." },
+  helmet: { name: "Каска", slot: "head", def: 12, wear: 75, pace: 0.99, loud: 1.04, note: "Стальная. Горожане бьют по голове." },
+  visor: { name: "Шлем с забралом", slot: "head", def: 18, wear: 110, pace: 0.98, loud: 1.06, note: "Закрывает и лицо. Такие носил спецназ." },
+  suit: { name: "Костюм сапёра", slot: "body", def: 52, wear: 210, pace: 0.86, loud: 1.3, note: "Плиты от шеи до пояса. С ним хватит и лёгкой обуви." },
   jacket: { name: "Куртка", slot: "body", def: 8, wear: 50, note: "Старая куртка на меху." },
-  flightjacket: { name: "Куртка пилота", slot: "body", def: 22, wear: 100, fleet: 1.08, note: "Кожа на меху. Тепло, и ноги будто сами несут." },
-  vest: { name: "Бронежилет", slot: "body", def: 26, wear: 100, note: "Железные пластины под тканью." },
-  armor: { name: "Тяжёлый бронежилет", slot: "body", def: 40, wear: 160, note: "Сталь и кевлар. В городке и больнице без него тяжело." },
+  flightjacket: { name: "Куртка пилота", slot: "body", def: 22, wear: 100, pace: 1.08, loud: 1.02, note: "Кожа на меху. Тепло, и ноги будто сами несут." },
+  vest: { name: "Бронежилет", slot: "body", def: 26, wear: 100, pace: 0.96, loud: 1.12, note: "Железные пластины под тканью." },
+  armor: { name: "Тяжёлый бронежилет", slot: "body", def: 40, wear: 160, pace: 0.91, loud: 1.25, note: "Сталь и кевлар. В городке и больнице без него тяжело." },
   // cap: whoever wears it may be guarded better than all the others.
-  titanarmor: { name: "Титановая броня", slot: "body", def: 52, wear: 280, cap: 78, note: "Титан, бронеплиты и кевлар. Крепче ничего не бывает. Куют в кузнице на заказ." },
+  titanarmor: { name: "Титановая броня", slot: "body", def: 52, wear: 280, cap: 78, pace: 0.92, loud: 1.25, note: "Титан, бронеплиты и кевлар. Крепче ничего не бывает. Куют в кузнице на заказ." },
   jeans: { name: "Джинсы", slot: "legs", def: 5, wear: 35, note: "Потёртые, но крепкие." },
-  pads: { name: "Штаны с наколенниками", slot: "legs", def: 12, wear: 90, note: "Кевлар и пластиковые щитки." },
+  pads: { name: "Штаны с наколенниками", slot: "legs", def: 12, wear: 90, pace: 0.98, loud: 1.05, note: "Кевлар и пластиковые щитки." },
   boots: { name: "Ботинки", slot: "feet", def: 4, wear: 25, note: "Не промокают." },
-  berets: { name: "Берцы", slot: "feet", def: 8, wear: 65, note: "Высокие армейские ботинки." },
+  berets: { name: "Берцы", slot: "feet", def: 8, wear: 65, pace: 0.99, loud: 1.08, note: "Высокие армейские ботинки." },
+  // Four sets more, each of four pieces, step by step better and each with a price of its own, see sets.js. All of them are made in the
+  // weaving room. Somebody who kills quietly, one after the other:
+  hood: { name: "Капюшон с сеткой", slot: "head", def: 5, wear: 50, seen: 0.85, note: "Сетка прячет лицо. В зелени вас не разглядеть." },
+  cloak: { name: "Накидка следопыта", slot: "body", def: 13, wear: 100, loud: 0.9, seen: 0.82, note: "Лоскуты и листья. Замерли, и вас нет." },
+  softpants: { name: "Мягкие штаны", slot: "legs", def: 6, wear: 70, pace: 1.01, loud: 0.8, note: "Ткань не шуршит, на коленях шкура." },
+  wraps: { name: "Ботинки в обмотках", slot: "feet", def: 4, wear: 50, pace: 1.01, loud: 0.69, note: "Подошвы обмотаны тряпками. Шагов почти не слышно." },
+  // The road:
+  goggles: { name: "Очки и шарф", slot: "head", def: 6, wear: 60, note: "Ветер в лицо больше не страшен." },
+  leather: { name: "Косуха", slot: "body", def: 20, wear: 120, pace: 1.02, loud: 1.04, note: "Толстая кожа, щитки на плечах и локтях." },
+  chaps: { name: "Кожаные штаны", slot: "legs", def: 10, wear: 90, pace: 1.01, loud: 1.03, note: "Асфальт их не берёт. Бегать в них легко." },
+  highboots: { name: "Высокие сапоги", slot: "feet", def: 6, wear: 60, pace: 1.02, loud: 1.03, note: "Пряжки, толстая подошва, мягкое голенище." },
+  // Into the crowd, and everybody hears it:
+  mask: { name: "Железная маска", slot: "head", def: 14, wear: 110, pace: 0.985, loud: 1.08, note: "Сварена из листа. Сквозь щели горят глаза." },
+  platevest: { name: "Панцирь", slot: "body", def: 34, wear: 170, pace: 0.93, loud: 1.25, note: "Стальные пластины на ремнях. Гремит на весь двор." },
+  greaves: { name: "Стальные поножи", slot: "legs", def: 12, wear: 120, pace: 0.97, loud: 1.14, note: "Листы на бёдрах и голенях. Бегать тяжело." },
+  ironboots: { name: "Кованые ботинки", slot: "feet", def: 8, wear: 90, pace: 0.968, loud: 1.105, note: "Стальной носок и подковы. Каждый шаг слышно." },
+  // And the best there is:
+  nvhelmet: { name: "Шлем спецназа", slot: "head", def: 14, wear: 110, note: "Кевлар и ночной прибор. В темноте видно, как днём." },
+  platecarrier: { name: "Разгрузка спецназа", slot: "body", def: 34, wear: 170, pace: 0.98, loud: 1.03, note: "Титановые плиты в кевларе и шесть подсумков." },
+  tacpants: { name: "Тактические штаны", slot: "legs", def: 11, wear: 120, note: "Кевлар и мягкие наколенники. Сидят как влитые." },
+  assault: { name: "Штурмовые ботинки", slot: "feet", def: 7, wear: 90, pace: 0.99, loud: 1.02, note: "Лёгкие, на толстой тихой подошве." },
   pack: { name: "Рюкзак", slot: "back", cells: 5, note: "Ещё одна строка, 5 мест. Для начала хватит." },
-  bigpack: { name: "Большой рюкзак", slot: "back", cells: 10, note: "Ещё две строки, 10 мест. Шьют на верстаке." },
+  bigpack: { name: "Большой рюкзак", slot: "back", cells: 10, note: "Ещё две строки, 10 мест. Шьют в швейной." },
   armypack: { name: "Армейский рюкзак", slot: "back", cells: 20, note: "Ещё четыре строки, 20 мест. Кевлар для него есть только далеко от дома." },
 };
 // Whoever dies out there loses his backpack with all that is in it, see afterDeath() in inventory.js. Everything can be found or made
@@ -269,21 +294,45 @@ export const NODES = {
   kale: { name: "Капуста", gives: ["cabbage", 1], xp: 3 },
 };
 
+// at: at which station, and nothing for what he makes with his bare hands. also: there as well, and there he gets more out of it, see
+// more() in sets.js.
 export const RECIPES = {
   axe: { cost: { log: 3, stone: 3 } },
   pick: { cost: { log: 3, stone: 3 } },
-  rope: { cost: { fiber: 3 } },
-  cloth: { cost: { fiber: 4 } },
-  bandage: { cost: { cloth: 1, berry: 1 } },
+  rope: { cost: { fiber: 3 }, also: "loom" },
+  cloth: { cost: { fiber: 4 }, also: "loom" },
+  bandage: { cost: { cloth: 1, berry: 1 }, also: "loom" },
   knife: { cost: { stone: 2, log: 1, cloth: 1 } },
   spear: { cost: { log: 4, stone: 2, rope: 1 } },
   // A gun for somebody who has nothing yet.
   zipgun: { cost: { log: 1, nails: 3, tape: 1, bolts: 1 } },
-  pack: { cost: { hide: 2, rope: 3, cloth: 2 } },
-  cap: { cost: { cloth: 3, rope: 1 } },
+  // The first one is a sack with two ropes: he needs it before there is anything to sit at.
+  pack: { cost: { hide: 2, rope: 3, cloth: 2 }, also: "loom" },
   bat: { cost: { log: 5, nails: 2 }, at: "bench" },
-  med: { cost: { bandage: 2, berry: 3, tape: 1 } },
   nailbat: { cost: { bat: 1, nails: 6 } },
+  // In the weaving room: all that is of cloth and of leather, and what is worn against the worst.
+  med: { cost: { bandage: 2, berry: 3, tape: 1 }, at: "loom" },
+  cap: { cost: { cloth: 3, rope: 1 }, at: "loom" },
+  jacket: { cost: { cloth: 4, hide: 1, rope: 1 }, at: "loom" },
+  jeans: { cost: { cloth: 4, rope: 1 }, at: "loom" },
+  boots: { cost: { hide: 2, rope: 1 }, at: "loom" },
+  hood: { cost: { cloth: 3, rope: 2, fiber: 4 }, at: "loom" },
+  cloak: { cost: { cloth: 6, rope: 3, fiber: 10 }, at: "loom" },
+  softpants: { cost: { cloth: 5, hide: 1, rope: 1 }, at: "loom" },
+  wraps: { cost: { hide: 2, cloth: 3, rope: 2 }, at: "loom" },
+  goggles: { cost: { plastic: 2, cloth: 3, rubber: 1 }, at: "loom", lvl: 2 },
+  leather: { cost: { hide: 6, cloth: 2, plastic: 2, tape: 1 }, at: "loom", lvl: 2 },
+  chaps: { cost: { hide: 4, cloth: 2, plastic: 1 }, at: "loom", lvl: 2 },
+  highboots: { cost: { hide: 4, rubber: 2, nails: 4 }, at: "loom", lvl: 2 },
+  // The sheets are rolled at the furnace, here they get their rivets and straps.
+  mask: { cost: { plate: 2, steel: 1, hide: 1, bolts: 4 }, at: "loom", lvl: 3 },
+  platevest: { cost: { plate: 5, hide: 4, bolts: 6, rope: 2 }, at: "loom", lvl: 3 },
+  greaves: { cost: { plate: 3, hide: 2, bolts: 4 }, at: "loom", lvl: 3 },
+  ironboots: { cost: { plate: 2, hide: 3, rubber: 1, bolts: 2 }, at: "loom", lvl: 3 },
+  nvhelmet: { cost: { nightglass: 1, kevlar: 3, titanbar: 1, battery: 1, plastic: 2 }, at: "loom", lvl: 3 },
+  platecarrier: { cost: { titanbar: 3, kevlar: 5, plastic: 3, tape: 2 }, at: "loom", lvl: 3 },
+  tacpants: { cost: { kevlar: 3, cloth: 3, plastic: 2 }, at: "loom", lvl: 3 },
+  assault: { cost: { kevlar: 2, hide: 3, rubber: 2, titanbar: 1 }, at: "loom", lvl: 3 },
   // On the stove in the house.
   skewer: { cost: { meat: 2, berry: 3, log: 1 }, at: "stove" },
   // The water comes from the well in the yard.
@@ -297,15 +346,15 @@ export const RECIPES = {
   machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "furnace" },
   pedals: { cost: { ingot: 2, bolts: 2 }, at: "bench" },
   carrier: { cost: { plank: 3, nails: 4 }, at: "bench" },
-  vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "bench" },
+  vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "loom", lvl: 3 },
   crowbar: { cost: { ingot: 3, tape: 1 }, at: "furnace" },
   cutter: { cost: { motor: 1, battery: 1, disc: 2, steel: 3, plastic: 2 }, at: "bench" },
-  bigpack: { cost: { pack: 1, hide: 4, cloth: 5, rope: 4 }, at: "bench" },
-  armypack: { cost: { bigpack: 1, kevlar: 3, plastic: 3, hide: 4 }, at: "bench" },
+  bigpack: { cost: { pack: 1, hide: 4, cloth: 5, rope: 4 }, at: "loom", lvl: 2 },
+  armypack: { cost: { bigpack: 1, kevlar: 3, plastic: 3, hide: 4 }, at: "loom", lvl: 3 },
   helmet: { cost: { steel: 3, hide: 1, cloth: 2 }, at: "furnace" },
-  armor: { cost: { vest: 1, kevlar: 4, steel: 4, tape: 2 }, at: "bench" },
-  pads: { cost: { jeans: 1, kevlar: 2, plastic: 2 }, at: "bench" },
-  berets: { cost: { boots: 1, kevlar: 1, hide: 2 }, at: "bench" },
+  armor: { cost: { vest: 1, kevlar: 4, steel: 4, tape: 2 }, at: "loom", lvl: 3 },
+  pads: { cost: { jeans: 1, kevlar: 2, plastic: 2 }, at: "loom", lvl: 2 },
+  berets: { cost: { boots: 1, kevlar: 1, hide: 2 }, at: "loom", lvl: 2 },
   // who: the one who has to live here for it. lvl: the level the station needs.
   sledge: { cost: { steel: 4, oakplank: 1, tape: 2 }, at: "furnace", who: "smelter" },
   // Only in the second furnace: until then he has seen what the fog does to somebody with a knife of stone, and the far roads lie before him.
@@ -351,7 +400,8 @@ export const BUILDS = {
   gate: { name: "Ворота", cost: { oakplank: 2, log: 2, nails: 2, bolts: 1 }, note: "Пропускают только вас. Через щель в створке тоже можно стрелять." },
   // town: only in a settlement, see works.js. It stands at once as strong as a wall of steel.
   steelfence: { name: "Стальной забор", cost: { section: 1 }, town: true, note: "Сквозь прутья можно стрелять и бить копьём. Сразу прочный, как стальная стена. Секции куют в кузнице." },
-  bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём делают броню, рюкзаки и детали велосипеда.", once: true },
+  bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём точат биты и делают детали велосипеда.", once: true },
+  loom: { name: "Ткацкий станок", cost: { log: 10, stone: 4, rope: 2, nails: 4 }, note: "На нём ткут ткань и шьют всю одежду, от кепки до брони.", once: true, at: "bench" },
   // Shelves: places in the one storehouse. The small one is knocked together by hand and listed with the things the hero
   // makes alone.
   smallbox: { name: "Малая полка", cost: { log: 4, nails: 2 }, cells: 10, shelf: true, hand: true, note: "Ещё 10 мест на складе. Делается руками и ставится на базе." },
@@ -396,7 +446,12 @@ export const LOOSE = { chest: "Старая полка", fire: "Костёр", s
 export const forged = (k) => ["furnace", "smeltery"].includes(RECIPES[k]?.at) && !!ITEMS[k].slot;
 export const STANDS = { bench: ["smithy", 1], gunbench: ["smithy", 2], furnace: ["smeltery", 2], saw: ["sawmill", 2] };
 // Level two takes a rescued specialist, level three also a full blueprint.
+// The weaving room takes nobody: what he wears he makes himself.
 export const LEVELS = {
+  loom: [
+    { cost: { plank: 14, ingot: 4, cloth: 6, nails: 10, bolts: 4 }, gives: ["goggles", "leather", "chaps", "highboots", "pads", "berets", "bigpack"] },
+    { cost: { steel: 8, oakplank: 8, plastic: 6, bolts: 10, copperbar: 3 }, gives: ["mask", "platevest", "greaves", "ironboots", "nvhelmet", "platecarrier", "tacpants", "assault", "vest", "armor", "armypack"] },
+  ],
   gunbench: [
     { who: "gunsmith", cost: { steel: 4, oakplank: 4, plastic: 4, bolts: 4 }, gives: ["crossbow", "smg"] },
     { who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: ["minigun"] },
@@ -452,6 +507,8 @@ export const FOLK = {
 export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t === "maple";
 // Where a thing is made: by hand, at a station, or with the wall button.
 export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].hand ? "items" : BUILDS[k].at || "build");
+// Is it on the list there? What his bare hands can do the loom can do as well.
+export const makesAt = (k, t) => !!(RECIPES[k] || BUILDS[k]) && (madeAt(k) === t || (!!t && RECIPES[k]?.also === t));
 // How far the burglar has to be trained.
 export const HEAVY = 3, SAFES = 5;
 // Nine skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
@@ -479,9 +536,11 @@ export const FIXES = {
   crowbar: { ingot: 1 }, wrench: { ingot: 1 }, fork: { log: 1, ingot: 1 }, titanpick: { steel: 1 }, sledge: { steel: 1 }, armyknife: { steel: 1 },
   cap: { cloth: 1 }, jacket: { cloth: 2 }, jeans: { cloth: 2 }, boots: { hide: 1 }, berets: { hide: 1 }, flightjacket: { hide: 1 },
   pads: { plastic: 1 }, vest: { ingot: 1 }, helmet: { steel: 1 }, visor: { steel: 1 }, armor: { steel: 1 }, suit: { kevlar: 1 }, titanarmor: { titanbar: 1 },
+  hood: { cloth: 1 }, cloak: { cloth: 2 }, softpants: { cloth: 1 }, wraps: { cloth: 1 }, goggles: { plastic: 1 }, leather: { hide: 1 }, chaps: { hide: 1 }, highboots: { hide: 1 },
+  mask: { plate: 1 }, platevest: { plate: 1 }, greaves: { plate: 1 }, ironboots: { hide: 1 }, nvhelmet: { kevlar: 1 }, platecarrier: { kevlar: 1 }, tacpants: { kevlar: 1 }, assault: { hide: 1 },
 };
 // What is sewn, with needle and thread. All the rest is mended.
-export const SEWN = ["cap", "jacket", "flightjacket", "jeans", "pads"];
+export const SEWN = ["cap", "jacket", "flightjacket", "jeans", "pads", "hood", "cloak", "softpants", "wraps", "leather", "chaps", "tacpants"];
 // Less than this part of it is left: from here on one sees it on him as well.
 export const RAGS = 1 / 3;
 // Where raw things come from. Recipes add their own workplace.
@@ -496,6 +555,7 @@ export const FROM = {
   dural: "старый аэродром, самолёты", airradio: "старый аэродром, вышка", flightjacket: "аэродром, комната пилотов",
   v8: "Грузовое депо, на поддоне", radiator: "Тихая ферма, у сломанного пикапа", gearbox: "Пустой городок, автосервис", pump: "Чёрный лес", bigwheel: "Глубокий рудник",
   titan: "Глубокий рудник, светлые жилы", engine: "из старой пилы плотника", frame: "Дубовый лес, разбитый мотоцикл", gastank: "Грузовое депо, разбитый мотоцикл", tyre: "Дубовый лес", block: "Глубокий рудник, лебёдка", fuel: "багажники, гаражи, депо",
+  nightglass: "старый бункер, оружейная и хранилище, Барс на крыше торгового города", goggles: "торговый город, спорттовары", leather: "торговый город, магазин одежды", chaps: "торговый город, магазин одежды", highboots: "шкафы городка, торговый город",
   chip: "красные ящики в депо", berry: "ягодные кусты", roast: "жарят на костре у дома", can: "ящики, карманы зомби", water: "ящики и полки, дома из колодца", spring: "Дубовый и Чёрный лес, сундуки охотников", receiver: "награда за Орду", zipgun: "ящики в бору", pistol: "полиция, карманы полицейских", shotgun: "ферма, ружейный шкаф", rifle: "оружейные за решётками", smg: "солдаты, сейфы",
 };
 // Walls, embrasures and gates share these grades.
@@ -521,7 +581,7 @@ export const FOES = {
   brute: { name: "Мясник", hp: 480, speed: 1.45, hit: 48, sight: 7.5, delay: 1.8, size: 1.34, xp: 90, big: true, loot: { stew: [1, 3, 0.7], bolts: [1, 3, 0.6], steel: [1, 2, 0.4], med: [1, 1, 0.3], powder: [2, 4, 0.5] } },
   patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.35 } },
   medic: { name: "Санитар", hp: 170, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
-  soldier: { name: "Солдат", hp: 260, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4] } },
+  soldier: { name: "Солдат", hp: 260, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4], nightglass: [1, 1, 0.03] } },
   // The one who gave the orders under the ground, see commandant.js.
   commandant: { name: "Комендант", hp: 900, speed: 2.5, hit: 56, sight: 13, delay: 1.5, size: 1.6, xp: 420, big: true, boss: true, armor: 0.75, hue: "#b7e04a", loot: { kit: [1, 2, 1], kevlar: [3, 5, 1], chip: [2, 3, 1], titanbar: [2, 3, 1], smg: [1, 1, 1, 0.7, 0.9], berets: [1, 1, 0.6] } },
   // The one with the trolleys in the hall of the trading city, see storekeeper.js.
@@ -627,7 +687,8 @@ export const CHAPTERS = [
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
     { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },
     { say: "Руда на складе. Теперь к печи и к столу.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
-    { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete")] },
+    // The weaving room stands beside it, in the same step: running games know the later ones by their number.
+    { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete"), t("build:loom", 1, "Построить ткацкую", "build:loom")] },
   ] },
   { title: "На двух колёсах", story: "До депо пешком не дойти: зомби там слишком быстрые. От велосипеда они отстанут.", steps: [
     // Two steps, as many as there have always been here: running games know the later ones by their number.

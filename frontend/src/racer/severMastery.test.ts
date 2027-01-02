@@ -64,9 +64,9 @@ describe('Sever what his hands know: the rules', () => {
   it('gives an order for iron to the one at the furnace, and what was taken for it lies on the shelves again', () => {
     const s: any = Object.assign(inv.fresh(), { folk: { gunsmith: { x: 0, z: 0, t: 0 }, smelter: { x: 1, z: 0, t: 0 } } })
     s.built.push({ t: 'bench', x: 0, z: 0, rot: 0, mine: { k: 'machete', n: 2, done: 0, t: 3, took: { ingot: 3, log: 2, tape: 1 } } }, { t: 'furnace', x: 4, z: 0, rot: 0 }, { t: 'box', x: 8, z: 0, rot: 0 })
-    s.orders = { gunsmith: { at: 0, jobs: [{ k: 'crowbar', n: 3, done: 1, now: { t: 2, all: 40, took: { ingot: 3, tape: 1 } } }, { k: 'vest', n: 1, done: 0 }] } }
+    s.orders = { gunsmith: { at: 0, jobs: [{ k: 'crowbar', n: 3, done: 1, now: { t: 2, all: 40, took: { ingot: 3, tape: 1 } } }, { k: 'pedals', n: 1, done: 0 }] } }
     works.sane(s)
-    expect([s.orders.gunsmith.jobs.map((q: any) => q.k), s.orders.smelter.jobs.map((q: any) => [q.k, q.n, q.done, q.now])]).toEqual([['vest'], [['crowbar', 3, 1, undefined]]])
+    expect([s.orders.gunsmith.jobs.map((q: any) => q.k), s.orders.smelter.jobs.map((q: any) => [q.k, q.n, q.done, q.now])]).toEqual([['pedals'], [['crowbar', 3, 1, undefined]]])
     expect([of(s.chest, 'ingot'), of(s.chest, 'tape'), of(s.chest, 'log'), s.built[0].mine]).toEqual([6, 2, 2, undefined])
   })
 })

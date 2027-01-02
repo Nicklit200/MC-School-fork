@@ -200,7 +200,8 @@ describe('Sever hands in the game', () => {
       const share = now().share
       ways[i % 4]()
       for (let n = 0; n < 12 && g.handiwork.on; n++) now().step(1 / 30)
-      expect([g.handiwork.on, done], 'way ' + (i % 4) + ' after ' + (0.1 + i * 2.1)).toEqual([false, [share]])
+      // What he was just about to finish may still count, but nothing he has done is lost.
+      expect([g.handiwork.on, done.length, done[0] >= share], 'way ' + (i % 4) + ' after ' + (0.1 + i * 2.1)).toEqual([false, 1, true])
       s.wave = 0
     }
     expect(shouts).toEqual([])

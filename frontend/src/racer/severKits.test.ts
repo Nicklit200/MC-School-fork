@@ -108,6 +108,11 @@ describe('Sever kits in the game', () => {
     await game.ready
     g = (window as any).sever
     s = g.s
+    // His clothes are cut from his own model: here it is, as in the game.
+    // @ts-ignore: plain JS game module
+    const people: any = await import('../../sever/people3d.js'), file = (n: string) => readFileSync(resolve(process.cwd(), 'sever/people.' + n)), bin = file('bin')
+    // @ts-ignore: no types for three in this project
+    people.take(JSON.parse(file('json').toString()), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length), new (await import('three')).Texture())
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 60000)
   beforeEach(() => {
@@ -115,7 +120,7 @@ describe('Sever kits in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     // Every bench is there and as good as it can be, and everybody who is needed for a recipe lives here.
-    Object.assign(s, { hands: {}, plans: {}, folk: Object.fromEntries(['carpenter', 'smelter', 'gunsmith', 'mechanic', 'farmer'].map((f) => [f, { step: 9 }])), skills: {}, zone: 0, step: 99, town: undefined, built: Object.keys(BUILDS).filter((b) => ['bench', 'gunbench', 'stove', 'saw', 'garage', 'furnace'].includes(b)).map((b, i) => ({ t: b, x: 6 + i, z: 6, rot: 0, grade: 2 })) })
+    Object.assign(s, { hands: {}, plans: {}, folk: Object.fromEntries(['carpenter', 'smelter', 'gunsmith', 'mechanic', 'farmer'].map((f) => [f, { step: 9 }])), skills: {}, zone: 0, step: 99, town: undefined, built: Object.keys(BUILDS).filter((b) => ['bench', 'loom', 'gunbench', 'stove', 'saw', 'garage', 'furnace'].includes(b)).map((b, i) => ({ t: b, x: 6 + i, z: 6, rot: 0, grade: 2 })) })
     Object.assign(s.gear, { gun: null, weapon: null, knife: { k: 'knife', n: 1 }, back: { k: 'pack', n: 1 } })
     clean()
   })
@@ -139,7 +144,7 @@ describe('Sever kits in the game', () => {
       expect(have(k) - had).toBe((r.n || 1) + more)
       expect([t().given.clean, t().bad]).toEqual([true, 0])
       // A knife for the road cuts him free as often as it does, clean or not.
-      if (one.wear && one.slot !== 'knife') expect(t().given.w).toBe(Math.round(one.wear * 1.15))
+      if (one.wear && one.slot !== 'knife') expect(t().given.w).toBe(Math.round(one.wear * (['head', 'body', 'legs', 'feet'].includes(one.slot) ? 1.2 : 1.15)))
       // Counted are the pieces: of powder there are three in one go.
       expect(s.count['craft:' + k]).toBe(r.n || 1)
       expect(s.table?.[k]).toBeUndefined()

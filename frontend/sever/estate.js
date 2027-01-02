@@ -21,11 +21,17 @@ export const PARTS = {
     { name: "Усадьба", say: "Второй этаж, стекло и терраса", who: "carpenter", cost: { oakplank: 14, mapleplank: 8, stone: 20, steel: 8, plastic: 8, copperbar: 6, bolts: 12 }, gives: [["heart", "Ещё +10 здоровья"], ["home", "Второй этаж"], ["mend", "Дома раны заживают вдвое быстрее"]] },
   ] },
   workshop: { name: "Мастерская", folk: "gunsmith", levels: [
-    { name: "Верстак", say: "Навес и верстак для первых вещей", cost: { log: 6, stone: 4, nails: 4 }, gives: [["craft", "Броня, рюкзак, велосипед"]], marks: ["build:bench"], goal: ["build:bench"] },
+    { name: "Верстак", say: "Навес и верстак для первых вещей", cost: { log: 6, stone: 4, nails: 4 }, gives: [["craft", "Бита, педали, багажник"]], marks: ["build:bench"], goal: ["build:bench"] },
     { name: "Оружейная", say: "Четыре стены и оружейный верстак", at: "bench", cost: { ingot: 4, plank: 6, bolts: 4 }, gives: [["gun", "Порох и огнестрел"]], marks: ["build:gunbench"], goal: ["build:gunbench"] },
     { name: "Большая оружейная", say: "Свет, тиски, стена с инструментом", who: "gunsmith", cost: { steel: 4, oakplank: 4, plastic: 4, bolts: 4 }, gives: [["gun", "Арбалет и автомат"]], goal: ["up:gunbench"] },
     { name: "Цех оружейника", say: "Станки, вытяжка и стенд", who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: [["gun", "Миниган"]], goal: ["up:gunbench"] },
     { name: "Кузница", say: "Горн, молот и наковальня", who: "gunsmith", town: true, cost: { stone: 20, oakplank: 6, ingot: 8, coal: 8, steel: 4 }, gives: [["sword", "Титановая броня и броня машины"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smithy"], goal: ["build:smithy"] },
+  ] },
+  // What he wears is made here, and cloth and bandages. Nobody has to live here for it, and it comes early: right after the first bench.
+  tailor: { name: "Ткацкая", levels: [
+    { name: "Ткацкая", say: "Станок, прялка, корзины шерсти", at: "bench", cost: { log: 10, stone: 4, rope: 2, nails: 4 }, gives: [["shirt", "Вся одежда и «Следопыт»"], ["mend", "Ткани и бинтов на треть больше"]], marks: ["build:loom"], goal: ["build:loom"], shows: ["jacket", "jeans", "boots", "hood", "cloak"] },
+    { name: "Швейная", say: "Машинка, манекен, рулоны ткани", cost: { plank: 14, ingot: 4, cloth: 6, nails: 10, bolts: 4 }, gives: [["shirt", "Набор «Байкер»"], ["pack", "Большой рюкзак"]], goal: ["up:loom"], shows: ["goggles", "leather", "chaps", "highboots", "bigpack"] },
+    { name: "Мастерская защиты", say: "Большой стол, пресс и хороший свет", cost: { steel: 8, oakplank: 8, plastic: 6, bolts: 10, copperbar: 3 }, gives: [["shield", "«Железная маска» и «Спецназ»"], ["pack", "Бронежилеты, армейский рюкзак"]], goal: ["up:loom"], shows: ["mask", "platevest", "armor", "nvhelmet", "platecarrier"] },
   ] },
   carpentry: { name: "Столярная", folk: "carpenter", levels: [
     { name: "Пила под навесом", say: "Столярный стол и крыша над ним", at: "bench", cost: { log: 8, iron: 2, nails: 4 }, gives: [["logs", "Доски из любого дерева"]], marks: ["build:saw"], goal: ["build:saw"] },
@@ -74,7 +80,7 @@ export const IDS = Object.keys(PARTS);
 // Seconds of play it takes to build it with one pair of hands, level by level. The first things stand soon, a storey takes half
 // an hour. The site itself: site.js.
 export const SECS = {
-  house: [120, 900, 1800], workshop: [90, 480, 900, 1200, 1800], carpentry: [90, 600, 1500], smeltery: [90, 600, 1500], store: [60, 360, 900, 1800],
+  house: [120, 900, 1800], workshop: [90, 480, 900, 1200, 1800], tailor: [120, 600, 1200], carpentry: [90, 600, 1500], smeltery: [90, 600, 1500], store: [60, 360, 900, 1800],
   garage: [420, 1200, 1500], kitchen: [360, 480], farm: [180, 480, 1200], fence: [600, 1200, 1800], mast: [180, 600], mine: [900],
 };
 export const levelOf = (s, id) => s.estate?.[id] || 0;
@@ -107,7 +113,7 @@ export const open = (s) => (s.site ? [] : IDS.filter((id) => can(s, id)));
 
 // Closed rooms with a roof of their own, from this level on: while one of them is being built its new walls stand already as far as
 // they have come. Of everything else one sees only a frame of beams until it is finished, see scaffold.js.
-const ROOMS = { house: 1, kitchen: 1, workshop: 2, carpentry: 2, smeltery: 2, store: 2, garage: 2 };
+const ROOMS = { house: 1, kitchen: 1, tailor: 1, workshop: 2, carpentry: 2, smeltery: 2, store: 2, garage: 2 };
 export const roomy = (id, level) => level >= (ROOMS[id] || 99);
 // How the house is drawn and walked through: as it is, or with the rooms that are being built.
 export const plan = (s) => (s.site && roomy(s.site.id, s.site.to) ? { ...s.estate, [s.site.id]: s.site.to } : s.estate);
@@ -118,7 +124,7 @@ export function aimOf(s, goal) {
   return null;
 }
 // The part a station belongs to.
-export const partOf = (t) => ({ bench: "workshop", gunbench: "workshop", smithy: "workshop", saw: "carpentry", sawmill: "carpentry", furnace: "smeltery", smeltery: "smeltery", garage: "garage", carbay: "garage", smallbox: "store", box: "store", wardrobe: "store", barn: "store", field: "farm", coop: "farm", pot: "kitchen", siren: "mast", radio: "mast", mine: "mine", house: "house" }[t] || null);
+export const partOf = (t) => ({ bench: "workshop", gunbench: "workshop", smithy: "workshop", loom: "tailor", saw: "carpentry", sawmill: "carpentry", furnace: "smeltery", smeltery: "smeltery", garage: "garage", carbay: "garage", smallbox: "store", box: "store", wardrobe: "store", barn: "store", field: "farm", coop: "farm", pot: "kitchen", siren: "mast", radio: "mast", mine: "mine", house: "house" }[t] || null);
 
 // ---------- the stations ----------
 const at = ([x, z, rot]) => ({ x, z, rot });
@@ -128,6 +134,7 @@ export function stations(s, e = s.estate, p = e) {
   const list = [], put = (mod, t, where, more) => list.push({ t, ...at(where), mod, ...more });
   if (e.workshop > 4) put("workshop", "smithy", AT.smithy, { grade: 1 });
   else { if (e.workshop) put("workshop", "bench", AT.bench[+(p.workshop > 1)]); if (e.workshop > 1) put("workshop", "gunbench", AT.gunbench, { grade: e.workshop - 2 }); }
+  if (e.tailor) put("tailor", "loom", AT.loom[Math.min(3, e.tailor) - 1], { grade: e.tailor - 1 });
   if (e.carpentry > 2) put("carpentry", "sawmill", AT.sawmill); else if (e.carpentry) put("carpentry", "saw", AT.saw[Math.min(2, p.carpentry) - 1], { grade: e.carpentry - 1 });
   if (e.smeltery > 2) put("smeltery", "smeltery", AT.smeltery); else if (e.smeltery) put("smeltery", "furnace", AT.furnace[Math.min(2, p.smeltery) - 1], { grade: e.smeltery - 1 });
   if (e.store > 2) put("store", "barn", AT.barn, { grade: e.store - 3 });
@@ -286,7 +293,7 @@ export function plant(s) {
 }
 
 // ---------- older games ----------
-export const START = { house: 0, workshop: 0, carpentry: 0, smeltery: 0, store: 0, garage: 0, kitchen: 0, farm: 0, fence: 0, mast: 0, mine: 0 };
+export const START = { house: 0, workshop: 0, tailor: 0, carpentry: 0, smeltery: 0, store: 0, garage: 0, kitchen: 0, farm: 0, fence: 0, mast: 0, mine: 0 };
 const PLACES = [15, 25, 70, 240, 400];
 const sum = (id, from, to) => { const all = {}; for (const { cost } of PARTS[id].levels.slice(from, to)) for (const [k, n] of Object.entries(cost)) all[k] = (all[k] || 0) + n; return all; };
 // What a save says about the building site, as far as it makes sense. What stands already, or what nobody knows, is none.
