@@ -197,11 +197,13 @@ describe('Sever inventory', () => {
     expect([wall.grade, wall.hp, inv.count(s, 'stone')]).toEqual([1, GRADES[1].hp, 0])
   })
 
-  it('takes one shot at a time from the gun in his hand, and the last one is its end', () => {
+  it('takes one shot at a time from the gun in his hand, after the last one it has jammed, and only a home made one is gone', () => {
     const s = inv.fresh()
     expect(inv.spend(s)).toBe(false)
     s.gear.gun = { ...inv.make('pistol'), w: 2 }
     expect([inv.spend(s), s.gear.gun?.w]).toEqual([false, 1])
+    expect([inv.spend(s), s.gear.gun]).toEqual([true, { k: 'pistol', n: 1, w: 0 }])
+    s.gear.gun = { ...inv.make('zipgun'), w: 1 }
     expect([inv.spend(s), s.gear.gun]).toEqual([true, null])
   })
 

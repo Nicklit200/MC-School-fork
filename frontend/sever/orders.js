@@ -7,6 +7,7 @@ import { PARTS as GUNPARTS, has as tabled, mastered, skillLine, stateOf as onTab
 import { BUILDS, FOLK, ITEMS, RECIPES, forged, madeAt } from "./data.js";
 import { built, count, replaced, sumOf } from "./inventory.js";
 import { glyph } from "./icons.js";
+import { isMod } from "./gunmods.js";
 import { isGun } from "./guns.js";
 import { form, lives } from "./people.js";
 import { most, wider } from "./stock.js";
@@ -20,7 +21,7 @@ const arrow = glyph("next");
 // A thing of which nobody needs more than one is ordered one by one.
 const single = (k) => !!ITEMS[k].one || ITEMS[k].slot === "gun" || (ITEMS[k].max || 1) < 2;
 // The cards of a building in groups, where it makes many things.
-const GROUPS = { smithy: [["Только на заказ", (k) => RECIPES[k]?.order], ["Оружие", (k) => ["weapon", "gun"].includes(ITEMS[k]?.slot) || k === "powder"], ["Броня и вещи", (k) => !!ITEMS[k]], ["Для двора", (k) => !!BUILDS[k]]] };
+const GROUPS = { smithy: [["Только на заказ", (k) => RECIPES[k]?.order], ["Оружие", (k) => ["weapon", "gun"].includes(ITEMS[k]?.slot) || isMod(k) || k === "powder"], ["Броня и вещи", (k) => !!ITEMS[k]], ["Для двора", (k) => !!BUILDS[k]]] };
 export const LOGO = { barn: "shelf", smeltery: "fire", smithy: "craft", sawmill: "logs" };
 // What his own button says, and where something is made: "to the furnace".
 const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить", sawmill: "Распилить", smeltery: "Выплавить" };
@@ -96,7 +97,7 @@ export function createOrders(g) {
     const card = (k) => { const r = RECIPES[k], dark = r && works.unknown(s, k), n = able(k, r || BUILDS[k]), can = r?.order ? works.able(s, k) && !Object.keys(works.plan(s, k, 1).lack).length : n, open = r ? works.able(s, k) : true; return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (can ? " ready" : "") + (r?.order ? " only" : "") + (dark ? " dark" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (r && (ITEMS[k].max || 1) > 1 ? n : glyph("check")) + "</em>" : "") + badge(k) + (open && !dark ? "" : "<u>" + glyph("lock") + "</u>") + "</button>"; };
     const next = t === "smithy" && works.hall(s, t) && !works.hall(s, t).grade ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + '">' + art(t) + "<span>Улучшить кузницу</span></button>" : "";
     // Where there is much to choose from the cards lie in groups, those that have to be ordered first.
-    const rest = new Set(all), groups = !GROUPS[t] ? next + all.map(card).join("") : GROUPS[t].map(([name, fits], i) => { const list = [...rest].filter(fits); for (const k of list) rest.delete(k); return list.length ? "<h3>" + name + "</h3>" + (i ? "" : next) + list.map(card).join("") : ""; }).join("");
+    const rest = new Set(all), first = (tools.yours?.(t) || "") + next, groups = !GROUPS[t] ? first + all.map(card).join("") : GROUPS[t].map(([name, fits], i) => { const list = [...rest].filter(fits); for (const k of list) rest.delete(k); return list.length ? "<h3>" + name + "</h3>" + (i ? "" : first) + list.map(card).join("") : ""; }).join("");
     const left = '<section class="recipes hall"><header>' + glyph(LOGO[t]) + "<h2>" + BUILDS[t].name + "</h2><span>" + (n ? "Заказов: " + n + " из " + works.ROW : "Заказов нет") + "</span></header>" + rows(t, art) + '<div class="list">' + groups + "</div></section>";
     return { left, all, plan: () => plan(t, recipe, times, tools) };
   }
@@ -109,7 +110,7 @@ export function createOrders(g) {
   // How many can be chosen: as much as there is for his own hands, and with a master so many as fit into one order.
   const top = (k) => { const n = most(s, k); return works.stateOf(s, works.standOf(s, k)).home ? Math.max(works.MOST, n) : n; };
   // What it takes, how many, and the two buttons: his own work, which takes his time, and the order, which takes the master's.
-  function plan(t, k, times, { art, btn, facts, have, answer, num, source, tale, pin, seek }) {
+  function plan(t, k, times, { art, btn, facts, have, answer, num, source, tale, pin, seek, own }) {
     const r = RECIPES[k], it = ITEMS[k], hall = works.isHall(t), who = works.masterOf(t), home = works.stateOf(s, t).home, one = single(k), begun = labor.mineOf(s, t), hands = !r.order && works.able(s, k), gun = isGun(k), dark = works.unknown(s, k);
     // He has never seen how it is built: only its shape, and where the blueprint may be.
     if (dark) return '<section class="plan make dark"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + [gradeTag(k), facts(k)].filter(Boolean).join(", ") + "</small>" + pin(k) + "</div>" + tale(k) + '<p class="wait">' + glyph("lock") + "<span><b>Нужен чертёж.</b> " + dark.replace("Чертёж: ", "Искать: ") + "</span></p></section>";
@@ -134,7 +135,7 @@ export function createOrders(g) {
     const put = home ? btn("order:put", "<span>Заказать" + many(m) + small(lesson ? "сначала сами: " + lesson[0] + " из " + lesson[1] : works.span(p.sec) + (less ? ", дешевле" : "")) + "</span>", (lesson ? "teal" : "gold wide") + (no || s.count["once:order"] ? "" : " first"), !!no) : "";
     // Beside the order: so many of it always lie ready, if he says so once.
     const kept = works.kept(s, k), keep = home && works.piles(k) && works.able(s, k) && !lesson ? btn("order:keep", "<span>" + (kept || ready(k, n)) + small(kept ? "держит" : "держать") + "</span>", "keep" + (kept ? " on" : "")) : "";
-    return '<section class="plan make' + (home || hall ? " hall" : "") + (word ? " told" : "") + '"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [gradeTag(k), r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + pin(k) + "</div>" + tale(k) + ((tabled(k) || labor.played(t, k)) && !locked && !r.order && hands !== false ? skillLine(s, k) : "") + mats + word + dial + (own1 + put ? "<footer" + (keep ? ' class="trio">' : ">") + own1 + put + keep + "</footer>" : "") + "</section>";
+    return '<section class="plan make' + (home || hall ? " hall" : "") + (word ? " told" : "") + '"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [gradeTag(k), r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + pin(k) + "</div>" + tale(k) + ((tabled(k) || labor.played(t, k)) && !locked && !r.order && hands !== false ? skillLine(s, k) : "") + (own?.(k) || "") + mats + word + dial + (own1 + put ? "<footer" + (keep ? ' class="trio">' : ">") + own1 + put + keep + "</footer>" : "") + "</section>";
   }
 
   // ---------- the page about the work ----------

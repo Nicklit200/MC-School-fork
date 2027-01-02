@@ -441,6 +441,8 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
     muzzle(from, to) { mouth(from); if (to) body.localToWorld(to.copy(chest[last])); },
     disarm() { gun = null; },
     arm(k) { gun = k; arms(k); },
+    // The gun in his hand while he aims, and where he aims at, for the light of a laser.
+    barrel: () => (fist.visible && aims[last] > 0.85 ? barrels[gun]?.q : null), sight: (to) => body.localToWorld(to.copy(chest[last])),
     boil() { dead = 0; shake = 1.6; dive[1] += 1.2; hoodV = -7; for (let i = 0; i < 14; i++) steam(1); },
     get revs() { return revs; }, get fog() { return vapour; },
     // Nothing of it depends on how large the picture is.

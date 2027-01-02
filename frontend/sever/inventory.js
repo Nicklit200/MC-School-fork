@@ -23,6 +23,7 @@ import { lose, settleFallen } from "./fallen.js";
 import { STEP } from "./siege.js";
 import { HANDS, freeFor, gunPlace, handFor, inHands, kindOf, takes } from "./inhand.js";
 import { harmless, honest } from "./honest.js";
+import { fullOf, lasts as stays, ownOf, withOwn } from "./gunmods.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 5;
@@ -54,14 +55,14 @@ export const slotCount = (s) => POCKETS + (s.gear.back ? packSize(s) : 0);
 const max = (k) => ITEMS[k].max || 1;
 export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
 // So much of a thing is left, from 0 to 1. What a master smith has made may have more than a new one, and what never wears is whole.
-export const leftOf = (o) => { const all = ITEMS[o?.k]?.wear; return !o ? 0 : all ? Math.max(0, Math.min(1, (o.w ?? all) / all)) : 1; };
+export const leftOf = (o) => { const all = fullOf(o); return !o ? 0 : all ? Math.max(0, Math.min(1, (o.w ?? all) / all)) : 1; };
 
 export function fresh() {
   return {
     v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 4, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     // Which skills these are: since the second edition there are eight, see retrain().
-    learns: 2, rolls: 1,
+    learns: 2, rolls: 1, tunes: 1,
     // Every time he makes something is counted from the beginning, see table.js.
     tenth: 1,
     // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
@@ -107,7 +108,7 @@ export function fresh() {
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
   };
 }
-// Returns how many did not fit.
+// Returns how many did not fit. w: how much of it is left, or what it has of its own besides, see ownOf() in gunmods.js.
 export function put(list, limit, k, n = 1, w) {
   const m = max(k);
   if (m > 1)
@@ -122,7 +123,7 @@ export function put(list, limit, k, n = 1, w) {
     if (list[i]) continue;
     const add = Math.min(n, m);
     list[i] = make(k, add);
-    if (w !== undefined) list[i].w = w;
+    withOwn(list[i], w);
     n -= add;
   }
   return n;
@@ -180,7 +181,7 @@ export function tidy(list, limit) {
   const order = Object.keys(ITEMS), old = list.slice(0, limit).filter(Boolean);
   old.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
   for (let i = 0; i < limit; i++) list[i] = null;
-  for (const o of old) put(list, limit, o.k, o.n, o.w);
+  for (const o of old) put(list, limit, o.k, o.n, ownOf(o));
 }
 // Moves everything that fits. True when the source is empty afterwards.
 export function pour(from, fromLimit, to, toLimit, keep) {
@@ -188,7 +189,7 @@ export function pour(from, fromLimit, to, toLimit, keep) {
   for (let i = 0; i < fromLimit; i++) {
     const o = from[i];
     if (!o || keep?.(o)) continue;
-    const rest = put(to, toLimit, o.k, o.n, o.w);
+    const rest = put(to, toLimit, o.k, o.n, ownOf(o));
     from[i] = rest ? { ...o, n: rest } : null;
     if (rest) clean = false;
   }
@@ -370,10 +371,10 @@ export function afterDeath(s, out = !!s.zone, at = null) {
     fell.push(o);
     s.bag[i] = null;
   });
-  const shelf = (o) => { let { n } = o; while ((n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0) s.chest.push(null); };
+  const shelf = (o) => { let { n } = o; while ((n = put(s.chest, s.chest.length, o.k, n, ownOf(o))) > 0) s.chest.push(null); };
   if (out) lose(s, fell, at).forEach(shelf);
   // Without a backpack he has his pockets only: what stays with him goes there.
-  s.bag.forEach((o, i) => { if (!o || i < slotCount(s)) return; s.bag[i] = null; const n = put(s.bag, slotCount(s), o.k, o.n, o.w); if (n) shelf({ ...o, n }); });
+  s.bag.forEach((o, i) => { if (!o || i < slotCount(s)) return; s.bag[i] = null; const n = put(s.bag, slotCount(s), o.k, o.n, ownOf(o)); if (n) shelf({ ...o, n }); });
   s.hp = Math.round(maxHp(s) * 0.7);
   s.food = Math.max(s.food, 45);
   s.water = Math.max(s.water, 45);
@@ -453,11 +454,12 @@ export function repair(s, b) {
   return true;
 }
 // Every shot takes one from the gun in front, a miss too, but for those a trained shooter saves. True when that was the last one: then
-// the gun is gone.
+// the gun has jammed and stays his, see gunmods.js. Only what he has nailed together himself is gone.
 export function spend(s) {
   const p = gunPlace(s), g = s.gear[p];
-  if (!g || spares(s) || --g.w > 0) return false;
-  s.gear[p] = null;
+  if (!g || g.w <= 0 || spares(s) || --g.w > 0) return false;
+  g.w = 0;
+  if (!stays(g.k)) s.gear[p] = null;
   return true;
 }
 // Whatever a save says about the yard, only what makes sense is used.
@@ -574,7 +576,7 @@ function fit(s) {
   const over = s.bag.slice(slotCount(s)).filter(Boolean);
   if (!over.length || !Array.isArray(s.chest)) return s;
   s.bag.fill(null, slotCount(s));
-  for (const o of over) { let n = put(s.bag, slotCount(s), o.k, o.n, o.w); while (n > 0 && (n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0) s.chest.push(null); }
+  for (const o of over) { let n = put(s.bag, slotCount(s), o.k, o.n, ownOf(o)); while (n > 0 && (n = put(s.chest, s.chest.length, o.k, n, ownOf(o))) > 0) s.chest.push(null); }
   s.news = { ...s.news, pack: true };
   return s;
 }
@@ -629,6 +631,8 @@ export function restore(raw, oldRaw) {
       s.nodes ??= 0;
       // From before the roll had to be learnt: whoever has used it is told once.
       if (!s.rolls) { if (s.count?.roll > 0) s.news = { ...s.news, roll: true }; s.rolls = 1; }
+      // From before a gun could be made better at the bench: whoever has such a bench is told once.
+      if (!s.tunes) { if (s.built?.some((b) => b?.t === "gunbench" || b?.t === "smithy")) s.news = { ...s.news, tune: true }; s.tunes = 1; }
       // From before he could really die out there: he is told once what it costs him now.
       if (!s.mortal) { if (s.trips) s.news = { ...s.news, death: true }; s.mortal = 1; }
       // From before the wide fields: once, everybody on the roads has come back.

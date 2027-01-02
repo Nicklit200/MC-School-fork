@@ -11,6 +11,7 @@ import { KIT as outfit } from "./kits/outfit.js";
 import { KIT as meals } from "./kits/meals.js";
 import { KIT as bakes } from "./kits/bakes.js";
 import { KIT as machines } from "./kits/machines.js";
+import { KIT as gunbits } from "./kits/gunbits.js";
 
-export const KITS = { ...tools, ...clubs, ...soft, ...bags, ...iron, ...wear, ...outfit, ...meals, ...bakes, ...machines };
+export const KITS = { ...tools, ...clubs, ...soft, ...bags, ...iron, ...wear, ...outfit, ...meals, ...bakes, ...machines, ...gunbits };
 export const isKit = (k) => Object.hasOwn(KITS, k);

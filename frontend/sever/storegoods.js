@@ -6,7 +6,8 @@ import { Batch, tileOf } from "./batch.js";
 import { apart, rand } from "./dice.js";
 import { ITEMS, WEARS } from "./data.js";
 import { isTool, tool } from "./heldtools.js";
-import { isArm, partOf, partsOf } from "./gunparts.js";
+import { drawsOf, isArm } from "./gunparts.js";
+import { read } from "./gunmods.js";
 import { CURIOS, DECOR } from "./curios.js";
 import { loose } from "./finds.js";
 import { item } from "./models.js";
@@ -126,15 +127,32 @@ function coarse(s, to = (v) => v, lost = false) {
   return o;
 }
 const SOUPS = new Map();
-function ready(k) {
-  let s = SOUPS.get(k);
+// look: what it is, and what is on it if it is a gun he has worked on.
+function ready(look) {
+  let s = SOUPS.get(look);
+  const { k } = read(look);
   if (!s) {
     if (isTool(k)) { const m = tool(k).mesh(); s = soupOf(m); m.traverse((o) => o.isMesh && o.geometry.dispose()); }
-    else if (isArm(k)) { s = new Soup(); const brush = coarse(s); for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside) p.draw(brush); } }
+    else if (isArm(k)) { s = new Soup(); const brush = coarse(s); for (const p of drawsOf(look)) if (!p.inside) p.draw(brush); }
     else { const m = item(k).mesh(); s = soupOf(m, 0.6); }
-    SOUPS.set(k, s);
+    SOUPS.set(look, s);
   }
   return s;
+}
+
+// Only what is on a gun that has a drawing of its own.
+function onIt(look) {
+  const s = SOUPS.get("on " + look) || new Soup();
+  if (!SOUPS.has("on " + look)) { const brush = coarse(s); for (const p of drawsOf(look)) p.draw(brush); SOUPS.set("on " + look, s); }
+  return s;
+}
+
+// How long it is from one end to the other. With a longer barrel it is drawn a little smaller on its pegs, so that it does not reach over to
+// the next shelf.
+const LONG = new Map();
+function longOf(look) {
+  if (!LONG.has(look)) { const { p } = ready(look); let a = 1e9, z = -1e9; for (let i = 1; i < p.length; i += 3) { a = min(a, p[i]); z = max(z, p[i]); } LONG.set(look, z - a); }
+  return LONG.get(look);
 }
 
 // ---------- how it hangs ----------
@@ -253,6 +271,7 @@ const PILES = {
   receiver: small((b) => b.box("*metal", 0xaab6bd, 0, 0, 0, 0.13, 0.04, 0.036).box("*metal", 0x20272b, 0.01, 0.04, 0, 0.06, 0.006, 0.022).box("*metal", 0xd2dade, -0.05, 0, 0.034, 0.014, 0.014, 0.04), 0.05),
   powder: small((b) => b.lathe("wood", 0xd09a5c, [[0.038, 0], [0.047, 0.045], [0.038, 0.09], [0, 0.09]], 0, 0, 0, 8).lathe("*metal", 0x4a5258, [[0.046, 0.028], [0.047, 0.04]], 0, 0, 0, 8).lathe("plain", 0x202226, [[0.03, 0.0905], [0, 0.096]], 0, 0, 0, 7), 0.09),
   seeds: small((b, i) => b.box("plain", 0xf0e4bc, 0, 0.004, 0, 0.084, 0.125, 0.018, -0.3).box("plain", mixed(i, 0xd05a34, 0x4f9a34, 0xe0a02c), 0, 0.095, -0.032, 0.086, 0.034, 0.02, -0.3).box("plain", 0x5fae3a, 0, 0.034, 0.003, 0.04, 0.05, 0.016, -0.3), 0.02),
+  ...Object.fromEntries(["silencer", "longbarrel", "laser", "foregrip", "bigmag"].map((k) => [k, small((b) => loose(k)(b, 1), 0.085, 0.11)])),
   nightglass: small((b) => { b.box("plain", 0x1c2020, 0, 0.02, 0, 0.14, 0.045, 0.05); for (const s of [-1, 1]) b.cyl("plain", 0x2c3438, s * 0.045, 0.045, -0.03, 0.033, 0.12, 10, 0.033, Math.PI / 2).cyl("!plain", 0x4ae07a, s * 0.045, 0.045, 0.088, 0.026, 0.006, 10, 0.026, Math.PI / 2); }, 0.08),
   chip: small((b) => b.box("*plain", 0x1f8a48, 0, 0, 0, 0.12, 0.01, 0.09).box("plain", 0x14181a, 0.015, 0.01, 0, 0.042, 0.012, 0.036).box("*metal", 0xf0c04a, -0.05, 0.01, 0, 0.014, 0.006, 0.07), 0.014),
   wire: small((b, i) => ring(b, "*plain", mixed(i, 0xd02a20, 0x1f6ad0), 0, 0.014, 0, 0.048, 0.012, 0, 9, 4), 0.03, 0.06),
@@ -303,11 +322,11 @@ const isCloth = (k) => WEARS.includes(ITEMS[k]?.slot);
 // Clothes keep the picture that is painted on them, so they have a mesh of their own, see clothes(). Folded they are only cloth.
 export const isWorn = (k, p) => isCloth(k) && p.form !== "folded";
 const seed = (k, i) => 11 + ORDER.indexOf(k) * 97 + i * 13;
-// Draws the i-th piece of a kind where it belongs.
-export function draw(b, k, i, p) {
+// Draws the i-th piece of a kind where it belongs. look: a gun with what is on it, see gunmods.js.
+export function draw(b, k, i, p, look = k) {
   apart(seed(k, i), () => {
     rand(); rand();
-    b.at(p.x, p.z, p.turn, p.y, p.k || 1);
+    b.at(p.x, p.z, p.turn, p.y, (p.k || 1) * (look !== k && p.form === "along" && k !== "carbine" ? min(1, (1.03 * longOf(k)) / longOf(look)) : 1));
     // Folded, one on the other. Also when his pictures could not be loaded.
     if (isCloth(k)) {
       const c = CLOTH[k] || 0x8a8a70;
@@ -315,7 +334,7 @@ export function draw(b, k, i, p) {
       return;
     }
     if (!single(k)) return void b.frame(0, 0, 0, 0, 0, 0, () => (PILES[k] || PILES.bolts)(b, i, p), p.form === "hooked" ? 1 : scaleOf(k, p));
-    const put = () => (k === "carbine" ? CURIOS.carbine[0](b) : pour(b, ready(k)));
+    const put = () => { if (k === "carbine") CURIOS.carbine[0](b); if (k !== "carbine") pour(b, ready(look)); else if (look !== k) pour(b, onIt(look)); };
     if (p.form === "stuck") b.frame(0, 0, 0, p.tip * cos(p.lean), 0, -p.tip * sin(p.lean), () => b.frame(0, 0.1, 0, 0, p.lean * 1.7, 0, put));
     else if (TURNS[p.form]) turned(b, TURNS[p.form], put);
     else put();

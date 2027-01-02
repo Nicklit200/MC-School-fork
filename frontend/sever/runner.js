@@ -15,6 +15,7 @@ import "./howls.js";
 import "./flaresound.js";
 import { num } from "./guns.js";
 import { ITEMS } from "./data.js";
+import { HEARD } from "./gunbeam.js";
 import { fleet } from "./skills.js";
 import { room, stand } from "./wayside.js";
 
@@ -22,20 +23,22 @@ import { room, stand } from "./wayside.js";
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
 
 // hp, max, armor, rise, quick: the hero as he is. retry: he may start again at once, for trying a road.
-// balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. nimble: it does not slow him down. gun: its key or null, shots(): how often it
-// still fires, few: below that the number turns red, aim, rate and calm: see startRun, sound: how it fires. arms(): every gun he has in his hands as it is now, the one in
+// balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. nimble: it does not slow him down. gun: its key with what is on it, see gunmods.js, or null, beam: it has a laser.
+// shots(): how often it still fires, few: below that the number turns red, aim, rate and calm: see startRun, sound: how it fires. arms(): every gun he has in his hands as it is now, the one in
 // front first, each of them with all of that and with of: which one it is. onSwap(): the second one comes to the front, swap: so many seconds until it can fire. packed: what
 // would help him lies in his backpack, by its name. knife: how often his knife cuts him free, steel: which one it is. onShot and onStab take a shot and
 // one of these away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. hung: what hangs on the motorcycle. car: how that one is, { hp, kit, look }, onDent(hp)
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
-export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, arms = null, swap = 0.8, onSwap, packed = "", nimble = false, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, arms = null, swap = 0.8, onSwap, packed = "", nimble = false, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
   // What he shoots with right now. All of it changes with the gun.
   const all = arms || (() => (gun ? [one] : []));
-  let one = arms ? all()[0] || { gun: null, art: "", quiet: false, punch: 40, rate: 0, calm: 0 } : { gun, art, sound, punch, quiet, few, aim, rate, calm, broke: names?.broke };
-  ({ gun = null, art = "", sound = "shot", punch = 40, quiet = false, few = 0, aim = null, rate = 0, calm = 0 } = one);
-  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, punch, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, guns: all().map((o) => o.gun), quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+  let one = arms ? all()[0] || { gun: null, art: "", quiet: false, punch: 40, rate: 0, calm: 0 } : { gun, art, sound, punch, quiet, beam, few, aim, rate, calm, broke: names?.broke };
+  ({ gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, few = 0, aim = null, rate = 0, calm = 0 } = one);
+  // What of a shot is heard, and the light of a laser gives him away a little farther.
+  const loud = () => (quiet ? 5 : 13) + (beam ? HEARD : 0);
+  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, punch, calm, noisy: loud(), car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, guns: all().map((o) => o.gun), quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   run.nimble = nimble;
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
@@ -61,8 +64,8 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   // Another gun is in front now: his eyes, his ears and the button know it, and it takes him a moment until it can fire.
   function bear(o) {
     one = o;
-    ({ gun, art = "", sound = "shot", punch = 40, quiet = false, few = 0, aim = null, rate = 0, calm = 0 } = o);
-    Object.assign(run, { aim, punch, calm, rate: rate || RUN.rate, noisy: quiet ? 5 : 13, wait: Math.max(run.wait, swap) });
+    ({ gun, art = "", sound = "shot", punch = 40, quiet = false, beam = false, few = 0, aim = null, rate = 0, calm = 0 } = o);
+    Object.assign(run, { aim, punch, calm, rate: rate || RUN.rate, noisy: loud(), wait: Math.max(run.wait, swap) });
     view.arm(gun, quiet);
     const b = $(".fire"), t = document.createElement("template");
     t.innerHTML = art || glyph("bullet");

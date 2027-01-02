@@ -1,6 +1,7 @@
 // Games from before the guns without rounds and the clothes that tear: what he had becomes what there is now, wherever it lies.
 // Runs at every start, so that a thing this version does not know never stops the game.
 import { BUFFS, BUILDS, ITEMS, RANKS, SKILLS } from "./data.js";
+import { fullOf, lasts, ownOf, rowOf, sane } from "./gunmods.js";
 
 // How often a gun could be used before it was worn, and what was in it.
 const ONCE = { __proto__: null, pistol: [220, "ammo"], shotgun: [160, "shell"], rifle: [260, "ammo"], crossbow: [140, "arrow"], smg: [900, "rounds"], minigun: [3000, "rounds"] };
@@ -15,8 +16,10 @@ const whole = (v) => Math.min(9999, Math.max(0, Math.floor(+v) || 0));
 // A gun keeps its share, and the rounds that were in it are shots as well. Returns those that found no room. count: how the shots were counted
 // when this game was written down, 1 for the oldest, 4 for today. old: the first pistol still lies in its box, and is as worn as it has always been.
 function gun(o, count, old) {
-  const all = (old && count < 3 && THEN[o.k]) || ITEMS[o.k].wear, [once] = ONCE[o.k] || [], known = Number.isFinite(+o.w), had = whole(o.m);
+  const all = (old && count < 3 && THEN[o.k]) || fullOf(o), [once] = ONCE[o.k] || [], known = Number.isFinite(+o.w), had = whole(o.m);
   delete o.m;
+  // It has jammed, and that is what it stays. In the days before nothing did.
+  if (count === 4 && known && +o.w <= 0 && lasts(o.k)) { o.w = 0; return 0; }
   if (count < 2 && once) {
     const share = Math.max(1, Math.round((Math.min(once, known ? +o.w : once) / once) * all)), add = Math.min(had, all - share);
     o.w = share + add;
@@ -40,6 +43,8 @@ export function rearm(s, { put, slotCount }) {
     // A damaged game may say anything about how many there are.
     o.n = o.n === undefined ? 1 : whole(o.n);
     if (!o.n) return null;
+    // What is on a gun, see gunmods.js: only what fits on it.
+    if (o.mods !== undefined) { const mods = sane(o.k, o.mods); if (mods.length) o.mods = mods; else delete o.mods; }
     // Clothes did not wear out once: what has no number yet is as good as new, wherever it lies.
     if (ITEMS[o.k].def) o.w = Number.isFinite(+o.w) && +o.w > 0 ? Math.min(ITEMS[o.k].wear, +o.w) : ITEMS[o.k].wear;
     if (ITEMS[o.k].slot === "gun") { swapped ||= old; const rest = gun(o, count, boxed); if (rest) loose[ONCE[o.k][1]] = (loose[ONCE[o.k][1]] || 0) + rest; }
@@ -68,21 +73,21 @@ export function rearm(s, { put, slotCount }) {
   if (!s.count?.["once:gate"]) swapped = told;
   turn(s.bag, slotCount(s));
   for (const [k, n] of parts(hand)) { const rest = put(s.bag, slotCount(s), k, n); if (rest) home(k, rest); }
-  for (let i = slotCount(s); i < s.bag.length; i++) if (s.bag[i]) { const o = s.bag[i]; s.bag[i] = null; const rest = put(s.bag, slotCount(s), o.k, o.n, o.w); if (rest) home(o.k, rest, o.w); }
+  for (let i = slotCount(s); i < s.bag.length; i++) if (s.bag[i]) { const o = s.bag[i]; s.bag[i] = null; const rest = put(s.bag, slotCount(s), o.k, o.n, ownOf(o)); if (rest) home(o.k, rest, ownOf(o)); }
   // Boxes, and machines with what lay in them: see gather in stock.js for what becomes of it.
   for (const b of s.built) for (const part of ["store", "in", "out"]) if (Array.isArray(b?.[part])) turn(b[part]);
   // The oldest furnaces had a line of things to do.
   for (const b of s.built) if (Array.isArray(b?.line)) for (const o of b.line) if (o && typeof o === "object") { o.n = whole(o.n); if (GONE[o.k]) { o.n = Math.ceil(o.n / GONE[o.k][0]); o.k = GONE[o.k][1]; } }
-  for (const b of s.built.filter((b) => !Object.hasOwn(BUILDS, b?.t))) for (const o of [...lists(b?.store), ...lists(b?.in), ...lists(b?.out)]) if (o && ITEMS[o.k]) home(o.k, o.n, o.w);
+  for (const b of s.built.filter((b) => !Object.hasOwn(BUILDS, b?.t))) for (const o of [...lists(b?.store), ...lists(b?.in), ...lists(b?.out)]) if (o && ITEMS[o.k]) home(o.k, o.n, ownOf(o));
   s.built = s.built.filter((b) => Object.hasOwn(BUILDS, b?.t));
-  // Boxes he has looked into, and shelves in the big places: [thing, how many, where it stands, wear, rounds].
+  // Boxes he has looked into, and shelves in the big places: [thing, how many, where it stands, wear, rounds, what is on a gun].
   for (const list of lists(s.rests)) if (Array.isArray(list)) turn(list);
   for (const place of lists(s.places)) for (const v of lists(place?.loot)) {
     if (!Array.isArray(v?.s)) continue;
     const loose = {}, free = [], rows = [];
-    for (const [k, n, at, w, m] of v.s.filter(Array.isArray)) {
-      const o = sift({ k, n, ...(w ? { w } : {}), ...(m ? { m } : {}) }, loose);
-      if (o) rows.push([k, n, at, ...(o.w ? [o.w] : [])]); else if (GONE[k]) free.push(at);
+    for (const [k, n, at, w, m, mods] of v.s.filter(Array.isArray)) {
+      const o = sift({ k, n, ...(w || (w === 0 && lasts(k)) ? { w } : {}), ...(m ? { m } : {}), ...(mods ? { mods } : {}) }, loose);
+      if (o) rows.push([k, n, at, ...rowOf(o)]); else if (GONE[k]) free.push(at);
     }
     // What they turn into takes their places on the shelf.
     for (const [k, n] of parts(loose)) { const at = free.shift(), here = at === undefined ? 0 : Math.min(n, ITEMS[k].max); if (here) rows.push([k, here, at]); if (n > here) home(k, n - here); }

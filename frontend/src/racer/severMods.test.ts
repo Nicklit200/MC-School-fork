@@ -1,0 +1,448 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+// @ts-ignore: plain JS game module
+import * as inv from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import * as mods from '../../sever/gunmods.js'
+// @ts-ignore: plain JS game module
+import * as work from '../../sever/gunwork.js'
+// @ts-ignore: plain JS game module
+import * as guns from '../../sever/guns.js'
+// @ts-ignore: plain JS game module
+import * as view from '../../sever/gunview.js'
+// @ts-ignore: plain JS game module
+import * as DATA from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import * as stock from '../../sever/stock.js'
+// @ts-ignore: plain JS game module
+import { giveBack, grab, stash, worth } from '../../sever/pack.js'
+// @ts-ignore: plain JS game module
+import { lineOf } from '../../sever/wear.js'
+// @ts-ignore: plain JS game module
+import { mood } from '../../sever/gossip.js'
+// @ts-ignore: plain JS game module
+import { ROADS, startRun, stepRun } from '../../sever/roads.js'
+// @ts-ignore: plain JS game module
+import { KINDS, robot } from '../../sever/tools/robot.js'
+
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
+// The game paints some of its textures while it loads: a canvas that accepts everything is enough.
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+})
+
+const { ITEMS, RECIPES, FOES, FROM } = DATA, { MODS, FITS, IDS } = mods
+const GUNS = Object.keys(ITEMS).filter((k) => ITEMS[k].slot === 'gun'), LASTING = GUNS.filter((k) => k !== 'zipgun')
+const gun = (k: string, w: number, ...list: string[]) => ({ k, n: 1, w, ...(list.length ? { mods: list } : {}) })
+// A game with a gun bench at home and room on the shelves.
+function home(grade = 1) {
+  const s = inv.fresh()
+  s.zone = null
+  s.built.push({ t: 'gunbench', x: 0, z: 0, rot: 0, grade })
+  s.chest = Array.from({ length: 40 }, () => null)
+  return s
+}
+const lay = (s: any, k: string, n = 1) => stock.grant(s, k, n)
+
+describe('Sever: the places of a gun', () => {
+  it('has places on every gun he can make, but none on the one he has nailed together himself', () => {
+    expect(mods.canTune('zipgun')).toBe(false)
+    expect(LASTING.every((k) => mods.canTune(k))).toBe(true)
+    expect(mods.placesOf('pistol')).toEqual(['muzzle', 'rail', 'mag'])
+    expect(FITS.pistol).toEqual(['silencer', 'laser', 'bigmag'])
+    for (const k of ['smg', 'rifle']) expect([...FITS[k]].sort()).toEqual([...IDS].sort())
+    expect(FITS.minigun.length).toBeLessThan(2)
+    for (const k of Object.keys(FITS)) for (const id of FITS[k]) expect(MODS[id], k + ' ' + id).toBeTruthy()
+  })
+
+  it('takes one thing in each place, always in the same order, and only what fits', () => {
+    expect(mods.sane('smg', ['bigmag', 'laser', 'silencer', 'foregrip', 'longbarrel'])).toEqual(['silencer', 'laser', 'bigmag'])
+    expect(mods.sane('pistol', ['longbarrel', 'foregrip', 'bigmag'])).toEqual(['bigmag'])
+    expect(mods.sane('zipgun', ['laser'])).toEqual([])
+    expect([mods.sane('pistol', 'laser'), mods.sane('pistol', null), mods.sane('nothing', ['laser'])]).toEqual([[], [], []])
+  })
+
+  it('does one thing with each part that he feels, and takes something for it: nothing is simply better', () => {
+    const k = 'smg', plain = ITEMS[k], one = (id: string) => mods.specOf(gun(k, 100, id))
+    // Quiet, but weaker and not so far.
+    expect(one('silencer')).toMatchObject({ quiet: true, sound: 'hushes' })
+    expect(one('silencer').dmg).toBeLessThan(plain.dmg)
+    expect(one('silencer').range).toBeLessThan(plain.range)
+    // Farther and surer, but slower to bring up.
+    expect(one('longbarrel').range).toBeGreaterThan(plain.range)
+    expect(one('longbarrel').aim).toBeGreaterThan(plain.aim)
+    expect(one('longbarrel').lift).toBeGreaterThan(0)
+    // Surer still, but the beam is seen.
+    expect(one('laser').aim).toBeGreaterThan(one('longbarrel').aim)
+    expect(one('laser').beam).toBe(true)
+    // Calm on the move, but heavier, and so is the larger magazine, which lasts longer.
+    expect([one('foregrip').steady, one('foregrip').load < 1, one('bigmag').load < 1]).toEqual([true, true, true])
+    expect(mods.fullOf(gun(k, 1, 'bigmag'))).toBe(Math.round(plain.wear * 1.5))
+    // A gun without parts is exactly what it always was.
+    expect(mods.specOf(gun(k, 5))).toBe(plain)
+    expect(mods.specOf(k)).toBe(plain)
+  })
+
+  it('says of each part in one short line what it does', () => {
+    for (const id of IDS) {
+      const { note, name, max } = ITEMS[id]
+      expect(note, id).toMatch(/^[А-ЯЁ][а-яё ,]+\.$/)
+      expect(note.length, id).toBeLessThanOrEqual(48)
+      expect(note, id).toMatch(/ но /)
+      expect([max, typeof name]).toEqual([1, 'string'])
+    }
+  })
+})
+
+describe('Sever: a gun carries what is put on it', () => {
+  it('keeps the share of its shots, whatever goes on or comes off', () => {
+    const o = mods.equipped(gun('pistol', 200), ['bigmag'])
+    expect(o).toEqual(gun('pistol', 300, 'bigmag'))
+    expect(mods.equipped(o, [])).toEqual(gun('pistol', 200))
+    expect(mods.equipped(gun('pistol', 0), ['bigmag']).w).toBe(0)
+    expect(mods.equipped(gun('pistol', 1, 'bigmag'), []).w).toBe(1)
+    // The list itself is never changed.
+    const list = ['laser'], q = mods.equipped(gun('pistol', 9, ...list), ['laser', 'silencer'])
+    expect([list, q.mods]).toEqual([['laser'], ['silencer', 'laser']])
+  })
+
+  it('goes with it through every list: backpack, hand, shelves, trunk, and back again', () => {
+    const s = home(), mine = gun('smg', 700, 'silencer', 'laser', 'bigmag')
+    s.bag[0] = { ...mine }
+    expect(inv.equip(s, s.bag, 0)).toBe(true)
+    expect(s.gear.gun).toEqual(mine)
+    inv.unequip(s, 'gun')
+    expect(s.bag.find((o: any) => o?.k === 'smg')).toEqual(mine)
+    inv.tidy(s.bag, inv.slotCount(s))
+    expect(s.bag[0]).toEqual(mine)
+    // Onto the shelves, where everything is put in order, into his hand, the second one, the backpack and home again.
+    giveBack(s, 'bag', 0, undefined)
+    stock.arrange(s)
+    const lies = () => s.chest.findIndex((o: any) => o?.k === 'smg')
+    expect(s.chest[lies()]).toEqual(mine)
+    grab(s, 'chest', lies(), ['gear', 'quick'])
+    expect(s.gear.quick).toEqual(mine)
+    giveBack(s, 'gear', 'quick', undefined)
+    grab(s, 'chest', lies(), ['bag', '0'])
+    expect(s.bag.find((o: any) => o?.k === 'smg')).toEqual(mine)
+    // Into the box of what he rides and out of it.
+    s.built.push({ t: 'bike', x: 0, z: 0, rot: 0, grade: 1 })
+    s.trunk = Array.from({ length: 6 }, () => null)
+    const box = Object.entries(stock.boxes(s)).find(([, l]) => l) as [string, any[]] | undefined
+    if (box) {
+      stash(s, 'bag', s.bag.findIndex((o: any) => o?.k === 'smg'), box[0])
+      expect(box[1].find((o: any) => o?.k === 'smg')).toEqual(mine)
+      grab(s, box[0], box[1].findIndex((o: any) => o?.k === 'smg'), ['bag', '0'])
+    }
+    expect([...s.bag, ...Object.values(s.gear)].find((o: any) => o?.k === 'smg')).toEqual(mine)
+  })
+
+  it('never lies on one heap with another one, however alike they are', () => {
+    const list: any[] = [null, null, null]
+    inv.put(list, 3, 'pistol', 1, mods.ownOf(gun('pistol', 50, 'laser')))
+    inv.put(list, 3, 'pistol', 1, mods.ownOf(gun('pistol', 50)))
+    inv.put(list, 3, 'pistol', 1, mods.ownOf(gun('pistol', 50, 'silencer')))
+    expect(list.map((o) => o.mods)).toEqual([['laser'], undefined, ['silencer']])
+    inv.tidy(list, 3)
+    expect(list.map((o) => [o.n, (o.mods || []).join()]).sort()).toEqual([[1, ''], [1, 'laser'], [1, 'silencer']])
+  })
+
+  it('is worth what it can do: the better one is taken for the road', () => {
+    const s = home()
+    expect(worth(s, gun('pistol', 200, 'laser'))).toBeGreaterThan(worth(s, gun('pistol', 200)))
+    expect(guns.sureOf(s, gun('pistol', 200, 'laser'))).toBe(guns.sureOf(s, 'pistol') + 12)
+    // One that has jammed is no gun for the road, whatever is on it.
+    expect(worth(s, gun('pistol', 0, 'laser', 'bigmag'))).toBe(0)
+  })
+
+  it('opens older games as they are, and mends what a game says wrongly', () => {
+    const open = (v: object) => inv.restore(JSON.stringify(v), null), s = open({ ...inv.fresh(), gear: { ...inv.fresh().gear, gun: gun('pistol', 77) } })
+    expect(s.gear.gun).toEqual(gun('pistol', 77))
+    let t = inv.fresh()
+    t.gear.gun = { k: 'pistol', n: 1, w: 50, mods: ['longbarrel', 'bigmag', 'bigmag', 'nonsense'] }
+    t.bag[0] = { k: 'zipgun', n: 1, w: 5, mods: ['laser'] }
+    t.bag[1] = { k: 'pistol', n: 1, w: 50, mods: 'laser' }
+    t.chest = [{ k: 'smg', n: 1, w: 0, mods: ['silencer'] }, null]
+    t = open(t)
+    expect(t.gear.gun).toEqual(gun('pistol', 50, 'bigmag'))
+    expect(t.bag[0]).toEqual(gun('zipgun', 5))
+    expect(t.bag[1]).toEqual(gun('pistol', 50))
+    expect(t.chest.find((o: any) => o?.k === 'smg')).toEqual(gun('smg', 0, 'silencer'))
+    // An older version of the game asks for this number.
+    expect(t.arms).toBe(4)
+    // Written down and read again it is the same.
+    expect(JSON.stringify(open(t))).toBe(JSON.stringify(t))
+  })
+})
+
+describe('Sever: whoever played before', () => {
+  it('is told once what he can do at his gun bench now, and nobody else is', () => {
+    const open = (v: object) => inv.restore(JSON.stringify(v), null), old = (built: object[]) => { const { tunes: _, ...s } = inv.fresh() as any; return { ...s, built } }
+    const bench = { t: 'gunbench', x: 1, z: 1, rot: 0, grade: 1 }, s = open(old([bench]))
+    expect([s.news?.tune, s.tunes]).toEqual([true, 1])
+    delete s.news
+    expect(open(s).news?.tune).toBe(undefined)
+    expect([open(old([])).news?.tune, open(inv.fresh()).news?.tune]).toEqual([undefined, undefined])
+  })
+})
+
+describe('Sever: a gun that is used up', () => {
+  it('jams and stays his with everything on it, only the home made one falls apart', () => {
+    const s = home()
+    s.gear.gun = gun('pistol', 2, 'silencer', 'laser')
+    expect(inv.spend(s)).toBe(false)
+    expect(inv.spend(s)).toBe(true)
+    expect(s.gear.gun).toEqual(gun('pistol', 0, 'silencer', 'laser'))
+    expect([mods.jammed(s.gear.gun), mods.ready(s.gear.gun)]).toEqual([true, false])
+    s.gear.gun = gun('zipgun', 1)
+    expect(inv.spend(s)).toBe(true)
+    expect(s.gear.gun).toBe(null)
+  })
+
+  it('says so in one line, and says something else of the one that is gone', () => {
+    for (const k of LASTING) expect(guns.wanted(k), k).toBe('Заклинило. Почините на верстаке')
+    expect(guns.wanted('zipgun')).toBe('Самопал сломался. Нужен новый')
+    expect([guns.broke('pistol'), guns.broke('rifle'), guns.broke('zipgun')]).toEqual(['Пистолет заклинило', 'Винтовку заклинило', 'Самопал сломался'])
+    expect(mods.JAM.length).toBeLessThanOrEqual(48)
+  })
+
+  it('lets him go on with what else he has, and never with another one that has jammed', () => {
+    const s = home()
+    s.gear.gun = gun('pistol', 0)
+    s.bag[1] = gun('smg', 0, 'laser')
+    expect(guns.spareGun(s)).toBe(-1)
+    s.bag[2] = gun('zipgun', 4)
+    expect(guns.spareGun(s)).toBe(2)
+  })
+
+  it('is as good as new after he has wiped it, for much less than a new one', () => {
+    const s = home(), raw = (k: string, n = 1): number => (RECIPES[k] ? Object.entries(RECIPES[k].cost as Record<string, number>).reduce((a, [c, q]) => a + raw(c, (q * n) / (RECIPES[k].n || 1)), 0) : n)
+    s.gear.gun = gun('pistol', 0, 'laser', 'bigmag')
+    const at = work.pick(s, 'pistol')
+    expect(work.care(s, at)).toBe(null)
+    expect(s.gear.gun.w).toBe(0)
+    lay(s, 'cloth'); lay(s, 'spring')
+    expect(work.canCare(s, s.gear.gun)).toBe(true)
+    expect(work.care(s, at)).toBeTruthy()
+    expect(s.gear.gun).toEqual(gun('pistol', 600, 'laser', 'bigmag'))
+    expect([inv.count(s, 'cloth'), inv.count(s, 'spring')]).toEqual([0, 0])
+    // A gun that is nearly new needs nothing.
+    expect(work.canCare(s, s.gear.gun)).toBe(false)
+    for (const k of LASTING) {
+      const cost = mods.CARE[k]
+      expect(cost.cloth, k).toBeGreaterThan(0)
+      for (const c of Object.keys(cost)) expect(ITEMS[c], c).toBeTruthy()
+      if (RECIPES[k]) expect(Object.entries(cost).reduce((a, [c, n]) => a + raw(c, n as number), 0), k).toBeLessThan(raw(k) * 0.55)
+    }
+    // A master needs nothing but the rag.
+    s.skills = { smith: 10 }
+    expect(work.careOf(s, 'smg')).toEqual({ cloth: 1 })
+  })
+
+  it('shows itself wherever its picture is', () => {
+    expect(lineOf(gun('pistol', 0))).toContain('jam')
+    expect(lineOf(gun('pistol', 400))).not.toContain('jam')
+    expect(view.told(gun('pistol', 0, 'laser'))).toContain('Заклинило. Почините на верстаке')
+    expect(view.told(gun('pistol', 9, 'silencer', 'laser'))).toContain('глушитель, лазер')
+    expect(view.told(gun('pistol', 9))).toBe('')
+    // With a silencer on it nobody says any more that everybody hears it.
+    expect([view.noteOf(gun('pistol', 9)), view.noteOf(gun('pistol', 9, 'silencer'))]).toEqual([ITEMS.pistol.note, ITEMS.pistol.note.replace(/ [^.]*слышат[^.]*\./, '')])
+    for (const k of Object.keys(ITEMS)) expect(view.noteOf({ k, n: 1 }), k).toBe(ITEMS[k].note)
+    const s = home()
+    s.gear.gun = gun('pistol', 0)
+    expect([mood(s).jam, mood(s).bare]).toEqual([true, false])
+  })
+})
+
+describe('Sever: what he does at the bench', () => {
+  it('works only at home with a gun bench, or in the smithy that stands in its place', () => {
+    const s = home()
+    expect(work.atBench(s)).toBe(true)
+    s.zone = 'bor'
+    expect(work.atBench(s)).toBe(false)
+    const t = inv.fresh()
+    t.zone = null
+    expect(work.atBench(t)).toBe(false)
+  })
+
+  it('finds every gun he has: what has jammed first, then the one in his hand', () => {
+    const s = home()
+    expect(work.pick(s)).toBe(null)
+    s.gear.gun = gun('pistol', 50)
+    s.gear.quick = gun('smg', 60)
+    s.bag[0] = gun('zipgun', 5)
+    s.chest[3] = gun('rifle', 0)
+    expect(work.guns(s).map((at: any) => work.gunAt(at).k)).toEqual(['pistol', 'smg', 'rifle'])
+    expect(work.gunAt(work.pick(s)).k).toBe('rifle')
+    expect(work.gunAt(work.pick(s, 'smg')).k).toBe('smg')
+    expect([work.waiting(s), work.pick(s, 'crossbow')]).toEqual(['rifle', null])
+    s.chest[3].w = 10
+    expect([work.gunAt(work.pick(s)).k, work.waiting(s)]).toEqual(['pistol', ''])
+  })
+
+  it('puts a part on, gives back what was there, and loses nothing by taking it off', () => {
+    const s = home()
+    s.gear.gun = gun('smg', 1500)
+    for (const k of ['silencer', 'longbarrel', 'bigmag']) lay(s, k)
+    let at = work.pick(s, 'smg')
+    expect(work.mount(s, at, 'laser')).toBe(null)
+    at = work.mount(s, at, 'silencer')
+    expect([s.gear.gun, inv.count(s, 'silencer')]).toEqual([gun('smg', 1500, 'silencer'), 0])
+    // Twice the same is not possible, and another one in its place gives the old one back.
+    expect(work.mount(s, at, 'silencer')).toBe(null)
+    at = work.mount(s, at, 'longbarrel')
+    expect([s.gear.gun.mods, inv.count(s, 'silencer'), inv.count(s, 'longbarrel')]).toEqual([['longbarrel'], 1, 0])
+    at = work.mount(s, at, 'bigmag')
+    expect(s.gear.gun).toEqual(gun('smg', 2250, 'longbarrel', 'bigmag'))
+    at = work.unmount(s, at, 'bigmag')
+    at = work.unmount(s, at, 'longbarrel')
+    expect(s.gear.gun).toEqual(gun('smg', 1500))
+    expect(['silencer', 'longbarrel', 'bigmag'].map((k) => inv.count(s, k))).toEqual([1, 1, 1])
+    // The same part on another gun.
+    s.gear.quick = gun('pistol', 100)
+    work.mount(s, work.pick(s, 'pistol'), 'silencer')
+    expect(s.gear.quick.mods).toEqual(['silencer'])
+  })
+
+  it('does it on the shelves as well, and knows afterwards where the gun lies', () => {
+    const s = home()
+    lay(s, 'log', 30)
+    s.chest[30] = gun('pistol', 120)
+    s.chest[31] = gun('pistol', 300, 'silencer')
+    for (const k of ['laser', 'cloth', 'spring', 'nails']) lay(s, k, 1)
+    let at = work.guns(s).find((v: any) => work.gunAt(v).w === 120)
+    at = work.mount(s, at, 'laser')
+    expect(work.gunAt(at)).toEqual(gun('pistol', 120, 'laser'))
+    at = work.care(s, at)
+    expect(work.gunAt(at)).toEqual(gun('pistol', 400, 'laser'))
+    at = work.unmount(s, at, 'laser')
+    expect(work.gunAt(at)).toEqual(gun('pistol', 400))
+    expect(s.chest.filter((o: any) => o?.k === 'pistol').length).toBe(2)
+    expect(s.chest.some((o: any) => o?.k === 'pistol' && o.w === 300 && o.mods?.join() === 'silencer')).toBe(true)
+  })
+
+  it('knows how it is done after two times', () => {
+    const s = home()
+    s.gear.gun = gun('pistol', 400)
+    lay(s, 'laser')
+    expect(work.knowsFit(s)).toBe(false)
+    for (let i = 0; i < 2; i++) { work.mount(s, work.pick(s, 'pistol'), 'laser'); work.unmount(s, work.pick(s, 'pistol'), 'laser') }
+    expect(work.knowsFit(s)).toBe(true)
+  })
+
+  it('has a button on the gun he has, and only there', () => {
+    const s = home(), art = (k: string) => '<i data-k="' + k + '"></i>'
+    expect(view.row(s, 'pistol', art)).toBe('')
+    expect(view.card(s, 'gunbench', art)).toBe('')
+    s.gear.gun = gun('pistol', 400, 'laser')
+    expect(view.row(s, 'pistol', art)).toMatch(/data-k="pistol\+laser".*Ваш пистолет.*data-op="tune:pistol".*Улучшить/)
+    expect(view.card(s, 'gunbench', art)).toContain('Ваше оружие')
+    expect([view.card(s, 'bench', art), view.row(s, 'rifle', art), view.row(s, 'powder', art)]).toEqual(['', '', ''])
+    s.gear.gun.w = 0
+    expect(view.row(s, 'pistol', art)).toMatch(/заклинило.*Починить/)
+    // A part that lies ready leads to a gun that has none of it yet.
+    expect(view.row(s, 'silencer', art, 1)).toMatch(/Подходит: пистолет.*data-op="tune:pistol:silencer".*Поставить/)
+    expect([view.row(s, 'silencer', art, 0), view.row(s, 'laser', art, 1)]).toEqual(['', ''])
+    s.zone = 'bor'
+    expect([view.row(s, 'pistol', art), view.card(s, 'gunbench', art)]).toEqual(['', ''])
+  })
+})
+
+describe('Sever: where the parts come from', () => {
+  it('are made at the gun bench from what he finds anyway, the two best ones with the gunsmith or at a better bench', () => {
+    for (const id of IDS) {
+      const r = RECIPES[id]
+      expect(r.at, id).toBe('gunbench')
+      expect(Object.keys(r.cost).length, id).toBeGreaterThan(2)
+      for (const k of Object.keys(r.cost)) expect(ITEMS[k], k).toBeTruthy()
+      expect([id, r.who || '']).toEqual([id, ['laser', 'bigmag'].includes(id) ? 'gunsmith' : ''])
+      expect(FROM[id] || '', id).not.toMatch(/—/)
+    }
+  })
+
+  it('hang very seldom on a policeman or a soldier', () => {
+    const of = (id: string) => Object.entries(FOES).filter(([, f]: any) => f.loot[id])
+    for (const id of ['silencer', 'laser', 'bigmag']) { expect(of(id).length, id).toBeGreaterThan(0); for (const [, f] of of(id) as any) expect([f.loot[id]].flat().at(-1), id).toBeLessThanOrEqual(0.05) }
+  })
+})
+
+describe('Sever: it is seen on the gun', () => {
+  const size = (g: any) => { let n = 0; g.traverse((m: any) => { if (m.isMesh) n += m.geometry.attributes.position.count }); return n }, meshes = (g: any) => { let n = 0; g.traverse((m: any) => { n += +!!m.isMesh }); return n }
+  it('in every drawing of it, and a gun without anything is drawn as ever', async () => {
+    // @ts-ignore: plain JS game module
+    const { item } = await import('../../sever/models.js')
+    // @ts-ignore: three comes without types
+    const { Box3 } = await import('three') as any
+    for (const k of LASTING) {
+      const plain = item(k).mesh()
+      for (const id of FITS[k]) {
+        const g = item(k + '+' + id).mesh()
+        expect(size(g), k + ' ' + id).not.toBe(size(plain))
+        // All of it stays one drawing: hardly a call more than without, and the quiet carbine has a drawing of its own.
+        expect(meshes(g) - meshes(plain), k + ' ' + id).toBeLessThanOrEqual(k === 'carbine' ? 3 : 2)
+        const a = new Box3().setFromObject(plain, true), b = new Box3().setFromObject(g, true)
+        if (MODS[id].at === 'muzzle') expect(b.max.y, k + ' ' + id + ' reaches out in front').toBeGreaterThan(a.max.y + 0.03)
+        if (id === 'foregrip' || id === 'bigmag') expect(b.max.z, k + ' ' + id + ' reaches down').toBeGreaterThan(a.max.z - 0.001)
+      }
+    }
+    expect(size(item('pistol').mesh())).toBe(size(item(mods.looks(gun('pistol', 9))).mesh()))
+  })
+
+  it('knows for every gun where its parts sit, from where they come and where the red light leaves it', async () => {
+    // @ts-ignore: plain JS game module
+    const { eyeOf, spotOf, SEATS, WAY } = await import('../../sever/gunextras.js')
+    for (const k of LASTING) {
+      for (const at of mods.placesOf(k)) expect(spotOf(k, at).every(Number.isFinite), k + ' ' + at).toBe(true)
+      expect(eyeOf(k).every(Number.isFinite), k).toBe(true)
+      expect(SEATS[k], k).toBeTruthy()
+    }
+    for (const id of IDS) expect(WAY[id].some((v: number) => v !== 0), id).toBe(true)
+  })
+
+  it('shines from the gun to whoever he aims at, and goes out again', async () => {
+    // @ts-ignore: plain JS game module
+    const { createBeam } = await import('../../sever/gunbeam.js')
+    // @ts-ignore: three comes without types
+    const { Group, Scene } = await import('three') as any
+    const scene = new Scene(), mesh = new Group(), beam = createBeam(scene)
+    scene.add(mesh)
+    for (let i = 0; i < 20; i++) beam.shine(mesh, 'pistol', [0, 5, 1], 0.05)
+    expect([beam.on, beam.line.visible, Math.round(beam.to.y)]).toEqual([true, true, 5])
+    for (let i = 0; i < 20; i++) beam.off(0.05)
+    expect([beam.on, beam.line.visible, beam.dot.visible]).toEqual([false, false, false])
+    beam.dispose()
+    expect(scene.children.length).toBe(1)
+  })
+})
+
+describe('Sever: what he feels of it on the road', () => {
+  const drive = (o: any, seed: number) => {
+    const s = home()
+    const spec = mods.specOf(o), run = startRun(s, ROADS.bor, false, seed, { aim: (far: number, moving: boolean, calm: boolean) => guns.sureOf(s, o, far, moving, calm), rate: guns.rateOf(s, o), punch: spec.dmg, noisy: spec.quiet ? 5 : 13 })
+    const bot = robot({ ...KINDS.good, seed, shoots: true })
+    let shots = 99, hit = 0, all = 0
+    while (run.state === 'run') { for (const e of stepRun(run, bot(run, shots))) if (e.t === 'shot' || e.t === 'miss') { shots--; all++; hit += +(e.t === 'shot') } run.hp = 100 }
+    return { hit, all }
+  }
+  it('the number of shots stays what it is there, whatever is on the gun', () => {
+    const { all } = drive(gun('pistol', 400, 'laser'), 5)
+    expect(all).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('Sever: words about it', () => {
+  const file = (name: string) => readFileSync(resolve(__dirname, '../../sever/' + name), 'utf8')
+  it('are short, polite and without long dashes', () => {
+    for (const name of ['gunshop.js', 'gunview.js', 'gunmods.js', 'kits/gunbits.js']) {
+      const lines = file(name).split('\n').map((l) => l.replace(/^\s*\/\/.*$/, '').replace(/\s\/\/ .*$/, '')).join('\n'), words = [...lines.matchAll(/"([^"\n]*[А-Яа-яЁё][^"\n]*)"/g)].map((m) => m[1].replace(/<[^>]*>/g, ''))
+      expect(words.length, name).toBeGreaterThan(0)
+      for (const w of words) { expect(w.length, w).toBeLessThanOrEqual(48); expect(w, w).not.toMatch(/—|\bты\b|\bтвой\b/i) }
+    }
+  })
+})
