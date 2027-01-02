@@ -39,12 +39,12 @@ export function pour(b, s, seen = null) {
     for (let i = t; i < t + 3; i++) { const j = i * 3; q.idx[q.i++] = b.vert(q, s.p[j], s.p[j + 1], s.p[j + 2], s.n[j], s.n[j + 1], s.n[j + 2], s.p[j + 2] / size + 0.3, s.p[j + 1] / size, [s.c[j], s.c[j + 1], s.c[j + 2]], s.k[i], 1); }
   }
 }
-// What he strikes with says at every corner what it is made of, see gunmetal.js and blades.js: the same colours as the guns beside it, and a pale line where an edge is rubbed.
+// What he strikes with says at every corner what it is made of, see gunmetal.js and blades.js: the same colours as the guns beside it, and a little paler where it is rubbed. Under the warm lamps dark steel would be brown like wood, so it is a little bluer there.
 export function ironOf(g) {
   const s = new Soup(), { position: p, normal: n, color: c, skin } = g.attributes, names = Object.keys(STUFF);
   for (const v of g.index.array) {
     const what = names[Math.round(skin.getX(v) * 255)], bright = BRIGHT.includes(what), much = PALER[what] || 1.15, rub = bright || ["steel", "paint"].includes(what) ? 0.07 * skin.getZ(v) : 0;
-    s.p.push(p.getX(v), p.getY(v), p.getZ(v)); s.n.push(n.getX(v), n.getY(v), n.getZ(v)); s.c.push(...[c.getX(v), c.getY(v), c.getZ(v)].map((h) => min(1, h * much + (0.26 - h * much) * rub))); s.k.push(bright ? SHINY : what === "oiled" ? CODE("grain") : PLAIN);
+    s.p.push(p.getX(v), p.getY(v), p.getZ(v)); s.n.push(n.getX(v), n.getY(v), n.getZ(v)); s.c.push(...[c.getX(v), c.getY(v), c.getZ(v)].map((h, i) => min(1, h * (what === "steel" ? COOL[i] : 1) * much + (0.26 - h * much) * rub))); s.k.push(bright ? SHINY : what === "oiled" ? CODE("grain") : PLAIN);
   }
   return s;
 }
@@ -54,7 +54,7 @@ export function ironOf(g) {
 // of what is smaller than a finger.
 // What they are made of is another word there, see gunmetal.js. Beside the one in his hand they must not look as if they were of another kind: dark steel stays dark, only what is rubbed
 // bare shines.
-const BRIGHT = ["bare", "brass", "lens"], PALER = { oiled: 1.5, steel: 1.25, bare: 0.8, lens: 1.2 }, paper = new T.Color();
+const COOL = [0.84, 1, 1.16], BRIGHT = ["bare", "brass", "lens"], PALER = { oiled: 1.5, steel: 1.25, bare: 0.8, lens: 1.2 }, paper = new T.Color();
 function coarse(s, to = (v) => v, lost = false) {
   const code = (kind) => (kind === "glow" ? PLAIN + 64 : BRIGHT.includes(stuffOf(kind, 0x444444)[0]) ? SHINY : stuffOf(kind, 0x444444)[0] === "oiled" ? CODE("grain") : PLAIN);
   const stuffOf = (kind, hex) => (isStuff(kind) || kind === "glow" ? [kind, hex] : aged(kind, hex)), hue = (kind, hex) => { const [what, c] = stuffOf(kind, hex); return what === "glow" ? c : paper.setHex(c).multiplyScalar(PALER[what] || 1.15).getHex(); };

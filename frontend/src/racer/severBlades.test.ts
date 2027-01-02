@@ -32,7 +32,9 @@ import { loose } from '../../sever/finds.js'
 // @ts-ignore: plain JS game module
 import { sizeOf } from '../../sever/inhand.js'
 // @ts-ignore: plain JS game module
-import { baked } from '../../sever/storegoods.js'
+import { baked, draw } from '../../sever/storegoods.js'
+// @ts-ignore: plain JS game module
+import { createPlaces } from '../../sever/storeplan.js'
 
 const FIRST = ['axe', 'knife', 'armyknife', 'machete', 'bat', 'nailbat', 'sabre'], MOTORS = ['chainsaw', 'cutter'], ALL = Object.keys(BLADES) as string[], many = (g: any) => g.index.count / 3, boxOf = (g: any) => { g.computeBoundingBox(); return g.boundingBox as any }, STRIKE = ALL.filter((k) => SHAPE[k])
 // Around the bar of the chainsaw its chain runs, a thing of its own.
@@ -139,6 +141,16 @@ describe('Sever: what he strikes with', () => {
     expect(idx.length / 3).toBeGreaterThan(50); expect(idx.length / 3).toBeLessThanOrEqual(many(shapeOf(k, true)))
     expect(Math.abs(r[0][1] - r[0][0] - (b.max.y - b.min.y) * sizeOf(k)), 'so long').toBeLessThan(0.01)
     expect(r[1][0], 'nothing of it is below the board').toBeGreaterThan(-0.002)
+  })
+  it('hangs in the storehouse with nothing turned inside out, or it would not be drawn there: the chain of the saw as well', () => {
+    const places = createPlaces(4), [a, b, c, n] = [0, 1, 2, 3].map(() => new T.Vector3())
+    for (const k of ALL) {
+      const { pos, nor, idx } = baked((q: any) => draw(q, k, 0, places.of(k, 0)), true), all = idx.length / 3
+      let wrong = 0
+      for (let i = 0; i < idx.length; i += 3) { [a, b, c].forEach((v, j) => v.fromArray(pos, idx[i + j] * 3)); n.fromArray(nor, idx[i] * 4); if (b.sub(a).cross(c.sub(a)).dot(n) < 0) wrong++ }
+      expect(all, k).toBeGreaterThan(40)
+      expect(wrong / all, k).toBeLessThan(0.01)
+    }
   })
   it('is forged once and copied from then on: nobody else has its corners', () => {
     const [a, b] = [item('axe').mesh(), item('axe').mesh()].map((g: any) => g.fine().geometry)
