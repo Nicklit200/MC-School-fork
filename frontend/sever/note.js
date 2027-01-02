@@ -1,19 +1,29 @@
-// He plays his own game and says aloud what he does not like: he holds the small sign above the button he strikes with, talks, lets go, and
-// his voice is on its way to the developer, with what he saw at that moment (notesight.js). A short tap is the second way: then it listens
-// without his finger, so that he can fight while he talks, until he touches it again. No window and next to nothing to read.
+// He plays his own game and says aloud what he does not like: he holds the small sign in the upper left corner, talks, lets go, and his
+// voice is on its way to the developer, with what he saw at that moment (notesight.js). It lies where his thumbs never are, and a touch in
+// passing is nothing: only a finger that stays on it makes it listen. Two quick taps are the second way: then it listens without his finger,
+// so that he can fight while he talks, until he touches it again. No window and next to nothing to read.
 // Only he ever has this sign, see notes.js: nobody else is recorded, and for nobody else this file is even loaded.
 import { createBox } from "./notebox.js";
 import { finish, picture, read, scene, tale } from "./notesight.js";
 import { KEY } from "./saves.js";
 import { desk, wake, whisper } from "./sound.js";
 
-// Three minutes, then it goes off by itself. So much fits into one note. What is shorter was a touch too many. LOW: no louder than a room
-// in which nobody talks, out of 128.
-const LONG = 180, HEAVY = 1.7e6, SHORT = 0.6, LOW = 1;
-// Shorter than that it is a tap (ms). So long the microphone stays at hand after a note: the next one begins with its first word. Whoever
-// needs longer than that to open it has been asked by his phone first, unless the browser knows that it is allowed.
-const TAP = 350, NEAR = 60000, ASKED = 900;
-const REFUSED = "Разрешите микрофон для этого сайта", READY = "Зажмите и говорите";
+// Three minutes, then it goes off by itself. So much fits into one note. What is shorter was a touch too many.
+const LONG = 180, HEAVY = 1.7e6, SHORT = 0.6;
+// So long his finger has to stay on it (ms), and so soon after the first tap the second one has to come. So long the microphone stays at hand
+// after a note: the next one begins with its first word. Whoever needs longer than that to open it has been asked by his phone first, unless
+// the browser knows that it is allowed.
+const HOLD = 250, PAIR = 450, NEAR = 60000, ASKED = 900;
+// So wide the strip beside the camera has to be for the sign to lie in it.
+const STRIP = 44;
+const REFUSED = "Разрешите микрофон для этого сайта", READY = "Зажмите и говорите", NOBODY = "Голоса не слышно. Скажите ещё раз";
+// Is there a voice in it? Whoever talks is loud and quiet in turn, a room or a hand on the microphone hums all the same. In all his notes so far
+// the loud fifth of a voice was nine times as loud as the quiet one and its loudest moment five times as loud as the middle, and what was no
+// voice never came to four. levels: twelve a second, out of 128.
+export function voiced(levels) {
+  const l = [...levels].sort((a, b) => a - b), at = (u) => l[Math.min(l.length - 1, Math.floor(u * l.length))] || 0;
+  return at(0.8) > 4 * Math.max(0.25, at(0.2)) || at(1) > 4 * Math.max(0.5, at(0.5));
+}
 const MIC = '<svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>';
 const DONE = '<svg class="done" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500 10 17.500 19 7.500"/></svg>';
 const bytes = (blob) => (blob.arrayBuffer ? blob.arrayBuffer() : new Response(blob).arrayBuffer());
@@ -52,18 +62,21 @@ export function createNote({ now = () => ({}), send, first }) {
   layer.innerHTML = '<button type="button" tabindex="-1" aria-label="Зажмите и скажите, что не нравится" aria-pressed="false"><i></i>' + MIC + DONE + '<b></b></button><p role="status" hidden></p>';
   const sign = layer.firstChild, line = layer.lastChild, ring = sign.querySelector("i"), clock = sign.querySelector("b");
   // talk: the recording that is going on, or is about to. hand: the finger on the sign. mic: the microphone as long as it is at hand.
-  // errors: what has gone wrong in the page since he has the sign.
+  // errors: what has gone wrong in the page since he has the sign. tapped: when his finger last only tapped it, wait: until it has stayed long enough.
   // last: the newest note until it has been put away.
-  let state = "", talk = null, hand = null, mic = null, last = null, near = 0, waits = 0, sent = 0, told = 0;
+  let state = "", talk = null, hand = null, mic = null, last = null, near = 0, waits = 0, sent = 0, told = 0, tapped = -1e9, wait = 0;
   const errors = [], gone = new AbortController(), on = (to, type, f, more) => to.addEventListener(type, f, { signal: gone.signal, ...more });
   const err = (text) => { errors.push(Math.round(performance.now() / 1000) + " s: " + String(text).slice(0, 300)); if (errors.length > 5) errors.shift(); };
   on(window, "error", (e) => e.message && err(e.message + (e.filename ? " @ " + e.filename.split("/").pop() + ":" + e.lineno : "")));
   on(window, "unhandledrejection", (e) => err(e.reason?.stack?.split("\n").slice(0, 2).join(" ") || e.reason?.message || e.reason));
 
-  // Where it lies is up to note.css: in every scene where his thumb is and nothing else.
+  // Where it lies is up to note.css: in the corner beside the camera, the same one in every scene. A phone without such a strip has no room there.
+  const place = () => layer.classList.toggle("corner", parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sl")) >= STRIP);
+  on(window, "resize", place);
   function show(to = state) {
     state = to;
-    sign.className = [state, waits && "waits", sent && !state && "sent"].filter(Boolean).join(" ");
+    place();
+    sign.className = [state || (wait && "held"), waits && "waits", sent && !state && "sent"].filter(Boolean).join(" ");
     sign.setAttribute("aria-pressed", state === "rec");
     if (state !== "rec") { clock.textContent = ""; ring.style.transform = ""; }
   }
@@ -88,24 +101,36 @@ export function createNote({ now = () => ({}), send, first }) {
   on(sign, "pointerdown", (e) => {
     if (hand || e.button > 0) return;
     // When he touched it, not when the page got round to it: a tap stays a tap while the picture stutters.
-    hand = { id: e.pointerId, from: e.timeStamp };
+    hand = { id: e.pointerId, from: e.timeStamp, free: e.timeStamp - tapped < PAIR };
+    tapped = -1e9;
     try { sign.setPointerCapture(e.pointerId); } catch { /* It has been lifted again already. */ }
     wake();
     // It listens without his finger: this touch is the end of it, and nothing more.
-    if (talk?.rec) return stop();
+    if (talk?.rec) { hand.free = false; hand.ends = true; return stop(); }
+    if (hand.free) return begin();
+    wait = setTimeout(begin, Math.max(30, HOLD - (performance.now() - e.timeStamp)));
+    show();
+  });
+  function begin() {
+    clearTimeout(wait); wait = 0;
+    if (!hand) return;
     hand.talk = talk || start();
     hand.talk.missed = false;
-  });
+  }
   const lift = (e) => {
     if (e.pointerId !== hand?.id) return;
-    const { from, talk: t } = hand;
+    const { from, free, ends, talk: t } = hand, short = e.type === "pointerup" && e.timeStamp - from < HOLD;
     hand = null;
+    clearTimeout(wait); wait = 0;
     wake();
-    // It has ended already: after three minutes, or because a call came.
-    if (!t || t !== talk) return;
-    // A tap: it goes on without him. A finger that the phone takes away is none.
-    if (e.type === "pointerup" && e.timeStamp - from < TAP) return;
-    if (t.rec) stop(); else t.missed = true;
+    // A tap by itself is nothing. Perhaps the second one comes.
+    if (short && !free && !ends) tapped = e.timeStamp;
+    if (!t) return show();
+    // It has ended already: after three minutes, or because a call came. Or it goes on without him.
+    if (t !== talk || (free && e.type === "pointerup")) return;
+    // The page was late, and it has begun with what was only a tap.
+    if (short) t.drop = true;
+    if (t.rec) stop(); else if (short) { talk = null; show(""); keep(); } else t.missed = true;
   };
   for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) on(sign, t, lift);
 
@@ -166,7 +191,7 @@ export function createNote({ now = () => ({}), send, first }) {
     rec.start(10000);
     buzz(20);
     tone(740);
-    Object.assign(t, { stream: mic, rec, at: Date.now(), from: performance.now(), loud: 0, top: 0, heard: 0, whole: -1, trail: [[0, scene(g)]], first: picture(g) });
+    Object.assign(t, { stream: mic, rec, at: Date.now(), from: performance.now(), loud: 0, levels: [], whole: -1, trail: [[0, scene(g)]], first: picture(g) });
     const kept = (last = new Promise((r) => (t.safe = r)).then(() => { if (last === kept) last = null; }));
     try { t.save = JSON.stringify(g.s) || null; } catch { t.save = null; }
     t.tale = tale(g);
@@ -210,8 +235,7 @@ export function createNote({ now = () => ({}), send, first }) {
       // Nothing at all for a second: the phone has put the desk to sleep. Then the ring breathes by itself, see note.css.
       t.still = sum ? 0 : (t.still || 0) + 1;
       const now = Math.sqrt(sum / t.wave.length);
-      t.top = Math.max(t.top, now);
-      t.heard++;
+      t.levels.push(now);
       t.loud = Math.max(Math.min(1, now / 30), t.loud * 0.75);
       // Wider than his thumb, or he would not see it.
       ring.style.transform = t.still > 12 ? "" : "scale(" + (1.5 + t.loud).toFixed(2) + ")";
@@ -253,9 +277,9 @@ export function createNote({ now = () => ({}), send, first }) {
     if (!talk) { keep(); whisper(false); }
     try {
       const mime = t.rec.mimeType || t.parts[0]?.type || "audio/mp4", voice = new Blob(t.parts, { type: mime.split(";")[0] });
-      // Nothing was said: only where it has been measured all the time. Rather a silent note too many than one of his words lost.
-      const silent = t.top > 0 && t.top < LOW && t.heard > t.long * 8;
-      if (t.long < SHORT || !voice.size || silent) return;
+      if (t.drop || t.long < SHORT || !voice.size) return;
+      // Nobody has said anything, and he learns it at once. Only where it has been measured all the time: rather a silent note too many than one of his words lost.
+      if (t.levels.length > t.long * 8 && t.levels.some(Boolean) && !voiced(t.levels)) return say(NOBODY, true);
       const pictures = (await Promise.all([t.first, t.last])).filter(Boolean);
       await box.add({ id: t.at + "-" + Math.random().toString(36).slice(2), at: t.at, mime, seconds: Math.round(t.long * 10) / 10, audio: await bytes(voice), info: finish(t.tale, { errors, fps: t.fps, trail: t.trail }), save: t.save, pictures: await Promise.all(pictures.map(bytes)) });
     } catch (e) { err("note: " + (e?.message || e)); } finally { t.safe?.(); }
