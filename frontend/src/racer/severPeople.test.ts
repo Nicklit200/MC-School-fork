@@ -369,8 +369,8 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     expect(does({})).toBe(open)
     const one = does({ tool: 'machete' }), all = does({ rides: true })
     expect(new Set([open, one, all]).size).toBe(3)
-    // A punch, both hands on a gun, on the wheel, on the shaft of an axe, on a saw with a motor, flat on a car.
-    expect([does({ act: 0.4 }) === one, does({ tool: 'pistol', gun: 1 }) === all, does({ drives: true }) === all, does({ tool: 'axe', act: 0.4 }) === all, does({ tool: 'axe' }) === one, does({ tool: 'machete', act: 0.4 }) === one, does({ tool: 'chainsaw', power: true }) === all, does({ pushes: true }) === open]).toEqual([true, true, true, true, true, true, true, true])
+    // A punch with both fists up, both hands on a gun, on the wheel, on the shaft of an axe, on a saw with a motor, flat on a car.
+    expect([does({ act: 0.4 }) === all, does({ tool: 'pistol', gun: 1 }) === all, does({ drives: true }) === all, does({ tool: 'axe', act: 0.4 }) === all, does({ tool: 'axe' }) === one, does({ tool: 'machete', act: 0.4 }) === one, does({ tool: 'chainsaw', power: true }) === all, does({ pushes: true }) === open]).toEqual([true, true, true, true, true, true, true, true])
     dispose(r.g)
   })
   it.each(['axe', 'pick', 'sledge', 'bat', 'crowbar', 'spear', 'fork'])('%s: both hands are on the shaft while he strikes, and it goes from behind him to the front', (k) => {

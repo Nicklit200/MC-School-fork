@@ -3290,7 +3290,7 @@ function moveFoe(f, dt) {
   const place = s.zone ? world.place : null;
   if (place && !watch(f, dt)) return;
   // For a moment he stands as still as whoever has hit him, see reel.js.
-  if (f.owes > 0 && !(dt = passes(f, dt))) return;
+  if ((f.halt > 0 || f.owes > 0) && !(dt = passes(f, dt))) return;
   if (f.low) return den.creep(f, dt);
   // At his own house a door is a wall for those who have come there, see siegers.js.
   const kin = f.siege ? "dead" : "foe";

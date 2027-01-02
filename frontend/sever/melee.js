@@ -297,6 +297,8 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   st.w = off ? 0 : min(mine || strikes ? 1 : 0, soft(st.w, mine || strikes ? rest : 0, strikes ? 40 : 16));
   st.w2 = off ? 0 : soft(st.w2, strikes || too || (mine && !other && (stance.two || ready)) ? rest : 0, strikes ? 40 : 16);
   const body = max(st.w, st.w2);
+  // He stands at ease, or his hands hang empty: that is not from here.
+  if (body < 0.002 && !fights && !st.planted) { leave(r); return false; }
   // His feet are his own as long as he walks. In a fight they stand, and after it they go where he stands at ease.
   if (off || st.walk > 0.5 || (!fights && (!st.planted || (calm > 0.98 && st.feet.every((f) => f.t >= 1))))) st.planted = off ? 0 : max(0, st.planted - dt * 9);
   else { if (!st.planted) track(r, st, x, z); st.planted = now ? 1 : min(1, st.planted + dt * 12); }

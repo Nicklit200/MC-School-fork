@@ -2,10 +2,10 @@
 // where the weapon went: his head first, his trunk after it. It changes nothing of how strong or how fast anybody is: what he has stood still he makes up for.
 const { cos, exp, hypot, max, min, sin } = Math;
 // x, z: where the weapon went, in the world, up: and how much up or down. much: how hard, long: so long he stands still.
-export function thrown(f, x, z, up, much, long) { f.reel = { t: 0, x, z, up, much }; f.halt = long; f.owes = (f.owes || 0) + long; }
+export function thrown(f, x, z, up, much, long) { f.reel = { t: 0, x, z, up, much }; f.halt = long; }
 // The seconds that pass for him in this picture.
 export function passes(f, dt) {
-  if (f.halt > 0) { f.halt -= dt; return 0; }
+  if (f.halt > 0) { f.halt -= dt; f.owes = (f.owes || 0) + dt; return 0; }
   if (!(f.owes > 0)) return dt;
   const more = min(f.owes, dt * 0.6);
   f.owes -= more;
