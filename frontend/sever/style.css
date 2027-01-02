@@ -826,7 +826,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .make .blue { position: relative; align-items: flex-start; flex: 1 1000 calc(var(--u) * 12); min-height: auto; padding: 0.3em 0.6em 0.3em 36%; text-align: left; gap: 0.15em; }
   .make .blue .art { position: absolute; left: 3%; top: 6%; bottom: 6%; width: 30%; max-width: none; min-height: 0; }
   .make .blue h2 { white-space: normal; line-height: 1.12; }
-  .make .blue small { white-space: normal; min-height: 0; }
+  /* The pin is a small round button here: with its word it lay on the last line of a dish with a long name. */
+  .make .blue small { white-space: normal; min-height: 0; padding-right: 1.9em; }
+  .make .blue .pinner { padding: 0.5em; border-radius: 50%; }
+  .make .blue .pinner span { display: none; }
   .make .have { justify-content: flex-start; }
   .make { gap: calc(var(--u) * 0.8); }
   .dial button { height: 44px; }
