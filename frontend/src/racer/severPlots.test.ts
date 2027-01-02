@@ -100,8 +100,11 @@ describe('Sever beds in the game', () => {
     if (!g.panel.mode) g.plots.open(lots()[0])
     expect([g.panel.mode, document.querySelectorAll('.crops article').length]).toEqual(['field', 4])
     expect(text('.plots header span')).toBe('Пустая. Что посеять?')
-    // There is no cabbage: then it says where it grows.
-    expect([($('[data-op="plot:sow:cabbage"]') as HTMLButtonElement).disabled, text('.crops .short p')]).toEqual([true, '+8 еды4 шт.Огород на Тихой ферме'])
+    // There is no cabbage: then it says where seeds lie, and where it grows as soon as something gets him there.
+    expect([($('[data-op="plot:sow:cabbage"]') as HTMLButtonElement).disabled, text('.crops .short p')]).toEqual([true, '+8 еды4 шт.Семена из ящиков в бору'])
+    s.built.push({ t: 'moto', x: 40, z: 40, rot: 0, store: [] }); g.panel.refresh()
+    expect(text('.crops .short p')).toBe('+8 еды4 шт.Огород на Тихой ферме')
+    s.built.pop(); g.panel.refresh()
     op('plot:sow:potato')
     // The other one is still bare, so the window stays for it.
     if (g.panel.mode) g.panel.close(true)

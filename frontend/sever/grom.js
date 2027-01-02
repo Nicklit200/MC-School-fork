@@ -36,7 +36,7 @@ export function fitted(s, k, how = 2) {
   if (runs(s)) { s.grom.hp = HP; roomy(s); delete s.cycle?.pick; }
 }
 // The pieces of the drawing: under which name each of them lies about, and where.
-export const PLANS = { 1: ["plan", "Старый бункер, хранилище на нижнем этаже"], 2: ["plan2", "Торговый город, автосалон"], 3: ["plan3", "Старый аэродром, ангар"] };
+export const PLANS = { 1: ["plan", "Старый бункер, хранилище на нижнем этаже"], 2: ["plan2", "Торговый город, автосалон"], 3: ["plan3", "Старый аэродром, мастерская"] };
 export const drawn = (s, n) => !n || g(s).plans.includes(n) || own(s, PLANS[n][0]) > 0;
 // He shows it to the mechanic: from then on it hangs in the garage and takes no place on the shelves.
 function study(s, n) {
