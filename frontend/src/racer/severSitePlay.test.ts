@@ -130,9 +130,13 @@ describe('Sever building site in the game', () => {
     run(1)
     expect([g.base.id, text('#base .going'), $('#base .going .line i').style.width, text('#base [data-op="help"]'), op('build')]).toEqual(['store', 'Уже начато', '40%', 'Достроитьсвоими руками', null])
     op('part:smeltery').click()
-    expect([op('build').disabled, text('#base .stop')]).toEqual([true, 'Сначала достройте: полки в доме'])
+    expect([op('build'), text('#base [data-op="help"]'), text('#base .stop')]).toEqual([null, 'Достроитьполки в доме', 'Сначала достройте: полки в доме'])
     for (const id of Object.keys(PARTS)) { op('part:' + id).click(); expect(text('#base aside'), id).not.toMatch(/\d+ ?(с|сек|мин|ч)(?![а-яё])|ждать|само\b/) }
-    op('shut').click()
+    // From any other part it is one tap as well.
+    op('part:kitchen').click()
+    op('help').click()
+    expect([seen.length, seen[1]]).toEqual([2, { id: 'store', to: 1, from: 0.4 }])
+    through(0.4)
     run(1)
     expect([text('#plates'), g.site.label(s)].join(' ')).not.toMatch(/\d+ ?(с|мин)(?![а-яё])/)
   })
