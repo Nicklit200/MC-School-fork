@@ -8,7 +8,7 @@ import { kit } from "./props.js";
 import { rareOf } from "./rarity.js";
 import { play } from "./sound.js";
 import { WINGS, inside } from "./plot.js";
-import { ORDER, SIZE, createPlaces, planOf, roomOf, scene as contents, single, spotIn } from "./storeplan.js";
+import { ORDER, SIZE, createPlaces, largeOf, planOf, roomOf, scene as contents, single, spotIn } from "./storeplan.js";
 import { baked, clothes, draw, isWorn, scaleOf } from "./storegoods.js";
 import { looks as lookOf, modsOf } from "./gunmods.js";
 
@@ -245,9 +245,9 @@ function halos(list) {
   for (const [k, , p] of list) {
     const r = rareOf(k);
     if (r < 4) continue;
-    const [wide, low, high] = SIZE[k] || [0.5, 0, 0.5], s = p.k || 1, lies = p.form === "along" || p.form === "flat", hangs = SIZE[k] && p.form !== "stuck" && p.form !== "lying", c = cos(p.turn), n = sin(p.turn);
+    const [wide, low, high] = SIZE[k] || [0.5, 0, 0.5], s = largeOf(k, p), lies = p.form === "along" || p.form === "flat", hangs = SIZE[k] && p.form !== "stuck" && p.form !== "lying", c = cos(p.turn), n = sin(p.turn);
     // Behind it on the wall, or around it on the ground.
-    const w = hangs ? (lies ? low + high : wide) * s * 0.5 + 0.24 : 0.48, h = hangs ? (lies ? wide : low + high) * s * 0.5 + 0.24 : 0.48, mid = hangs ? (lies ? ((high - low) / 2) * s : 0) : 0, y = p.y + FLOOR + (hangs ? (lies ? 0 : ((high - low) / 2) * s) : p.form === "worn" ? -0.42 : 0.012), a = pos.length / 3, flat = !hangs && p.form !== "worn";
+    const w = hangs ? (lies ? low + high : wide) * s * 0.5 + 0.24 : 0.48, h = hangs ? (lies ? wide : low + high) * s * 0.5 + 0.24 : 0.48, mid = 0, y = p.y + FLOOR + (hangs ? (lies ? 0 : ((high - low) / 2) * s) : p.form === "worn" ? -0.42 : 0.012), a = pos.length / 3, flat = !hangs && p.form !== "worn";
     hue.setHex(LIGHT[r]).multiplyScalar((r > 4 ? 0.36 : 0.3) * (hangs || p.form === "worn" ? 1 : 0.3));
     for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const u = mid + e * w, v = flat ? -f * h : -0.062; pos.push(p.x + u * c + v * n, y + (flat ? 0 : f * h), p.z - u * n + v * c); uv.push((e + 1) / 2, (f + 1) / 2); col.push(hue.r, hue.g, hue.b); }
     idx.push(a, a + 1, a + 2, a, a + 2, a + 3);

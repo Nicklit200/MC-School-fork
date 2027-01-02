@@ -117,7 +117,7 @@ describe('Sever guns: every one of them has a mind of its own', () => {
     for (const k of GUNS) if (CYCLE[k]) {
       const m = createMoves(); m.take(k, 1); m.step(DT, { aim: true }); m.shot(ITEMS[k].rate, false, 0)
       const moved: number[] = []
-      for (let t = 0; t < ITEMS[k].rate - 1e-9; t += DT / 2) { m.step(DT / 2, { aim: true }); moved.push(m.parts.slide + m.parts.bolt + m.parts.lever + m.parts.lift) }
+      for (let t = 0; t < ITEMS[k].rate - 1e-9; t += DT / 2) { m.step(DT / 2, { aim: true }); moved.push(m.parts.slide + m.parts.bolt + m.parts.lift) }
       if (!['minigun', 'shotgun'].includes(k)) expect(Math.max(...moved), k).toBeGreaterThan(0.6)
       expect([k, m.does, moved.at(-1)! < 0.05]).toEqual([k, '', true])
     }

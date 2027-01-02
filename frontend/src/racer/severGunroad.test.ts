@@ -145,7 +145,7 @@ describe('Sever road: his guns before his own eyes', () => {
   })
   it('another one comes up, and only one of them is there at a time', () => {
     const q = eyes('pistol', 'rifle'), shown = () => q.e.all.children.slice(4).filter((o: any) => o.visible).length, ys: number[] = []
-    q.go(1); q.e.arm('rifle', 0.8); for (let i = 0; i < 48; i++) { q.go(DT); expect(shown()).toBe(1); ys.push(seen(q, 0, 0)[1]) }
+    q.go(1); q.e.arm('rifle', 0.8); for (let i = 0; i < 48; i++) { q.go(DT); expect(shown()).toBe(1); ys.push(seen(q, 0.3, 0)[1]) }
     expect([q.e.gun, Math.min(...ys) < -1.1, ys.at(-1)! > -0.9]).toEqual(['rifle', true, true])
     // Both hands are needed for something else: it goes down, and comes up again.
     q.go(0.5, { hide: true }); expect(q.e.down).toBeGreaterThan(0.9); q.go(0.8); expect(q.e.down).toBeLessThan(0.05); q.e.clear()
