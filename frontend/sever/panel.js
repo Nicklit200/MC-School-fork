@@ -631,7 +631,7 @@ export function createPanel(g) {
       sel = null;
     } else if (it.slot) {
       // A second weapon goes into the hand that is still free.
-      const to = ["weapon", "gun"].includes(it.slot) && s.gear[it.slot] && !s.gear.quick ? "quick" : it.slot;
+      const to = ["weapon", "gun"].includes(it.slot) && s.gear[it.slot] && !jammed(s.gear[it.slot]) && !s.gear.quick ? "quick" : it.slot;
       if (tracked(() => don(listOf(ref[0]), +ref[1], to))) play("equip");
       else if (it.slot === "back") return void g.say("Сначала освободите нижние ряды рюкзака");
       sel = mode === "stock" ? null : ["gear", to];

@@ -252,6 +252,21 @@ describe('Sever: a gun that is used up', () => {
     expect(guns.spareGun(s)).toBe(2)
   })
 
+  it('makes room for a good one with one tap before he sets out, and stays at home itself', () => {
+    const s = home()
+    s.gear.gun = gun('smg', 0, 'laser', 'bigmag')
+    s.chest[0] = gun('pistol', 30)
+    s.chest[1] = gun('rifle', 0)
+    expect(grab(s, 'chest', 1)).toMatchObject({ k: 'rifle', to: [['bag', 0]] })
+    giveBack(s, 'bag', 0, undefined)
+    expect(grab(s, 'chest', s.chest.findIndex((o: any) => o?.k === 'pistol'))).toMatchObject({ k: 'pistol', to: [['gear', 'gun']] })
+    expect([s.gear.gun, s.bag.filter(Boolean), s.chest.find((o: any) => o?.k === 'smg')]).toEqual([gun('pistol', 30), [], gun('smg', 0, 'laser', 'bigmag')])
+    // One that still shoots goes along as his second one, as ever.
+    s.chest[20] = gun('rifle', 200)
+    grab(s, 'chest', 20)
+    expect([s.gear.gun.k, s.bag.filter(Boolean)]).toEqual(['rifle', [gun('pistol', 30)]])
+  })
+
   it('makes room for a new one that he has made, and lies among his things until he mends it', () => {
     const s = home(), cost = (n = 1) => { for (const [k, v] of Object.entries(RECIPES.pistol.cost)) lay(s, k, (v as number) * n) }
     s.count['open:chest'] = 1

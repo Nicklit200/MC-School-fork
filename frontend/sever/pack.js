@@ -127,9 +127,9 @@ export function grab(s, where, i, [side, spot] = [], stays = false) {
     if (left === want) return false;
     // What found no room stays where it was.
     if (left) put(from, from.length, k, left);
-    // What came out of his hands: into the backpack if it is of use there, otherwise home.
+    // What came out of his hands: into the backpack if it is of use there, otherwise home. A gun that has jammed is of none on the way.
     let home = 0;
-    if (off) { home = spare(off.k) || s.zone ? put(s.bag, slotCount(s), off.k, off.n, ownOf(off)) : off.n; if (home) { if (s.zone) return false; shelve(s, same(off, home)); } }
+    if (off) { home = (spare(off.k) && !jammed(off)) || s.zone ? put(s.bag, slotCount(s), off.k, off.n, ownOf(off)) : off.n; if (home) { if (s.zone) return false; shelve(s, same(off, home)); } }
     if (!s.zone) arrange(s);
     got = { k, n: want - left, to, ...(off ? { old: { k: off.k, n: off.n, home: home > 0 } } : {}) };
     return true;
@@ -282,7 +282,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
   function carry() {
     const [side, i] = chosen() || [], o = side && listOf(s, side)?.[i], id = side + ":" + i;
     if (!o) return;
-    const pile = !mine(side) && high(o.k) > 1 && listing().find((v) => v.where === side && v.i === +i), p = slotOf(o.k), free = side !== "bag" || !p ? "" : !s.gear[p] ? p : ["weapon", "gun"].includes(p) && !s.gear.quick ? "quick" : "";
+    const pile = !mine(side) && high(o.k) > 1 && listing().find((v) => v.where === side && v.i === +i), p = slotOf(o.k), free = side !== "bag" || !p ? "" : !s.gear[p] || (jammed(s.gear[p]) && !jammed(o)) ? p : ["weapon", "gun"].includes(p) && !s.gear.quick ? "quick" : "";
     chosen(null);
     if (mine(side)) act(id, () => (free ? grab(s, side, +i, ["gear", free], true) : giveBack(s, side, side === "gear" ? i : +i)));
     else act(id, () => grab(s, side, +i, [], true));

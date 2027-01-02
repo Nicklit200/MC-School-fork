@@ -399,6 +399,17 @@ describe('Sever: he works on his guns', () => {
     expect(document.querySelector('#overlay .cell i.jam')).toBeTruthy()
   })
 
+  it('gives its place in his hand to a good one that he takes out of his backpack at home', () => {
+    s.gear.gun = gun('pistol', 0, 'laser')
+    s.bag[0] = gun('smg', 90)
+    s.chest = s.chest.map((o: any) => (o?.k === 'smg' ? null : o))
+    g.panel.open('bag')
+    const put2 = (type: string, e: EventTarget) => e.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: 9, clientY: 9, bubbles: true, cancelable: true }), { pointerId: 5, pointerType: 'touch' }))
+    for (let i = 0; i < 2; i++) { put2('pointerdown', $('#overlay [data-slot="bag:0"]')); put2('pointerup', window) }
+    expect([s.gear.gun, s.gear.quick, s.bag.filter((o: any) => o?.k === 'pistol')]).toEqual([gun('smg', 90), null, []])
+    expect(s.chest.find((o: any) => o?.k === 'pistol')).toEqual(gun('pistol', 0, 'laser'))
+  })
+
   it('sends him to the bench with a jammed gun before it sends him after a home made one', () => {
     Object.assign(s, { step: g.STEPS.findIndex((v: any) => v.tasks.some((q: any) => q.key === 'clear:bor')), base: {}, track: 'main' })
     s.gear.gun = gun('pistol', 0, 'laser')
@@ -472,6 +483,51 @@ describe('Sever: he works on his guns', () => {
     const few = shots(gun('smg', 1500)), many = shots(gun('smg', 1500, 'bigmag'))
     expect(few).toBeGreaterThan(60)
     expect(many).toBeGreaterThan(few + 3)
+  })
+
+  it('loses nothing and gets stuck nowhere, whatever fingers do to it', () => {
+    let seed = 11
+    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, any = <V,>(l: V[]) => l[Math.floor(r() * l.length)]
+    const KINDS = ['pistol', 'smg', 'rifle', 'crossbow', 'shotgun']
+    s.gear.gun = gun('pistol', 200, 'silencer'); s.gear.quick = gun('smg', 0, 'longbarrel', 'laser')
+    s.bag[2] = gun('rifle', 90); s.chest[20] = gun('crossbow', 0); s.chest[21] = gun('shotgun', 160, 'foregrip'); s.chest[22] = gun('pistol', 200)
+    const all = () => [...Object.values(s.gear), ...s.bag, ...s.chest].filter(Boolean) as any[], guns = () => all().filter((o) => KINDS.includes(o.k))
+    // Every part there is, on a gun or beside it, and every gun.
+    const sum = () => JSON.stringify([IDS.map((id: string) => all().filter((o) => o.k === id).reduce((a, o) => a + o.n, 0) + guns().filter((o) => o.mods?.includes(id)).length), guns().map((o) => o.k).sort()]), was = sum()
+    let changes = 0
+    for (let round = 0; round < 70; round++) {
+      g.gunshop.open(any(KINDS))
+      const look = () => JSON.stringify(guns().map((o) => [o.k, o.mods, o.w])), before = look()
+      let down = [] as number[]
+      for (let i = 0; i < 26 && t(); i++) {
+        const q = r(), at: At = [r() * 734, r() * 373], ids = FITS[t().gun.k], id = any(ids) as string, place = t().place(id) as At, near: At = [place[0] + (r() - 0.5) * 90, place[1] + (r() - 0.5) * 120]
+        if (q < 0.34) { const n = 1000 + Math.floor(r() * 3); finger('pointerdown', at, n, r() < 0.7 ? card(id) : undefined); if (!down.includes(n)) down.push(n) }
+        else if (q < 0.7) { const n = any(down.length ? down : [1000]); for (let j = 0; j < 9; j++) { finger('pointermove', [near[0] + Math.cos(j) * 40, near[1] + Math.sin(j) * 40 - j * 9], n); t()?.step(1 / 40) } }
+        else if (q < 0.82) { const n = any(down.length ? down : [1000]); finger(r() < 0.85 ? 'pointerup' : 'pointercancel', r() < 0.6 ? near : at, n); down = down.filter((v) => v !== n) }
+        else if (q < 0.88) (any([...document.querySelectorAll('#gunshop [data-r]:not([data-r="shut"]):not([data-r="make"])')]) as HTMLElement)?.click()
+        else if (q < 0.9) window.dispatchEvent(new Event('blur'))
+        else if (q < 0.95 && t().phase === 'free' && !t().held) { lead(id); if (r() < 0.6) { finger('pointerup', place); fasten(id) } }
+        else run(r() * 0.5)
+        expect(sum(), 'round ' + round + ' step ' + i).toBe(was)
+      }
+      // Whatever he has begun he can finish.
+      if (r() < 0.6 && t()) {
+        down.forEach((n) => finger('pointerup', [20, 20], n))
+        run(1.5)
+        if (t().phase === 'fasten') fasten(t().el.querySelector('.part.away')!.getAttribute('data-id') as string)
+        if (t().phase === 'care') wipe()
+        run(1)
+        expect(t().phase, 'round ' + round).toBe('free')
+      }
+      g.gunshop.close()
+      expect([sum(), document.getElementById('gunshop'), document.body.classList.contains('tuning')], 'round ' + round).toEqual([was, null, false])
+      for (const o of guns()) { expect(o.mods ?? [], o.k).toEqual([...new Set(o.mods ?? [])]); expect(o.w).toBeGreaterThanOrEqual(0) }
+      changes += +(look() !== before)
+      // What mending takes runs out otherwise.
+      for (const [i, k] of ['cloth', 'spring', 'birchplank', 'copperbar', 'rope', 'nails', 'steel'].entries()) if (!s.chest.some((o: any) => o?.k === k)) s.chest[s.chest.findIndex((o: any) => !o)] = { k, n: 9 + i }
+      if (r() < 0.3) any(guns()).w = 0
+    }
+    expect(changes).toBeGreaterThan(8)
   })
 
   it('is no harm on a small screen: everything stays on it', () => {

@@ -396,7 +396,7 @@ export function createGunshop(g) {
     let grip = null, told2 = -1e9, glow = null;
     const press = (r) => {
       if (r === "shut") { g.play("click"); shut(); } else if (r === "make") { const p = wants; g.play("click"); if (p) { shut(true); g.workshop(p); } }
-      else if (phase !== "free" || hand) return; else if (r === "care") begin(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) { const q = list[+r.slice(4)]; if (!q || (q.list === at.list && q.i === at.i)) return; g.play("desk-take"); at = q; sure = ""; hush(); load(); fit(); turn.yaw -= 0.7; front(5); }
+      else if (phase !== "free" || hand) return; else if (r === "care") begin(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) { const q = list[+r.slice(4)]; if (!q || (q.list === at.list && q.i === at.i)) return; g.play("desk-take"); at = q; sure = ""; grip = null; hush(); load(); fit(); turn.yaw -= 0.7; front(5); }
     };
     const touch = {
       pointerdown(e) {
