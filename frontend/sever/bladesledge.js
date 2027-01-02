@@ -10,7 +10,7 @@ const HANDLE = smooth([[-0.137, 0.005, 0.0188, 0.0248, 2.2], [-0.118, 0.0035, 0.
 // The head: where its middle is on the handle, and half of it, cut after cut from the eye to the face: [down, half as high, half as thick, how much of its corners is broken].
 export const MID = 0.79, TOP = 0.846;
 const HALF = [[0, 0.0562, 0.0536, 0.017], [0.034, 0.0562, 0.0536, 0.017], [0.046, 0.0548, 0.0518, 0.018], [0.056, 0.054, 0.0508, 0.0185], [0.095, 0.054, 0.0508, 0.0185], [0.108, 0.0552, 0.052, 0.018], [0.117, 0.0572, 0.054, 0.017], [0.1325, 0.0578, 0.0546, 0.017], [0.1385, 0.0556, 0.0524, 0.016], [0.1425, 0.0508, 0.0476, 0.014]];
-const beaten = dents(0.026, 0.0011, 21), block = ([z, a, h, b], more) => slice(z, MID - a, MID + a, h, { b, n: 7, ...more });
+const block = ([z, a, h, b], more) => slice(z, MID - a, MID + a, h, { b, n: 7, ...more });
 // Its upper end is split in two, and the wedge drives both halves apart. d: 1 or -1, which of them.
 const SPLIT0 = 0.838, SPLIT1 = 0.876, LEAN = 0.1;
 export const half = (o, d) => {
@@ -25,7 +25,7 @@ export const SLEDGE = {
     half(o.own("near", [SPLIT0, 0, 0]), 1); half(o.own("far", [SPLIT0, 0, 0]), -1);
   },
   head(o) {
-    const list = [...HALF.slice(1).reverse().map(([z, ...q]) => [-z, ...q]), ...HALF], inner = smooth(list.filter(([z]) => abs(z) < 0.12), 40), sides = (l) => l.map((c) => block(c, { dent: beaten }));
+    const list = [...HALF.slice(1).reverse().map(([z, ...q]) => [-z, ...q]), ...HALF], inner = smooth(list.filter(([z]) => abs(z) < 0.12), 40), sides = (l) => l.map((c) => block(c));
     o.billet("steel", IRON, sides(inner), { lids: [0, 0], rub: 1.1, dirt: 0.05 });
     // Both faces have struck a lot: bright, a little crowned, their rims beaten over.
     for (const s of [-1, 1]) {
@@ -57,7 +57,7 @@ function bowed(o, kind, hex, from, to, n, shape, more) { return o.web(kind, hex,
 // The iron around the end of the handle, and the bolt that holds the arc in it.
 function collar(o, line, a, b, hex, kind = "steel") {
   o.haft(kind, hex, line, { from: a, to: b, n: 22, every: 0.03, brim: 0.002, swell: () => 0.0042, ends: [hex, hex], rub: 1.1 });
-  for (const y of [a, b - 0.0105]) o.haft(kind, hex, line, { from: y, to: y + 0.0105, n: 22, every: 0.01, brim: 0.002, swell: () => 0.0066, ends: [hex, hex], rub: 1.2 });
+  if (!o.far) for (const y of [a, b - 0.0105]) o.haft(kind, hex, line, { from: y, to: y + 0.0105, n: 22, every: 0.01, brim: 0.002, swell: () => 0.0066, ends: [hex, hex], rub: 1.2 });
   return o;
 }
 export const PICK = {
@@ -83,7 +83,7 @@ export const TITANPICK = {
   haft(o) {
     o.haft("oiled", 0x1f1714, LONGER, { n: 20, ends: [0x3c2d22, 0x3c2d22], rub: 0.9 });
     o.strip("hide", 0x17110f, LONGER, -0.088, 0.142, { wide: 0.0245, high: 0.0032 });
-    for (const y of [-0.0985, 0.138]) o.haft("bare", 0x3c6ea0, LONGER, { from: y, to: y + 0.012, n: 20, every: 0.01, brim: 0.002, swell: () => 0.0052, ends: [0x3c6ea0, 0x3c6ea0] });
+    if (!o.far) for (const y of [-0.0985, 0.138]) o.haft("bare", 0x3c6ea0, LONGER, { from: y, to: y + 0.012, n: 20, every: 0.01, brim: 0.002, swell: () => 0.0052, ends: [0x3c6ea0, 0x3c6ea0] });
     collar(o, LONGER, 0.702, 0.842, 0x2f5f92, "bare");
     o.bolt(0.772, 0, 0.0128, 0.0665, { kind: "bare", hex: 0xa9c6da, high: 0.0036 });
   },

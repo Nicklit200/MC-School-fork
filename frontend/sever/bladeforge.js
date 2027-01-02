@@ -135,7 +135,8 @@ export function hewer(k, own, top, bent, far = false) {
     return o;
   };
   const size = (g) => { const p = g.attributes.position.array; let a = 0; for (let i = 0; i < p.length; i += 9) a += hypot(...cross([p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]], [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]])) / 2; return a; };
-  const web = (kind, hex, rows, { round, crease, out, wear, lie, ...more } = {}) => { const g = woven(rows, { round, crease, out, wear, lie, eps }); return far && size(g) < SMALL ? o : put(kind, g, hex, more); };
+  // From far away its corners stand so wide apart that what is rubbed at the edge would run over all of it.
+  const web = (kind, hex, rows, { round, crease, out, wear, lie, ...more } = {}) => { const g = woven(rows, { round, crease, out, wear, lie, eps }); return far && size(g) < SMALL ? o : put(kind, g, hex, far && kind !== "bare" ? { ...more, rub: 0.55 * (more.rub ?? 1) } : more); };
   // Struck from a stone, flake by flake: the brush for kits knows how, here it is of the stuff that weapons are made of. The ridges between the flakes are pale.
   const split = brushes({ shape, area, round: (l) => l, self: () => o, put(kind, g, hex, { hue, rub, dirt } = {}) { const n = g.attributes.position.count; g.userData = { edge: Float32Array.from({ length: n }, (_, i) => span(hue[i * 3], 1.02, 1.3)), dirt: new Float32Array(n) }; let i = 0; return put("flint", g, hex, { rub, dirt, tone: () => hue[3 * i++] }); } });
   // So many sides something round has. He sees it from half a metre at the table, and from twenty in the yard.
@@ -171,7 +172,7 @@ export function hewer(k, own, top, bent, far = false) {
     // Rope, wire, a strap: something round along a line of points [x, y, z]. flat: how thick it is the other way, r may change: (u) => r.
     cable(kind, hex, pts, r, { n = 7, flat = 1, twist = 0, ends = true, ...more } = {}) {
       if (far && typeof r === "number" && r < 0.0022) return o;
-      const m = pts.length, q = far ? pts.filter((_, i) => !(i % 3) || i === m - 1) : pts, seg = far ? 4 : n, R = typeof r === "function" ? r : () => r;
+      const m = pts.length, q = far ? pts.filter((_, i) => !(i % 3) || i === m - 1) : pts, seg = far ? 3 : n, R = typeof r === "function" ? r : () => r;
       let a = null;
       const rows = q.map((p, i) => { const d = unit(sub(q[min(q.length - 1, i + 1)], q[max(0, i - 1)])); a = unit(a ? sub(a, d.map((v) => v * dot(a, d))) : cross(d, abs(d[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0])); const b = cross(d, a), u = i / (q.length - 1); return Array.from({ length: seg }, (_, j) => { const w = (j / seg) * 2 * P + twist * u, x = R(u) * cos(w), y = R(u) * flat * sin(w); return [0, 1, 2].map((c) => p[c] + a[c] * x + b[c] * y); }); });
       if (ends) { rows.unshift(rows[0].map(() => middle(rows[0]))); rows.push(rows.at(-1).map(() => middle(rows.at(-1)))); }

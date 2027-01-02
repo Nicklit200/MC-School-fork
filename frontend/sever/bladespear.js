@@ -9,7 +9,7 @@ const BRANCH = 0x38241a, CUT = 0x7a5a38, LEATHER = 0x281a12, HEMP = 0x6c6248, RA
 // At the table there is no room for all of it: there the shaft is shorter by "more" between these two places, see tools.js in kits/.
 export const STRETCH = { from: 0.12, to: 0.52, more: 0.72 };
 const longer = (more) => (y) => y + more * span(y, STRETCH.from, STRETCH.to);
-const SHAFT = smooth([[-0.125, 0.002, 0.0188], [-0.1, 0.001, 0.0198], [-0.03, 0.001, 0.0186], [0.12, 0, 0.018], [0.24, 0.002, 0.0176], [0.36, -0.001, 0.0172], [0.48, 0.0015, 0.0168], [0.58, 0, 0.0162], [0.63, 0, 0.0138]], 44), KNOTS = [[0.02, 4.1, 0.0026], [0.2, 4.9, 0.0034], [0.31, 1.6, 0.003], [0.405, 4.4, 0.003], [0.49, 2.4, 0.0026]];
+export const SHAFT = smooth([[-0.125, 0.002, 0.0188], [-0.1, 0.001, 0.0198], [-0.03, 0.001, 0.0186], [0.12, 0, 0.018], [0.24, 0.002, 0.0176], [0.36, -0.001, 0.0172], [0.48, 0.0015, 0.0168], [0.58, 0, 0.0162], [0.63, 0, 0.0138]], 44), KNOTS = [[0.02, 4.1, 0.0026], [0.2, 4.9, 0.0034], [0.31, 1.6, 0.003], [0.405, 4.4, 0.003], [0.49, 2.4, 0.0026]];
 const line = (more) => { const to = longer(more); return SHAFT.map(([y, z, r]) => [to(y), z, r, r]); };
 const LEAF = smooth([[0.6, 0.0092], [0.626, 0.0102], [0.648, 0.0165], [0.668, 0.0282], [0.69, 0.0325], [0.718, 0.0322], [0.76, 0.0262], [0.81, 0.0176], [0.86, 0.0072], [0.892, 0.0001]], 40);
 export const TURNS = [0.548, 0.567, 0.586, 0.605, 0.624];
@@ -33,6 +33,7 @@ export const SPEAR = {
     for (const side of [-1, 1]) s.ground({ back: (u) => [mix(0.6, 0.892, u) + more, 0], edge: (u) => { const y = mix(0.6, 0.892, u); return [y + more, side * on(LEAF, y)[1]]; }, thick: (u) => ridge(mix(0.6, 0.892, u)), grind: (u) => on(LEAF, mix(0.6, 0.892, u))[1] * mix(0.1, 0.96, span(u, 0.1, 0.24)), keen: (u) => 0.0042 * span(u, 0.14, 0.24), spine: false, n: 36, hue: { flat: 0x363d42, slope: 0x6d7a84, keen: 0xc2d2de }, stuff: { slope: "bare" }, stops: [0.1, 0.13, 0.17, 0.21, 0.24, 0.3], slopes: { rub: 0.6, dirt: 0.04 }, hollow: 0.16, nick: (u) => (side > 0 ? 0.0016 * max(0, 1 - abs(u - 0.52) / 0.012) : 0.0013 * max(0, 1 - abs(u - 0.7) / 0.012)) });
     // Turn beside turn of rope, and below it the rag.
     const l = line(more), to = (y) => y + more;
+    if (o.far) return o.cord(HEMP, l, to(TURNS[0]) - 0.0094, to(TURNS[4]) + 0.0094, { r: 0.0047 });
     TURNS.forEach((y, i) => o.own("turn" + i, [to(y), 0, 0]).cord(i % 2 ? HEMP : 0x625942, l, to(y) - 0.0094, to(y) + 0.0094, { r: 0.0047 }));
   },
 };
@@ -49,7 +50,7 @@ export const FORK = {
   head(o) {
     const STEEL = 0x30363a;
     o.haft("steel", STEEL, smooth([[1.03, 0, 0.0232], [1.045, 0, 0.0228], [1.12, 0, 0.0208], [1.165, 0, 0.0165], [1.2, 0.001, 0.0128], [1.222, 0.002, 0.0118]], 20).map(([y, z, r]) => [y, z, r, r]), { n: 18, every: 0.012, ends: [STEEL, STEEL], brim: 0.0018 });
-    for (const y of [1.032, 1.088]) o.haft("steel", STEEL, [[1.02, 0, 0.0232, 0.0232], [1.12, 0, 0.0212, 0.0212]], { from: y, to: y + 0.0085, n: 18, every: 0.01, brim: 0.0018, swell: () => 0.0022, ends: [STEEL, STEEL] });
+    if (!o.far) for (const y of [1.032, 1.088]) o.haft("steel", STEEL, [[1.02, 0, 0.0232, 0.0232], [1.12, 0, 0.0212, 0.0212]], { from: y, to: y + 0.0085, n: 18, every: 0.01, brim: 0.0018, swell: () => 0.0022, ends: [STEEL, STEEL] });
     o.pin("bare", 0x737d83, 1.066, 0, 0.0052, 0.049);
     for (const x of [-0.132, -0.045, 0.045, 0.132]) { const l = TINE(x), r = (u) => mix(0.0088, 0.0066, span(u, 0, 0.6)) * (1 - 0.93 * span(u, 0.72, 1) ** 1.4); o.cable("steel", STEEL, l.slice(0, 19), (u) => r(u * 0.7), { n: 9, crease: 0.9, ends: false }); o.cable("bare", 0x8a96a0, l.slice(18), (u) => r(0.7 + 0.3 * u), { n: 9, crease: 0.9 }); }
   },

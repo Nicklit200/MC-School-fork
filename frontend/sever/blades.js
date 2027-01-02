@@ -10,9 +10,10 @@ import { ARMYKNIFE, KNIFE } from "./bladeknife.js";
 import { MACHETE, SABRE } from "./blademachete.js";
 import { BAT, NAILBAT } from "./bladebat.js";
 import { CROWBAR, WRENCH } from "./bladecrowbar.js";
-import { SLEDGE } from "./bladesledge.js";
+import { PICK, SLEDGE, TITANPICK } from "./bladesledge.js";
+import { FORK, SPEAR } from "./bladespear.js";
 
-export const BLADES = { axe: AXE, knife: KNIFE, armyknife: ARMYKNIFE, machete: MACHETE, bat: BAT, nailbat: NAILBAT, crowbar: CROWBAR, wrench: WRENCH, sledge: SLEDGE, sabre: SABRE };
+export const BLADES = { axe: AXE, knife: KNIFE, armyknife: ARMYKNIFE, machete: MACHETE, bat: BAT, nailbat: NAILBAT, crowbar: CROWBAR, wrench: WRENCH, sledge: SLEDGE, pick: PICK, titanpick: TITANPICK, spear: SPEAR, sabre: SABRE, fork: FORK };
 export const isBlade = (k) => Object.hasOwn(BLADES, k);
 const FAR = 11;
 // A few lists of pieces and nothing else: what the brush needs of a Kit.
