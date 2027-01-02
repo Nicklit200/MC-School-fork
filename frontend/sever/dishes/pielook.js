@@ -1,19 +1,23 @@
 // The apple pie: how it looks and what his hands do with it. The rules: pie.js, the honey: honeylook.js, his kitchen: ../kitchen.js.
 import * as T from "three";
-import { voice } from "../craftsound.js";
+import { tune, voice } from "../craftsound.js";
 import { ease, hard, span } from "../deeds.js";
 import { apart, rand } from "../dice.js";
 import { back, dye, lin, ramp } from "../gloss.js";
-import { TOP } from "../hob.js";
+import { DEEP, RACK, TOP, blaze } from "../hob.js";
 import { MAIN, SIDE, TABLE, over } from "../kitchen.js";
 import { EU, mesh } from "../layers.js";
 import { V } from "../palms.js";
 import { more } from "../sound.js";
-import { GOAL, IRON, LUMP, N, PIN, RINGS, ROUND, begin, edge, ring, roll, rounds, wide, worth } from "./pie.js";
+import { LAMP } from "./honeylook.js";
+import { OUT, STRAY, grip, hold } from "./omelet.js";
+import { FAN, FOLD, GOLDEN, IRON, N, PARTS, PIN, RINGS, ROUND, bake, bakes, begin, fans, gone, lays, palest, roll, rounds, worth } from "./pie.js";
 
-const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, floor, sqrt, atan2 } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
+const P = Math.PI, TAU = P * 2, { sin, cos, max, min, abs, hypot, exp, floor, sqrt, atan2 } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
 // How thick the iron sheet is where the dough lies.
 const IRONED = 0.004;
+// A slice of apple: half as long, as deep as it is, and how thick.
+const MOON = { l: 36, w: 32, high: 4.6 };
 
 // ---------- paints ----------
 // Dough, from raw to burnt. rest: where a point of it has been in the lump: what is in it goes along with it. data: how thick it is there, and how brown.
@@ -32,6 +36,21 @@ const pastry = () => dye("pastry", {
 // Flour: on the table, and on the iron under the dough.
 const flour = (name, more2 = {}) => dye(name, { transparent: true, depthWrite: false, uni: { thick: 1 }, vertex: "varying vec3 vL;", place: "vL = position;", head: "uniform float thick; varying vec3 vL;", paint: `vec2 p = vL.xz / .17; vec4 G = texture2D(hills, p * .55 + .2), H = texture2D(hills, p * 1.9), K = texture2D(hills, p * 6.); float a = smoothstep(.42, .8, G.r * .62 + H.g * .3 + K.g * .2) * .85 + .5 * smoothstep(.74, .8, K.g) * smoothstep(.3, .6, G.r); diffuseColor = vec4(mix(${lin(0xf2e6cc)}, ${lin(0xfffaf0)}, K.r), a * thick * smoothstep(1., .72, length(vL.xz) / REACH)); gloss = .9;`, light: "totalEmissiveRadiance += diffuseColor.rgb * .1;", ...more2 });
 const iron = () => dye("bakeiron", { vertex: "varying vec3 vL;", place: "vL = position;", head: "varying vec3 vL;", paint: `vec2 p = vL.xz / .17; vec4 G = texture2D(hills, p * .9), H = texture2D(hills, p * 3.1 + .3); vec3 c = mix(${lin(0x232224)}, ${lin(0x3a3634)}, G.r * .6 + H.r * .4); c = mix(c, ${lin(0x4a2f1c)}, smoothstep(.55, .8, G.g) * .5); vec2 s = (texture2D(slopes, p * 3.1).rg - .5) * .12; lie = vec3(s.x, 0., s.y); gloss = .42 + .2 * H.g; diffuseColor = vec4(c, 1.);`, light: "totalEmissiveRadiance += mirror(normal, eye, .4) * sheen(normal, eye, .06);" });
+
+// A slice of apple: white and juicy, a red skin around its back; in the oven it gets soft and golden, and brown where it sticks out. seed: every one is another, toast: how brown it is.
+const fruit = () => dye("slice", {
+  uni: { glaze: 0, soft: 0, boil: 0 }, vertex: "attribute float seed; attribute float toast; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT;", place: "vL = position; vO = normal; vS = seed; vT = toast;",
+  head: "uniform float glaze, soft, boil; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT; float wet = 0.; " + LAMP,
+  paint: `
+    vec2 q = vec2(vL.x / ${(MOON.l * M).toFixed(4)}, (vL.z + .001) / ${(MOON.w * M).toFixed(4)}), p = vL.xz / .17; float r = length(q), skin = smoothstep(.945, .985, r) * step(.1, q.y); vec4 G = texture2D(hills, p * 1.3 + vS * 7.3), H = texture2D(hills, p * 3.7 + vS * 3.1), F = texture2D(hills, vec2(atan(q.x, q.y + .3) * .5 + vS, r * .3));
+    vec3 c = mix(${lin(0xfff3cb)}, ${lin(0xf0d890)}, clamp(.1 + .35 * G.r + .5 * (F.b - .35), 0., 1.)); c = mix(c, ${lin(0xe2dd90)}, smoothstep(.8, .94, r) * .5); c = mix(c, ${lin(0xdcc07c)}, smoothstep(.3, .1, length(q - vec2(0., .06))) * .55);
+    // Cooked: clear as honey.
+    c = mix(c, mix(${lin(0xf7c95e)}, ${lin(0xe29a32)}, clamp(.2 + .6 * G.r + .4 * (F.b - .4), 0., 1.)), soft * .9);
+    vec3 peel = mix(${lin(0xc02a22)}, ${lin(0xe59a3a)}, smoothstep(.5, .78, texture2D(hills, vec2(atan(q.x, q.y) * .9 + vS * 5., vL.y * 9.)).b)); peel = mix(peel, peel * vec3(.72, .5, .5), soft); c = mix(c, peel, skin);
+    float v = vT * (.42 + .34 * H.r + .62 * smoothstep(.5, 1., r) * smoothstep(.0, .4, q.y + .2)); c = mix(c, ${lin(0xb0591a)}, smoothstep(.62, 1.15, v) * .85); c = mix(c, ${lin(0x3a1a0c)}, smoothstep(1.3, 2., v)); c *= mix(.74, 1., smoothstep(-.3, .5, vO.y));
+    vec2 s = (texture2D(slopes, p * 3.7 + vS * 3.1).rg - .5) * mix(.12, .3, soft); vec4 o = beads(vL.xz + vS, .0085, boil * .7, 1.6); s += o.xy * o.w * .5; c = mix(c, c * 1.15 + .03, o.w * .5); lie = vec3(s.x, 0., s.y) * step(.5, abs(vO.y)); wet = max(glaze, .35 * (1. - soft)) * (1. - smoothstep(1.2, 2., v)); gloss = mix(.34, .13, wet); diffuseColor = vec4(c, 1.);`,
+  light: "totalEmissiveRadiance += mirror(normal, eye, mix(.3, .06, wet)) * sheen(normal, eye, .055) * mix(.7, 1.3, wet) + lamp(normal, eye) * glaze * .55 + diffuseColor.rgb * mix(vec3(.08), vec3(.15, .09, .03), soft);",
+});
 
 // ---------- the dough as a drawing ----------
 // Its upper skin, its edge, and as much of its lower skin as one sees when its rim is turned over. Every row of it is a ring of his points: [which one, above 1 or below -1, so far beyond the edge].
@@ -61,53 +80,226 @@ function roller() {
   const g = new T.Group(), body = mesh((b) => { const l = LONG / 2; b.lathe("grain", 0xdcae74, [[0, -l], [PINNED * 0.8, -l], [PINNED * 0.96, -l + 0.004], [PINNED, -l + 0.012], [PINNED, l - 0.012], [PINNED * 0.96, l - 0.004], [PINNED * 0.8, l], [0, l]], 0, 0, 0, 34, 0, 0, P / 2); for (const s of [-1, 1]) b.lathe("grain", 0xb9783e, [[0, 0], [0.008, 0], [0.0088, 0.014], [0.0125, 0.03], [0.0132, 0.055], [0.0105, 0.078], [0, 0.083]], s * (l - 0.001), 0, 0, 18, 0, 0, -s * P / 2); });
   g.add(body); return { g, body, grip: LONG / 2 + 0.048 };
 }
+// Half a moon, its back to him. Its ends hang down a little.
+function moon() {
+  const h = new T.Shape(), { l, w, high } = MOON, n = 14; for (let i = 0; i <= n; i++) { const a = (i / n) * P, x = cos(a) * l, y = sin(a) * w; if (i) h.lineTo(x, y); else h.moveTo(x, y); } for (const [x, y] of [[-l * 0.86, -1.6], [-9, -1.2], [-5, 2.2], [0, 3.6], [5, 2.2], [9, -1.2], [l * 0.86, -1.6]]) h.lineTo(x, y); h.closePath();
+  const g = new T.ExtrudeGeometry(h, { depth: high - 1.4, bevelEnabled: true, bevelThickness: 0.7, bevelSize: 0.7, bevelOffset: -0.7, bevelSegments: 1, curveSegments: 1 }).rotateX(P / 2).translate(0, high - 0.7, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - 2.2 * (p.getX(i) / l) ** 2); g.scale(M, M, M); return g;
+}
+// His hook: a rod of iron, its tip at the origin, its handle far up along y.
+const ROD = 0.44, poker = () => mesh((b) => { b.rod("*metal", 0x55585c, 0, 0.012, 0, 0, ROD - 0.1, 0, 0.0042, 9).rod("*metal", 0x55585c, 0, 0.012, 0, 0, 0, -0.016, 0.0042, 8, 0.003).cyl("grain", 0x8a5730, 0, ROD - 0.11, 0, 0.0125, 0.125, 14, 0.0138).ball("grain", 0x7a4a28, 0, ROD + 0.016, 0, 0.0145, 0.011, 0.0145, 12, 7); });
 
+// ---------- what can be heard ----------
+more(({ tone, hiss, rnd: r, sfx, echo }) => ({
+  // Wood meets dough: soft and heavy. Then it is turned: it flaps, and lies.
+  "pie-meets"(t, v) { tone(r(88, 96), t, 0.11, 0.5 * v, "sine", sfx(), 0.004, 0.62); hiss(t, 0.06, 420, 0.4 * v, { type: "lowpass" }); tone(214, t, 0.04, 0.12 * v, "triangle", sfx(), 0.002, 0.7); },
+  "pie-turns"(t, v) { hiss(t, 0.13, 1500, 0.3 * v, { attack: 0.03, bend: 1.5, q: 0.7 }); tone(r(118, 128), t + 0.13, 0.08, 0.5 * v, "sine", sfx(), 0.002, 0.6); hiss(t + 0.13, 0.05, 700, 0.5 * v, { type: "lowpass" }); hiss(t + 0.14, 0.16, 4200, 0.07 * v, { attack: 0.02, bend: 0.7 }); },
+  "pie-round"(t, v) { for (const [f, d] of [[392, 0], [587, 0.08], [784, 0.16]]) tone(f, t + d, 0.6, 0.06 * v, "triangle", sfx(), 0.008).connect(echo()); hiss(t, 0.1, 600, 0.3 * v, { type: "lowpass" }); },
+  // A slice falls into its place, crisp, every next one a little higher, like a thumb along a comb. i: which one.
+  "pie-lay"(t, v, i = 0) { const f = 430 * 2 ** (i / 15); tone(f, t, 0.05, 0.2 * v, "triangle", sfx(), 0.001, 0.82); tone(f * 2.7, t, 0.02, 0.05 * v, "sine", sfx(), 0.001); hiss(t, 0.022, 2900 + 60 * i, 0.3 * v, { q: 1.1 }); hiss(t + 0.006, 0.03, 900, 0.14 * v); },
+  "pie-folds"(t, v) { hiss(t, 0.3, 560, 0.26 * v, { type: "lowpass", attack: 0.08, bend: 0.7 }); tone(r(150, 165), t + 0.18, 0.12, 0.24 * v, "sine", sfx(), 0.02, 0.7); },
+  // The door of the oven falls open, the iron slides in over the rods.
+  "pie-door"(t, v) { tone(r(640, 700), t, 0.22, 0.05 * v, "sawtooth", sfx(), 0.04, 0.7); for (const f of [205, 333, 541, 1130]) tone(f * r(0.99, 1.01), t + 0.26, 0.34, 0.11 * v, "sine", sfx(), 0.001).connect(echo()); tone(78, t + 0.26, 0.16, 0.7 * v, "sine", sfx(), 0.002, 0.55); hiss(t + 0.26, 0.05, 1300, 0.5 * v); hiss(t + 0.28, 0.9, 260, 0.6 * v, { type: "lowpass", attack: 0.12, bend: 1.6 }); },
+  "pie-slides"(t, v) { hiss(t, 0.3, 2100, 0.26 * v, { attack: 0.03, bend: 0.8, q: 1.2 }); tone(r(300, 330), t, 0.26, 0.03 * v, "sawtooth", sfx(), 0.03, 0.9); for (const f of [412, 655, 1240]) tone(f, t + 0.26, 0.22, 0.06 * v, "sine", sfx(), 0.001); tone(96, t + 0.26, 0.1, 0.5 * v, "sine", sfx(), 0.002, 0.6); },
+  "pie-hook"(t, v) { for (const f of [880, 1410, 2380]) tone(f * r(0.97, 1.03), t, 0.09, 0.045 * v, "sine", sfx(), 0.001); hiss(t, 0.02, 3200, 0.16 * v); },
+  "pie-scrapes"(t, v) { hiss(t, 0.12, 1700, 0.13 * v, { attack: 0.03, q: 1.5, bend: 1.2 }); tone(r(205, 240), t, 0.1, 0.014 * v, "sawtooth", sfx(), 0.03, 1.1); },
+  // It is golden: the crust begins to sing.
+  "pie-golden"(t, v) { for (let i = 0; i < 9; i++) hiss(t + r(0, 0.5), 0.011, r(2600, 6200), 0.2 * v); for (const [f, d] of [[659, 0], [784, 0.1], [988, 0.2]]) { tone(f, t + d, 0.8, 0.06 * v, "sine", sfx(), 0.006).connect(echo()); tone(f * 2, t + d, 0.3, 0.014 * v, "triangle", sfx(), 0.004); } },
+  "pie-smokes"(t, v) { hiss(t, 0.7, 2900, 0.34 * v, { attack: 0.03, bend: 0.55, q: 0.5 }); tone(196, t, 0.1, 0.12 * v, "triangle", sfx(), 0.004, 0.8); },
+  "pie-crackles"(t, v) { for (let i = 0; i < 12; i++) hiss(t + r(0, 0.7) ** 1.2, 0.01, r(2200, 6400), 0.2 * v * (1 - i * 0.05)); },
+}));
+tune({
+  // Wood that rolls over dough, and the breath of a hot oven.
+  pin: { air: ["lowpass", 190, 640, 1, 0.34], tones: [["sine", 62, 104, 0.05], ["triangle", 124, 208, 0.012]] },
+  oven: { air: ["lowpass", 130, 420, 0.7, 0.34], tones: [["sine", 58, 66, 0.05]] },
+});
+
+// ---------- his hands at it ----------
 export function cook(K, o) {
-  const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), paints = [pastry(), flour("tableflour", { defines: { REACH: 0.34 } }), flour("ironflour", { defines: { REACH: 0.166 } }), iron()], [dough, dust, dusted, metal] = paints;
+  const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), paints = [pastry(), flour("tableflour", { defines: { REACH: 0.34 } }), flour("ironflour", { defines: { REACH: 0.166 } }), iron(), fruit()], [dough, dust, dusted, metal, apple] = paints;
   // ---------- what stands there ----------
   K.cover(MAIN); K.cover(SIDE);
   // All of it lies on the iron sheet, and goes where that goes. pie: what is turned in the oven.
-  const serving = new T.Group(), pie = new T.Group(), bed = K.at(TABLE.a, TOP, 0.005), skin = crust(q, dough), tray = sheet(metal), under = new T.Mesh(disc(0.163, 60), dusted), cloth = new T.Mesh(disc(0.34, 50), dust), pin = roller(), L = { bot: 0, lift: 0, push: 0, bulge: 0 };
-  under.position.y = IRONED + 0.0002; under.renderOrder = 1; under.receiveShadow = true; skin.m.position.y = IRONED; pie.add(tray, under, skin.m); serving.add(pie); serving.position.copy(bed); serving.quaternion.copy(K.F.q); K.put(serving); cloth.position.copy(bed).y += 0.0006; cloth.receiveShadow = true; cloth.renderOrder = 1; K.put(cloth); K.put(pin.g); pin.g.quaternion.copy(K.F.q);
-  k.drops.push(() => { for (const m of paints) back(m); });
-  const at = V(), to = V();
+  const serving = new T.Group(), pie = new T.Group(), bed = K.at(TABLE.a, TOP, 0.005), skin = crust(q, dough), tray = sheet(metal), under = new T.Mesh(disc(0.163, 60), dusted), cloth = new T.Mesh(disc(0.34, 50), dust), pin = roller(), hook = poker(), L = { bot: 0, lift: 0, press: false, bulge: 0, flat: true, spin: 0, face: 0, stuck: 0, hook: 0 };
+  under.position.y = IRONED + 0.0002; under.renderOrder = 1; under.receiveShadow = true; skin.m.position.y = IRONED; pie.add(tray, under, skin.m); serving.add(pie); serving.position.copy(bed); serving.quaternion.copy(K.F.q); K.put(serving); cloth.position.copy(bed).y += 0.0006; cloth.receiveShadow = true; cloth.renderOrder = 1; K.put(cloth); K.put(pin.g); pin.g.quaternion.copy(K.F.q); K.put(hook); hook.visible = false;
+  // The slices: outer ring, inner ring, and a rose in the middle. w: where, from him around to the right, r: how far from the middle, t: since when it lies.
+  const MANY = FAN.outer + FAN.inner + FAN.rose, slots = [], cut = moon(), seed = Float32Array.from({ length: MANY }, (_, i) => (i * 0.618 + 0.13) % 1), toast = new Float32Array(MANY), slices = new T.InstancedMesh(cut, apple, MANY), X = new T.Matrix4(), Q = new T.Quaternion(), pos = V(), size = V();
+  cut.setAttribute("seed", new T.InstancedBufferAttribute(seed, 1)); cut.setAttribute("toast", new T.InstancedBufferAttribute(toast, 1).setUsage(T.DynamicDrawUsage)); slices.castShadow = slices.receiveShadow = true; slices.frustumCulled = false; slices.position.y = IRONED; pie.add(slices);
+  const NONE = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MANY; i++) slices.setMatrixAt(i, NONE);
+  const back2 = blaze(1); back2.at[0].copy(K.at(0, 0.312, -0.2)); K.put(back2.m); back2.m.visible = false;
+  k.drops.push(() => { for (const m of paints) back(m); back2.m.dispose(); slices.dispose(); });
+  k.glows.push({ p: K.at(0.12, 0.7, DEEP + 0.3), far: 1.5, hex: 0xffe4bc, get u() { return L.face > 0.01 ? 1 : 0; }, get power() { return L.face; } });
+  const at = V(), to = V(), to2 = V();
   // A place on the iron, as a point of the world: x and z in millimetres from its middle. local: the other way round.
   const point = (x, z, y = 0, v = V()) => v.set(x * M, IRONED + y, z * M).applyQuaternion(K.F.q).add(serving.position), local = (p) => { at.copy(p).sub(serving.position); return [at.dot(K.F.u) * 1000, at.dot(K.F.h) * 1000]; };
 
-  // ---------- what goes on by itself ----------
-  // The pin lies on what is under it, and the dough has its shape there. Before it a low wave runs along.
+  // ---------- how the dough lies ----------
+  // Under the pin it has the shape of the pin, and before that a low wave runs along.
   const R = PIN.r, flat = (n, [, s, e], out, a, data, d) => {
     const x = q.x[n], z = q.z[n], h = q.h[n]; let y = h * (0.5 + 0.5 * s);
-    if (s > 0 && L.press) { const u = z - q.pin.z, v = abs(u); if (v < R * 0.97) y = min(y, L.bot + R - sqrt(R * R - u * u)); if (L.bulge) { const w = (u * Math.sign(L.bulge) - 21) / 9; if (w > -2.5 && w < 2.5) y += abs(L.bulge) * exp(-w * w) * clamp(h / 8) * clamp((n / ROUND) < RINGS - 1 ? 1 : 0.3); } }
-    const r = e ? hypot(x, z) || 1 : 1, k = e ? 1 + (e * h) / r : 1; out[a] = x * k * M; out[a + 1] = y * M; out[a + 2] = z * k * M; data[d] = h; data[d + 1] = 0;
+    if (s > 0 && L.press) { const u = z - q.pin.z, v = abs(u); if (v < R * 0.97) y = min(y, L.bot + R - sqrt(R * R - u * u)); if (L.bulge) { const w = (u * Math.sign(L.bulge) - 21) / 9; if (w > -2.5 && w < 2.5) y += abs(L.bulge) * exp(-w * w) * clamp(h / 8) * (n < ROUND * (RINGS - 1) ? 1 : 0.3); } }
+    const r = e ? hypot(x, z) || 1 : 1, c = e ? 1 + (e * h) / r : 1; out[a] = x * c * M; out[a + 1] = y * M; out[a + 2] = z * c * M; data[d] = h; data[d + 1] = 0;
   };
-  const holdsPin = (stiff = 40) => { for (const [h, s] of [[k.right, 1], [k.left, -1]]) K.grab(h, to.copy(pin.g.position).addScaledVector(K.F.u, s * pin.grip), V().copy(K.F.u).multiplyScalar(-s), stiff); };
+  // Around the slices its rim is turned over, in pleats as his fingers make them. curl: how far that is, all around. In the oven it rises.
+  const curl = new Float32Array(ROUND), angle = new Float32Array(N), far = new Float32Array(N), round = (f, w) => { const i = ((w / TAU) * ROUND + ROUND * 2) % ROUND, a = floor(i), b = i - a; return f[a] * (1 - b) + f[(a + 1) % ROUND] * b; }, pleat = (w) => { const s = (((w / TAU) * 11) % 1 + 1) % 1; return s < 0.84 ? ease(s / 0.84) : ease((1 - s) / 0.16); };
+  const brownAt = (w) => { const { b } = q.oven, i = ((((P - w) / TAU) * PARTS) % PARTS + PARTS) % PARTS, a = floor(i), c = i - a; return b[a] * (1 - c) + b[(a + 1) % PARTS] * c; };
+  function folded(n, [, s, e], out, a, data, d) {
+    const w = angle[n], r = far[n], up = q.oven ? q.oven.rise : 0, lump = pleat(w), F = FOLD - 2 + 4.5 * lump, c = round(curl, w), h = q.h[n] * (1 + 0.55 * up * clamp((r - 96) / 24)), bend = (8.2 + 2.6 * lump) * (1 + 0.16 * up), l = r - F; let x = r, y = 0, t = 0;
+    if (l > 0 && c > 0.002) { const arc = min(l, P * 1.04 * bend), R2 = bend / c; t = arc / R2; x = F + R2 * sin(t); y = R2 * (1 - cos(t)); if (l > arc) { x += cos(t) * (l - arc); y += sin(t) * (l - arc); } }
+    const k2 = (s * h) / 2, px = x - sin(t) * k2 + cos(t) * e * h, py = y + h / 2 + cos(t) * k2 + sin(t) * e * h; out[a] = sin(w) * px * M; out[a + 1] = py * M; out[a + 2] = cos(w) * px * M; data[d] = h + 1; data[d + 1] = q.oven ? brownAt(w) * (0.5 + 0.4 * clamp((r - 88) / 22) + 0.3 * clamp(py / 22)) : 0;
+  }
+  const lay = () => skin.draw(L.flat ? flat : folded);
+
+  // ---------- the slices ----------
+  // Every one leans on the one before it. way: so he goes around.
+  function slot(i, a0, way) {
+    const { outer, inner, rose } = FAN, f = (v) => sin(v * 12.9 + 4) * 0.5;
+    if (i < outer) return { w: a0 + (way * i * TAU) / outer, r: FAN.far[0] + 1.6 * f(i), y: 5.4, lean: -0.17 * way, nod: 0.03, s: 1 + 0.05 * f(i + 9), t: -1, u: 0 };
+    if (i < outer + inner) { const j = i - outer; return { w: a0 + 0.3 + (way * j * TAU) / inner, r: FAN.far[1] + 1.5 * f(i), y: 7.6, lean: -0.2 * way, nod: -0.17, s: 0.93 + 0.05 * f(i + 9), t: -1, u: 0 }; }
+    const j = i - outer - inner; return { w: a0 + 0.7 + (way * j * TAU) / rose, r: FAN.far[2], y: 11, lean: -0.34 * way, nod: -0.42, s: 0.72, t: -1, u: 0 };
+  }
+  // u: how far it has fallen. In the oven it gets soft and sinks.
+  function put(i) { const v = slots[i], up = (1 - v.u) ** 2, soft = q.oven ? q.oven.rise : 0; slices.setMatrixAt(i, X.compose(pos.set(sin(v.w) * v.r * M, (v.y * (1 - 0.12 * soft) + 46 * up) * M, cos(v.w) * v.r * M), Q.setFromEuler(E2.set(v.nod - 0.5 * up, v.w + 0.5 * up, v.lean * (1 - 0.15 * soft), "YXZ")), size.set(v.s * (1 - 0.06 * soft), v.s * (1 - 0.18 * soft), v.s * (1 - 0.05 * soft)))); }
+  const E2 = new T.Euler();
+  // What still has to be laid he holds in his hand: a little pile of slices.
+  function pile(from, p) { for (let j = 0; j < 4; j++) { const i = from + j; if (i >= FAN.outer) break; slices.setMatrixAt(i, X.compose(pos.copy(p).sub(serving.position).applyQuaternion(Q.copy(serving.quaternion).invert()).add(at.set(0, -IRONED + j * 0.0052, 0)), Q.setFromEuler(E2.set(0.12, L.hand + 0.1 * j, 0.05, "YXZ")), size.setScalar(1))); } }
+
+  // ---------- what goes on by itself ----------
+  const holdsPin = (stiff = 40) => { for (const [h, s] of [[k.right, 1], [k.left, -1]]) K.grab(h, to.copy(pin.g.position).addScaledVector(K.F.u, s * pin.grip), to2.copy(K.F.u).multiplyScalar(-s), stiff); };
   function posePin(dt) {
     const p = q.pin, on = p.h > 0 && q.turning <= 0; L.press = on; const want = on ? p.h * 0.94 : 2.5; L.bot += (want - L.bot) * (1 - exp(-dt * (on ? 60 : 22))); L.bulge += ((on ? Math.sign(p.v) * clamp(abs(p.v) / 500) * p.h * 0.17 : 0) - L.bulge) * (1 - exp(-dt * 20)); L.lift += ((q.turning > 0 ? 13 : p.on ? 0 : 26) - L.lift) * (1 - exp(-dt * 26));
     point(0, p.z, (L.bot + R + L.lift) * M, pin.g.position); pin.body.rotation.x = p.spun; holdsPin();
   }
-  k.alive.push((t) => { for (const m of paints) m.userData.uni.t.value = t % 211; });
-  posePin(1); skin.draw(flat);
+  let puff = 0, crack = 0;
+  k.alive.push((t, dt) => {
+    for (const m of paints) m.userData.uni.t.value = t % 211;
+    if (slots.length) { let moved = false; slots.forEach((v, i) => { if (v.t < 0 || v.u >= 1) return; v.t += dt; v.u = min(1, v.t / 0.11); put(i); moved = true; }); if (moved) slices.instanceMatrix.needsUpdate = true; }
+    const ov = q.oven; if (!ov) return;
+    const hot = ov.on ? 1 : 0.5, b = ov.b.reduce((a, v) => a + v, 0) / PARTS; pie.rotation.y = -ov.a;
+    for (let i = 0; i < MANY; i++) { toast[i] = brownAt(slots[i].w) * (i < FAN.outer ? 1 : i < FAN.outer + FAN.inner ? 0.82 : 0.95); put(i); } cut.attributes.toast.needsUpdate = slices.instanceMatrix.needsUpdate = true;
+    const u = apple.userData.uni; u.soft.value = clamp(b * 1.15 + 0.15 * ov.rise); u.boil.value = ov.on ? clamp(ov.rise * 1.4 - 0.5) * 0.9 : u.boil.value * exp(-dt * 2); u.glaze.value = max(u.glaze.value, 0.5 * clamp(b)); dough.userData.uni.glaze.value = max(dough.userData.uni.glaze.value, 0.4 * clamp(b)); lay();
+    if ((puff -= dt) < 0) { puff = 0.11; const a = rnd(0, 7), r = sqrt(Math.random()) * 110; K.steam.add(point(cos(a) * r, sin(a) * r, 0.03), rnd(0.07, 0.12), (0.1 + 0.26 * ov.rise + 0.5 * ov.dark) * hot * S.fog, clamp(ov.dark * 1.3), rnd(0.8, 1.2)); }
+    if (ov.on) { voice("oven", 0.8, 0.4 + 0.2 * sin(t * 1.7), 1); voice("fry", 0.16 + 0.2 * clamp(ov.rise * 1.5 - 0.5), 0.35, 0); if ((crack -= dt) < 0) { crack = rnd(0.5, 1.3) / (1 + b); k.play("hand-crackle", 0.3); } back2.set(0, 0.78 + 0.08 * sin(t * 9) + 0.06 * sin(t * 15.3), [0.1, 0.17, 0.22], 0.1); }
+  });
+  posePin(1); lay();
 
   // ---------- he rolls it out ----------
+  const glass = (x, z, y = 0, up = 0) => { const [u, v] = k.pixels(point(x, z, y)); return [clamp(u, 40, k.W - 90), clamp(v + up, 44, k.H - 20)]; };
   function* rolling() {
-    const { thumb } = k; let t = 0, off = 0, path = 0;
+    const { thumb } = k; let t = 0, off = 0, held = false, up = true, loud = 0;
     K.say("Раскатывайте: от края до края");
     for (;;) {
       const dt = yield; t += dt; let want = null;
-      // The pin keeps the place under his thumb where he has taken it: it never jumps to him.
-      if (thumb.down && t > (o.talk ? 0.35 : 0.1)) { const z = local(k.ray(thumb.x, thumb.y, point(0, 0), UP))[1]; if (thumb.hit || path === 0) off = q.pin.z - z; path += dt; want = z + off; off *= exp(-dt * 1.5); } else path = 0;
-      for (const e of roll(q, dt, want)) void e;
-      posePin(dt); skin.draw(flat);
+      // The pin stays where it is when he takes it, and comes under his thumb by and by.
+      if (thumb.down && t > (o.talk ? 0.35 : 0.1)) { const z = local(k.ray(thumb.x, thumb.y, point(0, 0), UP))[1]; if (!held || thumb.hit) { off = clamp(q.pin.z - z, -150, 150); held = true; } want = z + off; off *= exp(-dt * 1.6); } else held = false;
+      for (const e of roll(q, dt, want)) {
+        if (e === "meets") { k.play("pie-meets", 0.35 + 0.65 * q.pin.load); k.jolt(0.06 + 0.1 * q.pin.load, UP); k.buzz(6); }
+        else if (e === "turns") { k.play("pie-turns", 0.8); k.buzz(8); for (let i = 0; i < 2; i++) k.puff(point(rnd(-90, 90), rnd(-60, 90), 0.01), UP, 2, 0.5, [1, 0.97, 0.9]); }
+        else if (e === "done") { k.play("pie-round", 1); k.buzz(14); }
+      }
+      posePin(dt); lay(); loud += ((q.pin.on && q.pin.h ? clamp(abs(q.pin.v) / 700) : 0) - loud) * (1 - exp(-dt * 14)); voice("pin", loud * 0.9, clamp(0.2 + 0.5 * clamp(abs(q.pin.v) / 1200) + 0.3 * (1 - q.pin.load)), 1);
+      // A good hand goes from one edge to the other, and back.
+      const r = min(150, 24 + [0, 21, 42, 63].reduce((a, j) => a + hypot(q.x[RINGS * ROUND + j], q.z[RINGS * ROUND + j]) / 4, 0)); if (up && q.pin.z < -r + 14) up = false; else if (!up && q.pin.z > r - 14) up = true;
+      k.want = { how: "swipe", kind: "roll", sec: 1.5, quiet: !o.talk || t > 6, path: [glass(0, r), glass(0, -r), glass(0, r)], next: glass(0, (up ? -1 : 1) * (r + 46)) };
       if (q.done) break;
     }
+    k.want = null;
   }
+  // The pin goes, and the dough is round as the iron.
+  function* even() {
+    const p0 = V().copy(pin.g.position), p1 = K.at(TABLE.a + 0.05, TOP + 0.16, 0.62); L.press = false; k.line(null);
+    yield* over(0.28, (u) => { const w = hard(u); rounds(q, ease(min(1, u * 1.4))); pin.g.position.lerpVectors(p0, p1, w); pin.g.visible = u < 0.98; holdsPin(60); lay(); });
+    pin.g.visible = false; k.rest(9); for (let n = 0; n < N; n++) { angle[n] = atan2(q.x[n], q.z[n]); far[n] = hypot(q.x[n], q.z[n]); } L.flat = false;
+  }
+
+  // ---------- slices all around ----------
+  function curls(dt, all = false) {
+    // Where slices lie the rim comes over them, a moment later.
+    const f = q.fan; let c = 1; for (let j = 0; j < ROUND; j++) { const w = (j / ROUND) * TAU, behind = f.way ? (((w - f.a0) * f.way) % TAU + TAU) % TAU : 9, on = all || (behind < f.done - 0.55 && behind > 0.25); if (on) curl[j] = min(1, curl[j] + dt * 3.4); c = min(c, curl[j]); }
+    for (let j = 0; j < ROUND; j++) curl[j] += (0.5 * (curl[(j + 1) % ROUND] + curl[(j + ROUND - 1) % ROUND]) - curl[j]) * min(1, dt * 9) * (curl[j] < 1 ? 1 : 0); lay(); return c;
+  }
+  function* fanning() {
+    const { thumb } = k, f = fans(q), p = V(), goal = V(), side = V(); let t = 0, folds = 0, held = false; L.hand = 0;
+    K.say("Ведите по краю: дольки лягут сами");
+    for (;;) {
+      const dt = yield; t += dt; let w = null;
+      if (thumb.down) { const [x, z] = local(k.ray(thumb.x, thumb.y - 14, point(0, 0, 0.01), UP)); if (hypot(x, z) > 34) w = atan2(x, z); held = true; } else held = false;
+      for (const e of lays(q, dt, w)) {
+        if (!slots.length) for (let i = 0; i < MANY; i++) slots.push(slot(i, f.a0, f.way || 1));
+        if (e === "lays") { const i = f.laid > 1 ? [...slots.keys()].find((n) => slots[n].t < 0) : 0; if (i === 1) for (let j = 1; j < MANY; j++) slots[j] = slot(j, f.a0, f.way || 1); slots[i].t = 0; k.play("pie-lay", 0.8, i); k.buzz(4); }
+        else if (e === "round") k.buzz(12);
+      }
+      for (let i = 0; i < f.laid && slots.length; i++) if (slots[i].t < 0) slots[i].t = 0;
+      // His hand goes ahead of them, with what is left.
+      const front = f.a0 === null ? P : f.a0 + f.way * (f.done + 0.24); L.hand = front; point(sin(front) * 112, cos(front) * 112, 0.046 + (held ? 0 : 0.016), goal); if (t <= dt * 1.5) p.copy(goal); p.lerp(goal, 1 - exp(-dt * 22)); pile(slots.length ? f.laid : 0, p); slices.instanceMatrix.needsUpdate = true;
+      side.copy(K.F.h).multiplyScalar(0.72).addScaledVector(K.F.u, 0.5 + 0.2 * sin(front)).normalize(); K.lay(k.right, to.copy(p).addScaledVector(side, 0.082).addScaledVector(UP, 0.03), to2.copy(side).multiplyScalar(-1).addScaledVector(UP, -0.34), V().copy(UP).addScaledVector(side, 0.3), HOLDS, 26);
+      const c = curls(dt); if (c > 0.02 && !folds) { folds = 1; k.play("pie-folds", 0.7); }
+      // From the far side to the right, and all around; or the way he has begun.
+      const way = f.way || -1, n = f.a0 === null ? P : f.a0 + way * (f.done + 0.55), ahead = Array.from({ length: 19 }, (_, i) => { const a = n + way * (i / 18) * TAU * 0.94; return glass(sin(a) * 104, cos(a) * 104, 0, 14); });
+      k.want = { how: "swipe", kind: "fan", sec: 2.4, quiet: !o.talk, path: ahead, next: ahead[0] };
+      if (f.ready) break;
+    }
+    k.want = null; k.line(null); k.rest(9);
+    // The inner ring and the rose come by themselves, while the last of the rim curls over.
+    let n = FAN.outer, c = 0; k.play("pie-folds", 0.8);
+    yield* over(0.62, (u) => { for (; n < MANY && u * 1.12 >= (n - FAN.outer + 1) / (MANY - FAN.outer); n++) { slots[n].t = 0; k.play("pie-lay", 0.5, n - FAN.outer + 4); } c = curls(k.dt, true); });
+    for (let i = 0; i < 60 && c < 0.995; i++) c = curls(yield, true); curl.fill(1); for (const v of slots) v.t = max(v.t, 0); lay();
+  }
+  const HOLDS = { bend: [[0.42, 0.5, 0.3], [0.38, 0.48, 0.3], [0.42, 0.52, 0.32], [0.54, 0.64, 0.4]], fan: 0.12, thumb: [[-0.42, -0.78, -0.46], [-0.08, -0.72, -0.69], [0.06, -0.3, -0.95]] };
+
+  // ---------- into the oven ----------
+  const HOT = { c: 0.095, y: RACK + 0.002 }, BEFORE = DEEP + 0.3, look = { p: K.at(0.0, 0.705, DEEP + 0.215), at: K.at(0, 0.38, 0.075) }, both = (stiff = 50, side = K.F.u, front = K.F.h) => { for (const h of k.hands) K.holds(h, serving.position, IRON * M + 0.006, h.side, stiff, side, front, 0.02); };
+  function* carries() {
+    const from = V().copy(serving.position), mid = K.at(-0.42, TOP + 0.13, 0.4), end = K.at(0, HOT.y + 0.05, BEFORE), a = V(), b = V(), e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), e1 = K.at(0, 0.98, DEEP + 0.56), a1 = K.at(0, 0.42, 0.14); let open = false;
+    back2.m.visible = true; cloth.visible = true;
+    yield* over(0.95, (u) => {
+      const w = ease(u); serving.position.copy(a.lerpVectors(from, mid, w)).lerp(b.lerpVectors(mid, end, w), w); k.stand(a.lerpVectors(e0, e1, w).addScaledVector(UP, 0.05 * sin(u * P)), b.lerpVectors(a0, a1, ease(min(1, u * 1.15))), 60); both(60);
+      if (!open && u > 0.3) { open = true; k.play("pie-door", 1); } K.oven.open = ease(clamp((u - 0.3) / 0.34)) * (1 + 0.04 * sin(clamp((u - 0.6) / 0.4) * 9) * (1 - u)); K.oven.heat = ease(clamp((u - 0.3) / 0.5)); L.face = 0.55 * ease(clamp((u - 0.4) / 0.6));
+    });
+  }
+  function* pushes() {
+    const { thumb } = k; let t = 0, u = 0, top = 0; K.say("В печь: толкните от себя"); k.stand(K.at(0, 0.86, DEEP + 0.42), K.at(0, 0.4, 0.1), 5);
+    for (;;) {
+      const dt = yield; t += dt; if (thumb.hit || !thumb.down) top = thumb.y + u * 84; const want = thumb.down ? clamp((top - thumb.y) / 84) : 0; u += clamp(want - u, -dt * 3, dt * 7); serving.position.copy(K.at(0, HOT.y + 0.05 * (1 - ease(min(1, u * 2.4))), BEFORE - (BEFORE - HOT.c) * 0.45 * u)); both(44);
+      const a = k.safe(serving.position, 0, -100); k.want = { how: "pull", kind: "in", at: a, dir: [0, -1], long: 96, free: t > 0.12, quiet: !o.talk };
+      if (u > 0.62 || t > 30) break;
+    }
+    k.want = null; k.play("pie-slides", 1); const z0 = BEFORE - (BEFORE - HOT.c) * 0.45 * u; k.stand(look.p, look.at, 5.5);
+    yield* over(0.24, (v) => { serving.position.copy(K.at(0, HOT.y, z0 + (HOT.c - z0) * ease(v))); if (v < 0.5) both(50); else k.rest(10); });
+    k.jolt(0.12, UP); k.buzz(10); k.rest(9);
+  }
+  // It browns at the back first: he turns it with his hook, and pulls it out when it is golden all around.
+  function* browns() {
+    const { thumb } = k, h = grip(), ov = bakes(q), tip = V(), goal = V(), hand = V(), way = V(); let was = null, t = 0, slid = 0, told = false, rest2 = 0, side = 0; hook.visible = true; tip.copy(point(40, 230, 0.05)); K.say("Сзади жарче: поворачивайте пирог");
+    for (;;) {
+      const dt = yield; t += dt; const [cx, cy] = k.pixels(point(0, 0, 0.012)), flat2 = clamp((k.pixels(point(0, 100, 0.012))[1] - k.pixels(point(0, -100, 0.012))[1]) / max(1, k.pixels(point(100, 0, 0.012))[0] - k.pixels(point(-100, 0, 0.012))[0]), 0.3, 1);
+      hold(h, thumb); let turn = null;
+      // Wherever he takes hold of it: it goes with his thumb.
+      if (thumb.down) { const dx = thumb.x - cx, dy = (thumb.y - cy) / flat2, a = atan2(dx, -dy); if (thumb.hit || was === null) { k.play("pie-hook", 0.7); turn = 0; side = clamp(dx / 130, -0.9, 0.9); } else { const d = a - was; turn = clamp(d - TAU * Math.round(d / TAU), -0.4, 0.4) * clamp(hypot(dx, dy) / 40); } was = a; } else was = null;
+      for (const e of bake(q, dt, turn)) { if (e === "smokes") { k.play("pie-smokes", 0.9); } else if (e === "golden" && !told) { told = true; k.play("pie-golden", 1); k.buzz(12); K.say("Золотистый! Тяните к себе"); } }
+      slid += abs(ov.v) * dt; if (slid > 0.5) { slid = 0; k.play("pie-scrapes", 0.7); if (thumb.down) k.buzz(3); }
+      // The tip of his hook sticks to the near rim and goes along with it, as far as his arm goes.
+      if (turn !== null) { side = clamp(side - turn, -0.95, 0.95); rest2 = 0; } else rest2 += dt; L.hook += ((turn !== null ? 1 : 0) - L.hook) * (1 - exp(-dt * 16)); goal.copy(point(sin(side) * (IRON + 2), cos(side) * (IRON + 2), 0.008 + 0.035 * (1 - L.hook))); tip.lerp(goal, 1 - exp(-dt * 30)); pokes(tip, hand, way);
+      const ready2 = told || ov.golden > 0.94; k.want = ready2 && t > 1 ? { how: "swipe", kind: "out", sec: 1.3, path: [[cx, clamp(cy - 20, 60, k.H - 150)], [cx, clamp(cy + 110, 90, k.H - 24)]], next: thumb.down ? [cx, thumb.y + 90] : [cx, clamp(cy - 20, 60, k.H - 150)], quiet: !o.talk && ov.dark < 0.1 } : { how: "turn", kind: "spin", at: [cx, cy], r: 74, speed: 3.4, quiet: !o.talk };
+      if ((ov.golden > 0.2 && h.pull >= OUT && h.far <= h.pull * STRAY) || gone(q)) break;
+    }
+    k.want = null; ov.on = false; ov.v = 0; if (told) k.line(null);
+    // The hook takes it along.
+    const z0 = HOT.c; k.play("pie-slides", 0.9); yield* over(0.3, (u) => { const w = ease(u); serving.position.copy(K.at(0, HOT.y + 0.03 * w, z0 + (BEFORE - z0) * w)); L.face = 0.55 + 0.3 * w; tip.copy(point(0, IRON + 2, 0.006)); pokes(tip, hand, way); });
+    hook.visible = false; k.rest(12); k.play("pie-crackles", 0.9);
+  }
+  function pokes(tip, hand, way) { const a = (tip.x - serving.position.x) * K.F.u.x + (tip.z - serving.position.z) * K.F.u.z; hand.copy(K.at(0.13 + a * 0.55, 0.64, DEEP + 0.33)); way.subVectors(hand, tip).normalize(); hook.position.copy(tip); hook.quaternion.setFromUnitVectors(UP, way); K.grab(k.right, to.copy(tip).addScaledVector(way, ROD - 0.05), way, 44); }
+
   return {
     view: K.look(TABLE.a, 0.005, [0.012, 0.385, 0.262], [0.002, 0, 0.02]),
-    log: () => ({ holes: +q.holes.toFixed(3) }), now: { q, L },
-    *own() { yield* rolling(); return worth(q); },
-    *plate() { yield* over(0.1, () => {}); },
+    log: () => ({ holes: +q.holes.toFixed(3), golden: +(q.oven?.golden ?? 0).toFixed(2), dark: +(q.oven?.dark ?? 0).toFixed(2) }), now: { q, L },
+    *own() { yield* rolling(); yield* even(); yield* fanning(); yield* carries(); yield* pushes(); yield* browns(); return worth(q); },
+    // Out of the heat, close before his eyes.
+    *plate() {
+      const from = V().copy(serving.position), goal = K.at(0, 0.66, DEEP + 0.42), q0 = serving.quaternion.clone(), q1 = K.F.q.clone().multiply(EU(0.3, 0, 0)); k.stand(K.at(0, 1.0, DEEP + 0.7), K.at(0, 0.62, DEEP + 0.36), 5);
+      yield* over(0.5, (u) => { const w = ease(u); serving.position.lerpVectors(from, goal, w); serving.quaternion.slerpQuaternions(q0, q1, w); both(40); K.oven.heat = 1 - 0.6 * w; L.face = 0.85; });
+      L.face = 0;
+    },
     g: serving, r: IRON * M, edge: 0.02, high: 0.05,
   };
 }
-void [LUMP, GOAL, N, edge, ring, rounds, wide, hard, span, ease, apart, wob, voice, more, EU, rnd, floor, atan2];
+void [GOLDEN, palest, span, apart, wob, EU];
