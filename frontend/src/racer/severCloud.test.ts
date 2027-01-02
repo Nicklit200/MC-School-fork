@@ -1020,6 +1020,8 @@ describe('Sever: several windows', () => {
       // The phone wakes the other one up, and it goes on building. It also writes its game down every few seconds, see game.js.
       b.page.hidden = false; b.save()
     } })
+    // The page gives itself the focus when it is ready. That is not his tap.
+    b.win.dispatchEvent(new Event('focus'))
     expect([a.reloads, a.local().step, b.lines, b.reloads]).toEqual([0, 12, [LINES.window], 0])
     await b.play(40)
     expect([a.local().step, a.local().time, server.game().step]).toEqual([12, a.s.time, 12])

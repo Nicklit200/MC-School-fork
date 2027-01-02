@@ -425,7 +425,10 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     win.addEventListener("pageshow", (e) => e.persisted && shown());
     // Whoever opens the next window need not wait for this one.
     win.addEventListener("pagehide", () => { try { if (store().getItem(names.PAGE) === leaf) store().removeItem(names.PAGE); } catch { /* Blocked. */ } });
-    for (const t of ["focus", "pointerdown", "keydown"]) win.addEventListener(t, () => asleep && !page.hidden && awake(), true);
+    // The page gives itself the focus when it is ready, see start.js. That is not him: with two windows on one screen each of them would take the
+    // game from the other for ever.
+    const since = now();
+    for (const t of ["focus", "pointerdown", "keydown"]) win.addEventListener(t, () => asleep && !page.hidden && (t !== "focus" || Math.abs(now() - since) > 1000) && awake(), true);
     // A page that was frozen hears of it hours later.
     win.addEventListener("storage", (e) => { try { if (e.key === names.PAGE && e.newValue && e.newValue !== leaf && store().getItem(names.PAGE) === e.newValue) { mute = false; sleep(); } } catch { /* Blocked. */ } });
     win.addEventListener("online", () => { if (tries) { still = 0; plan(now() + MOMENT); } });
