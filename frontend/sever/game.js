@@ -302,8 +302,8 @@ function setFigure(host, look) {
   figure = null;
   if (!host) return;
   // Before the mirror he stands as he came: his skin and his hair are what is chosen there.
-  const rig = survivor(look ? { look, gear: {} } : s), k = !look && s.gear[grips(s.gear).right]?.k, canvas = document.createElement("canvas");
-  if (k) { const w = item(k).mesh(rig.hold); w.rotation.x = isGun(k) ? Math.PI : Math.PI / 2; }
+  const rig = survivor(look ? { look, gear: {} } : s), o = !look && s.gear[grips(s.gear).right], canvas = document.createElement("canvas");
+  if (o) { const w = item(looks(o)).mesh(rig.hold); w.rotation.x = isGun(o.k) ? Math.PI : Math.PI / 2; }
   if (!look) kitOut(rig, s);
   host.append(canvas);
   figure = { rig, canvas, host, spin: !!look, t: 0 };
@@ -3769,11 +3769,11 @@ function hud() {
     const o = s.gear[on[id]], b = $(id);
     b.hidden = !o;
     if (id === "off") b.classList.toggle("small", !!o && (!wields(o.k) || !!powered(o.k)));
-    if (o) { set(b, (ITEMS[o.k].wear ? wearRing(o) : "") + panel.art(o.k) + (o.n > 1 ? "<b>" + o.n + "</b>" : "")); b.setAttribute("aria-label", ITEMS[o.k].name); }
+    if (o) { set(b, (ITEMS[o.k].wear ? wearRing(o) : "") + panel.art(looks(o)) + (o.n > 1 ? "<b>" + o.n + "</b>" : "")); b.setAttribute("aria-label", ITEMS[o.k].name); }
   }
   const balm = balmAt(s), q = s.gear[on.quick] || (balm && balm[0][balm[1]]), helps = !isCure(q) && cure();
   $("quick").hidden = !q;
-  if (q) { set($("quick"), panel.art(q.k) + "<b>" + q.n + "</b>"); $("quick").setAttribute("aria-label", isCure(q) ? "Лечиться" : ITEMS[q.k].name); }
+  if (q) { set($("quick"), (ITEMS[q.k].wear ? wearRing(q) : "") + panel.art(looks(q)) + (ITEMS[q.k].wear ? "" : "<b>" + q.n + "</b>")); $("quick").setAttribute("aria-label", isCure(q) ? "Лечиться" : ITEMS[q.k].name); }
   // He is hurt, and what would help him lies in his backpack, or at home on the shelves: a heart beats there, and it opens with that chosen.
   ails = !!helps && s.hp < m * 0.6;
   $("dock").querySelector('[data-k="pack"]').classList.toggle("heals", ails);

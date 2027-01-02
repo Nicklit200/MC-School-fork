@@ -18,6 +18,8 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { giveBack, goods, grab, stash, worth } from '../../sever/pack.js'
 // @ts-ignore: plain JS game module
+import { opened } from '../../sever/fallen.js'
+// @ts-ignore: plain JS game module
 import { handOver } from '../../sever/power.js'
 // @ts-ignore: plain JS game module
 import { fill, remember } from '../../sever/finds.js'
@@ -303,7 +305,7 @@ describe('Sever: a gun that is used up', () => {
     expect([v.gear.weapon.k, v.gear.gun.k, v.bag[0]]).toEqual(['axe', 'pistol', gun('smg', 0)])
   })
 
-  it('keeps what is on it when somebody gives him something, and when an older game has to find another place for it', () => {
+  it('keeps what is on it when somebody gives him something, when he loses his backpack, and when an older game has to find another place for it', () => {
     // A present takes the place of a gun that has jammed, and that goes into his backpack as it is.
     const s = home()
     s.zone = 1
@@ -315,6 +317,16 @@ describe('Sever: a gun that is used up', () => {
     s.bag.fill(null)
     handOver(s, 'smg')
     expect([s.gear.gun.k, s.bag.filter(Boolean)]).toEqual(['smg', [gun('pistol', 90, 'laser')]])
+    // Out of the backpack he has lost both his pistols come as they were.
+    const l = home()
+    l.zone = 1
+    l.bag[0] = gun('pistol', 0, 'silencer', 'laser')
+    l.bag[1] = gun('pistol', 120)
+    inv.afterDeath(l)
+    const m = inv.restore(JSON.stringify(l), null), lies = opened(m)
+    expect([l.bag.filter(Boolean), lies.filter((o: any) => o?.k === 'pistol')]).toEqual([[], [gun('pistol', 0, 'silencer', 'laser'), gun('pistol', 120)]])
+    inv.pour(lies, lies.length, m.chest, m.chest.length)
+    expect(m.chest.filter((o: any) => o?.k === 'pistol')).toEqual([gun('pistol', 0, 'silencer', 'laser'), gun('pistol', 120)])
     // In older games a second gun lay where the third place is now, which he has not learnt: into the backpack with it, and with that full onto the shelves.
     for (const full of [false, true]) {
       const t = home()

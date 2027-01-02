@@ -173,7 +173,7 @@ export function createPanel(g) {
   // home: he has just come home, unpacked: and has put away what he brought. What he sees then are his own things on their way: each of them
   // flies from its cell to where it lies now.
   let home = false, unpacked = false;
-  const flying = () => [...root.querySelectorAll(".mine .cell.goes, .mine .cell:not(.goes), .own .cell")].filter((c) => c.dataset.slot && c.querySelector(".art")).map((c) => { const r = c.getBoundingClientRect(); return { k: at(c.dataset.slot.split(":"))?.k, x: r.left + r.width / 2, y: r.top + r.height / 2, slot: c.dataset.slot }; });
+  const flying = () => [...root.querySelectorAll(".mine .cell.goes, .mine .cell:not(.goes), .own .cell")].filter((c) => c.dataset.slot && c.querySelector(".art")).map((c) => { const r = c.getBoundingClientRect(), o = at(c.dataset.slot.split(":")); return { k: o?.k, look: o && looks(o), x: r.left + r.width / 2, y: r.top + r.height / 2, slot: c.dataset.slot }; });
   function land(from, moved) {
     const gone = new Set(moved.map(([k]) => k)), list = from.filter((q) => gone.has(q.k) && at(q.slot.split(":"))?.k !== q.k).slice(0, 18), rack = root.querySelector(".stock .bin, .house .goods .bin");
     if (!list.length || !rack?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -182,7 +182,7 @@ export function createPanel(g) {
       const to = [...root.querySelectorAll(".stock .bin .cell, .goods .bin button.cell")].find((c) => at(c.dataset.slot.split(":"))?.k === q.k && c.getBoundingClientRect().bottom < box.bottom + 8)?.getBoundingClientRect() || box, el = document.createElement("div");
       const spot = (x, y, size) => "translate(" + x + "px," + y + "px) translate(-50%,-50%) scale(" + size + ")", X = to.left + to.width / 2, Y = to.top + Math.min(to.height / 2, 60);
       el.className = "drag";
-      el.innerHTML = art(q.k);
+      el.innerHTML = art(q.look);
       root.append(el);
       el.animate([{ transform: spot(q.x, q.y, 0.85) }, { transform: spot(q.x + (X - q.x) * 0.4, Math.min(q.y, Y) - 34, 1.15), offset: 0.45 }, { transform: spot(X, Y, 0.7), opacity: 0.7 }], { duration: 430, delay: i * 45, easing: "ease-in-out", fill: "backwards" }).onfinish = () => { el.remove(); if (i % 3 === 0) play("drop", 0.5); };
     });

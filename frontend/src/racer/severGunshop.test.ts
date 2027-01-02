@@ -21,7 +21,8 @@ vi.hoisted(() => {
   HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
   Element.prototype.setPointerCapture = () => {}
   Object.assign(globalThis, { Path2D: class {} })
-  window.requestAnimationFrame = () => 0
+  // The next picture is drawn when a test asks for it: loop().
+  window.requestAnimationFrame = (loop) => { Object.assign(window, { loop }); return 0 }
   Object.assign(window, { innerWidth: 734, innerHeight: 373 })
 })
 vi.mock('three', async (load) => {
@@ -491,6 +492,38 @@ describe('Sever: he works on his guns', () => {
     const few = shots(gun('smg', 1500)), many = shots(gun('smg', 1500, 'bigmag'))
     expect(few).toBeGreaterThan(60)
     expect(many).toBeGreaterThan(few + 3)
+  })
+
+  it('lies with everything on it in the hand of the hero in his inventory', async () => {
+    // @ts-ignore: plain JS game module
+    const { item } = await import('../../sever/models.js')
+    const size = (o: any) => { let n = 0; o.traverseVisible((m: any) => { if (m.isMesh) n += m.geometry.attributes.position.count }); return n }
+    const shown = (o: any) => {
+      s.gear.gun = o
+      g.panel.open('bag')
+      $('#overlay .figure').getBoundingClientRect = () => ({ width: 200, height: 300 }) as DOMRect
+      let n = 0
+      const paint = vi.spyOn(g.R, 'render').mockImplementation((scene) => { n = size(scene) })
+      ;(window as any).loop(performance.now() + 40)
+      paint.mockRestore()
+      g.panel.close(true)
+      return n
+    }
+    for (const look of ['pistol+silencer+laser', 'smg+longbarrel+foregrip+bigmag']) {
+      const [k, ...on] = look.split('+'), plain = shown(gun(k, 50))
+      expect(plain, k).toBeGreaterThan(0)
+      expect(shown(gun(k, 50, ...on)) - plain, look).toBe(size(item(look).mesh()) - size(item(k).mesh()))
+    }
+  })
+
+  it('tells two guns of one kind apart on their buttons by what is on them, and puts no number on a gun', () => {
+    const shown = () => ['fire', 'off', 'quick'].map((id) => $('#' + id + ' .art').outerHTML), pics = (...looks: string[]) => looks.map((k) => Object.assign(document.createElement('i'), { innerHTML: g.panel.art(k) }).innerHTML)
+    s.skills = { hands: 1 }
+    Object.assign(s.gear, { weapon: gun('pistol', 50), gun: gun('pistol', 50, 'silencer', 'laser'), quick: gun('smg', 900, 'longbarrel') })
+    g.hud()
+    expect(shown()).toEqual(pics('pistol', 'pistol+silencer+laser', 'smg+longbarrel'))
+    expect(new Set(shown()).size).toBeGreaterThan(1)
+    expect([$('#quick').textContent, !!$('#quick .wear')]).toEqual(['', true])
   })
 
   const until = async (stop: () => any, most = 4000) => { for (let i = 0; i < most && !stop(); i++) await new Promise((ok) => setTimeout(ok, 5)); expect(!!stop()).toBe(true) }
