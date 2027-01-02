@@ -122,6 +122,15 @@ describe('Sever sentries in the real game: what his thumbs do', () => {
     run(1.6)
     expect(s.hp).toBe(inv.maxHp(s))
   })
+  it('one of them has fallen and the next one is still far away: the button stays pressed, and no word of it', () => {
+    stage([wall])
+    const a = post(0, 7.5, { alert: true }), b = post(0, 19, {})
+    run(1)
+    g.kill(a)
+    g.firing = true
+    run(2)
+    expect([g.firing, $('#toast').className, b.hp > 0]).toEqual([true, '', true])
+  })
   it('without a sentry the button says as ever that there is nobody, and lets go', () => {
     g.firing = true
     run(0.2)
