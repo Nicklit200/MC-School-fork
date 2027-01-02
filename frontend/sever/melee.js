@@ -35,12 +35,16 @@ function spin(out, a, b, o, u) {
 const plain = (out, a, b, from, to, u) => { for (let i = from; i < to; i++) out[i] = a[i] + (b[i] - a[i]) * u; };
 const arms = (out, a, b, u, straight) => { reach(out, a, b, AT.hand, u, straight); spin(out, a, b, AT.lie, u); reach(out, a, b, AT.other, u, straight); spin(out, a, b, AT.otherLie, u); plain(out, a, b, AT.join, AT.hips, u); };
 // The same for his other side: what is in the one hand is in the other one then. Only for blows with one hand.
+const ASIDE = [AT.hips, AT.roll, AT.trunk, AT.lean, AT.aside];
 function mirror(out, a) {
-  for (const [to, from] of [[AT.hand, AT.other], [AT.other, AT.hand]]) { out[to] = -a[from]; out[to + 1] = a[from + 1]; out[to + 2] = a[from + 2]; }
-  for (const [to, from] of [[AT.lie, AT.otherLie], [AT.otherLie, AT.lie]]) { out[to] = a[from]; out[to + 1] = -a[from + 1]; out[to + 2] = -a[from + 2]; out[to + 3] = a[from + 3]; }
+  for (let i = 0; i < 2; i++) {
+    const to = i ? AT.other : AT.hand, from = i ? AT.hand : AT.other, t = i ? AT.otherLie : AT.lie, f = i ? AT.lie : AT.otherLie;
+    out[to] = -a[from]; out[to + 1] = a[from + 1]; out[to + 2] = a[from + 2];
+    out[t] = a[f]; out[t + 1] = -a[f + 1]; out[t + 2] = -a[f + 2]; out[t + 3] = a[f + 3];
+  }
   out[AT.join] = a[AT.join]; out[AT.far] = a[AT.far]; out[AT.slide] = 0; out[AT.high] = a[AT.high2]; out[AT.high2] = a[AT.high];
   for (let i = AT.hips; i < N; i++) out[i] = a[i];
-  for (const i of [AT.hips, AT.roll, AT.trunk, AT.lean, AT.aside]) out[i] = -a[i];
+  for (let i = 0; i < ASIDE.length; i++) out[ASIDE[i]] = -a[ASIDE[i]];
   return out;
 }
 
@@ -137,7 +141,8 @@ function steps(st, dt, x0, z0) {
   st.feetAt.forEach(([x, z, turn], i) => {
     const f = st.feet[i], to = f.to;
     to[0] = x0 + x * c + z * n; to[1] = z0 + z * c - x * n; to[2] = st.dir + turn;
-    if (!f.on) { Object.assign(f, { on: true, t: 1, x: to[0], z: to[1], turn: to[2], high: 0 }); return; }
+    // He has only just begun, or he is suddenly somewhere else.
+    if (!f.on || abs(to[0] - f.x) + abs(to[1] - f.z) > 1.6) { Object.assign(f, { on: true, t: 1, x: to[0], z: to[1], turn: to[2], high: 0 }); return; }
     const off = hypot(to[0] - f.x, to[1] - f.z) + abs(turned(to[2] - f.turn)) * 0.16;
     if (f.t >= 1 && off > far) { far = off; worst = f; }
   });
@@ -183,44 +188,49 @@ function depth(p, head, out) {
   let d = 0;
   if (p.y > -0.12 && p.y < 0.52) {
     const e = hypot(p.x / WIDE, p.z / DEEP);
-    if (e < 1) { const n = hypot(p.x / WIDE / WIDE, p.z / DEEP / DEEP) || 1, x = p.x / WIDE / WIDE / n, z = p.z / DEEP / DEEP / n, far = (1 - e) * hypot(p.x, p.z) / max(e, 0.05); d = min(far, DEEP); out.set(e > 0.05 ? x : 0, 0, e > 0.05 ? z : 1); }
+    if (e < 1) { const x = p.x / WIDE / WIDE, z = p.z / DEEP / DEEP, n = hypot(x, z) || 1; d = min((1 - e) * hypot(p.x, p.z) / max(e, 0.05), DEEP); if (e > 0.05) out.set(x / n, 0, z / n); else out.set(0, 0, 1); }
   }
   const h = SKULL - p3.copy(p).sub(head).length();
   if (h > d) { d = h; out.copy(p3).normalize(); }
-  if (p.x > PACK[0] && p.x < PACK[1] && p.y > PACK[2] && p.y < PACK[3] && p.z > PACK[4] && p.z < PACK[5]) {
-    const l = [p.x - PACK[0], PACK[1] - p.x, 9, PACK[3] - p.y, p.z - PACK[4], 9], i = l.indexOf(min(...l));
-    if (l[i] > d) { d = l[i]; out.set(i === 0 ? -1 : i === 1 ? 1 : 0, i === 3 ? 1 : 0, i === 4 ? -1 : 0); }
-  }
+  const left = p.x - PACK[0], right = PACK[1] - p.x, up = PACK[3] - p.y, back = p.z - PACK[4];
+  if (left > 0 && right > 0 && p.y > PACK[2] && up > 0 && back > 0 && p.z < PACK[5]) { const l = min(left, right, up, back); if (l > d) { d = l; out.set(l === left ? -1 : l === right ? 1 : 0, l === up ? 1 : 0, l === back ? -1 : 0); } }
   return d;
 }
-// hand, line: where it is and which way it points, edge: where its edge looks. far: how far along it his other hand lies, 0 for with one. Returns that, as far as he can reach.
+// A point of what he holds, so far along it and so far to its edge. deep: how deep the worst of them is in him so far.
+let deep = 0;
+function probe(hand, line, edge, head, y, z) { a1.copy(hand).addScaledVector(line, y); if (z) a1.addScaledVector(edge, z); const d = depth(a1, head, n3); if (d > deep) { deep = d; out3.copy(n3); } }
+// How long an arm is too long or too short.
+const beyond = (l, most) => (l > most ? l - most : l < NEAR ? l - NEAR : 0);
+// Along the shaft, the closer to his hand the closer together: there it is near him. Below it: parts of its end there.
+const BELOW = [1, 0.7, 0.4], ABOVE = [0.06, 0.14, 0.24, 0.36, 0.5, 0.66, 9];
+// hand, line: where it is and which way it points, edge: where its edge looks. far: how far along it his other hand lies, 0 for with one. slide: so far he has gone up along
+// it, high, up: how high his belt is and where up is for his trunk. Returns how far along it his other hand can reach.
 function fit(r, i, k, hand, line, edge, far, slide, high, up) {
   const shape = shapeOf(k);
   if (!shape) return far;
   const low = shape[0] - slide, top = shape[1] - slide, own = r.arms[i].up.position, other = r.arms[1 - i].up.position, head = b1.set(0, 0.145, 0.01).applyQuaternion(r.head.quaternion).add(r.head.position);
   let on = far;
   for (let turn = 0; turn < 5; turn++) {
-    let worst = 0;
     // Nothing goes into the ground.
     const end = high + up.dot(p3.copy(hand).addScaledVector(line, top)) - 0.05;
     if (end < 0) line.addScaledVector(up, (-1.1 * end) / top).normalize();
-    const test = (y, z) => { a1.copy(hand).addScaledVector(line, y); if (z) a1.addScaledVector(edge, z); const d = depth(a1, head, n3); if (d > worst) { worst = d; out3.copy(n3); } };
-    // The closer to his hand the closer together: there it is near him.
-    for (const y of [low, low * 0.7, low * 0.4, 0.06, 0.14, 0.24, 0.36, 0.5, 0.66, top]) if (y <= top) test(y, 0);
-    for (let n = 2; n < shape.length; n++) test(shape[n][0] - slide, shape[n][1]);
-    if (worst > 0) hand.addScaledVector(out3, worst);
+    deep = 0;
+    for (let n = 0; n < BELOW.length; n++) probe(hand, line, edge, head, low * BELOW[n], 0);
+    for (let n = 0; n < ABOVE.length; n++) { probe(hand, line, edge, head, min(ABOVE[n], top), 0); if (ABOVE[n] >= top) break; }
+    for (let n = 2; n < shape.length; n++) probe(hand, line, edge, head, shape[n][0] - slide, shape[n][1]);
+    if (deep > 0) hand.addScaledVector(out3, deep);
+    let moved = deep > 0;
     if (far) {
       // His other hand slides along it to where his arm ends.
       a1.copy(hand).sub(other);
       const b = a1.dot(line), c = b * b - a1.lengthSq() + OTHER * OTHER;
       on = c > 0 ? min(far, max(0.07, sqrt(c) - b)) : clamp(-b, 0.07, far);
-      const l = a1.addScaledVector(line, on).length(), d = l > OTHER ? l - OTHER : l < NEAR ? l - NEAR : 0;
-      if (d) { hand.addScaledVector(a1, -d / l); worst = 1; }
+      const l = a1.addScaledVector(line, on).length(), d = beyond(l, OTHER);
+      if (d) { hand.addScaledVector(a1, -d / l); moved = true; }
     }
-    // Nor does an arm fold up completely.
-    const l = a1.copy(hand).sub(own).length(), d = l > ARM ? l - ARM : l < NEAR ? l - NEAR : 0;
+    const l = a1.copy(hand).sub(own).length(), d = beyond(l, ARM);
     if (d) hand.addScaledVector(a1, -d / l);
-    if (!worst) break;
+    if (!moved) break;
   }
   return on;
 }
@@ -242,7 +252,8 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   const mine = !off && (strikes || (tool ? kindOf(tool).own : ready)), too = !off && !!other && kindOf(other).own;
   st.t += dt; st.since += dt; st.whoosh = st.thud = false;
   if (!mine && !too && (off || (st.w < 0.01 && st.w2 < 0.01 && !st.planted))) { leave(r); return false; }
-  const stance = readyFor(tool, other, one, fights);
+  // The heaviest thing he only takes down when he stops.
+  const stands = fights && (strikes || !kindOf(tool).hauled || st.walk < 0.4), stance = readyFor(tool, other, one, stands);
   // ---------- which blow ----------
   if (!strikes) {
     if (st.blow) { st.since = 0; st.via = crosses(st, stance.s) ? 0.16 : 0; st.blow = null; }
@@ -252,6 +263,8 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
     st.n = again ? (st.n + 1) % list.length : 0;
     st.list = list; st.blow = list[st.n]; st.left = left; st.struck = struck; st.late = st.u = st.via = 0; st.flies = false;
     st.from.set(st.fresh ? stance.s : st.at);
+    // Is it over his shoulder already, he strikes from there.
+    if (st.blow.over) { spin3(st.from, AT.lie, line); if (line.y > 0.2 && line.z < -0.2) st.blow = st.blow.over; }
     const [aside, up, ahead] = st.blow.dir;
     Object.assign(st.told, { side: left ? -aside : aside, up, ahead, heavy: !!kindOf(struck).heavy, n: st.n });
   }
@@ -266,7 +279,7 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   // ---------- how he stands ----------
   st.feetAt = fights ? stance.feet : REST; st.hurry = st.more = 0;
   if (strikes) swung(st, dt, stance, swing, long, lands, gap && !work ? clamp(gap - arms2(struck), -0.1, 0.4) : 0);
-  else standing(st, dt, stance, one, ready);
+  else standing(st, dt, stance, one, stands);
 
   // ---------- how much of it ----------
   const rest = fights || move > 0.05 ? 1 : 1 - calm, soft = (v, to) => (off ? 0 : now ? to : v + (to - v) * (1 - exp(-dt * (strikes ? 40 : 16))));
@@ -281,7 +294,7 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   if (st.planted) { steps(st, dt, x, z); seen(st, x, z); }
 
   body(r, st, k, crouch, fights);
-  const step = sin(phase) * move * (stance.swing || 0) * (fights ? 0 : 1);
+  const step = sin(phase) * move * (stance.swing || 0);
   held(r, st, tool, other, left, fights, step);
   if (st.flies) trail(r, st, struck, crouch, x, z); else st.seen = -1;
   if (st.thud) toWorld(st, st.down.set(0, shapeOf(struck)?.[1] ?? 0, 0).applyQuaternion(lie3).add(hand3).applyQuaternion(r.torso.quaternion).applyQuaternion(r.hips.quaternion).add(r.hips.position), x, z);

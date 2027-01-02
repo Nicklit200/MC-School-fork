@@ -75,7 +75,7 @@ const READY = {
   // Both fists before his face, on his toes.
   fist: [null, [[0.1, 0.5, 0.33], [0.2, 1, 0.1], [-0.5, -0.05, 0.1, 0.07], { off: [-0.1, 0.46, 0.22], offLine: [-0.2, 1, 0.1], look: 0.1 }, BOX, [1.8, 6.4]]],
   // A gun is no club, but better than a fist.
-  butt: [[[0.14, 0.1, 0.2], [-0.5, 0.75, -0.2], [0.1, 0.05, 0.12, 0.05], { far: 0.22 }, OPEN], null],
+  butt: [[[0.16, 0.14, 0.28], [-0.7, 0.68, 0.06], [0.1, 0.05, 0.12, 0.05], { far: 0.22 }, OPEN], null],
   whip: [null, [[0.28, 0.4, 0.2], [0, 0.8, 0.5], [0.3, 0.1, 0.12, 0.06], { off: [-0.18, 0.26, 0.34] }, OPEN]],
 };
 // When he walks and runs: one sees how heavy it is. What lies on his shoulder lies on the side of its hand. swing: how far it goes along with his steps.
@@ -105,8 +105,9 @@ export const LEAD = { hips: 0.055, trunk: 0.028 };
 // [time, how it gets there, hand, line, body, more]. Hand and line may be a place in the world, { at: [to the side, up, ahead] }, as somebody
 // sees it who stands upright: that one the line points at.
 // steps: [from, till, both feet]. dir: where it throws whom it hits: to the side of the tool, up, ahead. around: see lies(), or nothing: then it goes straight from
-// where it was drawn back to where it hits. fast: between these two times it flies. ground: then it is down on the ground.
-function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0.36, 0.64], ground = 0 }, base) {
+// where it was drawn back to where it hits. fast: between these two times it flies. ground: then it is down on the ground. over: so many postures he leaves out when he has it
+// on his shoulder already.
+function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0.36, 0.64], ground = 0, over = 0 }, base) {
   const list = keys.map(([t, how, ...k]) => ({ t, way: how, k })), hit = list.findIndex((o) => o.way === "hit");
   // First his body, for the lines that are aimed need to know how he stands then.
   let s = base;
@@ -120,7 +121,8 @@ function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0
   const from = list[hit - 1]?.k[1], to = list[hit]?.k[1], turns = around || (from && to ? way.fromArray(from).cross(edge.fromArray(to)).normalize().toArray() : [1, 0, 0]);
   s = base;
   for (const o of list) o.s = s = posture(s, o.k[0], o.k[1], o.k[2], o.k[3], turns);
-  return { dir, straight, fast, ground, feet0: feet, steps: steps.map(([t, till, ...f]) => ({ t, till, feet: f })), keys: list.map(({ t, way: how, s }) => ({ t, way: how, s })) };
+  const all = { dir, straight, fast, ground, feet0: feet, steps: steps.map(([t, till, ...f]) => ({ t, till, feet: f })), keys: list.map(({ t, way: how, s }) => ({ t, way: how, s })) };
+  return over ? { ...all, over: { ...all, keys: all.keys.slice(over) } } : all;
 }
 // A place in the world as his trunk sees it at that moment.
 const spot = new T.Vector3(), lean = new T.Quaternion(), e = new T.Euler();
@@ -239,7 +241,7 @@ const TWO = {
   // Once around: past his knee, up behind his back, over his head, up on his toes and down with all there is. Then he has to lift it again. The second one
   // comes from the side and nearly takes him along.
   sledge: [
-    { dir: [0, -0.9, 0.5], around: [1, 0, 0], fast: [0.38, 0.57], ground: 0.54, feet: [[-0.26, -0.16, -0.6], [0.2, 0.2, -0.05]], steps: [[0.3, 0.45, [-0.24, -0.08, -0.4], [0.22, 0.3, 0.1]]], keys: [
+    { dir: [0, -0.9, 0.5], around: [1, 0, 0], fast: [0.38, 0.57], ground: 0.54, over: 2, feet: [[-0.26, -0.16, -0.6], [0.2, 0.2, -0.05]], steps: [[0.3, 0.45, [-0.24, -0.08, -0.4], [0.22, 0.3, 0.1]]], keys: [
       [0.12, "soft", [-0.16, 0.02, 0.18], [-0.68, -0.7, -0.2], [-0.5, -0.4, 0.3, 0.14, 0, 0.1], { far: 0.18 }],
       [0.23, "even", [-0.3, 0.26, 0.05], [-0.42, -0.15, -0.9], [-0.45, -0.5, 0.05, 0.08, -0.06, 0.12], { far: 0.16, high2: 0.6 }],
       [0.33, "even", [-0.16, 0.76, 0.1], [-0.3, 0.55, -0.78], [-0.2, -0.3, -0.18, -0.03, -0.08, 0.05], { high: 0.7, high2: 0.7 }],
@@ -297,10 +299,10 @@ const TWO = {
   // With what is no club: the butt goes forward, the barrel over his shoulder.
   butt: [
     { dir: [0.2, 0.2, 0.95], around: [-1, 0, 0], feet: OPEN, steps: [[0.22, 0.46, [-0.15, 0.24, 0.1], [0.14, 0.4, 0]]], fast: [0, 0], keys: [
-      [0.3, "soft", [0.2, 0.06, 0.06], [-0.35, 0.9, 0.25], [0.4, 0.3, 0.06, 0.08, -0.06], { far: 0.22 }],
+      [0.3, "soft", [0.24, 0.1, 0.2], [-0.5, 0.8, 0.3], [0.4, 0.3, 0.06, 0.08, -0.06], { far: 0.22 }],
       [0.5, "hit", [0.05, 0.36, 0.44], [-0.72, 0.42, -0.55], [-0.15, -0.2, 0.16, 0.08, 0.16]],
       [0.6, "out", [0.04, 0.38, 0.45], [-0.74, 0.38, -0.55], [-0.22, -0.26, 0.18, 0.08, 0.17]],
-      [1, "soft", [0.14, 0.1, 0.2], [-0.5, 0.75, -0.2], [0.1, 0.05, 0.12, 0.05, 0]]] },
+      [1, "soft", [0.16, 0.14, 0.28], [-0.7, 0.68, 0.06], [0.1, 0.05, 0.12, 0.05, 0]]] },
   ],
 };
 const ONE = {
@@ -523,8 +525,8 @@ const WORKS = {
       [1, "soft", [0.06, 0.34, 0.28], [-0.2, 0.65, 0.75], [-0.05, -0.04, 0.14, 0.05, 0], { far: 0.36 }]] }],
   },
 };
-// So heavy that the ground feels it, and when it hits if that is not at the usual moment.
-const KINDS = { sledge: { heavy: true, lands: 0.5 }, pick: { heavy: true }, titanpick: { heavy: true, like: "pick" }, armyknife: { like: "knife" } };
+// heavy: the ground feels it. lands: when it hits, if that is not at the usual moment. hauled: he walks with it over his shoulder, whoever is near.
+const KINDS = { sledge: { heavy: true, lands: 0.5, hauled: true }, pick: { heavy: true }, titanpick: { heavy: true, like: "pick" }, armyknife: { like: "knife" } };
 // From where to where along it the light runs, and how far to its edge. Less than nothing: what is thrust is only as broad as that.
 export const LINE = { axe: [0.58, 0.76, 0.2], bat: [0.52, 0.79], nailbat: [0.54, 0.84], machete: [0.42, 0.7, 0.05], sabre: [0.7, 1.04, 0.04], spear: [1.5, 1.5, -0.045], fork: [1.5, 1.5, -0.1], sledge: [0.72, 0.9, 0.12], crowbar: [0.6, 0.82, 0.08], wrench: [0.54, 0.74], pick: [0.64, 0.7, 0.24], titanpick: [0.66, 0.72, 0.44], knife: [0.5, 0.5, -0.04], armyknife: [0.5, 0.5, -0.04] };
 
