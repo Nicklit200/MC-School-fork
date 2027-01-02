@@ -37,6 +37,7 @@ import * as labor from "./labor.js";
 import * as pins from "./pins.js";
 import { lineOf as wearLine, mendWord, share } from "./wear.js";
 import { PICTURES } from "./data.js";
+import { isBlade } from "./blades.js";
 import { enter, takers } from "./keypad.js";
 import * as voice from "./notes.js";
 
@@ -57,7 +58,7 @@ export function createPanel(g) {
   const btn = (op, label, cls = "", off = false) => '<button data-op="' + op + '" class="' + cls + '"' + (off ? " disabled" : "") + ">" + label + "</button>";
   // k: a thing, or a gun with what is on it, as "pistol+silencer".
   const art = (k, extra = "") => {
-    const n = SHEET.indexOf(k), q = PICTURES.indexOf(k), kind = plainOf(k);
+    const own = isBlade(k), n = own ? -1 : SHEET.indexOf(k), q = own ? -1 : PICTURES.indexOf(k), kind = plainOf(k);
     // How rare it is goes with the picture wherever that is shown.
     const rare = gradeOf(kind) && " " + gradeOf(kind);
     if (q >= 0) return '<i class="art things' + rare + '" style="background-position:' + ((q % 8) * 100) / 7 + "% " + (Math.floor(q / 8) * 100) / (LINES - 1) + "%;background-size:800% " + LINES * 100 + "%" + extra + '"></i>';

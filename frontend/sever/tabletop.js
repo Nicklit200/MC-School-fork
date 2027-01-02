@@ -21,7 +21,7 @@ import { KITS } from "./kits.js";
 import { FINGER, createGestures } from "./gestures.js";
 import { rareOf } from "./rarity.js";
 import { brisk } from "./skills.js";
-import { BEND, cord, partOf, partsOf, pieces, wire } from "./gunparts.js";
+import { BEND, CORD, cord, partOf, partsOf, pieces, wire } from "./gunparts.js";
 import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
 import "./tablesound.js";
@@ -44,11 +44,11 @@ const HINGE = [0.316, 0.043], OPEN = 0.42;
 export const SET = {
   zipgun: { scale: 450, at: [58, -12], parts: { wood: [-204, 108, -4], tube: [60, -134, 2], tape: [176, 116, 0], bolt: [268, 66, -16] } },
   pistol: { scale: 440, at: [16, -8], parts: { grip: [-212, 96, -5], barrel: [232, -84, 9], spring: [236, -28, -12], slide: [26, -130, 1.5], latch: [190, 34, 14], mag: [258, 84, 2] } },
-  shotgun: { scale: 388, at: [8, -20], parts: { stock: [-214, 124, -3], body: [-32, 124, 4], spring: [82, 104, -14], barrels: [46, -134, 1.5], fore: [150, 146, -6], shells: [262, 120, 11] } },
-  rifle: { scale: 340, at: [0, -16], parts: { stock: [-130, 130, -1], trigger: [90, 130, -7], barrel: [44, -134, 0.8], spring: [262, -106, -9], bolt: [224, 154, 7], scope: [246, 102, -4], mag: [148, 128, 8] } },
+  shotgun: { scale: 388, at: [8, -20], parts: { stock: [-214, 124, -3], body: [-32, 124, 4], spring: [84, 96, -14], barrels: [46, -134, 1.5], fore: [158, 148, -6], shells: [262, 120, 11] } },
+  rifle: { scale: 340, at: [0, -16], parts: { stock: [-130, 130, -1], trigger: [102, 126, -5], barrel: [44, -134, 0.8], spring: [262, -106, -9], bolt: [266, 152, 4], scope: [244, 98, -3], mag: [180, 146, 4] } },
   crossbow: { scale: 362, at: [-22, 0], parts: { stock: [-120, 150, -1.5], spring: [-50, 76, -12], hook: [-150, 78, 8], bow: [286, -6, 2], string: [198, 148, -87], arrow: [34, -138, -2] } },
   smg: { scale: 374, at: [-4, -24], parts: { body: [-218, 120, -3], barrel: [-62, -134, 1.5], spring: [88, 102, -12], bolt: [90, 148, 7], cover: [144, -135, -1], fore: [266, 110, 6], stock: [-38, 126, 5], mag: [172, 116, -5] } },
-  minigun: { scale: 316, at: [2, -14], parts: { body: [-227, 134, -2], motor: [138, -138, 4], spring: [130, 92, -14], bolt: [130, 147, 8], chip: [220, -132, -5], handle: [35, 119, 2], barrels: [-34, -141, 1], ring: [-77, 144, 0], box: [218, 128, -4] } },
+  minigun: { scale: 316, at: [2, -14], parts: { body: [-218, 130, -2], motor: [138, -138, 4], spring: [141, 90, -14], bolt: [138, 147, 8], chip: [220, -132, -5], handle: [40, 119, 1], barrels: [-34, -141, 1], ring: [-70, 147, 0], box: [224, 119, -4] } },
 };
 // The last touch: which part he takes, what he does with it, and what stands above the table.
 export const LAST = {
@@ -188,7 +188,7 @@ export function createTable(g) {
     const string = of("string"), limbs = of("bow"), pull = { drawn: 0, bow: 0, wave: 1, shake: 0 };
     function strung() {
       if (!string) return;
-      const pts = cord(pull.drawn, pull.bow).map(([x, y, z], i, l) => { const u = i / (l.length - 1), a = sin(u * P); return [x, y + pull.wave * (sin(u * 9) * 0.017 + sin(u * 4 + 1) * 0.012) + pull.shake * a, z]; }), w = wire(pts, 0.0062, 6).toNonIndexed(), to = string.own.cord.children[0].children[0].geometry.attributes;
+      const pts = cord(pull.drawn, pull.bow).map(([x, y, z], i, l) => { const u = i / (l.length - 1), a = sin(u * P); return [x, y + pull.wave * (sin(u * 9) * 0.017 + sin(u * 4 + 1) * 0.012) + pull.shake * a, z]; }), w = wire(pts, CORD, 6).toNonIndexed(), to = string.own.cord.children[0].children[0].geometry.attributes;
       to.position.array.set(w.attributes.position.array);
       to.normal.array.set(w.attributes.normal.array);
       to.position.needsUpdate = to.normal.needsUpdate = true;
@@ -240,7 +240,7 @@ export function createTable(g) {
       if (string) { pull.wave = 0; strung(); }
       restate(true);
       lines.add(strip(rings(mask(seated(parts, () => shadowOf(parts)), cell, 5.5 / S)), 3.4, y, chalk));
-      for (const q of parts) if (!q.spec.inside || k === "pistol") lines.add(strip(rings(mask(seated([q], () => shadowOf([q])), cell, q.spec.sound === "spring" ? 6 / S : 0)), 1.7, y, dots));
+      for (const q of parts) if (!q.spec.inside || ["pistol", "rifle"].includes(k)) lines.add(strip(rings(mask(seated([q], () => shadowOf([q])), cell, q.spec.sound === "spring" ? 6 / S : 0)), 1.7, y, dots));
       restate();
       hinge.rotation.x = swing;
       if (string) { pull.wave = wave; strung(); }

@@ -5,6 +5,7 @@
 import * as T from "three";
 import { running } from "./saw.js";
 import { metal } from "./titan.js";
+import { blade as forged, isBlade } from "./blades.js";
 
 const { PI: P, abs, cos, hypot, max, min, sin } = Math;
 const WOOD = 0x935d31, PALE = 0xcfa068, ASH = 0xc99a5e, HIDE = 0x4a2c20, THONG = 0x6e4630, IRON = 0x56616a, STEEL = 0x7a8890, BRIGHT = 0xb2bec4, KEEN = 0xe6eef1, RED = 0xb02a20, BRASS = 0xc9983c, ROPE = 0xbf9c62, TITAN = 0x9ccbe6, BLUE = 0x4f94c4, FROST = 0xeaf7ff;
@@ -228,7 +229,8 @@ export const isTool = (k) => Object.hasOwn(TOOLS, k);
 // one, it shines a little by itself.
 let stuff = null;
 // As item() gives them: mesh(where) hangs a new one there.
-export const tool = (k) => ({
+// What has been drawn anew comes from blades.js.
+export const tool = (k) => (isBlade(k) ? forged(k) : {
   mesh(at) {
     const all = [new Cage(), new Cage()], root = new T.Group();
     TOOLS[k](...all);

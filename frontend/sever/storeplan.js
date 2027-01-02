@@ -3,6 +3,7 @@
 // the west, tools in the corner, weapons in the north, food beside them. What is low stands in the middle and on the near side, so that it
 // never hides him. Measures and rules without a screen, so that tests can cover them. How it looks: storeroom.js and storegoods.js.
 import { ITEMS, WEARS } from "./data.js";
+import { SIZE as ONHIM, sizeOf } from "./inhand.js";
 
 const P = Math.PI, E = P / 2, { ceil, cos, floor, max, min, round, sin, sqrt } = Math;
 
@@ -55,12 +56,14 @@ export function amounts(list) {
 }
 
 // ---------- the room of every level ----------
-// How large the things on the walls are: [how wide on the wall, how far below and above his hand], in the size in which he holds them.
+// How large the things on the walls are: [how wide on the wall, how far below and above his hand], in the size in which they are drawn.
 export const SIZE = {
-  bat: [0.15, 0.13, 0.8], nailbat: [0.3, 0.13, 0.8], machete: [0.17, 0.2, 0.71], wrench: [0.24, 0.19, 0.75], sledge: [0.4, 0.14, 0.89], knife: [0.17, 0.15, 0.61], armyknife: [0.17, 0.15, 0.66], sabre: [0.22, 0.19, 1.04], spear: [0.13, 0.13, 1.61], fork: [0.33, 0.38, 1.63],
-  crowbar: [0.23, 0.22, 0.85], axe: [0.38, 0.14, 0.82], pick: [0.55, 0.14, 0.81], titanpick: [0.98, 0.14, 0.85], chainsaw: [0.4, 0.14, 1.08], cutter: [0.61, 0.17, 0.98],
-  rifle: [0.36, 0.43, 1], shotgun: [0.28, 0.43, 0.89], smg: [0.45, 0.47, 0.81], crossbow: [0.64, 0.39, 0.78], carbine: [0.28, 0.41, 1.1], minigun: [0.56, 0.39, 0.94], pistol: [0.35, 0.06, 0.43], zipgun: [0.34, 0.18, 0.61],
+  bat: [0.11, 0.14, 0.8], nailbat: [0.21, 0.14, 0.8], machete: [0.14, 0.18, 0.75], wrench: [0.18, 0.2, 0.77], sledge: [0.31, 0.14, 0.89], knife: [0.13, 0.15, 0.62], armyknife: [0.15, 0.14, 0.6], sabre: [0.18, 0.18, 1.05], spear: [0.13, 0.13, 1.61], fork: [0.33, 0.38, 1.63],
+  crowbar: [0.22, 0.2, 0.78], axe: [0.47, 0.14, 0.84], pick: [0.55, 0.14, 0.81], titanpick: [0.98, 0.14, 0.85], chainsaw: [0.4, 0.14, 1.08], cutter: [0.61, 0.17, 0.98],
+  rifle: [0.37, 0.45, 1], shotgun: [0.31, 0.44, 0.89], smg: [0.46, 0.47, 0.81], crossbow: [0.65, 0.37, 0.78], carbine: [0.3, 0.42, 0.99], minigun: [0.57, 0.39, 0.94], pistol: [0.34, 0.11, 0.39], zipgun: [0.34, 0.18, 0.6],
 };
+// What he fights with is as large there as in his hand, he stands right beside it. Everything else is as large as its place has it.
+export const largeOf = (k, p) => (Object.hasOwn(ONHIM, k) ? sizeOf(k) : p.k || 1);
 const sum = (l) => l.reduce((a, v) => a + v, 0);
 // Inside of its walls, from this level on a room of its own. deck: how far the board or the gallery over the show reaches into the room.
 const ROOMS = {
@@ -83,24 +86,24 @@ export function groundOf(q) {
 function plan(level) {
   const units = [], own = new Map(), free = {};
   const add = (...a) => { const q = unit(...a); units.push(q); return q; };
-  // A place: for one thing, or for a pile. form: how it hangs, see storegoods.js. k: how large it is there.
+  // A place: for one thing, or for a pile. form: how it hangs, see storegoods.js. k: how large it is there, see largeOf(). room: so long it may be.
   const place = (q, u, v, y, more = {}) => { const [x, z] = spotIn(q, u, v); return { unit: q.id, x, y, z, turn: q.turn + (more.yaw || 0), k: 1, w: 0.42, d: 0.42, ...more }; };
   const give = (id, p) => own.set(id, p), spare = (sort, p) => (free[sort] ??= []).push(p);
   // Side by side on a board, all of them with the same air between them. rows: [how high their feet are, [thing, ...]].
   const hung = (q, mid, wide, v, k, rows) => {
     const seen = {};
     for (const [y, list] of rows) {
-      const width = list.map((t) => SIZE[t][0] * k), gap = (wide - sum(width)) / list.length;
+      const width = list.map((t) => SIZE[t][0] * largeOf(t, { k })), gap = (wide - sum(width)) / list.length;
       let u = mid - wide / 2 + gap / 2;
-      list.forEach((t, i) => { seen[t] ??= 0; give(t + "#" + seen[t]++, place(q, u + width[i] / 2, v, y + SIZE[t][1] * k, { form: t === "fork" ? "front" : "up", k })); u += width[i] + gap; });
+      list.forEach((t, i) => { seen[t] ??= 0; give(t + "#" + seen[t]++, place(q, u + width[i] / 2, v, y + SIZE[t][1] * largeOf(t, { k }), { form: t === "fork" ? "front" : "up", k })); u += width[i] + gap; });
     }
   };
-  // Lying on pegs, the muzzle to the right. rows: [how high, [thing, ...]].
+  // Lying on pegs, the muzzle to the right, each in the middle of its place. rows: [how high, [thing, ...]]. The bow lies with its back to the wall, so its grip needs some room there.
   const rows = (q, mid, wide, v, k, list) => {
     for (const [y, names] of list) {
-      const long = names.map((t) => (SIZE[t.split("#")[0]][1] + SIZE[t.split("#")[0]][2]) * k), gap = (wide - sum(long)) / names.length;
+      const long = names.map((id) => { const t = id.split("#")[0]; return (SIZE[t][1] + SIZE[t][2]) * largeOf(t, { k }); }), gap = (wide - sum(long)) / names.length;
       let u = mid - wide / 2 + gap / 2;
-      names.forEach((id, i) => { const t = id.split("#")[0]; give(id, place(q, u + SIZE[t][1] * k, v, y, { form: t === "crossbow" ? "flat" : "along", k })); u += long[i] + gap; });
+      names.forEach((id, i) => { const t = id.split("#")[0], bow = t === "crossbow"; give(id, place(q, u + long[i] / 2, v + (bow ? 0.05 : 0), y, { form: bow ? "flat" : "along", k, room: long[i] + gap * 0.86 })); u += long[i] + gap; });
     }
   };
   // Boards with piles, from left to right.
@@ -138,10 +141,10 @@ function plan(level) {
   Object.assign(arms, { third, pole });
   for (let i = 0; i < (big ? 2 : 1); i++) { give("spear#" + i, place(arms, -W / 2 + 0.09 + i * 0.1, v, 0.2, { form: "up", k: k * 1.04 })); give("fork#" + i, place(arms, -W / 2 + (big ? 0.32 : 0.2) + i * 0.05, v + 0.03 + i * 0.07, 0.43, { form: "front", k: k * 0.86 })); }
   hung(arms, L + third / 2, third * 0.97, v, k, big ? [[1.42, ["machete", "machete", "bat", "bat", "nailbat", "wrench"]], [0.5, ["sledge", "knife", "armyknife", "wrench", "nailbat"]]] : [[1.42, ["machete", "bat", "nailbat", "wrench"]], [0.58, ["sledge", "knife", "bat", "armyknife"]]]);
-  rows(arms, L + third * 1.5, third, v, k, big ? [[2.06, ["carbine#0"]], [1.66, ["sabre#0"]], [1.44, ["sabre#1"]], [1.1, ["crossbow#0"]], [0.56, ["minigun#0"]]] : [[2.04, ["carbine#0"]], [1.7, ["sabre#0"]], [1.28, ["crossbow#0"]], [0.72, ["minigun#0"]]]);
-  rows(arms, L + third * 2.5, third, v, k, big ? [[2.1, ["rifle#0"]], [1.83, ["rifle#1"]], [1.56, ["shotgun#0"]], [1.3, ["shotgun#1"]], [1.02, ["smg#0"]], [0.62, ["pistol#0", "pistol#1", "pistol#2"]]] : [[2.06, ["rifle#0"]], [1.74, ["shotgun#0"]], [1.42, ["smg#0"]], [0.98, ["zipgun#0", "pistol#0"]], [0.64, ["pistol#1", "pistol#2"]]]);
-  if (big) rows(arms, L + third * 2.5, third, v, k * 0.95, [[0.34, ["zipgun#0", "zipgun#1"]]]);
-  hung(tools, 0, R.tools * 0.96, v, k, big ? [[1.42, ["titanpick"]], [0.5, ["axe", "axe", "crowbar"]]] : [[1.36, ["titanpick"]], [0.5, ["axe", "crowbar", "crowbar"]]]);
+  rows(arms, L + third * 1.5, third, v, k, big ? [[2.08, ["carbine#0"]], [1.74, ["sabre#0"]], [1.52, ["sabre#1"]], [1.16, ["crossbow#0"]], [0.6, ["minigun#0"]]] : [[2, ["carbine#0"]], [1.68, ["sabre#0"]], [1.28, ["crossbow#0"]], [0.66, ["minigun#0"]]]);
+  rows(arms, L + third * 2.5, third, v, k, big ? [[2.12, ["rifle#0"]], [1.83, ["rifle#1"]], [1.57, ["shotgun#0"]], [1.34, ["shotgun#1"]], [1.1, ["smg#0"]], [0.73, ["pistol#0", "pistol#1", "pistol#2"]]] : [[2.03, ["rifle#0"]], [1.74, ["shotgun#0"]], [1.47, ["smg#0"]], [1.08, ["zipgun#0", "pistol#0"]], [0.78, ["pistol#1", "pistol#2"]]]);
+  if (big) rows(arms, L + third * 2.5, third, v, k, [[0.46, ["zipgun#0", "zipgun#1"]]]);
+  hung(tools, 0, R.tools * 0.96, v, k, big ? [[1.42, ["titanpick"]], [0.5, ["crowbar", "axe", "axe"]]] : [[1.36, ["titanpick"]], [0.5, ["crowbar", "crowbar", "axe"]]]);
   hung(side, 0, R.tools * 0.96, v, k, big ? [[1.44, ["pick", "chainsaw"]], [0.5, ["cutter", "crowbar"]]] : [[1.44, ["pick", "crowbar"]], [0.5, ["cutter"]]]);
   // Small things on hooks of their own, between the others.
   give("disc", place(side, R.tools * 0.3, v, big ? 1.14 : 1.1, { form: "pile", w: 0.3, small: true })); give("bluecard", place(side, -R.tools * 0.34, v, 1.3, { form: "pile", w: 0.3 })); give("redcard", place(side, -R.tools * 0.14, v, 1.3, { form: "pile", w: 0.3 }));
@@ -155,7 +158,7 @@ function plan(level) {
   bunch(keg, place, (p) => spare("keg", p), big ? 11 : 8);
   const crate = add("crate", arms.x + L + third * 2.5, fz + 0.2, 0, third * 0.92, 0.42, 0.26);
   Object.assign(crate, { tab: "arms", name: "Оружие" });
-  for (let i = 0; i < (big ? 8 : 5); i++) spare("gun", place(crate, -crate.w / 2 + 0.47 * k + (i % 2) * 0.06, 0.07 + (i % 4) * 0.095, 0.2 + floor(i / 4) * 0.12, { form: "lying", k: k * 0.8 }));
+  for (let i = 0; i < (big ? 8 : 5); i++) spare("gun", place(crate, (i % 2) * 0.06 - 0.03, 0.07 + (i % 4) * 0.095, 0.2 + floor(i / 4) * 0.12, { form: "lying", k: k * 0.8 }));
 
   // ---------- food: a stall with steps, so that from above everything is seen ----------
   const food = add("food", right + 0.06 + R.food / 2, z0, 0, R.food, big ? 1.62 : 1.05, 2.2), FW = R.food - 0.1;

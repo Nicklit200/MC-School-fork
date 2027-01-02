@@ -41,6 +41,7 @@ import * as crowd from "./crowd3d.js";
 import { KINDS } from "./crowdkinds.js";
 import { BEASTS } from "./beasts3d.js";
 import { isTool, tool } from "./heldtools.js";
+import { isBlade } from "./blades.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -620,7 +621,7 @@ export function item(look, picture = false) {
   const { k, mods } = read(look);
   if (mods.length) return isArm(k) ? arm(look) : { mesh: (at) => { const g = item(k, picture).mesh(at); arm(look).mesh(g.children[0]); return g; } };
   if (MORE[k]) return MORE[k]();
-  if (!picture && isTool(k)) return tool(k);
+  if ((!picture || isBlade(k)) && isTool(k)) return tool(k);
   // What can be hung on the car, for its window.
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };

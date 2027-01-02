@@ -11,7 +11,7 @@ import { fitted } from "./inhand.js";
 // fx: what casings and flashes come from, see gunfx.js, play(name, loud): for his sounds. Without them nothing is to be seen or heard of that.
 // own: other numbers for his magazine than those of the hero, see sentry.js.
 export function createGunman(r, look = "smg", own = {}) {
-  const k = bare(look), { mag = 0, fill = 0 } = { ...(specOf(look) || ITEMS[k]), ...own }, mesh = fitted(live(look), look), moves = createMoves();
+  const k = bare(look), { mag = 0, fill = 0 } = { ...(specOf(look) || ITEMS[k]), ...own }, mesh = fitted(live(look, true), look), moves = createMoves();
   mesh.rotation.x = Math.PI;
   r.hold.add(mesh);
   moves.take(k, mesh.scale.x);
