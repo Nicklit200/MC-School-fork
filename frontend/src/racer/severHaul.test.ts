@@ -79,6 +79,8 @@ describe('Sever: whose box it is', () => {
     for (const k of SMALL) { expect(places(k).length, k).toBeGreaterThan(0); expect(FROM[k], k).toBeTruthy(); expect(FROM[k].length, k).toBeLessThan(34) }
     for (const k of Object.keys(total('moto')).filter((p) => SMALL.includes(p))) expect(places(k).some((z: number) => farOf(z) < 2), k).toBe(true)
     for (const k of Object.keys(total('grom')).filter((p) => SMALL.includes(p))) expect(places(k).some((z: number) => farOf(z) < 3), k).toBe(true)
+    // And he is not sent to where only the motorcycle gets to while he still puts it together: no such place is named.
+    for (const k of Object.keys(total('moto')).filter((p) => SMALL.includes(p))) expect(FROM[k].split(', ').map((n: string) => farOf(ZONES.findIndex((z: any) => z.name === n)) < 2), k).not.toContain(false)
     // What a place has most of is not what any other one has most of together with the same second thing.
     const top = ALL.map((z) => Object.entries(PLACES[z].parts as Record<string, number>).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k).sort().join())
     expect(new Set(top).size).toBe(ALL.length)

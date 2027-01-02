@@ -104,7 +104,7 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
 
 // One whole run. dir: a finger that only ever does this. Returns the run and what happened on the way.
 export function go(road, { kind = "normal", seed = 1, back = false, dir = null, s = {}, shots = 0, step, react, sees, err, ...hero } = {}) {
-  const run = startRun(s, road, back, seed, hero), bot = dir !== null ? () => ({ dir }) : run.chase ? rider({ ...(RIDERS[kind] || { react, err }), seed, shoots: shots > 0 }) : robot({ ...(KINDS[kind] || { react, sees, err }), seed, shoots: shots > 0 }), log = {};
+  const run = startRun(s, road, back, seed, hero), bot = dir !== null ? () => ({ dir }) : run.chase ? rider({ ...(RIDERS[kind] || { react, err }), seed }) : robot({ ...(KINDS[kind] || { react, sees, err }), seed, shoots: shots > 0 }), log = {};
   let first = null, most = 0;
   while (run.state === "run") {
     for (const e of stepRun(run, bot(run, shots), step)) { log[e.t] = (log[e.t] || 0) + 1; if (e.t === "shot" || e.t === "miss" || e.t === "hit8") shots--; if ((e.t === "hurt" || e.t === "held" || e.t === "grip") && first === null) first = run.m; }

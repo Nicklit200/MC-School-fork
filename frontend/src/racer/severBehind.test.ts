@@ -121,28 +121,15 @@ describe('Sever ride from outside: he himself', () => {
       expect(new T.Vector3(0, 0, 1).applyQuaternion(r.head.getWorldQuaternion(new T.Quaternion())).x * s).toBeGreaterThan(0.6)
     }
   })
-  it('points the gun at whoever he aims at, and the shot begins at its muzzle', () => {
-    for (const x of [-4, 3]) {
-      const q = ride('bike', { gun: 'pistol' }), f = { x, z: q.run.m + 22 }, from = new T.Vector3()
-      q.out.aim(f)
-      q.go(0.4, () => { f.z = q.run.m + 22 })
-      const arm = q.r.arms[0], a = at(arm.up), b = at(arm.hand), to = new T.Vector3(f.x, 1.25, -f.z).sub(a).normalize()
-      expect(b.clone().sub(a).normalize().dot(to)).toBeGreaterThan(0.97)
-      q.out.shot(f, from)
-      expect([from.distanceTo(b) < 0.5, from.z < b.z - 0.05]).toEqual([true, true])
-      // Nobody there any more: the hand is back on the bar.
-      q.out.aim(null)
-      q.go(0.8)
-      expect(at(arm.hand).distanceTo(b)).toBeGreaterThan(0.2)
-    }
-  })
-  it('binds his arm with one hand, the other one stays on the handlebar', () => {
-    const { m, r, run, go } = ride(), [w, y, z] = m.grips
-    run.cure = { t: 0, long: 2, hp: 40, was: 40 }
-    for (let i = 0; i < 6; i++) {
-      go(0.2, () => { run.cure.t += 1 / 60 })
-      const left = at(r.arms[1].hand, 0, -0.04, 0), right = at(r.arms[0].hand, 0, -0.04, 0), grip = at(m.bar, w, y - m.bar.position.y, z - m.bar.position.z)
-      if (i > 1) expect([grip.distanceTo(left) < 0.16, right.distanceTo(at(r.arms[1].up, 0, -0.13, 0)) < 0.3]).toEqual([true, true])
+  it('keeps both hands on the handlebar whoever comes: there is no gun and no bandage in the saddle', () => {
+    for (const by of ['bike', 'moto']) {
+      const { m, r, run, out, go } = ride(by), [w, y, z] = m.grips, f = { do: 'come', state: 'seen', x: 2, z: run.m + 20 }
+      run.near.push(f)
+      for (let i = 0; i < 8; i++) {
+        go(0.2, () => { f.z = run.m + 20 - i * 2 })
+        for (const [n, s] of [[1, 1], [0, -1]]) expect(at(m.bar, s * w, y - m.bar.position.y, z - m.bar.position.z).distanceTo(at(r.arms[n].hand, 0, -0.04, 0)), by + n).toBeLessThan(0.17)
+      }
+      for (const k of ['aim', 'shot', 'arm', 'disarm', 'muzzle', 'barrel']) expect((out as any)[k], k).toBeUndefined()
     }
   })
 })
@@ -217,7 +204,7 @@ describe('Sever ride from outside: how he falls', () => {
     expect([glide > 3 && glide < 9, b.out.glide - glide < 0.05, at(b.r.legs[1].low, 0, -0.46, 0).y < 0.25, up(b.m.g).y > 0.97]).toEqual([true, true, true, true])
   })
   it('leaves nothing behind', () => {
-    const { scene, out } = ride('moto', { kit: KIT, gun: 'pistol' }), left = new Set<any>()
+    const { scene, out } = ride('moto', { kit: KIT }), left = new Set<any>()
     scene.traverse((o: any) => { if (o.geometry && !o.isSprite && !o.userData.shared) { left.add(o.geometry); o.geometry.addEventListener('dispose', () => left.delete(o.geometry)) } })
     expect(left.size).toBeGreaterThan(8)
     out.clear(); dispose(scene)

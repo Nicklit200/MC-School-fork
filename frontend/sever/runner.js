@@ -32,6 +32,9 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
 export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, arms = null, swap = 0.8, onSwap, packed = "", nimble = false, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+  // On the bicycle and on the motorcycle both his hands are on the handlebar: no gun and no bandage there, and no button for them. What he does about those
+  // who are after him he does with his thumbs, see chase.js.
+  if (by === "bike" || by === "moto") { gun = balm = null; arms = () => []; packed = ""; }
   // What he shoots with right now. All of it changes with the gun.
   const all = arms || (() => (gun ? [one] : []));
   let one = arms ? all()[0] || { gun: null, art: "", quiet: false, punch: 40, rate: 0, calm: 0 } : { gun, art, sound, punch, quiet, beam, few, aim, rate, calm, broke: names?.broke };
@@ -463,9 +466,9 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       if (Math.floor(run.cure.t / 0.75) > wound) { wound = Math.floor(run.cure.t / 0.75); play("bandage", 0.7); }
     }
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }
-    // As many blades as it still cuts him free. In the car nobody gets hold of him.
+    // As many blades as it still cuts him free. In the car nobody gets hold of him, and in the saddle it is no use to him before he lies in the grass.
     const blades = $(".blade");
-    blades.hidden = !run.knife || !!run.held || inside || over;
+    blades.hidden = !run.knife || !!run.held || inside || over || (!!run.chase && !run.off);
     if (blades.children.length !== run.knife) blades.innerHTML = glyph("knife").repeat(run.knife);
     const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held && !tour ? (inside ? (run.car.kit.ram ? "Таран всё снесёт. Объезжайте только деревья и камни" : "Мелких давите. Красных громил и деревья объезжайте") : engine && run.by !== "foot" ? (run.trim?.kit.ram ? "Таран снесёт ящики. Машины и деревья объезжайте" : "Объезжайте машины и громил: удар насмерть") : run.by === "bike" ? "Объезжайте машины и деревья: удар насмерть" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Слева и справа: уклониться. Стреляет только кнопка") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
     set($(".tip"), "textContent", tip);

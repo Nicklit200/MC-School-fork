@@ -580,7 +580,7 @@ export function gap(ax, az, bx, bz) {
   return Math.hypot(ax + dx * t, az + dz * t);
 }
 // Out of the car only whoever hangs on it can be shot.
-export const canShoot = (run, f) => { const away = f.z - run.m; return run.feel?.car ? f.board === "on" : (f.state === "seen" || f.state === "grab") && away > (run.chase ? 2.2 : 0) && away <= (run.chase ? run.feel : feelOf(ROADS[run.road], run.by)).range && f.do !== "lurk"; };
+export const canShoot = (run, f) => { const away = f.z - run.m; return run.feel?.car ? f.board === "on" : (f.state === "seen" || f.state === "grab") && away > 0 && away <= feelOf(ROADS[run.road], run.by).range && f.do !== "lurk"; };
 
 // The end of an attempt. Only a run to the far end counts, and it counts once. Everybody he has got is one less, around
 // the landmark where he fell or, if nobody is left there, around the next one.

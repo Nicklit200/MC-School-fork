@@ -636,10 +636,10 @@ export const ZONES = [
   { name: "Старый аэродром", to: "До аэродрома", here: "Вы на аэродроме", risk: "Смертельно", info: "Полоса, где «Гром» разгонится, дюраль и бензин", at: [80, 82], marks: ["zombie", "locked", "stairs", "crate"] }
 ];
 
-import { PLACES, places } from "./boxes.js";
-// Where the small parts lie is told by the places themselves, see boxes.js: the two nearest ones, so that it is one line. All the others
+import { PLACES, told } from "./boxes.js";
+// Where the small parts lie is told by the places themselves, see boxes.js: the two nearest ones he can get to, so that it is one line. All the others
 // show it on their cards on the map.
-for (const k of new Set(Object.values(PLACES).flatMap((p) => Object.keys(p.parts)))) FROM[k] = places(k).slice(0, 2).map((i) => ZONES[i].name).join(", ");
+for (const k of new Set(Object.values(PLACES).flatMap((p) => Object.keys(p.parts)))) FROM[k] = told(k).map((i) => ZONES[i].name).join(", ");
 
 // least, most, how often. A gun in a box or a pocket is an old one: the last two numbers say how much of it is left.
 export const LOOT = {
