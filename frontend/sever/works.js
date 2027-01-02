@@ -156,8 +156,8 @@ export function order(s, k, n = 1) {
   // Whoever had nothing to do begins now, not when he had finished the last one.
   if (!o.jobs.length && !o.extra) o.at = s.time;
   if (more) o.jobs.at(-1).n += n; else o.jobs.push({ k, n, done: 0 });
-  // Whoever is out comes home for it at once, with what he has.
-  if (o.out) o.out.till = Math.min(o.out.till, s.time + HOME);
+  // Whoever is out comes home for it at once, with what he has, and nobody leaves in the moment in which he is asked for something.
+  if (o.out) o.out.till = Math.min(o.out.till, s.time + HOME); else if (o.next) o.next = Math.max(o.next, s.time + AGAIN);
   return true;
 }
 // What he had taken for a piece lies on the shelves again.
@@ -248,13 +248,14 @@ function bench(s, o, w, sec, got) {
     got.push({ t, who: w, k: job.k, n, all: all && !job.keep, sum: job.n * n, ...(job.keep ? { keep: 1 } : {}), ...(job.usual ? { usual: 1 } : {}) });
   }
 }
-// What an order of his waits for, and whether there is one he could be at.
-const lackOf = (s, job) => (able(s, job.k) ? piece(s, standOf(s, job.k), job).lack : {});
+// What his orders wait for, one list for each of them that his station is good enough for. An empty one: he could be at it now.
+const lacking = (s, o) => o.jobs.filter((job) => able(s, job.k)).map((job) => (job.now ? [] : Object.keys(piece(s, standOf(s, job.k), job).lack)));
 // He goes out when no order holds him and nothing waits for a place, never right behind somebody else, and never more than half of them are out.
+// Nor does he look for what somebody at home is making for him already.
 function off(s, o, w, now) {
-  const others = Object.entries(s.orders).filter(([k, q]) => k !== w && q.out).map(([, q]) => q.out), lacks = o.jobs.map((job) => lackOf(s, job));
-  if (besieged(s) || !speedOf(s, w) || o.ready || o.jobs.some((job, i) => job.now || (able(s, job.k) && !Object.keys(lacks[i]).length))) return null;
-  return others.length + 1 > Math.ceil(souls(s).length / 2) || others.some((q) => Math.abs(now - q.at) < APART) ? null : find(s, w, o.walk || 0, lacks.flatMap(Object.keys));
+  const others = Object.entries(s.orders).filter(([k, q]) => k !== w && q.out).map(([, q]) => q.out), lacks = lacking(s, o), comes = lacks.length ? due(s) : {};
+  if (besieged(s) || !speedOf(s, w) || o.ready || lacks.some((l) => l.every((k) => comes[k]))) return null;
+  return others.length + 1 > Math.ceil(souls(s).length / 2) || others.some((q) => Math.abs(now - q.at) < APART) ? null : find(s, w, o.walk || 0, lacks.flat());
 }
 // Called again and again, wherever the hero is: only the clock of the game counts, never that of the world outside. Returns
 // what has become ready since: [{ t, who, k, n, all }], t: at which station, all: that was the last piece of an order. out: he has brought it.
@@ -272,6 +273,8 @@ export function work(s) {
     for (let i = 0; i < 9999; i++) {
       if (o.out) {
         if (besieged(s)) { o.out.till = Math.max(o.out.till, end + HOME); break; }
+        // What an order of his was waiting for lies there now: he comes home for it.
+        if (lacking(s, o).some((l) => !l.length)) o.out.till = Math.min(o.out.till, end + HOME);
         // As long as he is seen with it in the yard it waits until he puts it down, see life.js.
         const due = o.out.till + (o.out.here && !s.zone ? LATE : 0);
         if (due > end) break;
@@ -325,11 +328,11 @@ export function busyAt(s, w) {
 }
 export const active = (s, t) => busyAt(s, WHO[t]) === t;
 export const hands = (s, w) => { const o = dutyOf(s, w); return (!o.out && (o.jobs.find((q) => q.now) || o.extra)) || null; };
-// What the small sign on the plate says: "short": something is missing or there is no room, "free": somebody could do more. Before
-// it is a settlement nobody is reminded of that, only of what is missing. Whoever works by himself needs no order.
+// What the small sign on the plate says: "short": something is missing or there is no room. Nobody is reminded of somebody without an order:
+// whoever has a big building of his own works there by himself.
 export function alarm(s) {
   const all = souls(s).filter((w) => (s.town ? seatsOf(s, w).some(isHall) : jobsOf(s, w).length || dutyOf(s, w).ready)).map((w) => stateOf(s, w));
-  return all.some((q) => q.stuck || q.full) ? "short" : s.town && all.some((q) => q.free && !self(s, q.who)) ? "free" : "";
+  return all.some((q) => q.stuck || q.full) ? "short" : "";
 }
 // What is on its way: by order, and over his own fire. { plank: { n, who, t, sec } }. For the way to something, see want() in
 // game.js: nobody has to fetch what somebody makes already.

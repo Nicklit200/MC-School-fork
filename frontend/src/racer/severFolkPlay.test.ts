@@ -198,7 +198,7 @@ describe('Sever people who go out and come home, in the game', () => {
     expect($('#overlay').textContent).not.toMatch(/[–—]|undefined|NaN/)
     g.panel.open('village')
     ;($('[data-op="town:page:work"]') as HTMLButtonElement).click()
-    expect(text($('.works li'))).toMatch(/Ушёл за брёвнами/)
+    expect(text($('.works li'))).toMatch(/Ушёл за брёвнами.*Скоро вернётся/)
     g.panel.close()
     run(60, () => !works.outOf(s, 'carpenter'))
     expect(works.outOf(s, 'carpenter')).toBeNull()

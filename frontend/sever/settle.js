@@ -56,8 +56,8 @@ export function createSettle(g) {
   plate.addEventListener("pointerdown", (e) => { if (e.isPrimary || e.pointerType === "mouse") return; e.preventDefault(); plate.click(); });
 
   // Only at home, and only as long as somebody lives there.
-  // work: a small sign when somebody of the masters has nothing to do, or something is missing for him.
-  const MARK = { short: "Мастеру чего-то не хватает", free: "Мастер свободен" };
+  // work: a small sign when something is missing for one of the masters.
+  const MARK = { short: "Мастеру чего-то не хватает" };
   function hud() {
     const st = s.zone ? null : village.status(s), work = st ? g.works?.sign() || "" : "";
     plate.hidden = !st;

@@ -600,10 +600,12 @@ describe('Sever work in the game', () => {
     expect(works.stateOf(s, 'gunsmith').at?.k).toBe('pistol')
     // The switch for a stock of it.
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
+    // In the big smeltery so many of them always lie ready, and his word counts more: none at all, and as many as he says.
+    expect([text('.keep'), text('.card.on .keeps')]).toEqual(['20держит', '20'])
+    op('order:keep')
+    expect([s.keep, $('.card.on .keeps')]).toEqual([{ ingot: 0 }, null])
     op('order:keep')
     expect([s.keep, text('.keep'), text('.card.on .keeps')]).toEqual([{ ingot: 20 }, '20держит', '20'])
-    op('order:keep')
-    expect([s.keep, $('.keeps')]).toEqual([{}, null])
     // A weapon nobody can build yet.
     s.plans = {}
     g.panel.open('craft', { tab: 'gunbench', recipe: 'rifle' })

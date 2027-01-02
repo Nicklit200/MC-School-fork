@@ -57,7 +57,7 @@ export const PARTS = {
   ] },
   kitchen: { name: "Кухня", folk: "farmer", levels: [
     { name: "Кухня", say: "Плита у окна и дверь на задний двор", cost: { plank: 10, stone: 10, nails: 6 }, gives: [["fire", "Своя кухня"], ["people", "Комната для фермера"]], marks: ["build:kitchen"], goal: ["build:kitchen"] },
-    { name: "Большая кухня", say: "Котёл и длинный стол на террасе", at: "bench", cost: { ingot: 3, log: 6, stone: 6, plank: 6 }, gives: [["food", "Общий котёл: еды уходит меньше"], ["turn", "Фермер сама готовит обеды"]], marks: ["build:pot"], goal: ["build:pot"] },
+    { name: "Большая кухня", say: "Котёл и длинный стол на террасе", at: "bench", cost: { ingot: 3, log: 6, stone: 6, plank: 6 }, gives: [["food", "Общий котёл: еды уходит меньше"], ["turn", "Обеды готовит фермер"]], marks: ["build:pot"], goal: ["build:pot"] },
   ] },
   farm: { name: "Задний двор", short: "Двор", folk: "farmer", levels: [
     { name: "Две грядки", say: "Земля за кухней", cost: { plank: 8, stone: 8 }, gives: [["sprout", "Своя еда"]], marks: ["build:field", "build:field"], goal: ["build:field"] },

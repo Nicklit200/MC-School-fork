@@ -297,6 +297,29 @@ describe('Sever people who fetch what they need', () => {
     expect(works.outOf(s, 'carpenter').load.map(([k]: [string]) => k)).toContain('birchlog')
   })
 
+  it('waits at home for what somebody makes for him, looks for it himself if nobody does, and turns back as soon as it is there', () => {
+    const want = (things: Goods) => { const s = house({}, ['gunsmith', 'smelter'], { steel: 20, coal: 20, log: 40, birchplank: 4, receiver: 2, tube: 2, tape: 4, ...things }); s.plans = { pistol: 1 }; s.hands = { pistol: 9 }; s.keep = { spring: 0 }; s.orders = { gunsmith: { at: s.time, jobs: [], next: s.time }, smelter: { at: s.time, jobs: [], next: 1e12 } }; return s }
+    const s = want({})
+    expect(works.refuses(s, 'pistol')).toBe('')
+    works.order(s, 'pistol')
+    works.work(s)
+    // He does not run away in the moment in which he is asked for it: there is time to order the spring from the other one.
+    expect([Object.keys(works.stateOf(s, 'gunsmith').stuck), works.outOf(s, 'gunsmith')]).toEqual([['spring'], null])
+    works.order(s, 'spring', 3)
+    pass(s, 2 * works.secOf('spring', works.standOf(s, 'spring')) + 4)
+    expect([works.outOf(s, 'gunsmith'), works.stateOf(s, 'gunsmith').at?.k]).toEqual([null, 'pistol'])
+    // Nobody makes one: he goes and looks for it.
+    const t = want({})
+    works.order(t, 'pistol')
+    pass(t, forage.AGAIN + 2)
+    expect(Object.fromEntries(works.outOf(t, 'gunsmith').load).spring).toBe(1)
+    lay(t, { spring: 1 })
+    pass(t, 2)
+    expect(works.outOf(t, 'gunsmith').till - t.time).toBeLessThanOrEqual(forage.HOME)
+    pass(t, forage.HOME + 2)
+    expect([works.outOf(t, 'gunsmith'), works.stateOf(t, 'gunsmith').at?.k, of(t, 'spring')]).toEqual([null, 'pistol', 1])
+  })
+
   it('never leaves the house empty: no more than half of them are out, and never two at the same moment', () => {
     const s = house({}, ALL), left: number[] = []
     let most = 0
@@ -373,7 +396,7 @@ describe('Sever people who fetch what they need', () => {
     expect(forage.news(s, 'carpenter')).toBe(forage.BEGINS.carpenter[1])
     // Whoever opens a game that is further already hears only the last of it.
     expect(forage.news(house({}, ['gunsmith']), 'gunsmith')).toBe(forage.BEGINS.gunsmith[1])
-    for (const [w, steps] of Object.entries(forage.ROOM) as [string, [string, number][]][]) for (const [i, [id, l]] of steps.entries()) { const text = PARTS[id].levels[l - 1].gives.map((v: string[]) => v[1]).join('; '); expect(text, w + i).toMatch(i ? /Сам[а]? ходит за / : /сам[а]? (делает|льёт|готовит)/i) }
+    for (const [w, steps] of Object.entries(forage.ROOM) as [string, [string, number][]][]) for (const [i, [id, l]] of steps.entries()) { const text = PARTS[id].levels[l - 1].gives.map((v: string[]) => v[1]).join('\n'); expect(text, w + i).toMatch(i ? /^Сам[а]? ходит за /m : /сам (делает|льёт) |^Обеды готовит /im) }
     expect(ALL.map((w) => forage.gone(w))).toEqual(['Ушёл за железом', 'Ушёл за брёвнами', 'Ушёл за рудой', 'Ушёл за деталями', 'Ушла за ягодами'])
   })
 })

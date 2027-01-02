@@ -11,6 +11,8 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import * as works from '../../sever/works.js'
 // @ts-ignore: plain JS game module
+import { USUAL } from '../../sever/forage.js'
+// @ts-ignore: plain JS game module
 import * as village from '../../sever/village.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, ITEMS } from '../../sever/data.js'
@@ -76,7 +78,8 @@ describe('Sever settlement of five in the game', () => {
     // Nobody bangs at his doors in these tests, see severSiege.test.ts.
     Object.assign(s, { zone: 0, wave: 0, siege: false, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: built.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, prints: [], ...more })
     delete s.village
-    Object.assign(s, { orders: {}, keep: {}, stove: { t: 'stove' } })
+    // And nobody does anything here that he has not been told: what they do by themselves is another test, severFolk.test.ts.
+    Object.assign(s, { orders: Object.fromEntries(who.map((k) => [k, { at: s.time, jobs: [], next: 1e12 }])), keep: Object.fromEntries(Object.values(USUAL).flatMap((o: any) => Object.keys(o)).map((k) => [k, 0])), stove: { t: 'stove' } })
     // What stood in a yard belongs to the great house now.
     delete s.estate
     settleIn(s)
@@ -310,8 +313,8 @@ describe('Sever settlement of five in the game', () => {
     s.town = { at: 1 }
     g.load()
     run(2.4)
-    // Somebody has nothing to do: that is all the plate says.
-    expect([$('#settle u').className, $('#settle').getAttribute('aria-label')]).toEqual(['free', expect.stringContaining('Мастер свободен')])
+    // Somebody has nothing to do: nobody is reminded of that, they find something to do by themselves.
+    expect([$('#settle u'), $('#settle').getAttribute('aria-label')]).toEqual([null, expect.not.stringContaining('Мастер')])
     works.order(s, 'steel', 10)
     s.count['craft:titanbar'] = 1
     works.order(s, 'titanbar', 1)
