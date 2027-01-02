@@ -80,10 +80,14 @@ export function createSentries(g) {
     if (stuff !== "iron") g.puff(x, y - g.floor(), z, CHIPS[stuff][0], 0.62, 0.42);
     g.cry("sentry-" + stuff, here, 1.1);
   }
+  // Where a bullet has gone into the ground it stays dark for a while: so a row of them is a row, and one sees from where it comes and how near it is.
+  const holes = Array.from({ length: 16 }, () => ({ x: 0, y: 0, z: 0, t: 9 }));
+  let hole = 0;
   function dust(x, z, f, prey) {
-    const l = flat(f), hard = !!g.world.hard?.(x, z, l), y = ground(x, z, l) - g.floor();
-    g.burst(x, y + 0.08, z, hard ? CHIPS.stone : SOIL, 4, 0.7, 0.075);
-    g.puff(x, y + 0.14, z, hard ? 0xc4beb4 : 0xb9a684, 0.75, 0.5);
+    const l = flat(f), hard = !!g.world.hard?.(x, z, l), y = ground(x, z, l) - g.floor(), q = holes[(hole = (hole + 1) % holes.length)];
+    Object.assign(q, { x, y: ground(x, z, l), z, t: 0 });
+    g.burst(x, y + 0.08, z, hard ? CHIPS.stone : SOIL, 5, 0.8, 0.09);
+    g.puff(x, y + 0.16, z, hard ? 0xc4beb4 : 0xb9a684, 0.95, 0.55);
     g.cry(hard ? "sentry-stone" : "sentry-soil", at3(x, z, l), hard ? 0.7 : 1);
     if (prey === s && far(here, s) < 1.1) g.cry("sentry-crack", here, 0.8);
   }
@@ -313,6 +317,15 @@ export function createSentries(g) {
     // Bags are in the way of the hero as well: whoever is down behind them cannot be hit at all, and of those who look over them only every second shot finds him. From the side nothing is in the way.
     shut: (f) => is(f) && !!f.sits && f.down > 0.3 && !!stop(g.world, s, f, false, cut),
     half: (f) => (is(f) && stop(g.world, s, f, false, cut) ? POST.half : 1),
+    // A shot of the hero that has gone into what he is behind. Returns whether it has.
+    graze(f) {
+      const q = is(f) && stop(g.world, s, f, false, cut);
+      if (!q) return false;
+      const { x, z, of, high } = q;
+      g.tracer(x, z);
+      chips(x, ground(x, z, flat(f)) + high * (0.7 + random() * 0.3), z, stuffOf(of), s);
+      return true;
+    },
     // Something has hit him: he knows from where. A blow, and the shotgun from near, tear him away from what he was doing.
     takes(f, n, gun, by) {
       if (!f.woke && f.alert) rouse(f);
@@ -335,6 +348,7 @@ export function createSentries(g) {
     mild: (f) => !!f.mild || !!f.keeps?.first || !s.count["kill:" + KIND],
     clear() { trail.clear(); other.clear(); Object.assign(turn, { who: null, at: 0 }); Object.assign(post, { on: false, hits: 0, xp: 0, n: 0 }); eye = null; kneels = some = false; covered = 0; dazed = shotAt = -9; lean.x = lean.z = lean.k = 0; mine.of = null; },
     // ---------- the picture ----------
+    show(omens, dt) { for (const q of holes) if (q.t < 2.2) { q.t += dt; omens.put(omens.SPOT, 0x120c06, q.x, q.y, q.z, 0.27, { light: 0.95 * min(1, (2.2 - q.t) * 1.4) }); } },
     // The beam lies on the ground from his barrel to where his bullets would end: on the hero, or on what he is behind. In the dark a pale one shows where somebody looks who has noticed nothing.
     marks(f, y, omens) {
       const on = f.do === "hold";

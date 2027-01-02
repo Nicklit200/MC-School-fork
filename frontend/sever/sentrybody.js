@@ -48,12 +48,13 @@ function stiff(r, f, a, dt, down, fires) {
   pose(r, { phase: f.phase, move: f.move, idle: f.idle, crouch: down, aim: fires ? 1 + a.kick : 0 });
   if (!fires) { r.arms[1].up.rotation.set(-0.7, 0, 0.1); r.arms[1].low.rotation.set(-0.7, 0, 0); r.arms[0].up.rotation.set(-0.9, 0, 0.5); r.arms[0].low.rotation.set(-0.5, 0, 0); }
 }
-// He is dead. c: what lies there now, sure: he is the first one of his life. What he has fired with one finds on him, nearly used up and mended as often as it can be: always on the first one, and later on
-// one of four. Then it stays in his hands until it is taken. With all the others it has had its day, and everybody sees that: it falls to pieces.
-export const LEFT = { k: GUN, n: 1, w: 45, fix: 3 }, SHARE = 0.25;
-export function yields7(f, c, sure, g, dice = Math.random) {
-  const a = f.rig?.arm7, { list } = c.store, free = list.findIndex((o) => !o);
-  if ((sure || dice() < SHARE) && free >= 0) { list[free] = { ...LEFT }; c.iron = a || null; return; }
+// He is dead. c: what lies there now, sure: he is the first one of his life. When what he has fired with is in his pockets (see gives in posts.js, and the first one has it in any case: nearly used up, and mended as
+// often as it can be) it stays in his hands until it is taken. With all the others it has had its day, and everybody sees that: it falls to pieces.
+export const LEFT = { k: GUN, n: 1, w: 45, fix: 3 };
+export function yields7(f, c, sure, g) {
+  const a = f.rig?.arm7, { list } = c.store, has = () => list.some((o) => o?.k === GUN), free = list.findIndex((o) => !o);
+  if (sure && !has() && free >= 0) list[free] = { ...LEFT };
+  if (has()) { c.iron = a || null; return; }
   if (!a) return;
   a.mesh.visible = false;
   g.burst(f.x + sin(f.dir) * 0.45, 1, f.z + cos(f.dir) * 0.45, [0x2c3438, 0x59636a, 0x8a949a, 0x7d5a3c], 10, 1, 0.07);

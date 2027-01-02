@@ -8,8 +8,8 @@ const { PI: P, acos, cos, max, min, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
 const V = () => new T.Vector3(), Q = () => new T.Quaternion();
 const X = new T.Vector3(1, 0, 0), THIGH = 0.43, SOLE = 0.46, REACH = 0.562;
-// So much lower he goes behind something, standing and walking, and so much farther he bends forward.
-const DEEP = { stand: 0.17, walk: 0.1, lean: 0.34 };
+// So much lower he goes behind something, standing and walking, so much farther he bends forward, and so much back he sits for it, or his head would be in the bags.
+const DEEP = { stand: 0.2, walk: 0.12, lean: 0.6, back: 0.2 };
 
 // ---------- his feet ----------
 const way = V(), knee = V(), side = V(), shin = V(), third = V(), turn = Q(), basis = new T.Matrix4(), back = Q();
@@ -152,7 +152,7 @@ export function wield(r, m, mesh, { draw = null, standing = 1, crouch = 0, calm 
   const veer = r.veer || 0, yaw = q[C.hips] * w * standing + veer, twist = (q[C.twist] + q[C.hips]) * w + (r.torso.rotation.y + veer) * (1 - w), lean = mix(r.torso.rotation.x, q[C.lean] + crouch * (0.34 - 0.2 * low) + small * DEEP.lean, w);
   r.hips.rotation.y = yaw;
   r.hips.position.y -= q[C.sink] * w * (1 - crouch) + low * 0.12 + small * (DEEP.stand * standing + DEEP.walk * (1 - standing));
-  r.hips.position.z = -q[C.lean] * 0.1 * w * standing;
+  r.hips.position.z = -q[C.lean] * 0.1 * w * standing - small * DEEP.back;
   r.torso.rotation.set(lean, twist - yaw, mix(r.torso.rotation.z, q[C.tilt], w));
   r.head.rotation.set(mix(r.head.rotation.x, q[C.nod] - lean * (0.62 - 0.3 * small), w), mix(r.head.rotation.y, q[C.look] - twist * 0.97, w), mix(r.head.rotation.z, q[C.cant] * m.up + q[C.tilt] * -0.6, w));
   if (standing > 0.01 && w > 0.01) {

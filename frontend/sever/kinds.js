@@ -533,6 +533,7 @@ export function createKinds(g) {
       porter.show(omens, dt);
       tug.show(omens, dt);
       burner.show(omens);
+      posts.show(omens, dt);
       for (const b of balls) { const [x, y, z] = fly(b); omens.ball(HUES.spitter, x, y, z, 0.34); omens.ball(0xdcff9a, x, y + 0.05, z, 0.19); aimed(b.x, b.to, b.z, (b.wait + b.t) / (b.wait + b.long), 1); }
       for (const w of waves) omens.put(w.full ? RING : WAVE, w.hue, w.x, w.y, w.z, w.r, { fill: w.full ? 1 : w.t / w.long, light: (w.full ? 1.6 : 1.2) * (1 - w.t / w.long), own: w.own });
       omens.end();

@@ -424,6 +424,8 @@ function handle(toil, dt) {
   const k = held?.m ? held.k : hero.hold.children.length ? "work" : "", on = saddle.way;
   // A gun he holds as he holds a gun, see gunplay.js. After a blow with it he comes back to that softly.
   const posed = guns.pose({ free: isGun(k) && swing <= 0 && !job && !toil && !taken2(), standing: 1 - Math.min(1, hero.move * 5), crouch, calm: hero.calm * hero.calm * (3 - 2 * hero.calm), busy: !!other, deep: small });
+  // Without a gun in his hands he makes himself just as small, see wield() in gunhold.js.
+  if (!posed && small > 0.01) { hero.hips.position.y -= 0.2 * small; hero.hips.position.z -= 0.16 * small; hero.torso.rotation.x += 0.42 * small; hero.head.rotation.x -= 0.3 * small; for (const l of hero.legs) { l.up.rotation.x -= 0.34 * small; l.low.rotation.x += 0.5 * small; } }
   if (!posed) grasp(hero, { tool: k, pries: toil && job.sound === "pry" ? clock : 0, other, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
   strikeOut(k, posed && swing <= 0 ? "" : other, toil, dt);
 }
@@ -1550,7 +1552,12 @@ function fire() {
   job = null;
   // Whoever he meant is out of sight before the barrel was up: then it is not kept for the next one.
   // As long as somebody who keeps a post is awake he waits with the barrel up, and it goes off as soon as one of them shows himself.
-  if (!f && kinds.posts.some) { gunAt = Math.max(gunAt, 1.9); due = false; out = true; calmed = 0; return hold(g); }
+  if (!f && kinds.posts.some) {
+    const waits = held?.look === looks(g) ? 0 : guns.quick(Object.keys(s.gear).find((p) => s.gear[p] === g));
+    if (waits > 0) { lifting = Math.max(lifting, waits); guns.plan(waits, false); }
+    gunAt = Math.max(gunAt, 1.9); due = false; out = true; calmed = 0;
+    return hold(g);
+  }
   if (!f) { due = false; if (!firing || (it.auto && clock - shotAt < 4)) return; firing = false; return say("Цели не видно. Стреляйте через бойницу или окно"); }
   facing = Math.atan2(f.x - s.x, f.z - s.z);
   eyed = f; eyedAt = 0.14;
@@ -1577,7 +1584,8 @@ function fire() {
   const all = [f, ...foes.filter((o) => { if (o === f || o.sleep || hidden(o) || dist(o) > it.range || o.spec.timid) return false; const a = Math.atan2(o.x - s.x, o.z - s.z) - facing, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return off < (it.spread || (it.pierce ? 0.09 : 0)) && !world.between(s, o, true); }).sort((a, b) => dist(a) - dist(b))].slice(0, it.spread ? 4 : it.pierce || 1);
   const hits = it.spread ? all.filter(lucky) : lucky(f) ? all : [];
   kinds.posts.fired(!it.quiet);
-  if (!hits.length) wide(f, it);
+  // What goes past somebody behind his bags goes into the bags, and no word is needed for it.
+  if (!hits.length && !kinds.posts.graze(f)) wide(f, it);
   for (const o of hits) {
     const far = it.spread ? Math.max(0.35, 1 - dist(o) / (it.range * 1.35)) : 1, sly = it.quiet && !o.alert ? 2 : 1, n = kinds.takes(o, Math.round(it.dmg * far * fresh1 * sly * (it.pierce || sly > 1 ? 1 : 1 - (o.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), g.k), d = Math.max(0.2, dist(o)), k = it.auto ? 0.6 : isBoss(o) ? 0.5 : it.spread ? 5 : 1.6;
     tracer(o.x, o.z);
@@ -3961,7 +3969,7 @@ function hud() {
   $("xp").firstChild.textContent = "Ур. " + l.l;
   $("xp").querySelector("i i").style.width = (100 * l.xp) / l.need + "%";
   // In a fight with one of the great ones it is his health that counts, however many others run about between them.
-  const f = foes.find((o) => great(o) && o.alert && !hidden(o) && dist(o) < 22) || quarry() || closestFoe(6.5) || foes.find((o) => great(o) && o.alert), box2 = $("foe"), show = f && (f.alert || dist(f) < 4);
+  const f = foes.find((o) => great(o) && o.alert && !hidden(o) && dist(o) < 22) || quarry() || (kinds.posts.some && kinds.posts.eye) || closestFoe(6.5) || foes.find((o) => great(o) && o.alert), box2 = $("foe"), show = f && (f.alert || dist(f) < 4);
   box2.hidden = !show;
   if (show) {
     box2.children[0].textContent = f.spec.name;
@@ -4350,7 +4358,8 @@ function animate(dt) {
   signs.show(foes, foot);
   stealth.show();
   kinds.show(dt);
-  const f = quarry() || closestFoe(6.5);
+  // While they fire from their posts it lies under the one his next shot would go to, and under nobody when it would go to nobody.
+  const f = kinds.posts.some && gunOf(s) ? quarry() || closestFoe(CLOSE) : closestFoe(6.5);
   foeRing.visible = !!f && (f.alert || dist(f) < 4) && !moment.on;
   if (foeRing.visible) { foeRing.position.set(f.x, 0.1 + (big ? foot(f) : 0), f.z); foeRing.rotation.z = clock * 1.4; foeRing.scale.setScalar(0.62 * f.spec.size); }
   // Here the gun is where one sees it, and it goes dark as well when nothing else moves.
@@ -4587,6 +4596,6 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: where he arrives he gets off at once, for tests. leave: as in the game.
-if (import.meta.env.DEV) window.sever = { guns, loader, blowAt: () => (swing > 0 ? 1 - swing / swingLen : null), kill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, grill, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { lands = true; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, fire, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { siege, strips, knocks, table, founding, orders, cars, saddle, gunshop, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) window.sever = { guns, loader, blowAt: () => (swing > 0 ? 1 - swing / swingLen : null), kill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, grill, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { lands = true; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, fire, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, duck, face: (a) => (facing = a) };
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { siege, strips, knocks, table, founding, orders, cars, saddle, gunshop, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, slower: { value: (dt) => (slowed = Math.max(0, slowed - dt)) }, up: { get: () => (firing || keys.has("KeyQ")) && loader.share === null }, aim: { get: () => aim } });
 if (import.meta.env.DEV) window.sever.sitting = sitting;

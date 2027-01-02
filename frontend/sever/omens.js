@@ -41,7 +41,7 @@ export function createOmens(scene) {
           a = (glow * .62 + core * .5) * (1. - smoothstep(.8, 1., r));
           c = mix(c, vec3(1.), core * .45);
         } else if (vState.x > 3.5) {
-          float u = vAt.y * .5 + .5, metres = u * vState.w, half = mix(.16, .86, u), side = abs(vAt.x) / half, dust = .78 + .44 * soft(vec2(vAt.x * 3., metres * 2.3 - time * 1.3));
+          float u = vAt.y * .5 + .5, metres = u * vState.w, broad = mix(.16, .86, u), side = abs(vAt.x) / broad, dust = .78 + .44 * soft(vec2(vAt.x * 3., metres * 2.3 - time * 1.3));
           float glow = exp(-side * side * 2.6), core = exp(-side * side * 42.);
           a = (glow * mix(.5, .4, u) * dust + core * mix(.62, .3, u)) * smoothstep(0., .5, metres) * (1. - smoothstep(.985, 1., u));
           c = mix(c, vec3(1.), core * .35);
