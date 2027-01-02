@@ -45,12 +45,18 @@ function mirror(out, a) {
 }
 
 // A blow at one moment. from: how he stood when it began. Each part of his body is a little ahead of the next one.
-function phaseOf(b, u) { const { keys } = b; let i = 0; while (i < keys.length - 1 && keys[i].t <= u) i++; const t0 = i ? keys[i - 1].t : 0, k = keys[i]; return [i, WAYS[k.way](clamp((u - t0) / max(1e-4, k.t - t0)))]; }
-function moment(out, b, from, u) {
-  const { keys } = b, at = (v, f) => { const [i, k] = phaseOf(b, v); f(i ? keys[i - 1].s : from, keys[i].s, k); };
-  at(u, (p, q, k) => arms(out, p, q, k, b.straight));
-  at(min(1, u + LEAD.hips), (p, q, k) => plain(out, p, q, AT.hips, AT.trunk, k));
-  at(min(1, u + LEAD.trunk), (p, q, k) => plain(out, p, q, AT.trunk, N, k));
+// Which posture comes next, and how far he is on the way there.
+let next = 0, gone = 0;
+function find(keys, u) {
+  next = 0;
+  while (next < keys.length - 1 && keys[next].t <= u) next++;
+  const t0 = next ? keys[next - 1].t : 0, k = keys[next];
+  gone = WAYS[k.way](clamp((u - t0) / max(1e-4, k.t - t0)));
+}
+function moment(out, { keys, straight }, from, u) {
+  find(keys, u); arms(out, next ? keys[next - 1].s : from, keys[next].s, gone, straight);
+  find(keys, min(1, u + LEAD.hips)); plain(out, next ? keys[next - 1].s : from, keys[next].s, AT.hips, AT.trunk, gone);
+  find(keys, min(1, u + LEAD.trunk)); plain(out, next ? keys[next - 1].s : from, keys[next].s, AT.trunk, N, gone);
   return out;
 }
 
@@ -100,7 +106,10 @@ const row = () => new Float64Array(N);
 function bout(r) {
   return (r.bout ??= {
     at: row(), from: row(), goal: row(), flip: row(), fresh: true, w: 0, w2: 0, planted: 0, blow: null, left: false, swing: 0, n: 0, last: "", since: 9, late: 0, stop: 0, lag: 0, dir: 0, walk: 0,
-    feet: [0, 1].map(() => ({ x: 0, z: 0, turn: 0, high: 0, on: false, t: 1, long: 1, x0: 0, z0: 0, turn0: 0, high0: 0, to: [0, 0, 0], forced: 0 })), spots: [[0, 0, 0, 0], [0, 0, 0, 0]], t: 0, tip: V(), root: V(), fast: false, hot: 0,
+    feet: [0, 1].map(() => ({ x: 0, z: 0, turn: 0, high: 0, on: false, t: 1, long: 1, x0: 0, z0: 0, turn0: 0, high0: 0, to: [0, 0, 0] })), spots: [[0, 0, 0, 0], [0, 0, 0, 0]], wish: [[0, 0, 0], [0, 0, 0]], t: 0, via: 0, side: 0, u: 0,
+    // What the game wants to know of this picture: whether his blade flies (then one sees and hears it), whether that has just begun and where it has been since the
+    // last picture, and whether something heavy has just come down on the ground, and where. told: the blow he is at.
+    flies: false, whoosh: false, trail: false, seen: 0, roots: [V(), V(), V()], tips: [V(), V(), V()], thud: false, down: V(), told: { side: 0, up: 0, ahead: 1, heavy: false, n: 0 },
   });
 }
 // So long after a blow the next one is still the next one of a series.
@@ -109,21 +118,21 @@ const AGAIN = 0.4;
 export const STOP = { heavy: 0.06, light: 0.036 };
 export const stopOf = (k) => (kindOf(k).heavy ? STOP.heavy : STOP.light);
 // He has hit something with the blow he is at: he stands still for a moment and makes up for it afterwards, the blow takes no longer.
-export function landed(r, k) { if (r.bout) r.bout.stop = stopOf(k); }
-// The blow he is at, or nothing: { way: where it goes, as he sees it: to the side of his tool, up, ahead; heavy }.
-export const blowOf = (r) => (r.bout?.blow ? r.bout.now ?? null : null);
+export function landed(r, k) { if (r.bout?.blow) r.bout.stop = stopOf(k); }
+// The blow he is at, or nothing: where it goes, as he sees it, and whether it is a heavy one.
+export const blowOf = (r) => (r.bout?.blow ? r.bout.told : null);
 
 // Does the way from here to there lead through his head?
 const crosses = (st, goal) => { const o = st.left ? AT.otherLie : AT.lie; spin3(st.at, o, line); spin3(goal, o, side); st.side = +((side.z < 0 && line.z >= 0 ? side.x : line.x) * (st.left ? -1 : 1) > 0); return (line.dot(side) < 0.5 || line.x * side.x < 0) && min(line.z, side.z) < 0.2; };
 
 // Where the feet are to stand, as he sees it: [[x, z, turn], the other one].
 const REST = [[-0.128 - sin(0.3) * BALL, 0.05 + cos(0.3) * BALL, -0.3], [0.112 + sin(0.2) * BALL, -0.012 + cos(0.2) * BALL, 0.2]];
-function steps(st, dt, o, feet, quick) {
+function steps(st, dt, x0, z0, feet, quick) {
   const c = cos(st.dir), n = sin(st.dir), moves = st.feet.some((f) => f.t < 1);
   let worst = null, far = 0.055;
   feet.forEach(([x, z, turn], i) => {
     const f = st.feet[i], to = f.to;
-    to[0] = o.x + x * c + z * n; to[1] = o.z + z * c - x * n; to[2] = st.dir + turn;
+    to[0] = x0 + x * c + z * n; to[1] = z0 + z * c - x * n; to[2] = st.dir + turn;
     if (!f.on) { Object.assign(f, { on: true, t: 1, x: to[0], z: to[1], turn: to[2], high: 0 }); return; }
     const off = hypot(to[0] - f.x, to[1] - f.z) + abs(turned(to[2] - f.turn)) * 0.16;
     if (f.t >= 1 && off > far) { far = off; worst = f; }
@@ -137,11 +146,11 @@ function steps(st, dt, o, feet, quick) {
   }
 }
 // From where they stand in the world to how he sees them.
-function seen(st, o) { const c = cos(st.dir), n = sin(st.dir); st.feet.forEach((f, i) => { const s = st.spots[i], x = f.x - o.x, z = f.z - o.z; s[0] = x * c - z * n; s[1] = x * n + z * c; s[2] = turned(f.turn - st.dir); s[3] = f.high; }); return st.spots; }
+function seen(st, x0, z0) { const c = cos(st.dir), n = sin(st.dir); st.feet.forEach((f, i) => { const s = st.spots[i], x = f.x - x0, z = f.z - z0; s[0] = x * c - z * n; s[1] = x * n + z * c; s[2] = turned(f.turn - st.dir); s[3] = f.high; }); }
 // As he walks: there his feet are, in case he stops here.
-function track(r, st, o) {
+function track(r, st, x0, z0) {
   const c = cos(st.dir), n = sin(st.dir);
-  r.legs.forEach((leg, i) => { const f = st.feet[i]; foot.set(0, -SHIN, BALL).applyQuaternion(leg.low.quaternion).add(leg.low.position).applyQuaternion(leg.up.quaternion).add(leg.up.position).applyQuaternion(r.hips.quaternion).add(r.hips.position); Object.assign(f, { on: true, t: 1, x: o.x + foot.x * c + foot.z * n, z: o.z + foot.z * c - foot.x * n, turn: st.dir, high: max(0, foot.y) }); });
+  r.legs.forEach((leg, i) => { const f = st.feet[i]; foot.set(0, -SHIN, BALL).applyQuaternion(leg.low.quaternion).add(leg.low.position).applyQuaternion(leg.up.quaternion).add(leg.up.position).applyQuaternion(r.hips.quaternion).add(r.hips.position); Object.assign(f, { on: true, t: 1, x: x0 + foot.x * c + foot.z * n, z: z0 + foot.z * c - foot.x * n, turn: st.dir, high: max(0, foot.y) }); });
 }
 
 // ---------- what he holds ----------
@@ -213,139 +222,160 @@ function fit(r, i, k, hand, line, edge, far, slide, high, up) {
 }
 
 // ---------- all of it ----------
-// r: his rig, after his usual pose. dt: seconds since the last time. tool, other: what is in the one hand and in the other one, as names. swing, long: so many
-// seconds of so many are left of the blow, left: he strikes with the other hand. lands: at this part of it it hits. work: "tree" or "ore", dark: nobody has noticed
-// him. ready: somebody is near. calm: how much he stands at ease, then somebody else says how. move, phase, crouch: as in pose(). x, z, dir: where he is and looks.
-// Returns whether anything of him belongs to it.
+// At this part of a blow it hits, in the game as well as here.
 const LANDS = 0.48;
 export const landsAt = (k) => kindOf(k).lands ?? LANDS;
-export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left = false, lands = LANDS, work = "", dark = false, ready = false, calm = 0, move = 0, phase = 0, crouch = 0, x = 0, z = 0, dir = 0, off = false }) {
-  const st = bout(r), strikes = swing > 0 && !off, o = { x, z };
-  st.t += dt; st.since += dt;
-  const one = oneHanded(tool, other) || left, mine = !off && (kindOf(tool).own || (!tool && (strikes || ready))), too = !off && !!other && kindOf(other).own;
+// So far before him stands whom he reaches without a longer step.
+const arms2 = (k) => 0.75 + (SHAPE[k]?.[1] ?? 0.1) * 0.8;
+const bump = (u) => ease((u - 0.28) / 0.2) * (1 - ease((u - 0.68) / 0.24));
+// r: his rig, after his usual pose. dt: seconds since the last time. tool, other: what is in the one hand and in the other one, as names. swing, long: so many
+// seconds of so many are left of the blow, left: he strikes with the other hand, lands: at this part of it it hits. gap: how far away is whom he strikes at. work:
+// "tree" or "ore", dark: nobody has noticed him. ready: somebody is near. calm: how much he stands at ease, then somebody else says how. move, phase, crouch: as in
+// pose(). x, z, dir: where he is and where he looks. off: his hands are needed for something else. sharp: he is drawn looking where dir says at once.
+// Returns whether anything of him belongs to it.
+export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left = false, lands = LANDS, gap = 0, work = "", dark = false, ready = false, calm = 0, move = 0, phase = 0, crouch = 0, x = 0, z = 0, dir = 0, off = false, sharp = false, now = false }) {
+  const st = bout(r), strikes = swing > 0 && !off, struck = left ? other : tool;
+  st.t += dt; st.since += dt; st.whoosh = st.thud = false;
+  const one = left || oneHanded(tool, other), mine = !off && (kindOf(tool).own || (!tool && (strikes || ready))), too = !off && !!other && kindOf(other).own, active = mine || too || strikes;
   // ---------- which blow ----------
-  if (!strikes) { if (st.swing > 0 || st.blow) st.since = 0; if (st.blow) st.via = crosses(st, readyFor(tool, other, one, ready).s) ? 0.16 : 0; st.blow = null; st.swing = 0; st.late = 0; st.stop = 0; }
-  else if (swing > st.swing || !st.blow) {
-    const key = [tool, other, left, work, dark].join(), list = seriesOf(left ? other : tool, { one, work, dark, other: left ? tool : other });
-    st.n = key === st.last && (st.blow || st.since < AGAIN) ? (st.n + 1) % list.length : 0;
-    st.last = key; st.blow = list[st.n]; st.left = left; st.late = 0;
+  if (!strikes) {
+    if (st.blow) { st.since = 0; st.via = crosses(st, readyFor(tool, other, one, ready).s) ? 0.16 : 0; st.blow = null; }
+    st.swing = st.late = st.stop = 0; st.flies = false;
+  } else if (swing > st.swing || !st.blow) {
+    const key = tool + "|" + other + "|" + left + work + dark, list = seriesOf(struck, { one, work, dark, other: left ? tool : other }), again = key === st.last && (st.blow || st.since < AGAIN);
+    st.n = again ? (st.n + 1) % list.length : 0;
+    st.last = key; st.blow = list[st.n]; st.left = left; st.late = st.u = 0; st.via = 0; st.flies = false;
+    if (st.fresh) st.at.set(readyFor(tool, other, one, true).s);
     st.from.set(st.at);
-    st.now = { way: [left ? -st.blow.dir[0] : st.blow.dir[0], st.blow.dir[1], st.blow.dir[2]], heavy: !!kindOf(left ? other : tool).heavy, n: st.n };
+    const { dir: [side1, up1, ahead1] } = st.blow;
+    Object.assign(st.told, { side: left ? -side1 : side1, up: up1, ahead: ahead1, heavy: !!kindOf(struck).heavy, n: st.n });
   }
   st.swing = strikes ? swing : 0;
-  const active = mine || too || strikes;
-  if (!active && st.w < 0.01 && st.w2 < 0.01 && !st.planted) { if (st.was) { st.was = false; r.hips.rotation.x = r.hips.rotation.y = 0; r.hips.position.z = 0; } st.fresh = true; return false; }
-  st.was = true;
+  if (!active && (off || (st.w < 0.01 && st.w2 < 0.01)) && !(st.planted && !off)) { leave(r); return false; }
+  const stance = readyFor(tool, other, one, ready), goal = st.goal, s = st.at;
   // He turns to whom he strikes at, he does not jump.
-  if (st.fresh) { st.dir = dir; st.fresh = false; st.feet.forEach((f) => (f.on = false)); st.at.set(readyFor(tool, other, one, ready).s); }
+  if (st.fresh) { st.fresh = false; st.dir = dir; for (const f of st.feet) f.on = false; if (!strikes) s.set(stance.s); }
+  st.was = true;
   const turn = turned(dir - st.dir);
-  st.dir = dir - turn * exp(-dt * (strikes ? 26 : 30));
-  if (abs(turn) < 0.002) st.dir = dir;
+  st.dir = sharp || abs(turn) < 0.002 ? dir : dir - turn * exp(-dt * 28);
 
   // ---------- how he stands ----------
-  const stance = readyFor(tool, other, one, ready), goal = st.goal, walks = clamp((move - 0.04) * 6);
-  st.walk += (walks - st.walk) * min(1, dt * 14);
-  goal.set(stance.s);
-  let feet = ready ? stance.feet : REST, hurry = 0, u = 0;
-  if (st.blow) {
-    const b = st.blow, real = 1 - swing / long;
+  st.walk += (clamp((move - 0.04) * 6) - st.walk) * min(1, dt * 14);
+  let feet = ready || strikes ? stance.feet : REST, hurry = 0, u = 0, more = 0;
+  if (strikes) {
+    const b = st.blow;
     // Something has stopped him: he makes up for it with double speed.
     if (st.stop > 0) { st.stop -= dt; st.late += dt; } else st.late = max(0, st.late - dt);
-    const v = clamp(real - st.late / long);
+    const v = clamp(1 - (swing + st.late) / long), per = (v < lands ? lands / STRIKE : (1 - lands) / (1 - STRIKE)) * long;
     u = v < lands ? (v / lands) * STRIKE : STRIKE + ((v - lands) / (1 - lands)) * (1 - STRIKE);
-    if (st.left) { mirror(st.flip, st.from); moment(goal, b, st.flip, u); st.at.set(mirror(st.flip, goal)); } else moment(st.at, b, st.from, u);
-    const per = ((u < STRIKE ? lands / STRIKE : (1 - lands) / (1 - STRIKE)) * long);
-    let now = b.feet0 || stance.feet;
-    for (const s of b.steps) if (u >= s.t) { now = s.feet; if (u < s.till) hurry = max(0.05, (s.till - s.t) * per); }
-    feet = st.left ? [now[1], now[0]].map(([fx, fz, ft]) => [-fx, fz, -ft]) : now;
-    st.fast = u > b.fast[0] && u < b.fast[1];
+    if (st.left) { mirror(st.flip, st.from); moment(goal, b, st.flip, u); mirror(s, goal); } else moment(s, b, st.from, u);
+    feet = b.feet0 || stance.feet;
+    for (const o of b.steps) if (u >= o.t) { feet = o.feet; if (u < o.till) hurry = max(0.05, (o.till - o.t) * per); }
+    // Whoever stands further away is reached with a longer step.
+    more = gap && !work ? clamp(gap - arms2(struck), -0.1, 0.4) * bump(u) : 0;
+    s[AT.ahead] += more * 0.8;
+    for (const [i, f] of feet.entries()) { const w = st.wish[st.left ? 1 - i : i], front = f[1] >= feet[1 - i][1]; w[0] = st.left ? -f[0] : f[0]; w[1] = f[1] + (front ? more : more * 0.3); w[2] = st.left ? -f[2] : f[2]; }
+    feet = st.wish;
+    const flies = u > b.fast[0] && u < b.fast[1];
+    st.whoosh = flies && !st.flies; st.flies = flies;
+    st.thud = !!b.ground && u >= b.ground && st.u < b.ground;
+    st.u = u;
   } else {
-    st.fast = false;
-    const k = 1 - exp(-dt * (ready ? 13 : 10));
-    // He breathes, and what is heavy moves a little.
+    const k = 1 - exp(-dt * (ready ? 13 : 10)), { sway } = stance, s1 = sin(st.t * sway[1]), s2 = sin(st.t * sway[1] * 0.5 + 1);
+    goal.set(stance.s);
     // From one shoulder to the other what he holds goes before his chest and not through his head.
-    if (st.via > 0) { st.via -= dt; const way = ACROSS[one ? "one" : "two"][st.side]; (st.left ? mirror(st.flip, way) : way).forEach((v, i) => { if (st.left ? i >= AT.other && i < AT.join : i < AT.other) goal[i] = v; }); }
-    const { sway = [0, 0] } = stance, s1 = sin(st.t * sway[1]), s2 = sin(st.t * sway[1] * 0.5 + 1);
-    goal[AT.hand + 1] += s1 * 0.012 * sway[0]; goal[AT.sink] += (s1 * 0.5 + 0.5) * 0.012 * sway[0]; goal[AT.trunk] += s2 * 0.03 * sway[0]; goal[AT.bend] += s1 * 0.012;
+    if (st.via > 0) { st.via -= dt; const way = ACROSS[one ? "one" : "two"][st.side], o = st.left ? mirror(st.flip, way) : way; for (let i = st.left ? AT.other : 0, n = i + 7; i < n; i++) goal[i] = o[i]; }
+    // He breathes, and what is heavy moves a little.
+    goal[AT.hand + 1] += s1 * 0.012 * sway[0]; goal[AT.sink] += (s1 * 0.5 + 0.5) * 0.012 * sway[0]; goal[AT.trunk] += s2 * 0.03 * sway[0]; goal[AT.bend] += s1 * 0.012 * sway[0];
     if (!stance.two) goal[AT.other + 1] += s1 * 0.012 * sway[0];
-    arms(goal, st.at, goal, k); plain(goal, st.at, goal, AT.hips, N, k);
-    st.at.set(goal);
+    arms(goal, s, goal, k); plain(goal, s, goal, AT.hips, N, k);
+    s.set(goal);
   }
 
   // ---------- how much of it ----------
-  const w = (on, v, fast) => v + (on - v) * (1 - exp(-dt * fast)), busy = strikes || ready || move > 0.05;
-  st.w = strikes ? w(1, st.w, 40) : off ? 0 : min(mine ? 1 : 0, w(mine ? (busy ? 1 : 1 - calm) : 0, st.w, 16));
-  st.w2 = strikes ? w(1, st.w2, 40) : off ? 0 : w(too || (mine && (stance.two || ready || !tool)) ? (busy ? 1 : 1 - calm) : mine && !other ? 0 : 0, st.w2, 16);
-  const body = max(st.w, st.w2), fights = strikes || ready;
+  const fights = strikes || ready, rest = fights || move > 0.05 ? 1 : 1 - calm, soft = (v, to, fast) => (now ? to : v + (to - v) * (1 - exp(-dt * fast)));
+  st.w = off ? 0 : min(mine || strikes ? 1 : 0, soft(st.w, mine || strikes ? rest : 0, strikes ? 40 : 16));
+  st.w2 = off ? 0 : soft(st.w2, strikes || too || (mine && !other && (stance.two || ready)) ? rest : 0, strikes ? 40 : 16);
+  const body = max(st.w, st.w2);
   // His feet are his own as long as he walks. In a fight they stand, and after it they go where he stands at ease.
-  const rested = !fights && calm > 0.98 && st.feet.every((f) => f.t >= 1);
-  if (off || st.walk > 0.5 || (rested && !fights) || (!fights && !st.planted)) st.planted = off ? 0 : max(0, st.planted - dt * 9);
-  else if (fights || st.planted) { if (!st.planted) track(r, st, o); st.planted = min(1, st.planted + dt * 12); }
+  if (off || st.walk > 0.5 || (!fights && (!st.planted || (calm > 0.98 && st.feet.every((f) => f.t >= 1))))) st.planted = off ? 0 : max(0, st.planted - dt * 9);
+  else { if (!st.planted) track(r, st, x, z); st.planted = now ? 1 : min(1, st.planted + dt * 12); }
 
   // ---------- hips and trunk ----------
-  const s = st.at, m = 1 - st.planted, held = crouch * 0.24, base = r.hips.position, bob = r.torso.rotation.y;
-  const yaw = s[AT.hips] * (1 - 0.72 * m), all = s[AT.hips] + s[AT.trunk] + bob * m, bend = s[AT.bend] * (1 - 0.35 * m) + (r.torso.rotation.x - 0.05) * m + crouch * 0.3 * (1 - m), lean = s[AT.lean];
-  hipsQ.setFromEuler(e1.set(s[AT.tip], yaw, s[AT.roll], "YXZ"));
-  if (st.planted) { steps(st, dt, o, feet, hurry); seen(st, o); }
-  const hx = s[AT.aside], hz = s[AT.ahead];
-  r.hips.quaternion.slerp(hipsQ, body);
+  const m = 1 - st.planted, base = r.hips.position, hip1 = s[AT.hips] * (1 - 0.72 * m), yaw = s[AT.hips] + s[AT.trunk] + r.torso.rotation.y * m;
+  const bend = s[AT.bend] * (1 - 0.35 * m) + (r.torso.rotation.x - 0.05) * m + crouch * 0.3 * (1 - m), lean = s[AT.lean];
+  r.hips.quaternion.slerp(hipsQ.setFromEuler(e1.set(s[AT.tip], hip1, s[AT.roll], "YXZ")), body);
   hipsQ.copy(r.hips.quaternion);
-  const low = 0.92 - s[AT.sink] - held, y = st.planted ? min(low, highest(r, st.spots, hx, hz)) : base.y - s[AT.sink] * 0.5;
-  base.x += (hx * st.planted - base.x) * body; base.z = hz * st.planted * body; base.y += (y - base.y) * (st.planted ? max(body * st.planted, 0) : body);
+  if (st.planted) { steps(st, dt, x, z, feet, hurry); seen(st, x, z); }
+  const hx = s[AT.aside], hz = s[AT.ahead], y = st.planted ? min(0.92 - s[AT.sink] - crouch * 0.24, highest(r, st.spots, hx, hz)) : base.y - s[AT.sink] * 0.5;
+  base.x += (hx * st.planted - base.x) * body; base.z = hz * st.planted * body; base.y += (y - base.y) * body * (st.planted || 1);
   // As the world sees it: first turned, then bent to the front and to the side, whichever way his hips look.
-  trunkQ.setFromEuler(e1.set(bend, 0, lean, "XZY")).multiply(q1.setFromAxisAngle(Y, all));
-  q1.copy(hipsQ).invert().multiply(trunkQ);
-  r.torso.quaternion.slerp(q1, body);
+  trunkQ.setFromEuler(e1.set(bend, 0, lean, "XZY")).multiply(q1.setFromAxisAngle(Y, yaw));
+  r.torso.quaternion.slerp(q1.copy(hipsQ).invert().multiply(trunkQ), body);
   // His eyes stay with whoever is before him, as far as his neck goes.
-  if (fights || body < 1) {
+  if (fights) {
     headQ.setFromEuler(e1.set(0.06 + s[AT.look], 0, lean * 0.35, "YXZ")); q1.copy(hipsQ).multiply(r.torso.quaternion).invert().multiply(headQ);
     const far = 2 * acos(min(1, abs(q1.w)));
     if (far > 1.15) q1.copy(q2.identity().slerp(q1, 1.15 / far));
-    r.head.quaternion.slerp(q1, fights ? body : 0);
+    r.head.quaternion.slerp(q1, body);
   }
   if (st.planted) stride(r, st.spots, st.planted);
 
   // ---------- hands ----------
-  const fist = !tool && !other, two = s[AT.join] > 0.5;
+  const fist = !tool && !other, two = s[AT.join] > 0.5, k1 = st.w, j = s[AT.join], k2 = max(st.w2, j * k1);
   r.fists?.(!!tool || fist || strikes, two || !!other || (fist && fights));
-  const k1 = st.w, k2 = max(st.w2, s[AT.join] * st.w), j = s[AT.join];
-  up3.copy(Y).applyQuaternion(q1.copy(r.hips.quaternion).multiply(r.torso.quaternion).invert());
+  up3.copy(Y).applyQuaternion(q1.copy(hipsQ).multiply(r.torso.quaternion).invert());
   let far = s[AT.far];
   if (k1 > 0.001) {
-    const way = spin3(s, AT.lie, line), edge = side.copy(Z).applyQuaternion(q2.fromArray(s, AT.lie));
-    spot.fromArray(s, AT.hand);
+    spin3(s, AT.lie, line); q2.fromArray(s, AT.lie); spot.fromArray(s, AT.hand);
     if (tool) {
-      far = fit(r, 1, tool, spot, way, edge, j > 0.5 ? far : 0, s[AT.slide] * k1, r.hips.position.y, up3) || far;
-      // What has been moved out of his way is where it is, also for the light behind it.
-      q2.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(q2), way));
+      far = fit(r, 1, tool, spot, line, side.copy(Z).applyQuaternion(q2), j > 0.5 ? far : 0, s[AT.slide] * k1, base.y, up3) || far;
+      q2.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(q2), line));
     }
-    hand3.copy(spot); lie3.copy(q2); way3.copy(way);
-    clasp(r, 1, spot, way, k1, s[AT.high]);
+    // What has been moved out of his way is where it is, also for the light behind it.
+    hand3.copy(spot); lie3.copy(q2); way3.copy(line);
+    clasp(r, 1, spot, line, k1, s[AT.high]);
     const m1 = lay(r, 1, q3.copy(lie3), k1);
     // He has gone up along the shaft with his hand, nearer to what is heavy.
     if (m1 && s[AT.slide] > 0.004) { m1.position.set(0, -s[AT.slide] * k1, 0).applyQuaternion(m1.quaternion); r.slid = m1; }
   }
   if (k2 > 0.001) {
     spin3(s, AT.otherLie, line); q2.fromArray(s, AT.otherLie); spot.fromArray(s, AT.other);
-    if (other && !two) { fit(r, 0, other, spot, line, side.copy(Z).applyQuaternion(q2), 0, 0, r.hips.position.y, up3); q2.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(q2), line)); }
+    if (other && !two) { fit(r, 0, other, spot, line, side.copy(Z).applyQuaternion(q2), 0, 0, base.y, up3); q2.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(q2), line)); }
     if (left) { hand3.copy(spot); lie3.copy(q2); }
     q3.copy(q2);
     if (j > 0) { spot.lerp(a1.copy(hand3).addScaledVector(way3, far), j); line.lerp(way3, j).normalize(); }
     clasp(r, 0, spot, line, k2, s[AT.high2]);
     if (other && !two) lay(r, 0, q3, k2);
   }
-  // Where the end of it is in the world, for the light that follows it.
-  const [from, to, aside = 0] = LINE[left ? other : tool] || [0, 0];
-  st.hot = to > 0 && st.fast ? 1 : 0;
-  if (st.hot) { ends(r, st.root, from, 0, o, st.dir); ends(r, st.tip, to, aside, o, st.dir); }
+  // Where his blade has been since the last picture, for the light that follows it: three places, or a fast blow would have corners.
+  const light = LINE[struck];
+  st.flies &&= !!light;
+  if (st.flies) {
+    const from = st.trail ? st.seen : u - 0.01, c = cos(st.dir), n = sin(st.dir);
+    for (let i = 0; i < 3; i++) {
+      const p = st.left ? mirror(st.flip, moment(goal, st.blow, mirror(st.flip, st.from), from + ((u - from) * (i + 1)) / 3)) : moment(goal, st.blow, st.from, from + ((u - from) * (i + 1)) / 3), h = st.left ? AT.other : AT.hand;
+      trunkQ.setFromEuler(e1.set(p[AT.bend] + crouch * 0.3, 0, p[AT.lean], "XZY")).multiply(q1.setFromAxisAngle(Y, p[AT.hips] + p[AT.trunk]));
+      q2.fromArray(p, st.left ? AT.otherLie : AT.lie);
+      for (const [v, far, edge] of [[st.roots[i], light[0], min(0, light[2] || 0)], [st.tips[i], light[1], abs(light[2] || 0)]]) {
+        v.set(0, far, edge).applyQuaternion(q2); v.x += p[h]; v.y += p[h + 1]; v.z += p[h + 2];
+        v.applyQuaternion(trunkQ); v.x += p[AT.aside]; v.y += base.y; v.z += p[AT.ahead] + more * 0.8;
+        const { x: vx, z: vz } = v; v.x = x + vx * c + vz * n; v.z = z + vz * c - vx * n;
+      }
+    }
+    st.seen = u;
+  }
+  st.trail = st.flies;
+  if (st.thud) { spot.set(0, SHAPE[struck]?.[1] ?? 0, 0).applyQuaternion(lie3).add(hand3).applyQuaternion(r.torso.quaternion).applyQuaternion(hipsQ).add(base); const c = cos(st.dir), n = sin(st.dir); st.down.set(x + spot.x * c + spot.z * n, 0, z + spot.z * c - spot.x * n); }
   return true;
 }
-const hand3 = V(), way3 = V(), lie3 = Q(), q3 = Q(), spin3 = (s, o, v) => v.set(0, 1, 0).applyQuaternion(q1.fromArray(s, o));
-// A point of what he strikes with, so far along it and so far to its edge, in the world: above the ground he stands on.
-function ends(r, v, far, edge, o, dir) {
-  v.set(0, far, edge).applyQuaternion(lie3).add(hand3).applyQuaternion(r.torso.quaternion).applyQuaternion(r.hips.quaternion).add(r.hips.position);
-  const c = cos(dir), n = sin(dir), { x, z } = v;
-  v.x = o.x + x * c + z * n; v.z = o.z + z * c - x * n;
+// Nothing of him belongs to it any more: how his hips are turned nobody else would put right.
+export function leave(r) {
+  const st = r.bout;
+  if (!st || !st.was) return;
+  st.was = false; st.fresh = true; st.w = st.w2 = st.planted = st.walk = 0; st.blow = null; st.flies = false; st.since = 9;
+  r.hips.rotation.x = r.hips.rotation.y = 0; r.hips.position.z = 0;
 }
+const hand3 = V(), way3 = V(), lie3 = Q(), q3 = Q(), spin3 = (s, o, v) => v.set(0, 1, 0).applyQuaternion(q1.fromArray(s, o));
 // Which way he looks in this picture: he turns faster than one sees, but he does not jump.
 export const lookOf = (r, dir) => (r.bout && !r.bout.fresh ? r.bout.dir : dir);

@@ -5,6 +5,7 @@
 // He holds the end of a long handle with that hand and the other one lies nearer to what is heavy: so what he takes in both hands comes over his
 // other shoulder, like with everybody, and what he has in one hand comes from its own side.
 import * as T from "three";
+import { SHORT } from "./inhand.js";
 
 // ---------- a posture as a row of numbers ----------
 // hand, lie: where his hand is and how the thing lies in it (along y to its end, its edge along z). other, otherLie: the same for his other hand. join: that
@@ -104,8 +105,8 @@ export const LEAD = { hips: 0.055, trunk: 0.028 };
 // [time, how it gets there, hand, line, body, more]. Hand and line may be a place in the world, { at: [to the side, up, ahead] }, as somebody
 // sees it who stands upright: that one the line points at.
 // steps: [from, till, both feet]. dir: where it throws whom it hits: to the side of the tool, up, ahead. around: see lies(), or nothing: then it goes straight from
-// where it was drawn back to where it hits. fast: between these two times one sees only the light of it.
-function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0.36, 0.64] }, base) {
+// where it was drawn back to where it hits. fast: between these two times it flies. ground: then it is down on the ground.
+function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0.36, 0.64], ground = 0 }, base) {
   const list = keys.map(([t, how, ...k]) => ({ t, way: how, k })), hit = list.findIndex((o) => o.way === "hit");
   // First his body, for the lines that are aimed need to know how he stands then.
   let s = base;
@@ -119,7 +120,7 @@ function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0
   const from = list[hit - 1]?.k[1], to = list[hit]?.k[1], turns = around || (from && to ? way.fromArray(from).cross(edge.fromArray(to)).normalize().toArray() : [1, 0, 0]);
   s = base;
   for (const o of list) o.s = s = posture(s, o.k[0], o.k[1], o.k[2], o.k[3], turns);
-  return { dir, straight, fast, feet0: feet, steps: steps.map(([t, till, ...f]) => ({ t, till, feet: f })), keys: list.map(({ t, way: how, s }) => ({ t, way: how, s })) };
+  return { dir, straight, fast, ground, feet0: feet, steps: steps.map(([t, till, ...f]) => ({ t, till, feet: f })), keys: list.map(({ t, way: how, s }) => ({ t, way: how, s })) };
 }
 // A place in the world as his trunk sees it at that moment.
 const spot = new T.Vector3(), lean = new T.Quaternion(), e = new T.Euler();
@@ -238,7 +239,7 @@ const TWO = {
   // Once around: past his knee, up behind his back, over his head, up on his toes and down with all there is. Then he has to lift it again. The second one
   // comes from the side and nearly takes him along.
   sledge: [
-    { dir: [0, -0.9, 0.5], around: [1, 0, 0], fast: [0.38, 0.6], feet: [[-0.26, -0.16, -0.6], [0.2, 0.2, -0.05]], steps: [[0.3, 0.45, [-0.24, -0.08, -0.4], [0.22, 0.3, 0.1]]], keys: [
+    { dir: [0, -0.9, 0.5], around: [1, 0, 0], fast: [0.38, 0.57], ground: 0.54, feet: [[-0.26, -0.16, -0.6], [0.2, 0.2, -0.05]], steps: [[0.3, 0.45, [-0.24, -0.08, -0.4], [0.22, 0.3, 0.1]]], keys: [
       [0.12, "soft", [-0.16, 0.02, 0.18], [-0.68, -0.7, -0.2], [-0.5, -0.4, 0.3, 0.14, 0, 0.1], { far: 0.18 }],
       [0.23, "even", [-0.3, 0.26, 0.05], [-0.42, -0.15, -0.9], [-0.45, -0.5, 0.05, 0.08, -0.06, 0.12], { far: 0.16, high2: 0.6 }],
       [0.33, "even", [-0.16, 0.76, 0.1], [-0.3, 0.55, -0.78], [-0.2, -0.3, -0.18, -0.03, -0.08, 0.05], { high: 0.7, high2: 0.7 }],
@@ -524,13 +525,14 @@ const WORKS = {
 };
 // So heavy that the ground feels it, and when it hits if that is not at the usual moment.
 const KINDS = { sledge: { heavy: true, lands: 0.5 }, pick: { heavy: true }, titanpick: { heavy: true, like: "pick" }, armyknife: { like: "knife" } };
-// From where to where along it the light runs, and how far to its edge.
-export const LINE = { axe: [0.5, 0.78, 0.16], bat: [0.36, 0.8], nailbat: [0.4, 0.84], machete: [0.14, 0.7, 0.05], sabre: [0.2, 1.04, 0.05], spear: [1.3, 1.62], fork: [1.25, 1.62], sledge: [0.7, 0.9, 0.12], crowbar: [0.5, 0.82, 0.08], wrench: [0.45, 0.74], pick: [0.62, 0.76, 0.24], titanpick: [0.66, 0.8, 0.44], knife: [0.14, 0.6, 0.04], armyknife: [0.14, 0.6, 0.03] };
+// From where to where along it the light runs, and how far to its edge. Less than nothing: what is thrust is only as broad as that.
+export const LINE = { axe: [0.58, 0.76, 0.2], bat: [0.52, 0.79], nailbat: [0.54, 0.84], machete: [0.42, 0.7, 0.05], sabre: [0.7, 1.04, 0.04], spear: [1.5, 1.5, -0.045], fork: [1.5, 1.5, -0.1], sledge: [0.72, 0.9, 0.12], crowbar: [0.6, 0.82, 0.08], wrench: [0.54, 0.74], pick: [0.64, 0.7, 0.24], titanpick: [0.66, 0.72, 0.44], knife: [0.5, 0.5, -0.04], armyknife: [0.5, 0.5, -0.04] };
 
 // How long it is below and above his hand, and what stands out from it there: [so high, so far to its edge]. Nothing of that goes through himself.
 export const SHAPE = { axe: [-0.13, 0.8, [0.66, 0.26]], bat: [-0.13, 0.79], nailbat: [-0.13, 0.79], machete: [-0.17, 0.7], sabre: [-0.17, 1.03], spear: [-0.12, 1.6], fork: [-0.38, 1.62], sledge: [-0.13, 0.84, [0.79, 0.19], [0.79, -0.19]], crowbar: [-0.2, 0.82, [0.8, 0.15]], wrench: [-0.19, 0.74], pick: [-0.13, 0.78, [0.66, 0.26], [0.66, -0.26]], titanpick: [-0.13, 0.82, [0.62, 0.44], [0.62, -0.44]], knife: [-0.14, 0.58], armyknife: [-0.13, 0.58] };
 
-const like = (k) => KINDS[k]?.like || k, OWN = (k) => !!(READY[like(k)] && k !== "butt" && k !== "whip");
+// What is no weapon to strike with is a gun: a short one he takes like a hammer, of a long one he takes the butt.
+const like = (k) => KINDS[k]?.like || (!k || READY[k] ? k : SHORT.includes(k) ? "whip" : "butt"), OWN = (k) => !!(READY[like(k)] && k !== "butt" && k !== "whip");
 const kinds = {};
 // own: it belongs to this file. heavy, lands: see KINDS.
 export const kindOf = (k) => (kinds[k] ??= { ...KINDS[like(k)], ...KINDS[k], own: !!k && OWN(k) });
@@ -553,7 +555,7 @@ export function readyFor(tool, other, one, ready) {
     const b = like(other), s = flipped((ready ? stance(READY[b][1] || READY.machete[1], false) : stance([...(WALKS[b] || WALKS.fist)], false)).s);
     // What his other hand has to say about itself, and nothing about the rest of him.
     for (let i = AT.other; i < AT.join; i++) o.s[i] = s[i];
-    if (!tool) o.s.set(s.subarray(AT.hips), AT.hips);
+    if (!OWN(tool)) { o.s.set(s.subarray(AT.hips), AT.hips); o.feet = stance(READY[b][1] || READY.machete[1], false).feet.map(([x, z, t]) => [-x, z, -t]).reverse(); }
   }
   made.set(key, o);
   return o;

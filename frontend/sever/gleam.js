@@ -1,0 +1,63 @@
+// What one sees of a blow besides himself: the thin light that follows a blade for a moment, in the colour of steel, and the jolt that goes through the
+// picture when something heavy comes down. One small mesh for everybody who strikes, and nothing at all while nobody does.
+import * as T from "three";
+
+const { exp, max, min, sin } = Math;
+// So many can strike at once, so many places of a blade are remembered, and so long one sees them.
+const MOST = 3, ROWS = 30, LIFE = 0.15;
+export function createGleam(scene) {
+  const places = new T.BufferAttribute(new Float32Array(MOST * ROWS * 2 * 3), 3), fades = new T.BufferAttribute(new Float32Array(MOST * ROWS * 2), 1), index = [], g = new T.BufferGeometry();
+  for (let n = 0; n < MOST; n++) for (let i = 0; i < ROWS - 1; i++) { const a = (n * ROWS + i) * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  places.setUsage(T.DynamicDrawUsage); fades.setUsage(T.DynamicDrawUsage);
+  g.setAttribute("position", places); g.setAttribute("fade", fades); g.setIndex(index);
+  const stuff = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { light: { value: 1 } },
+    vertexShader: "attribute float fade; varying float vFade; void main() { vFade = fade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: "uniform float light; varying float vFade; void main() { gl_FragColor = vec4(vec3(.8, .87, .92) * light, vFade * .62);\n#include <colorspace_fragment>\n}",
+  }), mesh = new T.Mesh(g, stuff);
+  mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2;
+  scene.add(mesh);
+  // For everybody who strikes the last places of the root and of the tip of his blade, the newest one last, and how old they are.
+  const all = Array.from({ length: MOST }, () => ({ who: null, n: 0, at: new Float32Array(ROWS * 6), age: new Float32Array(ROWS), on: false }));
+  let clean = true;
+  return {
+    // who: whoever strikes, root, tip: where his blade is now. high: the ground he stands on.
+    add(who, root, tip, high = 0) {
+      const o = all.find((v) => v.who === who) || all.find((v) => !v.n) || all[0];
+      if (o.who !== who || !o.on) { o.who = who; o.n = 0; }
+      if (o.n === ROWS) { o.at.copyWithin(0, 6); o.age.copyWithin(0, 1); o.n--; }
+      const i = o.n * 6;
+      o.at[i] = root.x; o.at[i + 1] = root.y + high; o.at[i + 2] = root.z; o.at[i + 3] = tip.x; o.at[i + 4] = tip.y + high; o.at[i + 5] = tip.z;
+      o.age[o.n++] = 0; o.on = o.now = true;
+    },
+    // light: how bright it is where he stands, from 0 to 1.
+    step(dt, light = 1) {
+      let any = false;
+      all.forEach((o, k) => {
+        if (!o.now) o.on = false;
+        o.now = false;
+        for (let i = 0; i < o.n; i++) o.age[i] += dt;
+        if (o.n && o.age[o.n - 1] > LIFE) { o.n = 0; o.who = null; }
+        if (!o.n) { if (o.was) for (let i = 0; i < ROWS * 2; i++) fades.array[k * ROWS * 2 + i] = 0; o.was = false; return; }
+        any = o.was = true;
+        for (let i = 0; i < ROWS; i++) {
+          // What is not there yet lies on the last place and is not seen.
+          const j = min(i, o.n - 1), v = (k * ROWS + i) * 2, q = i < o.n && o.n > 1 ? max(0, 1 - o.age[j] / LIFE) ** 1.4 : 0;
+          for (let e = 0; e < 6; e++) places.array[v * 3 + e] = o.at[j * 6 + e];
+          // Bright at its tip and where the blade has just been.
+          fades.array[v] = 0; fades.array[v + 1] = q;
+        }
+      });
+      if (!any && clean) return;
+      clean = !any; mesh.visible = any;
+      places.needsUpdate = fades.needsUpdate = true;
+      stuff.uniforms.light.value = 0.3 + 0.7 * light;
+    },
+  };
+}
+
+// The jolt: the picture goes down a little and comes back once, it does not tremble.
+export function createJolt() {
+  let t = 9, much = 0;
+  return { hit(v) { t = 0; much = v; }, step(dt) { t += dt; }, get y() { return t > 0.45 ? 0 : -much * sin(t * 26) * exp(-t * 11); } };
+}

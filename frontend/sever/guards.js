@@ -3,6 +3,7 @@
 // work, and only when he strikes through the bars one or two come and strike beside him. Who fights and how hard: siege.js, what the others do
 // meanwhile: life.js.
 import { BLOOD, SPARK, arm, bear, motor, shoot } from "./arms.js";
+import { leave } from "./melee.js";
 import { FIT, MIGHT, WEARY, fighters, indoors, outward } from "./siege.js";
 import { LINE, SHELTER } from "./plot.js";
 import { hush } from "./sound.js";
@@ -40,6 +41,7 @@ export function createGuards(g) {
     tool.mesh.visible = false;
     if (tool.way === "saw" && tool.on !== "off") { tool.on = "off"; if (g.motor === "off") hush(true); }
     m.rig.hips.position.z = 0;
+    leave(m.rig);
     g.gauge(m.o, 1, false, 1);
     Object.assign(p, { guard: null, out: null, dir: m.dir, phase: m.phase, at: null, way: null, was: null });
     m.o.empty = false;

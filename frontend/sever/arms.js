@@ -3,6 +3,7 @@
 import { item, pose } from "./models.js";
 import { FOLK } from "./data.js";
 import { lance, rest, second } from "./folk3d.js";
+import { fight } from "./melee.js";
 import { brace, spin } from "./saw.js";
 import { hush, more, throttle } from "./sound.js";
 
@@ -98,8 +99,11 @@ export function bear(m, dt, { ready = false, act = 0, crouch = 0 } = {}) {
   a.kick = Math.max(0, a.kick - dt * 6);
   pose(r, { phase: m.phase, move: m.move, idle: m.idle, crouch });
   // Nobody is near and he does not walk: he stands at ease, as the hero does.
-  rest(r, m.idle, act ? 0 : 1 - a.up * 3 - m.move * 8 - crouch * 4, { taken: true });
+  const calm = act ? 0 : Math.max(0, Math.min(1, 1 - a.up * 3 - m.move * 8 - crouch * 4)), swings = r.fists && (a.way === "cleave" || a.way === "thrust");
+  rest(r, m.idle, calm, swings ? { tool: a.k } : { taken: true });
   r.hips.position.z = 0;
+  // What is swung or thrust goes as with the hero, in its own way. The old figures of balls and tubes go on as before.
+  if (swings) return void fight(r, dt, { tool: a.k, swing: act ? (1 - act) * a.beat : 0, long: a.beat, lands: a.hits[0], ready: ready || act > 0, calm: ease(calm), move: m.move, phase: m.phase, crouch, x: m.x || 0, z: m.z || 0, dir: m.dir || 0, sharp: true });
   // Both his hands are on it as soon as he needs them: k, how much of the other one.
   const k = a.way === "gun" ? level(r, a.mesh, ease(a.up), a.kick) : a.way === "cleave" ? heave(r, ease(a.up), act) : a.way === "thrust" ? thrust(r, a.mesh, ease(a.up), act) : 1;
   r.fists?.(true, k > 0.5);
