@@ -54,6 +54,7 @@ description: "Открывать, когда меняют правила и чи
 | Удар и выстрел героя | `game.js` | `strike`, `fire` |
 | Тихо, замах, кувырок | `stealth.js`, `blows.js`, `roll.js` | `SHARE`, `signOf`, `ROLL` |
 | Детали, починка, магазин | `gunmods.js`, `magazine.js` | `MODS`, `BEST`, `fillOf` |
+| Заставы, что в них лежит | `posts.js` | `look`, `BOX` |
 
 ## Ловушки
 
@@ -71,7 +72,7 @@ description: "Открывать, когда меняют правила и чи
 - Достижимость: `severLadder`, `severInventory`, `severAlone`, `severHaul`. Новая вещь: `severRarity`, `severLoot`. Места: `severPlaces`, `severWild`.
 - `severNodes`: мотоцикл около 11 вылазок, «Гром» ещё 12.
 - Мини-игры: `severKits`, `severTable`, `severMastery`, `severLabor`.
-- Бой: `severFight`, `severPlay`, `severGuns`, `severMods`, `severSkills`. С `FIGHTS=20` первый печатает таблицу боёв.
+- Бой: `severFight`, `severPosts`, `severPlay`, `severGuns`, `severMods`, `severSkills`. С `FIGHTS=20` первый печатает таблицу боёв.
 - Дорога: `severRoads`. Обычный игрок из `tools/robot.js` проходит бор чаще 80 раз из 100, карьер 60-92.
 - Глазами: цвет редкости, линия износа, красный круг перед ударом, процент дороги, подпись «где найти».
 

@@ -36,7 +36,7 @@ description: "Открывать, когда работа касается по�
 
 ## Где это в коде
 
-Папка `frontend/sever`, `kent` и `vip` в ней не трогать. Часовых в коде может ещё не быть.
+Папка `frontend/sever`, `kent` и `vip` в ней не трогать.
 
 | Что | Файл | Начать с |
 |---|---|---|
@@ -56,6 +56,7 @@ description: "Открывать, когда работа касается по�
 | Круг жителей, походы | `life.js`, `forage.js` | `ROUND`, `walks` |
 | Разговоры | `gossip.js` | `TALKS` |
 | «Авто» | `game.js`, `wary.js`, `ferry.js` | `advanceAuto`, `createWary` |
+| Часовой, что держит пулю | `sentry.js`, `cover.js` | `POST`, `stop` |
 | Ствол в чужих руках | `gunman.js` | `createGunman` |
 
 ## Ловушки
@@ -73,7 +74,7 @@ description: "Открывать, когда работа касается по�
 
 ## Как проверить
 
-Тесты `frontend/src/racer/NAME.test.ts`. Зомби: `severKinds`, `severFight`, `severNear`, `severPockets`. Двор: `severSiege`. Туман: `severRoads`. Люди: `severKnock`, `severRooms`, `severRescue`, `severAlly`, `severLife`, `severBubble`. Авто: `severAuto`, `severAutoBox`.
+Тесты `frontend/src/racer/NAME.test.ts`. Зомби: `severKinds`, `severFight`, `severNear`, `severPockets`. Часовые: `severPost`. Двор: `severSiege`. Туман: `severRoads`. Люди: `severKnock`, `severRooms`, `severRescue`, `severAlly`, `severLife`, `severBubble`. Авто: `severAuto`, `severAutoBox`.
 - Глазами: понятно, кто сейчас ударит, куда отойти и откуда он взялся.
 
 ## Готово, когда
