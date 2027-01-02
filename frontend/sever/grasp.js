@@ -30,6 +30,8 @@ export function createGrasp(cam, steady = false) {
   let on = false, dead = false, t = 0, pull = 0, side = 1, clock = 0, deep = 0, low = 0;
   return {
     get dead() { return dead; },
+    // Somebody has hold of him right now.
+    get busy() { return on; },
     // at: on which side of him that one came, end: he will not come free any more, grass: he had lain there and got his legs, so both of them are down there.
     seize(at, end, grass = false) { on = true; dead = end; t = end ? min(t, 0.1) : 0; side = at || 1; deep = grass ? 1.02 : 0; },
     // So much lower than usual are his eyes, and that face as well.

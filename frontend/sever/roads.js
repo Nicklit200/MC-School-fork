@@ -304,6 +304,7 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // tour: the road is free, and he rides the last stretch of it for the joy of it. Nothing can happen to him there: no tree stands
 // in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds. kit: what hangs on his motorcycle.
 // On the bicycle and on the motorcycle a road that is not free is a chase with rules of its own, see chase.js. first: his very first one.
+// run.loads: what is in the gun in his hands and how he loads it, see magazine.js, run.draws: so many seconds until that gun is there. Without it every gun is always full.
 export const TOUR = 12;
 export function startRun(s, road, back = false, seed = 1, { by = "", knife = 0, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, punch = 40, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false, first = false } = {}) {
   // mild: what is different on this road for the car, so that it gets there without a ram as well. calm: the same for his feet,
@@ -407,7 +408,7 @@ export function stepRun(run, input = {}, dt = RUN.step) {
     return out;
   }
   // In his grip nothing else moves.
-  if (run.held) { gripped(run, out, stab, dt); return out; }
+  if (run.held) { run.loads?.breaks(); gripped(run, out, stab, dt); return out; }
   run.wait -= dt;
   run.mercy -= dt;
   run.balm -= dt;
@@ -419,8 +420,12 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   if (run.cure && (run.cure.t += dt) >= run.cure.long) { run.hp = Math.min(run.max, run.hp + run.cure.hp); run.balm = RUN.salve; run.cure = null; say(run, out, "heal"); }
   run.gait += ((run.cure && !run.nimble ? RUN.tend : 1) - run.gait) * Math.min(1, dt * 6);
   const tell = (t, f) => say(run, out, t, f);
+  // When nothing is left in it, and in a quiet moment, he loads his gun while he runs. A bandage and another gun break that off.
+  const { loads } = run;
+  run.draws = Math.max(0, (run.draws || 0) - dt);
+  if (loads?.step(dt, !run.cure && armed > 0, !run.draws) === "done") say(run, out, "loaded");
   // One accepted shot is one shot less in the gun. A hit is one zombie, and whoever was missed just keeps coming.
-  if (shoot && armed > 0 && run.wait <= 1e-9) {
+  if (shoot && armed > 0 && run.wait <= 1e-9 && (!loads || loads.able)) {
     const f = run.near.find((o) => o.id === shoot);
     if (f && canShoot(run, f)) {
       const luck = run.luck() * 100, hit = !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / feel.appear);
@@ -432,6 +437,8 @@ export function stepRun(run, input = {}, dt = RUN.step) {
       if (run.board) run.wait = Math.max(run.wait, AGAIN);
       if (hit && f.look === "bloater") blast(run, out, f);
       say(run, out, stays ? "hit8" : hit ? "shot" : "miss", f);
+      // last: now it is empty.
+      if (loads) out.at(-1).last = loads.fired();
       wake(run, f.x, f.z, run.noisy, tell);
     }
   }

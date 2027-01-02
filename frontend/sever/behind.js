@@ -30,7 +30,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, ste
   all.add(m.g, r.g);
   // All of it is a handful of meshes, with everything that hangs on him, his guns as well.
   reveal(r, "");
-  weld([m.g, ...(r.kit?.list || []).filter((o) => o.away?.visible).map((o) => o.away)], [m.body, m.bar, m.fore, m.rear, m.crank, r.hips, r.torso, ...r.legs.map((l) => l.up)].filter(Boolean), all);
+  weld([m.g, ...(r.kit?.list || []).filter((o) => o.away?.visible).map((o) => o.stays || o.away)], [m.body, m.bar, m.fore, m.rear, m.crank, r.hips, r.torso, ...r.legs.map((l) => l.up)].filter(Boolean), all);
   all.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
   all.rotation.order = "YXZ";
   scene.add(all);

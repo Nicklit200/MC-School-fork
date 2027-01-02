@@ -1,0 +1,8 @@
+/* A ring around the button of his gun that closes while he loads it, in the yard and on the road. --fill: how far, from 0 to 1. */
+#fire.fills::after, #run .fire.fills::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--teal) calc(var(--fill, 0) * 360deg), #06100fb0 0); -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(closest-side, #0000 calc(100% - 5px), #000 calc(100% - 4px)); }
+#fire.fills .wear { opacity: 0; }
+#fire.fills .art, #run .fire.fills > :first-child { opacity: 0.55; }
+/* It is in: the ring lights up once. */
+#fire.filled, #run .fire.filled { animation: filled 0.34s ease-out; }
+@keyframes filled { 0% { box-shadow: 0 0 0 0 #3fd0bbd0; } 100% { box-shadow: 0 0 0 12px #3fd0bb00; } }
+@media (prefers-reduced-motion: reduce) { #fire.filled, #run .fire.filled { animation: none; } }
