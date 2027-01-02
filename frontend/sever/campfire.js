@@ -14,9 +14,10 @@ const camp = (s) => (s.zone && s.wild?.fire?.till > s.time ? s.wild.fire : null)
 // How high it burns: 0 it only glows, 1 it burns. In its last seconds it gets lower.
 export const blaze = (s) => (s.zone ? Math.min(1, ((camp(s)?.till ?? s.time) - s.time) / DYING) : 1);
 export const heat = (s) => (s.zone ? camp(s)?.heat || 0 : s.fire.heat);
-function burn(s, heat) {
-  if (!s.zone) s.fire.heat = heat;
-  else if (s.wild) s.wild.fire = { heat, till: s.time + BURNS };
+// So many pieces the log in it is still good for.
+function burn(s, left) {
+  if (!s.zone) s.fire.heat = left;
+  else if (s.wild) s.wild.fire = { heat: left, till: s.time + BURNS };
 }
 // As long as he sits at it it does not go out.
 export const tend = (s) => { if (s.zone) burn(s, heat(s)); };
