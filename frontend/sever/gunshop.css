@@ -7,7 +7,8 @@
 @keyframes gunshop { to { opacity: 0; } }
 .tuning > :not(canvas, #gunshop, #toast, #rotate, #fade) { display: none !important; }
 .tuning #toast { bottom: auto; top: max(8px, var(--st)); }
-.tuning #note#note { --right: calc(max(var(--sr) - 12px, 6px) - var(--sr) + 23px - var(--k) * 16); --low: calc(100% - var(--k) * 32 - 60px); }
+/* The sign with which he talks to us: left of the cross and above the bars. It covers none of them. --q: what --p is for everything here. */
+.tuning #note#note { --q: min((100vh - var(--st) - var(--sb) * 0.6) / 373, (100vw - var(--sl) - var(--sr)) / 734); --right: calc(var(--q) * 54); --low: calc(100% - var(--k) * 32 - var(--q) * 10); }
 #gunshop .safe { position: absolute; pointer-events: none; }
 #gunshop .safe > :not(.fields), #gunshop .field { pointer-events: auto; }
 #gunshop .safe > :is(header, .bars, .line) { pointer-events: none; }
@@ -15,10 +16,12 @@
 /* He looks at one place: everything around it steps back into the dark. */
 #gunshop .dim { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(ellipse calc(var(--p) * 370) calc(var(--p) * 236) at var(--x) var(--y), transparent 44%, #030606c0 100%); }
 #gunshop.near .dim { opacity: 1; }
-/* While both his hands are busy there is nothing to choose, and when it fires there is only the gun. */
+/* While both his hands are busy there is nothing to choose, and when it fires there is only the gun. Nothing that is hardly seen answers to a finger. */
 #gunshop :is(.rack, .care, .try, .bars, .row, header) { transition: opacity 0.22s, transform 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); }
-#gunshop:is(.near, [data-phase="care"], [data-phase="try"]) .rack { opacity: 0.16; }
-#gunshop:is([data-phase="care"], [data-phase="try"], [data-phase="fasten"]) .rack { pointer-events: none; }
+#gunshop:is(.near, [data-phase="care"], [data-phase="try"]) .rack { opacity: 0; pointer-events: none; }
+/* So close that they would lie on the steel. */
+#gunshop.close .rack { opacity: 0; pointer-events: none; }
+#gunshop.close .bars { opacity: 0.25; }
 #gunshop:is(.near, [data-phase="care"], [data-phase="try"]) .care { opacity: 0; pointer-events: none; }
 #gunshop:is(.near, [data-phase="care"]) .try { opacity: 0; pointer-events: none; transform: translateY(calc(var(--p) * 12)); }
 #gunshop[data-phase="try"] header { opacity: 0.14; }
@@ -70,6 +73,10 @@
 #gunshop .field.down .pic { transform: scale(0.9); }
 #gunshop .field.down { border-color: #fff; }
 
+/* When he is near something it may reach behind the bars: then they have a dark ground of their own. */
+#gunshop .bars { isolation: isolate; }
+#gunshop .bars::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--p) * -30) calc(var(--p) * -40) calc(var(--p) * -26) calc(var(--p) * -46); background: radial-gradient(closest-side, #050a0ae0 48%, #050a0a00); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#gunshop.near .bars::before { opacity: 1; }
 /* Six bars: what it is worth, what it would win and what it would lose with the part he has touched. */
 #gunshop .bars { position: absolute; right: calc(var(--p) * 15); top: calc(var(--p) * 60); width: calc(var(--p) * 145); display: grid; gap: calc(var(--p) * 8); }
 #gunshop .bars > div { display: grid; grid-template-columns: calc(var(--p) * 65) 1fr; align-items: center; height: calc(var(--p) * 13); font-size: calc(var(--p) * 11.5); line-height: 1; color: #b9c8c1; white-space: nowrap; text-shadow: 0 1px 3px #000; transition: color 0.25s; }
@@ -106,7 +113,7 @@
 #gunshop .do { flex: none; min-width: calc(var(--p) * 116); height: calc(var(--p) * 46); padding: 0 calc(var(--p) * 14); font-size: calc(var(--p) * 15); font-weight: 500; border: 1px solid #cfe6dd66; background: #16221fd0; color: #e9efe9; text-transform: none; }
 #gunshop .do.gold, #gunshop .line button { background: linear-gradient(#9a741b, #735410); border-color: #f0c050; color: #fff0c4; }
 #gunshop .do.make { border-color: #e8b23ca0; color: #ffd98a; background: #2a2312d0; }
-#gunshop .do:active { filter: brightness(1.3); }
+#gunshop :is(.do, .go, .need, .shut, .rack button):active { filter: brightness(1.35); }
 
 /* Mending: what it takes, in pictures. */
 #gunshop .care { position: absolute; right: calc(var(--p) * 76); bottom: calc(var(--p) * 13); display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--p) * 5); }
