@@ -185,7 +185,7 @@ function storey(W, o, l, y, H) {
     for (const [type, c, w, q = {}] of holesOf(r)) {
       const kind = OPEN[type], a = c - w / 2, e = c + w / 2, sill = q.sill ?? kind.sill, top = kind.whole ? H : Math.min(H - 0.04, q.top ?? kind.top);
       if (a > at) { slab(at, a, 0, H, true); solid(at, a, false); }
-      if (sill > 0) { slab(a, e, 0, sill); solid(a, e, true); }
+      if (sill > 0) { slab(a, e, 0, sill); solid(a, e, sill); }
       if (top < H) slab(a, e, top, H);
       if (sill <= 0.02) { strip(low, a); low = e; }
       const wx = X + (flat ? c : r.line), wz = Z + (flat ? r.line : c), turn = flat ? 0 : P2;

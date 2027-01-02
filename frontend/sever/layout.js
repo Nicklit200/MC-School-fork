@@ -175,7 +175,7 @@ function open(sheet, W, paint, w, s, mood = {}) {
     wire(x0, z0, x1, z1) {
       const l = hypot(x1 - x0, z1 - z0), n = max(1, round(l / 2.3)), t = atan2(z0 - z1, x1 - x0);
       times(n + 1, (i) => { const u = i / n; this.at(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u).rod("wood", 0xb8a28c, 0, 0, 0, wob(0.14), 1.05, wob(0.14), 0.045, 6); if (i < n) this.at(x0 + ((x1 - x0) * (i + 0.5)) / n, z0 + ((z1 - z0) * (i + 0.5)) / n, t).card("wire", 0xd8d0c4, 0, 0.02, 0, l / n + 0.1, 0.94, 0, { flip: i % 2 > 0 }); });
-      this.box((x0 + x1) / 2, (z0 + z1) / 2, l / 2, 0.14, t, { h: 1 });
+      this.box((x0 + x1) / 2, (z0 + z1) / 2, l / 2, 0.14, t, { h: 1, thin: true });
     },
     // ---------- who is there ----------
     foe(kind, x, z, o = {}) { const [X, Z] = to(x, z); W.foe(kind, X, Z, o); },
