@@ -76,6 +76,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
+import { createGunshop } from "./gunshop.js";
 import { counted, did, has as tabled, knownLine, mastered as knowsHow, readyLine, shotsFor, showOf, wearFor } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
@@ -2652,6 +2653,8 @@ const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, ev
 
 // He puts his weapons together himself, part by part, see tabletop.js.
 const table = createTable({ R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild: () => ratio < 1.3, panel: () => panel, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, tell: (...a) => life.tell(...a), waits: () => life.waits });
+// One of his guns, large on the bench: what he puts on it and how he mends it, see gunshop.js.
+const gunshop = createGunshop({ R, scene, s, play, say, gainXp, save, changed, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, panel: () => panel, art: (k) => panel.art(k), workshop: (k) => panel.open("craft", { tab: standing("gunbench")?.t || "gunbench", recipe: k }) });
 // He builds a room with his own hands, through his own eyes, see handiwork.js.
 // Bicycle, motorcycle and car: the stands in the yard, and the picture in which he puts them together part by part, see rig.js.
 const racks = createStands({ s, get world() { return world; }, free: () => unstick(s) });
@@ -2696,7 +2699,7 @@ function sigh(t, k, goes) {
 }
 
 const panel = createPanel({
-  get table() { return table; }, rig: (k) => rigs.open(k),
+  get table() { return table; }, get gunshop() { return gunshop; }, rig: (k) => rigs.open(k),
   views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
@@ -2748,7 +2751,7 @@ const panel = createPanel({
 export const midway = () => !!runner || !!s.wave || combat > 0 || !!panel.mode;
 export const onLeave = (fn) => $("overlay").addEventListener("leave", fn);
 // What a spoken note of his takes along, see notesight.js: the game as it is kept, and what fills the glass right now.
-export const now = () => ({ s, mode: panel.mode, run: runner?.run, scene: table.on ? "table" : handiwork.on ? "hands" : crafts.on ? "crafts" : rigs.on ? "rig" : base.on ? "base" : "", what: (table.now || rigs.now)?.k || (base.on && base.id) || "", placing });
+export const now = () => ({ s, mode: panel.mode, run: runner?.run, scene: table.on ? "table" : gunshop.on ? "gunshop" : handiwork.on ? "hands" : crafts.on ? "crafts" : rigs.on ? "rig" : base.on ? "base" : "", what: (table.now || rigs.now)?.k || (base.on && base.id) || "", placing });
 
 // Controls.
 const keys = new Set(), stick = $("stick"), nub = $("nub");
@@ -4247,6 +4250,7 @@ function loop(now) {
   if (document.hidden || innerWidth <= innerHeight) return;
   if (runner) return runner.frame(Math.min(0.1, real));
   if (table.on) return table.frame(real);
+  if (gunshop.on) return gunshop.frame(real);
   if (handiwork.on) return handiwork.frame(real);
   if (crafts.on) return crafts.frame(real);
   if (strips.on) return strips.frame(real);
@@ -4330,5 +4334,5 @@ export const ready = textures.then(async () => {
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: where he arrives he gets off at once, for tests. leave: as in the game.
 if (import.meta.env.DEV) window.sever = { kill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, grill, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { lands = true; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { siege, strips, knocks, table, founding, orders, cars, saddle, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { siege, strips, knocks, table, founding, orders, cars, saddle, gunshop, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
 if (import.meta.env.DEV) window.sever.sitting = sitting;

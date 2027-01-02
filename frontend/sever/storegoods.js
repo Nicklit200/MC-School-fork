@@ -263,6 +263,7 @@ const PILES = {
   receiver: small((b) => b.box("*metal", 0xaab6bd, 0, 0, 0, 0.13, 0.04, 0.036).box("*metal", 0x20272b, 0.01, 0.04, 0, 0.06, 0.006, 0.022).box("*metal", 0xd2dade, -0.05, 0, 0.034, 0.014, 0.014, 0.04), 0.05),
   powder: small((b) => b.lathe("wood", 0xd09a5c, [[0.038, 0], [0.047, 0.045], [0.038, 0.09], [0, 0.09]], 0, 0, 0, 8).lathe("*metal", 0x4a5258, [[0.046, 0.028], [0.047, 0.04]], 0, 0, 0, 8).lathe("plain", 0x202226, [[0.03, 0.0905], [0, 0.096]], 0, 0, 0, 7), 0.09),
   seeds: small((b, i) => b.box("plain", 0xf0e4bc, 0, 0.004, 0, 0.084, 0.125, 0.018, -0.3).box("plain", mixed(i, 0xd05a34, 0x4f9a34, 0xe0a02c), 0, 0.095, -0.032, 0.086, 0.034, 0.02, -0.3).box("plain", 0x5fae3a, 0, 0.034, 0.003, 0.04, 0.05, 0.016, -0.3), 0.02),
+  ...Object.fromEntries(["silencer", "longbarrel", "laser", "foregrip", "bigmag"].map((k) => [k, small((b) => loose(k)(b, 1), 0.085, 0.11)])),
   nightglass: small((b) => { b.box("plain", 0x1c2020, 0, 0.02, 0, 0.14, 0.045, 0.05); for (const s of [-1, 1]) b.cyl("plain", 0x2c3438, s * 0.045, 0.045, -0.03, 0.033, 0.12, 10, 0.033, Math.PI / 2).cyl("!plain", 0x4ae07a, s * 0.045, 0.045, 0.088, 0.026, 0.006, 10, 0.026, Math.PI / 2); }, 0.08),
   chip: small((b) => b.box("*plain", 0x1f8a48, 0, 0, 0, 0.12, 0.01, 0.09).box("plain", 0x14181a, 0.015, 0.01, 0, 0.042, 0.012, 0.036).box("*metal", 0xf0c04a, -0.05, 0.01, 0, 0.014, 0.006, 0.07), 0.014),
   wire: small((b, i) => ring(b, "*plain", mixed(i, 0xd02a20, 0x1f6ad0), 0, 0.014, 0, 0.048, 0.012, 0, 9, 4), 0.03, 0.06),

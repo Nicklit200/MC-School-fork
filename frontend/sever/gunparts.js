@@ -583,11 +583,18 @@ export function added(k, id) {
   extra(tools(main, own), k, id);
   return { main, more };
 }
+// A gun without some of its parts, and nothing for one that is drawn elsewhere.
+export function bodyOf(k, without = []) {
+  if (!Object.hasOwn(GUNS, k)) return null;
+  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
+  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside && !without.includes(id)) p.draw(tools(kit, own)); }
+  return kit;
+}
 // Everything that can be seen of a weapon with all that is on it, one thing after the other. look: "smg+silencer", see gunmods.js. Whoever
 // draws it with a brush of his own asks here as well.
 export function drawsOf(look) {
   const { k, mods } = read(look), gone = mods.map((id) => INSTEAD[id]);
-  return [...(isArm(k) ? partsOf(k).filter((id) => !gone.includes(id)).map((id) => partOf(k, id)) : []), ...mods.map((id) => ({ draw: (o) => extra(o, k, id) }))];
+  return [...(Object.hasOwn(PARTS, k) ? partsOf(k).filter((id) => !gone.includes(id)).map((id) => partOf(k, id)) : []), ...mods.map((id) => ({ draw: (o) => extra(o, k, id) }))];
 }
 // All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
 export function arm(look) {

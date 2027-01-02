@@ -31,6 +31,7 @@ const SEC = {
   ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 14, receiver: 18, plate: 7, disc: 10, armorplate: 18,
   machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, armypack: 45, cutter: 45, sledge: 30, armyknife: 20,
   powder: 5, pistol: 60, shotgun: 90, rifle: 90, crossbow: 90, smg: 120, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
+  silencer: 40, longbarrel: 40, foregrip: 25, laser: 60, bigmag: 50,
   wrench: 20, fuel: 10, nails: 6, bolts: 8, gasket: 5,
   skewer: 7, omelet: 7, broth: 8, ragout: 10, porridge: 10, soup: 12, pie: 15,
 };

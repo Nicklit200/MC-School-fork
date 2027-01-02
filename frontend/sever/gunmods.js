@@ -6,16 +6,16 @@ import { ITEMS } from "./data.js";
 
 // The three places of a gun, in the order in which they are written down.
 export const PLACES = { muzzle: "Дуло", rail: "Планка", mag: "Магазин" };
-// at: its place. In one place there is room for one thing, so silencer and barrel, laser and grip are a choice. says: what it does and what it
-// costs, in one line. to: what becomes of the gun: dmg, range, rate, life (so many times as many shots), burst: so many times as much. aim:
+// at: its place. In one place there is room for one thing, so silencer and barrel, laser and grip are a choice. What it does and what it costs him
+// is said in one line by its note, see ITEMS. to: what becomes of the gun: dmg, range, rate, life (so many times as many shots), burst: so many times as much. aim:
 // so many more of a hundred shots hit. lift: so many seconds until he has brought it up. quiet: nobody hears it but who stands beside the one
 // who is hit. steady: on the move he aims as if he stood. beam: the red dot and its thin line. load: so much slower are his feet with it.
 export const MODS = {
-  silencer: { at: "muzzle", says: "Стреляет тихо, но бьёт слабее", to: { quiet: true, dmg: 0.85, range: 0.9 } },
-  longbarrel: { at: "muzzle", says: "Дальше и точнее, но вскидывать дольше", to: { range: 1.25, aim: 8, lift: 0.35 } },
-  laser: { at: "rail", says: "Попадает чаще, но луч вас выдаёт", to: { aim: 12, beam: true } },
-  foregrip: { at: "rail", says: "Не дрожит на ходу, но тяжелее", to: { steady: true, load: 0.97 } },
-  bigmag: { at: "mag", says: "Дольше служит, но тяжелее", to: { life: 1.5, burst: 2, load: 0.97 } },
+  silencer: { at: "muzzle", to: { quiet: true, dmg: 0.85, range: 0.9 } },
+  longbarrel: { at: "muzzle", to: { range: 1.25, aim: 8, lift: 0.35 } },
+  laser: { at: "rail", to: { aim: 12, beam: true } },
+  foregrip: { at: "rail", to: { steady: true, load: 0.97 } },
+  bigmag: { at: "mag", to: { life: 1.5, burst: 2, load: 0.97 } },
 };
 export const IDS = Object.keys(MODS);
 export const isMod = (k) => Object.hasOwn(MODS, k);

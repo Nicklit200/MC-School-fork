@@ -1,0 +1,80 @@
+/* The gun large on the bench, see gunshop.js. The picture is drawn by the game, this is what stands above it: his guns at the left edge, what
+   can be put on this one below it, and one line over it. Dark glass, squares, teal and gold, as everywhere. */
+#gunshop { position: fixed; inset: 0; z-index: 12; color: #fff3dc; touch-action: none; overflow: hidden; --c: clamp(50px, 15.4vh, 64px); }
+#gunshop::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 88% 112% at 50% 42%, transparent 46%, #0b0604b8 112%); }
+#gunshop::after { content: ""; position: absolute; inset: 0; background: #0d0906; pointer-events: none; animation: gunshop 0.3s ease-out forwards; }
+@keyframes gunshop { to { opacity: 0; } }
+.tuning > :not(canvas, #gunshop, #toast, #rotate, #fade) { display: none !important; }
+.tuning #toast { bottom: auto; top: max(8px, var(--st)); }
+.tuning #note#note { --right: calc(max(var(--sr) - 12px, 6px) - var(--sr) + 23px - var(--k) * 16); --low: calc(100% - var(--k) * 32 - 60px); }
+#gunshop.holds { cursor: grabbing; }
+
+/* What it is called, and how much of it is left. */
+#gunshop header { position: absolute; left: calc(max(10px, var(--sl)) + 2px); top: calc(var(--st) + 7px); pointer-events: none; text-shadow: 0 1px 5px #000; }
+#gunshop h1 { margin: 0; font-size: 19px; line-height: 1.1; font-weight: 500; white-space: nowrap; }
+#gunshop header em { display: block; position: relative; width: 118px; height: 5px; margin-top: 6px; border-radius: 1px; background: #0009; overflow: hidden; }
+#gunshop header em i { position: absolute; inset: 0 auto 0 0; background: #7fc8a0; transition: width 0.5s, background 0.3s; }
+#gunshop header em.worn i { background: #e8b23c; }
+#gunshop header em.bad i { background: #e0563c; }
+#gunshop .shut { position: absolute; z-index: 2; top: calc(var(--st) + 4px); right: max(calc(var(--sr) - 12px), 6px); width: 46px; height: 46px; border-radius: 50%; color: #f3e6cd; filter: drop-shadow(0 1px 3px #000c); }
+#gunshop .shut svg { width: 22px; height: 22px; }
+#gunshop .shut::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #140c0780; z-index: -1; }
+
+/* His guns, one below the other. */
+#gunshop .rack { position: absolute; left: max(10px, var(--sl)); top: calc(var(--st) + 46px); bottom: calc(var(--sb) * 0.6 + var(--c) + 30px); width: 58px; display: flex; flex-direction: column; gap: 6px; overflow: hidden auto; scrollbar-width: none; touch-action: pan-y; }
+#gunshop .rack::-webkit-scrollbar { display: none; }
+#gunshop .rack button { position: relative; flex: none; width: 54px; height: 44px; padding: 0; border: 1px solid #ffe9c63d; background: #140c07a6; }
+#gunshop .rack .art { width: 46px; height: 46px; margin: -4px auto 0; }
+#gunshop .rack button.on { border-color: #57c7b8; box-shadow: inset 0 0 0 1px #57c7b8, 0 0 12px #57c7b855; }
+#gunshop .rack button > em { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: #0009; }
+#gunshop .rack button > em i { display: block; height: 100%; background: #7fc8a0; }
+#gunshop .rack button > em.worn i { background: #e8b23c; }
+#gunshop .rack button > em.bad i { background: #e0563c; }
+
+/* What fits on it. He takes it from here with his finger. */
+#gunshop .parts { position: absolute; left: 50%; bottom: calc(var(--sb) * 0.6 + 7px); transform: translateX(-50%); display: flex; gap: 7px; }
+#gunshop .part { position: relative; width: calc(var(--c) * 1.34); height: calc(var(--c) + 15px); padding: 2px 2px 0; border: 1px solid #ffe9c647; background: #140c07b8; display: flex; flex-direction: column; align-items: center; touch-action: none; transition: border-color 0.2s, transform 0.16s; }
+#gunshop .part .art { width: var(--c); height: var(--c); margin-top: -5px; transition: opacity 0.2s, transform 0.16s; }
+#gunshop .part span { position: absolute; left: 1px; right: 1px; bottom: 3px; font-size: 11.5px; line-height: 1.05; text-align: center; color: #f0e2c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
+#gunshop .part::before { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: var(--rare, #8d99a0); opacity: 0.85; }
+#gunshop .part.r2 { --rare: #6fbf5f; } #gunshop .part.r3 { --rare: #4a9be0; } #gunshop .part.r4 { --rare: #b468ff; }
+#gunshop .part.none .art { filter: brightness(0.55) saturate(0.25); opacity: 0.55; }
+#gunshop .part.none span { color: #b3a68f; }
+#gunshop .part.on { border-color: #57c7b8; background: #10302cc2; }
+#gunshop .part.on .art { opacity: 0.38; }
+#gunshop .part.away .art { opacity: 0.12; }
+#gunshop .part.pick { border-color: #ffd76a; box-shadow: 0 0 0 1px #ffd76a, 0 0 14px #ffc24a66; transform: translateY(-3px); }
+#gunshop .part u { position: absolute; top: 4px; right: 4px; width: 19px; height: 19px; border-radius: 50%; background: #1d5f55; text-decoration: none; display: grid; place-items: center; color: #eafff8; }
+#gunshop .part u svg { width: 12px; height: 12px; }
+#gunshop .part.none u { background: #4a3a24; color: #ffd76a; }
+#gunshop .part.sure { border-color: #ff9a5a; }
+#gunshop .part.sure u { background: #a8452c; }
+/* Two that stand for the same place stand closer together. */
+#gunshop .part.same { margin-left: -5px; }
+
+/* Mending: what it takes, in pictures. */
+#gunshop .care { position: absolute; right: max(calc(var(--sr) - 4px), 10px); bottom: calc(var(--sb) * 0.6 + 7px); display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+#gunshop .care .cost { display: flex; justify-content: center; gap: 4px; }
+#gunshop .care .cost i.need { position: relative; width: 34px; height: 34px; background: #140c07b8; border: 1px solid #ffe9c640; }
+#gunshop .care .cost .art { width: 100%; height: 100%; }
+#gunshop .care .cost b { position: absolute; right: 2px; bottom: 0; font-size: 12px; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#gunshop .care .cost .no { border-color: #e0563c; }
+#gunshop .care .cost .no b { color: #ff9a80; }
+#gunshop .care button { min-width: 96px; height: 42px; padding: 0 12px; font-size: 15px; font-weight: 500; color: #fff3dc; background: #140c07c4; border: 1px solid #57c7b8; }
+#gunshop .care.jam button { color: #22160a; background: linear-gradient(#ffd76a, #e0a63a); border-color: #ffe9b0; }
+#gunshop .care button:disabled { filter: grayscale(0.7) brightness(0.62); }
+#gunshop .care.jam button { animation: gunjam 1.5s ease-in-out infinite; }
+@keyframes gunjam { 50% { box-shadow: 0 0 0 3px #ffd76a55, 0 0 18px #ffc24a99; } }
+
+/* One line over it, and the small things that show his hand what to do. */
+#gunshop .line { position: absolute; left: 50%; top: calc(var(--st) + 5px); transform: translate(-50%, -14px); margin: 0; padding: 3px 14px 4px; max-width: 72vw; background: #150d08d9; border-bottom: 2px solid #e8b23c; font-size: 15px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.16s, transform 0.16s; pointer-events: none; }
+#gunshop .line.on { opacity: 1; transform: translate(-50%, 0); }
+#gunshop .line.warn { border-color: #ff8a5a; }
+#gunshop .ring, #gunshop .finger { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+#gunshop .ring svg { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; overflow: visible; }
+#gunshop .ring circle { fill: none; stroke: #ffe3a433; stroke-width: 5; }
+#gunshop .ring circle + circle { stroke: #ffd36a; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 44px 44px; }
+#gunshop .ring path { fill: #ffd36a; }
+#gunshop .finger svg { position: absolute; left: -13px; top: -4px; width: 46px; height: 57px; fill: #fff8ea; stroke: #3a2414; stroke-width: 2.2; stroke-linejoin: round; filter: drop-shadow(0 3px 5px #000a); }
+#gunshop .out { position: absolute; inset: 0; background: #0d0906; opacity: 0; pointer-events: none; transition: opacity 0.16s; }
+@media (max-width: 760px) { #gunshop .parts { gap: 5px; } #gunshop .part { width: calc(var(--c) * 1.26); } #gunshop .part span { font-size: 11px; } }
