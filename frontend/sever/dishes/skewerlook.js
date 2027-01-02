@@ -143,7 +143,7 @@ export function cook(K, o) {
     L.dip = max(0, (L.dip || 0) - dt * 7); L.lift += ((jerk?.lift || 0) - 0.004 * L.dip - L.lift) * (jerk ? 1 : e); L.dz += ((jerk?.dz || 0) - L.dz) * (jerk ? 1 : e);
     if (!taken) heard(fry(q, dt, [L.tx, L.tz]));
     shape.forEach((v, i) => { v.hop += dt; v.skip += dt; const want = q.meat[i].coat; v.coat += (want - v.coat) * (1 - exp(-dt * 7)); });
-    // What is brown below lets go of the iron, and the fat makes it dance: so he sees and hears that they want to be thrown.
+    // What is brown below lets go of the iron, and the fat makes it dance: so he sees and hears that they want to be thrown. What burns sticks to it, and lies still again.
     if (ripe() && !jerk) shape.forEach((v, i) => { const m = q.meat[i].sides[q.meat[i].down]; if ((v.rest -= dt) > 0 || m > DARK) return; v.rest = rnd(0.2, 0.5) + 0.9 * clamp((m - 1.15) / (DARK - 1.15)); v.skip = 0; v.way = rnd(-1, 1); within(q.meat[i].x, q.meat[i].z, 3); K.spit(at, 2, 0.7); if (i % 3 === 0) k.play("skewer-dance", 0.5); }); else for (const v of shape) v.rest = rnd(0, 0.3);
     pose(); if (!taken) lay();
     const air = q.flying / MANY, sear = q.juice > 0 ? 0 : 1, b = clamp(below(q) / 1.1), burns = sear * clamp((below(q) - 1.15) / 0.6) + q.bitter; hush += ((L.hot ? 1 : 0.12) - hush) * (1 - exp(-dt * 5));

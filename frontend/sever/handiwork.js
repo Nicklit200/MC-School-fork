@@ -409,7 +409,8 @@ export function createHandiwork(g) {
 
     // ---------- fingers and keys ----------
     // A finger that is down stays the one. But when somebody rings, the glass may never tell that it has gone: the next first finger takes over.
-    // swap: every new finger takes over. "both": and when he lifts that one, the other one that still lies there goes on. And one that moves takes over from one that only lies there: a palm, or the thumb he holds his phone with.
+    // swap: every new finger takes over. "both": and when he lifts that one, the other one that still lies there goes on. And one that
+    // moves takes over from one that only lies there: a palm, or the thumb he holds his phone with.
     const spots = new Map(), goes = (q) => (q ? hypot(q[0] - q[2], q[1] - q[3]) : 0), lifts = (e) => { spots.delete(e.pointerId); if (thumb.id !== e.pointerId) return false; thumb.id = null; return true; }, passes = () => { const next = k.swap === "both" && [...spots].pop(); if (next) { thumb.id = next[0]; queue.push(["down", ...next[1]]); } };
     const touch = {
       pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0) return; if (e.isPrimary === true) spots.clear(); spots.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]); if (thumb.id !== null && !k.swap && e.isPrimary !== true) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
