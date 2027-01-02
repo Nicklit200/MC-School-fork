@@ -1,9 +1,8 @@
 // Eggs with potatoes: how they look and what his hands do with them. The rules: omelet.js, his kitchen: ../kitchen.js.
 import * as T from "three";
-import { mesh } from "../layers.js";
-import { PAN, PLATE, pan as iron, plate } from "../cookware.js";
+import { PAN, PLATE, plate } from "../cookware.js";
 import { voice } from "../craftsound.js";
-import { ease, hard, out, span, wait } from "../deeds.js";
+import { ease, hard, span } from "../deeds.js";
 import { SPLINE, back, dye, grease, inside, lin, net, ramp } from "../gloss.js";
 import { FIRES, STAND, TOP } from "../hob.js";
 import { MAIN, SIDE, over } from "../kitchen.js";
@@ -23,7 +22,7 @@ const white = () => dye("white", {
   head: "uniform float fizz, pepper; varying vec2 vG; float wetness = 0., burnt = 0.; " + NET + ramp("toast", [[0.34, 0xfbeec4], [0.6, 0xe9b452], [0.88, 0xc07c30], [1.2, 0x80481d], [1.6, 0x3a1d0e], [2.2, 0x150c08]]),
   paint: `
     float e = .003; vec4 A = lies(vG), X = lies(vG + vec2(e, 0.)), Z = lies(vG + vec2(0., e)), G = texture2D(hills, vG / .17 + .11), H = texture2D(hills, vG / .17 * 2.9 + .37);
-    float h = A.r, runs = max(A.g, 0.), sits = max(0., h - runs), soft = G.r, fine = G.g, tiny = H.g, firm = max(smoothstep(.2, 1.9, sits + (soft - .5) * .9 * smoothstep(0., .6, sits)), smoothstep(.34, .1, runs / (h + .05)) * smoothstep(.08, .3, sits)), rag = (fine - .5) * .8 + (tiny - .5) * .6, edge = smoothstep(mix(.2, .12, firm), mix(.34, .44, firm), h + rag * firm * .55), brim = smoothstep(.2, .5, h) * smoothstep(1.5, .5, h) * (1. - firm);
+    float h = A.r, runs = max(A.g, 0.), sits = max(0., h - runs), soft = G.r, fine = G.g, tiny = H.g, firm = max(smoothstep(.2, 1.9, sits + (soft - .5) * .9 * smoothstep(0., .6, sits)), smoothstep(.34, .1, runs / (h + .05)) * smoothstep(.08, .3, sits)), lace = smoothstep(.12, .5, A.b), rag = (fine - .5) * mix(.5, .8, lace) + (tiny - .5) * mix(.12, .6, lace), edge = smoothstep(mix(.2, .12, firm), mix(.34, .44, firm), h + rag * firm * .55), brim = smoothstep(.2, .5, h) * smoothstep(1.5, .5, h) * (1. - firm);
     if (edge < .01) discard;
     // Glass with a touch of green as long as it is raw, milk when it begins to set, and then white.
     float wet = smoothstep(.05, 1.3, runs), body = 1. - exp(-h / 4.5); vec3 raw = mix(${lin(0xb9ae76)}, ${lin(0xd9d2aa)}, body), c = mix(raw, vec3(1., .962, .89), firm); c *= mix(1., .9, wet * firm);
@@ -164,7 +163,7 @@ const TIPS = { bend: [[0.5, 0.5, 0.3], [0.46, 0.5, 0.3], [0.5, 0.55, 0.32], [0.6
 export function cook(K, o) {
   const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), food = breakfast(q), [, , , yolk] = food.paints, shellPaint = shell(), clear = jelly(), eggs = [0, 1, 2].map(() => egg(shellPaint, clear, yolk)), a0 = FIRES[MAIN];
   // ---------- what stands there ----------
-  const YAW = -0.62, pan = new T.Group(), body = iron(), home = K.at(a0, STAND, 0); body.rotation.y = YAW; food.g.position.y = food.floor.position.y = PAN.bed; pan.add(body, food.g, food.floor); pan.position.copy(home); K.put(pan); K.fire(MAIN, 0.85, "pan");
+  const skillet = K.skillet(), { g: pan, home, holds, over: over2 } = skillet, L = Object.assign(skillet.L, { fizz: 0.7, flat: 0 }); food.g.position.y = food.floor.position.y = PAN.bed; pan.add(food.g, food.floor); K.fire(MAIN, 0.85, "pan");
   const dish = plate(); K.cover(SIDE); K.stands(dish, FIRES[SIDE] + 0.03, STAND, 0.03);
   for (const e of eggs) K.put(e.g);
   const herb = K.greens(GREEN);
@@ -174,15 +173,7 @@ export function cook(K, o) {
   k.drops.push(() => { food.dispose(); back(shellPaint); back(clear); });
 
   // ---------- what goes on by itself ----------
-  const L = { tx: 0, tz: 0, lift: 0, fizz: 0.7, out: 0, flat: 0 }, Q = new T.Quaternion(), ax = V(), at = V(); let puff = 0, hot = 0, on = true;
-  // The pan as he holds it: what it leans to goes down, and it comes up from the fire by as much as it needs for that.
-  function pose() {
-    const l = hypot(L.tx, L.tz), a = 0.36 * l + 0.62 * L.out; ax.set(L.tz + 1e-5, 0, -L.tx).normalize(); Q.setFromAxisAngle(ax, a); pan.quaternion.copy(K.F.q).multiply(Q);
-    pan.position.copy(home).addScaledVector(UP, 0.137 * sin(a) * (1 - 0.3 * L.out) + 0.085 * L.out + L.lift).addScaledVector(K.F.h, 0.1 * L.out);
-    if (food.g.parent === pan) food.g.position.set(q.slip.x * M, PAN.bed, q.slip.z * M);
-  }
-  const HAND = V(cos(-YAW) * 0.3, 0.053, sin(-YAW) * 0.3), THUMB = V(-cos(-YAW), -0.14, -sin(-YAW)), holds = (stiff = 34) => { pan.updateMatrixWorld(true); K.grab(k.right, at.copy(HAND).applyMatrix4(pan.matrixWorld), ax.copy(THUMB).transformDirection(pan.matrixWorld), stiff); };
-  const over2 = (x, z, y = 0.014) => pan.localToWorld(at.set(x * M, PAN.bed + y, z * M));
+  const at = V(), pose = () => { skillet.pose(); if (food.g.parent === pan) food.g.position.set(q.slip.x * M, PAN.bed, q.slip.z * M); }; let puff = 0, hot = 0, on = true;
   k.alive.push((t, dt) => {
     if (on) { fry(q, dt, [L.tx, L.tz]); pose(); }
     food.show(t, { flat: L.flat, fizz: L.fizz });
@@ -206,16 +197,17 @@ export function cook(K, o) {
   const drops = (e) => { const p0 = V().copy(e.g.position); let heard = false; return (u, stiff = 50) => { const v = hard(u); e.g.position.copy(p0).addScaledVector(UP, 0.05 * u - 0.09 * v).addScaledVector(K.F.h, 0.2 * v); e.set({ cracked: 1, open: 1 + 2.4 * v, hang: 1 }); if (u < 0.99) { side(k.right, e, 1, stiff); side(k.left, e, -1, stiff); } else e.g.visible = false; if (u > 0.8 && !heard) { heard = true; k.play("egg-shell", 0.3); } }; };
   // His own one: he knocks it on the rim, and pulls it open.
   function* first() {
-    const e = eggs[0], { thumb } = k, up = local(V(RIM.x, RIM.y + 0.05, RIM.z)), low = local(RIM), p = V().copy(up); let top = 0, t = 0, u = 0, soft = 0, went = [];
-    e.g.visible = true; e.g.quaternion.copy(K.F.q).multiply(tip); K.say("Разбейте яйцо о край");
+    const e = eggs[0], { thumb } = k, up = local(V(RIM.x, RIM.y + 0.05, RIM.z)), low = local(RIM), p = V().copy(up); const lead = o.talk ? 0.6 : 0.2; let top = 0, t = 0, u = 0, soft = 0, went = [];
+    e.g.visible = true; e.g.position.copy(up); e.g.quaternion.copy(K.F.q).multiply(tip); K.say("Разбейте яйцо о край");
     for (;;) {
       const dt = yield; t += dt;
-      if (thumb.hit || !thumb.down) { top = thumb.y; went = []; }
+      // Before he has bent over it nothing breaks by accident.
+      if (thumb.hit || !thumb.down || t < lead) { top = thumb.y; went = []; }
       if (thumb.down) { top = min(top, thumb.y); went.push([t, thumb.y]); while (went.length > 2 && t - went[0][0] > WITHIN) went.shift(); }
       // It goes down with his thumb, and a little up as well.
-      const want = thumb.down ? clamp((thumb.y - top) / KNOCK) : 0; u += clamp(want - u, -dt * 7, dt * 16);
+      const want = thumb.down && t > lead ? clamp((thumb.y - top) / KNOCK) : 0; u += clamp(want - u, -dt * 7, dt * 16);
       p.lerpVectors(up, low, u); if (!thumb.down) p.y += 0.004 * sin(t * 2.4); e.g.position.lerp(p, 1 - exp(-dt * 40)); whole(e); e.set({ cracked: soft * 0.5 });
-      const [x, y] = k.pixels(e.g.position); k.want = { how: "swipe", kind: "knock", sec: 1.2, path: [[x, clamp(y - 24, 60, k.H - 90)], [x, clamp(y + 40, 90, k.H - 30)]], next: thumb.down ? [thumb.x, thumb.y + 60] : [x, clamp(y - 24, 60, k.H - 90)], quiet: !o.talk };
+      const q2 = k.pixels(e.g.position), x = clamp(q2[0], 60, k.W - 100), y = q2[1]; k.want = { how: "swipe", kind: "knock", sec: 1.2, path: [[x, clamp(y - 24, 60, k.H - 90)], [x, clamp(y + 40, 90, k.H - 30)]], next: thumb.down ? [thumb.x, thumb.y + 60] : [x, clamp(y - 24, 60, k.H - 90)], quiet: !o.talk };
       if (u < 0.99) continue;
       // How quick he was says whether it breaks. The third time it does in any case.
       const fast = went.length ? (thumb.y - went[0][1]) / max(0.03, t - went[0][0]) : 0;
@@ -247,12 +239,12 @@ export function cook(K, o) {
   // The two others come by themselves, one after the other, while his first one still runs.
   function* others() {
     const one = (i, from) => { const e = eggs[i], a = local(V(0.2, 0.03, 0.36)), rim = local(V(RIM.x + 0.03 * i, RIM.y, RIM.z - 0.015 * i)), to = local(ABOVE(i)), p = V(); let step = 0, end = null; e.g.quaternion.copy(K.F.q).multiply(tip); return (t) => {
-      const u = (t - from) / 0.5; if (u <= 0 || u > 1.5) return; e.g.visible = u < 1.45;
+      const u = (t - from) / 0.44; if (u <= 0 || u > 1.3) return; e.g.visible = u < 1.2;
       if (u < 0.3) { p.lerpVectors(a, rim, ease(u / 0.3)); p.y += 0.07 * sin((u / 0.3) * P); e.g.position.copy(p); whole(e, 50); }
       else if (u < 0.9) { if (!step) { step = 1; k.play("egg-crack", 0.8); k.jolt(0.14, UP); } const w = (u - 0.3) / 0.6; e.g.position.lerpVectors(rim, to, ease(w)); e.g.quaternion.slerpQuaternions(tip, EU(0, 0, 0), w).premultiply(K.F.q); e.set({ cracked: 1, open: ease(span(w, 0.3, 1)) * 0.9, hang: span(w, 0.45, 1) * 0.95 }); side(k.right, e, 1, 50); side(k.left, e, -1, 50); }
-      else { if (step < 2) { step = 2; lands(i); end = drops(e); } end(min(1, (u - 0.9) / 0.5), 60); }
-    }; }, list = [one(1, 0), one(2, 0.42)];
-    yield* over(1.0, (_, t) => list.forEach((f) => f(t)));
+      else { if (step < 2) { step = 2; lands(i); end = drops(e); } end(min(1, (u - 0.9) / 0.3), 60); }
+    }; }, list = [one(1, 0), one(2, 0.52)];
+    yield* over(1.06, (_, t) => list.forEach((f) => f(t)));
     for (const e of eggs) e.g.visible = false;
     k.rest(12);
   }
@@ -313,7 +305,6 @@ export function cook(K, o) {
     g: serving, high: 0.05,
     copies: (list) => many.set(list), comes: (list) => many.move(list),
   };
-  function carry() { K.holds(k.left, dish.position, PLATE.r, -0.9, 34); }
+  function carry() { K.holds(k.left, dish.position, PLATE.r, -1, 34); }
 }
 const spread = (list) => (list.length > 1 ? hypot(list[0][0] - list[1][0], list[0][1] - list[1][1]) : 0);
-void [out, wait, floor, mesh, V];

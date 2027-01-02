@@ -45,25 +45,31 @@ export const mug = (hex = 0x8f4b34) => mesh((b) => { b.lathe("concrete", hex, [[
 // ---------- what he works with ----------
 // The board: he cuts on it, and wipes from it into the pot. Its handle looks to the right.
 export const BOARD = { w: 0.4, d: 0.26, high: 0.022 };
-export const board = ({ hex = 0xc08a54 } = {}) => mesh((b) => { b.soft("grain", hex, 0, 0, 0, BOARD.w, BOARD.high, BOARD.d, 0.009).soft("grain", hex, BOARD.w / 2 + 0.03, 0.001, 0, 0.09, BOARD.high - 0.002, 0.062, 0.009).cyl("*plain", 0x3a2415, BOARD.w / 2 + 0.046, BOARD.high - 0.0008, 0, 0.011, 0.0016, 16); for (let i = 0; i < 9; i++) b.box("plain", 0x8a5c34, -0.13 + (i * 0.27) / 9 + 0.01 * sin(i * 4.1), BOARD.high - 0.0004, 0.01 * cos(i * 2.7), 0.0012, 0.0007, 0.13 + 0.05 * sin(i * 3.3), 0, 0.12 * sin(i * 5.7), 0); });
+export const board = ({ hex = 0xdcb07c } = {}) => mesh((b) => { b.soft("grain", hex, 0, 0, 0, BOARD.w, BOARD.high, BOARD.d, 0.009).soft("grain", hex, BOARD.w / 2 + 0.03, 0.001, 0, 0.09, BOARD.high - 0.002, 0.062, 0.009).cyl("*plain", 0x3a2415, BOARD.w / 2 + 0.046, BOARD.high - 0.0008, 0, 0.011, 0.0016, 16); for (let i = 0; i < 9; i++) b.box("plain", 0x8a5c34, -0.13 + (i * 0.27) / 9 + 0.01 * sin(i * 4.1), BOARD.high - 0.0004, 0.01 * cos(i * 2.7), 0.0012, 0.0007, 0.13 + 0.05 * sin(i * 3.3), 0, 0.12 * sin(i * 5.7), 0); });
 // A broad knife: its edge looks down, its point away from his hand, at -z. The origin is where the blade begins.
 export const KNIFE = { long: 0.2, high: 0.046 };
 export const knife = () => { const g = mesh((b) => {
   b.loft("*plain", 0xaab6bc, [[0.004, 0.022, -0.0245, 0.0018], [-0.02, 0.0225, -0.0255, 0.0018], [-0.1, 0.0205, -0.0225, 0.0016], [-0.155, 0.015, -0.014, 0.0013], [-0.188, 0.0075, -0.003, 0.0009], [-0.2, 0.0035, 0.0018, 0.0005]].map(([z, top, low, w]) => [[w, top, z], [-w, top, z], [-w * 0.75, low * 0.4, z], [0, low, z], [w * 0.75, low * 0.4, z]]), { crease: 0.85 });
-  b.soft("grain", 0x6b3f22, 0, -0.008, 0.064, 0.021, 0.029, 0.122, 0.008).box("*plain", 0xa88440, 0, -0.01, 0.006, 0.0215, 0.033, 0.011); for (const z of [0.034, 0.064, 0.094]) b.cyl("*plain", 0xc8a860, 0, 0.0045, z, 0.0042, 0.0235, 8, 0.0042, 0, 0, E);
+  b.soft("grain", 0x6b3f22, 0, -0.008, 0.064, 0.021, 0.029, 0.122, 0.008).box("*plain", 0xa88440, 0, -0.01, 0.006, 0.0215, 0.033, 0.011); for (const z of [0.034, 0.064, 0.094]) b.cyl("*metal", 0xc8a860, 0, -0.0048, z, 0.0042, 0.0226, 10, 0.0042, 0, 0, E);
 }); g.visible = false; g.userData.name = "knife of the kitchen"; return g; };
-// A spoon of wood: its bowl lies at the origin, hollow side up, the handle goes up along y, leaning to x.
-export const SPOON = { r: 0.034, long: 0.3 };
-export const spoon = () => { const g = mesh((b) => {
-  b.lathe("grain", 0xc99a62, [[0, -0.0125], [0.012, -0.0115], [0.024, -0.0065], [0.0305, 0], [0.0305, 0.002], [0.028, 0.002], [0.021, -0.0035], [0.01, -0.0075], [0, -0.008]], 0, 0, 0, 24, 0, 0, 0, 1, 1.32);
-  b.rod("grain", 0xc99a62, 0.004, -0.004, -0.032, 0.02, SPOON.long, -0.04, 0.0068, 10, 0.0082).ball("grain", 0xc08f58, 0.02, SPOON.long, -0.04, 0.0098, 0.0098, 0.0098, 10, 6).ball("grain", 0xc99a62, 0.002, -0.003, -0.032, 0.011, 0.0075, 0.012, 10, 6);
-}); g.visible = false; g.userData.name = "spoon of wood"; return g; };
-// His ladle: its bowl is at the origin, the rim of it at y = 0, the stick goes up from its edge, over x. lean(a): how far the stick leans away from upright: it has to come over the wall of the pot.
-// at(d): a point of the stick, so far from the bowl, in the space of the ladle.
+// What has a long stick: g: all of it, its bowl at the origin. lean(a): how far the stick leans away from upright, over x: it has to come over the wall of the pot. at(d): a point of the stick, so far
+// from the bowl, way(): where it points, both in the space of g. So wield() in kitchen.js puts it into his hand. r: half as wide as its bowl.
+const handled = (g, stick, r, at0 = 0) => ({ g, stick, r, lean(a) { stick.rotation.z = -a; }, at: (d, to = new T.Vector3()) => to.set(at0, d, 0).applyQuaternion(stick.quaternion).add(stick.position), way: (to = new T.Vector3()) => to.set(0, 1, 0).applyQuaternion(stick.quaternion) });
+// A spoon of wood, its bowl in one line with the handle, hollow to one side and darker there from all it has stirred.
+export const SPOON = { r: 0.031, deep: 0.042, long: 0.3 };
+export function spoon({ hex = 0xc9a070, old = 0xa47a4a } = {}) {
+  const g = new T.Group(), stick = mesh((b) => {
+    b.lathe("plain", hex, [[0, -0.0125], [0.012, -0.0115], [0.024, -0.0065], [0.0305, 0], [0.0305, 0.002], [0.028, 0.002]], 0, 0, 0, 28, E, 0, 0, 1, 1.38).lathe("plain", old, [[0.028, 0.002], [0.021, -0.0035], [0.01, -0.0075], [0, -0.008]], 0, 0, 0, 28, E, 0, 0, 1, 1.38);
+    b.rod("grain", 0xc99a62, 0, 0.034, -0.002, 0, SPOON.long, 0.004, 0.0068, 11, 0.0084).ball("plain", hex, 0, 0.037, -0.002, 0.0095, 0.011, 0.0066, 12, 7).ball("grain", 0xc08f58, 0, SPOON.long, 0.004, 0.0098, 0.0098, 0.0098, 10, 6);
+  });
+  g.add(stick); g.visible = false;
+  return handled(g, stick, SPOON.r);
+}
+// His ladle: the rim of its bowl lies at y = 0 and stays level, the stick goes up from its edge.
 export const LADLE = { r: 0.046, deep: 0.031, long: 0.25 };
 export function ladle() {
   const g = new T.Group(), hex = 0xa9b4ba, r = LADLE.r, stick = mesh((b) => b.geo("*metal", hex, loop([[0, -0.006, 0], [0.002, 0.03, 0], [0.004, 0.1, 0], [0.003, 0.18, 0], [0, LADLE.long, 0]], 0.0046, 26)).soft("*metal", hex, -0.001, -0.02, 0, 0.0036, 0.026, 0.016, 0.0014).ball("*metal", hex, 0, LADLE.long, 0, 0.0075, 0.0075, 0.0075, 10, 6));
   const cup = mesh((b) => b.lathe("*metal", hex, [[0, -LADLE.deep], [r * 0.4, -LADLE.deep * 0.95], [r * 0.74, -LADLE.deep * 0.68], [r * 0.95, -LADLE.deep * 0.27], [r, 0], [r * 1.02, 0.0016], [r * 0.965, 0.0016], [r * 0.91, -LADLE.deep * 0.25], [r * 0.7, -LADLE.deep * 0.63], [r * 0.38, -LADLE.deep * 0.88], [0, -LADLE.deep * 0.93]], 0, 0, 0, 36));
   stick.position.x = r * 0.985; g.add(cup, stick); g.visible = false;
-  return { g, cup, stick, lean(a) { stick.rotation.z = -a; }, at: (d, to = new T.Vector3()) => to.set(0.003, d, 0).applyQuaternion(stick.quaternion).add(stick.position), way: (to = new T.Vector3()) => to.set(0, 1, 0).applyQuaternion(stick.quaternion) };
+  return handled(g, stick, r, 0.003);
 }

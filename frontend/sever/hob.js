@@ -35,9 +35,9 @@ export function blaze(n = 2) {
           float u = q.y / max(top, .03), m = n(vec2(w * 2. + side * 2., q.y * 5. - t * 5.2), per * 2.) * .6 + n(vec2(w * 4., q.y * 11. - t * 9.), per * 4.) * .4;
           float f = smoothstep(1.06, .16, u + (m - .5) * .8) * smoothstep(0., .1, q.y + .03);
           vec3 k = mix(vec3(.72, .1, .01), vec3(1., .36, .04), smoothstep(.06, .4, f)); k = mix(k, vec3(1., .74, .24), smoothstep(.4, .78, f)); k = mix(k, vec3(1., .95, .7), smoothstep(.78, 1., f));
-          // Right at the coals it is a little blue.
-          k = mix(k, vec3(.62, .24, .05), smoothstep(.34, .0, q.y) * .62); k = mix(k, vec3(.2, .3, .85), smoothstep(.16, .0, q.y) * .35);
-          float a = smoothstep(.04, .34, f) * mix(.72, .94, smoothstep(.0, .3, q.y)); if (a < .012) discard;
+          // The nearer to the coals, the deeper.
+          k = mix(k, vec3(1., .3, .025), smoothstep(.42, .1, q.y) * .8); k = mix(k, vec3(.5, .07, .012), smoothstep(.2, .0, q.y) * .8);
+          float a = smoothstep(.04, .34, f) * mix(.88, .95, smoothstep(.0, .3, q.y)); if (a < .012) discard;
           gl_FragColor = vec4(k, a);
         }
         #include <colorspace_fragment>
@@ -65,34 +65,58 @@ export function stove({ hex = 0xd8d2c0, fine = true } = {}) {
   return mesh((b) => apart(611, () => {
     b.geo("metal", iron, slab(), 0, 0, 0, [1, 1, 1], 0, 0, 0, 0.5);
     for (const x of FIRES) {
-      // The collar around the hole, the fire box under it, and four lugs.
-      b.lathe("*metal", 0x2c2d30, [[RING, -0.05], [RING, 0.002], [RING + 0.003, 0.0055], [RING + 0.018, 0.0055], [RING + 0.022, 0.001]], x, TOP, 0, 40).lathe("concrete", dark, [[RING + 0.01, -0.01], [RING, -0.05], [0.09, -0.1], [0, -0.1]].reverse(), x, TOP, 0, 24);
+      // The collar around the hole and four lugs. What is under it: pits().
+      b.lathe("*metal", 0x2c2d30, [[RING + 0.022, 0.001], [RING + 0.018, 0.0055], [RING + 0.003, 0.0055], [RING + 0.0005, 0.002], [RING + 0.0005, -0.006]], x, TOP, 0, 40);
       for (let i = 0; i < 4; i++) b.frame(x, TOP, 0, 0, P / 4 + i * E, 0, () => b.soft("*metal", 0x414246, 0, 0.002, RING + 0.006, 0.014, LUG - 0.002, 0.05, 0.003));
     }
-    // Enamel around the oven: two flanks, what is over it and what is under it.
-    const side = WIDE - w;
-    for (const s of [-1, 1]) b.soft("*plain", hex, s * (WIDE - side / 2 - 0.004), low, 0, side, high - low, 2 * DEEP - 0.03, 0.012);
-    b.box("*plain", hex, 0, y + h, 0, 2 * w, high - y - h, 2 * DEEP - 0.034).box("*plain", hex, 0, low, 0, 2 * w, y - h - low, 2 * DEEP - 0.034).box("concrete", dark, 0, y - h, -DEEP + 0.03, 2 * w, 2 * h, 0.02);
+    // Enamel around the oven: two flanks, what is over it and what is under it. Above all that, where the fires lie in it, it is hollow: there is only a band around it.
+    const side = WIDE - w, mid = TOP - 0.118;
+    for (const s of [-1, 1]) b.soft("*plain", hex, s * (WIDE - side / 2 - 0.004), low, 0, side, mid - low, 2 * DEEP - 0.03, 0.012).box("*plain", hex, s * (WIDE - 0.019), mid, 0, 0.03, high - mid, 2 * DEEP - 0.05);
+    b.soft("*plain", hex, 0, mid + 0.003, front - 0.018, 2 * WIDE - 0.008, high - mid - 0.003, 0.03, 0.008).box("*plain", hex, 0, y + h, 0, 2 * w, mid - y - h, 2 * DEEP - 0.034).box("*plain", hex, 0, low, 0, 2 * w, y - h - low, 2 * DEEP - 0.034).box("concrete", dark, 0, y - h, -DEEP + 0.03, 2 * w, 2 * h, 0.02);
     b.box("concrete", 0x2a2624, 0, y - h - 0.001, 0, 2 * w, 0.004, 2 * DEEP - 0.04).box("*metal", 0x3a3c3f, 0, 0.0, 0, 2 * WIDE - 0.08, low, 2 * DEEP - 0.1);
     // A rail of brass before it: there hangs his towel.
     b.rod("*metal", brass, -WIDE + 0.05, high - 0.05, front + 0.06, WIDE - 0.05, high - 0.05, front + 0.06, 0.0085, 10); for (const s of [-1, 1]) b.rod("*metal", brass, s * (WIDE - 0.07), high - 0.05, front - 0.01, s * (WIDE - 0.07), high - 0.05, front + 0.06, 0.007, 8).ball("*metal", brass, s * (WIDE - 0.05), high - 0.05, front + 0.06, 0.013, 0.013, 0.013, 9, 6);
-    b.soft("plaid", 0xfff6e8, 0.3, high - 0.3, front + 0.072, 0.17, 0.262, 0.012, 0.005).soft("plaid", 0xf4e6d4, 0.3, high - 0.24, front + 0.046, 0.165, 0.2, 0.01, 0.004).soft("plaid", 0xfff6e8, 0.3, high - 0.05, front + 0.059, 0.17, 0.02, 0.036, 0.009);
+    b.soft("plaid", 0xfff6e8, 0.375, high - 0.3, front + 0.072, 0.17, 0.262, 0.012, 0.005).soft("plaid", 0xf4e6d4, 0.375, high - 0.24, front + 0.046, 0.165, 0.2, 0.01, 0.004).soft("plaid", 0xfff6e8, 0.375, high - 0.05, front + 0.059, 0.17, 0.02, 0.036, 0.009);
     for (const x of [-0.3, -0.16, 0.02]) b.cyl("*metal", brass, x, high - 0.02, front + 0.012, 0.018, 0.022, 14, 0.015, E).box("*plain", dark, x, high - 0.032, front + 0.026, 0.004, 0.022, 0.006);
     // The pipe, up behind the left fire.
     if (fine) b.cyl("*metal", 0x4c5054, -0.37, TOP - 0.004, -0.235, 0.064, 1.9, 20).cyl("*metal", 0x3d4044, -0.37, TOP - 0.004, -0.235, 0.078, 0.02, 20, 0.072).cyl("*metal", 0x5a5e62, -0.37, TOP + 0.5, -0.235, 0.067, 0.025, 20); else b.cyl("*metal", 0x5c4a40, -0.37, TOP - 0.004, -0.235, 0.064, 1.9, 18).cyl("*metal", 0x4a3c34, -0.37, TOP - 0.004, -0.235, 0.08, 0.02, 18, 0.072).cyl("*metal", 0x6a5346, -0.37, TOP + 0.42, -0.235, 0.068, 0.04, 18);
   }));
 }
+// Where the coals of both fires lie: two pits of iron, red from below as long as it burns. live: how hard each of them does.
+export function pits() {
+  const mat = paint("pits", { side: T.BackSide, uniforms: { live: { value: new T.Vector2() }, t: { value: 0 } }, vertexShader: "varying vec3 q; void main() { q = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: `uniform vec2 live; uniform float t; varying vec3 q; ${RUNS} void main() { float u = (q.x < 0. ? live.x : live.y) * (.9 + .1 * sin(t * 5.1 + q.x * 9.)), low = smoothstep(.0, -.1, q.y), a = n(q.xz * 60., 999.); vec3 k = vec3(.016, .013, .012) * (.6 + .8 * a) + mix(vec3(.16, .022, .003), vec3(.75, .17, .018), low * low) * u * (.55 + .6 * a) * low; gl_FragColor = vec4(k, 1.);\n#include <colorspace_fragment>\n}` });
+  const g = new T.LatheGeometry([[0, -0.1], [0.088, -0.1], [RING, -0.05], [RING + 0.0008, -0.0055]].map(([r, h]) => new T.Vector2(r, h)), 40), m = new T.Group();
+  for (const x of FIRES) { const q = new T.Mesh(g.clone().translate(x, 0, 0), mat); q.position.y = TOP; m.add(q); }
+  g.dispose(); return { g: m, mat };
+}
 // What lies over a fire that does not burn: a lid of iron with two grooves and a slot for the hook.
 export const cover = () => mesh((b) => { b.lathe("*metal", 0x3b3c40, [[RING + 0.001, 0], [RING + 0.001, 0.005], [RING - 0.006, 0.0075], [0.078, 0.0075], [0.076, 0.0055], [0.073, 0.0055], [0.071, 0.0075], [0.045, 0.0075], [0.043, 0.0055], [0.04, 0.0055], [0.038, 0.0075], [0, 0.0075]], 0, 0, 0, 40).box("*plain", 0x141517, 0.022, 0.0068, 0, 0.02, 0.0012, 0.006); });
-// The door of the oven, around its lower edge: u: how far it is open.
+// What is behind the door: walls of iron, a rack of rods, and under it slots through which one sees the coals. heat: how hot it is in there. RACK: so high stands what is pushed in.
+export const RACK = OVEN.y - 0.066;
+export function oven() {
+  const { y, w, h } = OVEN, dark = 0x2b2826, z0 = -DEEP + 0.045, z1 = DEEP - 0.03, mid = (z0 + z1) / 2, long = z1 - z0, g = new T.Group();
+  const box = mesh((b) => {
+    for (const s of [-1, 1]) { b.box("*plain", dark, s * (w - 0.002), y - h, mid, 0.006, 2 * h, long); for (const q of [RACK - 0.008, RACK + 0.1]) b.soft("*metal", 0x4a4846, s * (w - 0.012), q - 0.008, mid, 0.018, 0.007, long - 0.02, 0.002); }
+    b.box("*plain", dark, 0, y + h - 0.006, mid, 2 * w, 0.006, long).box("*plain", 0x332e2b, 0, y - h, z0, 2 * w, 2 * h, 0.006);
+    for (let i = 0; i < 13; i++) b.rod("*metal", 0x8a8d90, -w + 0.05 + (i * (2 * w - 0.1)) / 12, RACK - 0.003, z0 + 0.02, -w + 0.05 + (i * (2 * w - 0.1)) / 12, RACK - 0.003, z1 - 0.03, 0.003, 6);
+    for (const q of [z0 + 0.03, mid, z1 - 0.035]) b.rod("*metal", 0x8a8d90, -w + 0.01, RACK - 0.008, q, w - 0.01, RACK - 0.008, q, 0.004, 6);
+  });
+  const mat = paint("ovenglow", { uniforms: { t: { value: 0 }, heat: { value: 0 } }, vertexShader: "varying vec2 q; void main() { q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: `uniform float t, heat; varying vec2 q; ${RUNS} void main() { float s = abs(fract(q.y / .052) - .5) * 2., slot = smoothstep(.62, .78, s) * smoothstep(.215, .2, abs(q.x)), a = n(q * 46. + vec2(0., t * .22), 999.), b = n(q * 130. - t * .3, 999.); float l = (.5 + .7 * a + .25 * (b - .5)) * (.86 + .14 * sin(t * 2.1 + q.x * 19.)) * heat; vec3 k = mix(vec3(.05, .042, .038) * (.5 + .5 * b), mix(vec3(.5, .05, .005), vec3(1., .46, .1), l) * l * 1.5 + .012, slot); k += vec3(.3, .09, .02) * heat * (1. - slot) * (.25 + .5 * smoothstep(.3, .78, s)); gl_FragColor = vec4(k, 1.);\n#include <colorspace_fragment>\n}` });
+  const glow = new T.Mesh(new T.PlaneGeometry(2 * w, long).rotateX(-E), mat); glow.position.set(0, y - h + 0.004, mid); g.add(box, glow);
+  return { g, mat };
+}
+// The door of the oven, around its lower edge, with a pane of glass: u: how far it is open.
 export function door() {
-  const { w, h } = OVEN, g = new T.Group(), m = mesh((b) => {
-    const t = 0.018, k = 0x2b2d30, W = w + 0.012, H = 2 * h + 0.02, a = 0.06;
+  const { w, h } = OVEN, g = new T.Group(), t = 0.018, W = w + 0.012, H = 2 * h + 0.02, a = 0.06, frame = mesh((b) => {
+    const k = 0x2b2d30;
     b.soft("*plain", k, 0, 0, 0, 2 * W, a, t, 0.005).soft("*plain", k, 0, H - a, 0, 2 * W, a, t, 0.005); for (const s of [-1, 1]) b.soft("*plain", k, s * (W - a / 2), a - 0.004, 0, a, H - 2 * a + 0.008, t, 0.005);
+    // A thin edge of brass holds the glass.
+    for (const [x, y, u, v] of [[0, a - 0.002, 2 * (W - a), 0.005], [0, H - a - 0.003, 2 * (W - a), 0.005], [-W + a, a, 0.005, H - 2 * a], [W - a, a, 0.005, H - 2 * a]]) b.box("*metal", 0xb89850, x, y, t / 2, u, v, 0.004);
     b.rod("*metal", 0xc8b070, -0.14, H - 0.03, 0.036, 0.14, H - 0.03, 0.036, 0.0075, 9); for (const s of [-1, 1]) b.rod("*metal", 0xc8b070, s * 0.12, H - 0.03, 0.005, s * 0.12, H - 0.03, 0.036, 0.006, 7);
   });
-  g.add(m);
-  return { g, set(u) { m.rotation.x = u * 1.5; } };
+  const mat = paint("ovenpane", { transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { heat: { value: 0 } }, vertexShader: "varying vec2 q; varying vec3 e; void main() { q = uv; vec4 v = modelViewMatrix * vec4(position, 1.); e = v.xyz; gl_Position = projectionMatrix * v; }", fragmentShader: "uniform float heat; varying vec2 q; varying vec3 e; void main() { float s = q.x * 1.5 + q.y, band = smoothstep(.5, .56, s) * smoothstep(.84, .78, s) + .6 * smoothstep(.92, .95, s) * smoothstep(1.04, 1.01, s), rim = 1. - smoothstep(.0, .1, min(min(q.x, 1. - q.x), min(q.y, 1. - q.y))); vec3 k = mix(vec3(.05, .04, .035), vec3(.5, .2, .06), heat * .5); float a = .34 + .3 * rim; k += vec3(.9, .8, .7) * band * .16; a += band * .05; gl_FragColor = vec4(k, a);\n#include <colorspace_fragment>\n}" });
+  const pane = new T.Mesh(new T.PlaneGeometry(2 * (W - a), H - 2 * a), mat), flap = new T.Group(); pane.position.y = H / 2; pane.renderOrder = 4; flap.add(frame, pane); g.add(flap);
+  return { g, mat, high: H, set(u) { flap.rotation.x = u * 1.5; } };
 }
 // Lumps of coal for the beds of both fires, for embers() in roasting.js.
-export const coals = () => apart(613, () => FIRES.flatMap((x) => Array.from({ length: 30 }, () => { const a = rand() * 2 * P, r = Math.sqrt(rand()) * 0.088, s = 0.014 + rand() * 0.013; return { at: V(x + cos(a) * r, TOP - 0.062 + 0.022 * (1 - (r / 0.09) ** 2) + wob(0.008), sin(a) * r), size: V(s, s * 0.8, s * (0.8 + 0.4 * rand())), turn: EU(rand() * 6, rand() * 6, rand() * 6), hot: min(1, max(0.2, 0.75 + wob(0.6))), seed: rand() }; })));
+export const coals = () => apart(613, () => FIRES.flatMap((x) => Array.from({ length: 30 }, () => { const a = rand() * 2 * P, r = Math.sqrt(rand()) * 0.088, s = 0.014 + rand() * 0.013; return { at: V(x + cos(a) * r, TOP - 0.062 + 0.022 * (1 - (r / 0.09) ** 2) + wob(0.008), sin(a) * r), size: V(s, s * 0.8, s * (0.8 + 0.4 * rand())), turn: EU(rand() * 6, rand() * 6, rand() * 6), hot: min(1.25, max(0.4, 1 + wob(0.6))), seed: rand() }; })));

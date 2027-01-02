@@ -76,7 +76,9 @@ export function dye(name, { head = "", vertex = "", place = "", paint, light = "
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WET + head).replace("#include <map_fragment>", "float gloss = .5; vec3 lie = vec3(0.);\n" + paint + "\n#ifdef USE_INSTANCING_COLOR\n diffuseColor.rgb *= vColor;\n#endif").replace("#include <roughnessmap_fragment>", "float roughnessFactor = gloss;")
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + (flat || "normal = normalize(normal - normalMatrix * lie);")).replace("#include <emissivemap_fragment>", "vec3 eye = normalize(vViewPosition);\n" + light);
   };
-  const key = JSON.stringify([name, paint.length]);
+  // Another text is another program, also where it has the same length.
+  let sum = 0; for (const c of head + place + paint + light + flat) sum = (sum * 31 + c.charCodeAt(0)) | 0;
+  const key = name + sum;
   m.customProgramCacheKey = () => key;
   m.userData = { used: true, uni: all };
   pile.push(m);

@@ -2,7 +2,7 @@
 // Once it wants to run over: then it has to go off the flame until it has calmed down. In the end one ladle goes into the bowl, and whoever hurries spills it. Lengths in millimetres, from the
 // middle of the pot, x to the right, z to him.
 export const ready = true;
-const { max, min, abs, hypot, sqrt, exp, sin, cos, floor } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), TAU = Math.PI * 2;
+const { max, min, hypot, sqrt, exp, sin, cos } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), TAU = Math.PI * 2;
 
 // ---------- the numbers ----------
 // WIDE: half as wide as the broth is. SCOOP: of the ladle, LOAD: so many clots go into it. DEPTH: so far is it from the broth up to the rim of the pot.
@@ -99,4 +99,3 @@ export function carries(q, dt, x, z) {
 const fault = (v, [a, b], soft) => (v <= a * (soft ? 2 : 1) ? 0 : v <= b * (soft ? 1.6 : 1) ? 0.5 : 1);
 export const faults = (q) => ({ dull: fault(q.dull || 0, DULL, q.soft), over: fault(q.over, OVER, q.soft), spilt: fault(q.spilt, SPILT, q.soft) });
 export const worth = (q) => { const { dull, over, spilt } = faults(q), bad = dull + over + spilt; return !bad ? 1 : bad < 1 || q.soft ? 0 : -min(1, bad * 0.55); };
-void [abs, floor];
