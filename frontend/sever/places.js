@@ -19,7 +19,7 @@ import { isWild } from "./atlas.js";
 import { weather } from "./weather.js";
 import { createGrid } from "./grid.js";
 import { ROOMS, boxOf, doorAt } from "./rooms.js";
-import { SEATS, TOPS, pair, seatsOf } from "./seats.js";
+import { SEATS, TOPS, pair, seatsOf, turnAway } from "./seats.js";
 
 const P = Math.PI;
 const ROUND = new Set(["round", "parasol", "stool", "barstool", "barrel", "biobarrel", "cask", "stump", "well", "tires", "fountain", "silo", "carousel", "bucket", "milkcan", "bin", "ficus", "hydrant"]);
@@ -193,6 +193,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   for (const d of W.doors) if (d.lock && d.lock !== "yard") bolt(W, d);
   const free = grid(W);
   W.hits = free;
+  turnAway(W.seats, free.parted);
   const { ground, turf } = land(W, plan, paint, mood, free);
   const built = batch.build(root, deep), sheets = new Map();
   for (const side of [root, deep]) for (const m of side.children) if (m.userData.square) sheets.set(m.userData.square.slice(2) + "|" + m.userData.type, m);

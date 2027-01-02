@@ -198,7 +198,7 @@ const PARTS = {
       if (l > 1) { put("coffee", -1.77, -8.05, E); put("armchair", -0.06, -8.25, -E - 0.06, { hex: 0x9a5a3c }); put("floorlamp", -3.7, -7.17, 0); if (c.st.store !== 1) put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
       // Around it one can walk, the chairs are pushed under it.
       put("table", 2.07, -7.1, 0, { w: 1.44, hex: l ? 0xb08258 : 0x94806c, cloth: l > 1 ? "plaid" : 0, set: l ? 4 : 2 });
-      for (const [x, z, t] of [[1.71, -7.53, 0], [2.43, -7.53, 0.06], [1.71, -6.67, P], [2.43, -6.67, P - 0.06]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
+      for (const [x, z, t] of [[1.8, -7.61, 0], [2.34, -7.61, 0.04], [1.8, -6.59, P], [2.34, -6.59, P - 0.04]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
       if (l) { put("boots", 1.7, -4.35, P); put("hooks", -0.7, z1, P); }
       put("easel", ...AT.board, { solid: 0 });
       if (c.st.mast) put("sirenbox", AT.siren[0], z1, 0);
@@ -256,7 +256,7 @@ const PARTS = {
     c.roof("kitchen", WINGS.kitchen, (q) => gable(q, WINGS.kitchen, { kind: l > 1 ? "slate" : "wood", rise: 1.75, ends: [0, 1], skin: s.skin, attic: true, gutter: l > 1 ? TONE.copper : 0, pipes: (e) => e > 0, more(r) { dormer(r, 1, 0.3, 2.3, { kind: l > 1 ? "slate" : "wood", w: 1.3, hex: l > 1 ? 0xf0e3c8 : TONE.cedar }); if (l > 1) skylight(r, 1, -1.8, 2); chimney(q.at(0, 0), 10.25, -8.2, 2.6, 2.7, { w: 0.62 }); } }));
     c.plan.inside.push(() => {
       put("counter", 7.9, -7.91, 0, { w: 1.5, sink: -0.3, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); put("cupboard", 7.55, -8.3, 0, { w: 0.7, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); if (l > 1) { put("counter", 5.4, -5.33, E, { w: 2.3, hex: 0x3f7a74 }); put("fridge", 5.44, -6.88, E); }
-      put("table", 7.62, -5.9, 0, { w: 1.7, cloth: "plaid" }); for (const [x, z, t] of [[7.22, -6.33, 0], [8.02, -6.33, 0.06], [7.22, -5.47, P], [8.02, -5.47, P - 0.06]]) put("chair", x, z, t, { hex: 0x9a6c48, pad: 0xc8603c });
+      put("table", 7.62, -5.9, 0, { w: 1.7, cloth: "plaid" }); for (const [x, z, t] of [[7.35, -6.41, 0], [7.89, -6.41, 0.04], [7.35, -5.39, P], [7.89, -5.39, P - 0.04]]) put("chair", x, z, t, { hex: 0x9a6c48, pad: 0xc8603c });
       put("shelf", 5, -10.42, E, { w: 0.9, goods: "jars", y: 1.2 }); put("sacks", 7.66, -10.36, E, { n: 2 }); put("cask", 5.46, -10.5, 0); if (l > 1) { put("shelf", 5, -10.42, E, { w: 0.9, goods: "jars", y: 1.62 }); put("applebox", 7.7, -9.6, 0.1, { solid: 0 }); }
       lamp(c, 7.6, -6, 2.05, 20, 9); lamp(c, 6.4, -9.7, 2.05, 9, 5);
     });

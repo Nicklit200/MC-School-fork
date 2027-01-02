@@ -4,6 +4,7 @@
 import * as T from "three";
 import { picture } from "./bunk.js";
 import { drawPack } from "./flare.js";
+import { ITEMS } from "./data.js";
 import { garment, grip } from "./people3d.js";
 import { CALM, TASTE, restOf, spots } from "./seats.js";
 
@@ -110,9 +111,12 @@ export function createSitting(g) {
     return to ? list.sort((a, b) => to(b) - b.cost * 0.4 - to(a) + a.cost * 0.4)[0] || on.from : list.sort((a, b) => far(a, on.from) - far(b, on.from))[0] || on.from;
   }
   // k: how far he is down. His backpack goes with him from his back to its place on the floor, and back again.
-  let pack = null;
+  let pack = null, laid = false;
   function unload(r, k) {
     const own = s.gear?.back?.k, at = on && on.way !== "go" && own && r.unload ? on.pack : null;
+    // What hangs on his belt lies along his thigh, or it would go through the seat.
+    if (k || laid) for (const o of r.kit?.list || []) if (o.away?.parent === r.hips && ITEMS[o.k]?.slot === "weapon") o.away.rotation.x = -1.35 * k;
+    laid = k > 0;
     if (!at || k < 0.4) { if (pack) pack = void pack.removeFromParent(); return void r.unload?.(false); }
     if (!pack || pack.userData.k !== own) { pack?.removeFromParent(); pack = packOf(own); pack.userData.k = own; }
     if (pack.parent !== r.g.parent) r.g.parent?.add(pack);

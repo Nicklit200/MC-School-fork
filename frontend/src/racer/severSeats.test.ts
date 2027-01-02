@@ -106,6 +106,15 @@ describe('Sever seats: where nobody lives any more', () => {
     for (const d of w.place.doors) if (!d.free) w.place.W.openDoor(d, 1, true)
     const map = walk(w), seats = w.place.W.seats, ok = seats.filter((q: any) => spots(q, (p: any) => !w.blocked(p.x, p.z, 0.25, 'hero', p.l), (p: any) => !w.place.parted(p, q, q.l)).some((p: any) => map.got(p.x, p.z, q.l)))
     expect(seats.every((q: any) => Number.isFinite(q.x + q.z + q.y + q.dir))).toBe(true)
+    // His knees are never in a wall when he could as well look the other way.
+    const wall = (q: any, d: number) => w.place.parted(q, { x: q.x + Math.sin(q.dir) * d, z: q.z + Math.cos(q.dir) * d }, q.l)
+    expect(seats.filter((q: any) => q.free && !q.top && wall(q, 0.6) && !wall(q, -0.6)).map(shown)).toEqual([])
+    // Nothing stands right before whoever sits on a sofa or a bench. Only in the tower there is no more room than that.
+    const before = (q: any) => w.blocked(q.x + Math.sin(q.dir) * 0.55, q.z + Math.cos(q.dir) * 0.55, 0.08, 'hero', q.l)
+    expect(seats.filter((q: any) => ['sofa', 'armchair', 'bench', 'seats', 'chair', 'wheelchair'].includes(q.kind) && !q.top && !(zone === 12 && q.l === 2) && before(q)).map(shown)).toEqual([])
+    // At a table there is room for his chest, and he looks at it.
+    const tops = w.place.W.tops, mine = (q: any) => tops.filter((t: any) => t.l === q.l).sort((a: any, b: any) => far(a, q) - far(b, q))[0]
+    expect(seats.filter((q: any) => q.top && (q.edge < 0.12 || q.edge > 0.5 || Math.cos(Math.atan2(mine(q).x - q.x, mine(q).z - q.z) - q.dir) < 0.1)).map(shown)).toEqual([])
     expect(ok.length, `${ok.length} of ${seats.length}`).toBeGreaterThanOrEqual(least)
   })
 })

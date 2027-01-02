@@ -1,6 +1,6 @@
 // Where one can sit: every chair, stool, bench, armchair and sofa that is put somewhere tells it here, and every table how high it is.
 // Measures and rules without a screen, so that tests can use them as well. How somebody sits there: sitting.js.
-const P = Math.PI, { abs, atan2, cos, floor, hypot, max, sin } = Math;
+const P = Math.PI, { abs, atan2, cos, floor, hypot, max, min, sin } = Math;
 
 // So many places side by side along a thing, each `step` from the next.
 const row = (n, step, z, y, more) => Array.from({ length: n }, (_, i) => ({ u: (i - (n - 1) / 2) * step, v: z, y, ...more }));
@@ -47,7 +47,9 @@ export function seatsOf(name, x, z, turn, o = {}, l = 0) {
 }
 // A top is a round or a rectangle that may be turned.
 const over = (t, x, z) => { if (t.r) return hypot(x - t.x, z - t.z) < t.r; const dx = x - t.x, dz = z - t.z, c = cos(t.turn), n = sin(t.turn); return abs(dx * c - dz * n) < t.hw && abs(dx * n + dz * c) < t.hd; };
-// Which of them stand at a table: then his forearms lie on it. Who has no back behind him turns to the nearest one.
+// Which of them stand at a table: then his forearms lie on it. Who has no back behind him turns to the nearest one. A chair that is pushed
+// in far leaves no room for his chest: then he sits further back on it, until he leans on it.
+const CHEST = 0.13;
 export function pair(seats, tops) {
   for (const q of seats) {
     const near = tops.filter((t) => t.l === q.l && hypot(t.x - q.x, t.z - q.z) < 1.9 && t.y - q.y > 0.12 && t.y - q.y < 0.48);
@@ -55,8 +57,19 @@ export function pair(seats, tops) {
     const ahead = (dir) => { for (let d = 0; d < 0.62; d += 0.02) { const t = near.find((v) => over(v, q.x + sin(dir) * d, q.z + cos(dir) * d)); if (t) return { top: t.y, edge: max(0.06, d), dir }; } return null; };
     let best = ahead(q.dir);
     if (!best && q.free) for (let i = 0; i < 16; i++) { const a = ahead((i / 16) * 2 * P); if (a && (!best || a.edge < best.edge)) best = a; }
-    if (best) Object.assign(q, best);
+    if (!best) continue;
+    const on = (d) => near.some((v) => over(v, q.x + sin(best.dir) * d, q.z + cos(best.dir) * d));
+    let d = 0;
+    if (on(0)) while (d > -0.3 && on(d)) d -= 0.02; else while (d < 0.62 && !on(d)) d += 0.02;
+    const aft = min(max(0, CHEST - d), q.back ? 0.09 : 0.05);
+    Object.assign(q, best, { x: q.x - sin(best.dir) * aft, z: q.z - cos(best.dir) * aft, edge: max(0.06, d + aft) });
   }
+  return seats;
+}
+// Who has no back behind him does not sit with his knees in a wall. parted(a, b, l): whether one stands between both points.
+export function turnAway(seats, parted) {
+  const at = (q, d) => ({ x: q.x + sin(q.dir) * d, z: q.z + cos(q.dir) * d });
+  for (const q of seats) if (q.free && !q.top && parted(q, at(q, 0.62), q.l) && !parted(q, at(q, -0.62), q.l)) q.dir += P;
   return seats;
 }
 // Around a seat: where somebody can stand who wants to sit down there or has just got up. The best first: before it, beside it, behind it.

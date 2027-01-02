@@ -8,7 +8,7 @@
 export const SHUT = 0.12, WIDE = 0.95, BODY = 0.25, DENT = 0.2, PASS = 0.8
 
 type P = [number, number]
-export type Thing = { name: string; l: number; x: number; z: number; pts: P[]; r: number; wall: boolean; line?: unknown; box: [number, number, number, number]; inside: (x: number, z: number, m?: number) => boolean; raw: any }
+export type Thing = { name: string; l: number; x: number; z: number; pts: P[]; r: number; open: Set<number>; wall: boolean; line?: unknown; box: [number, number, number, number]; inside: (x: number, z: number, m?: number) => boolean; raw: any }
 export type Gap = { a: Thing; b: Thing; d: number; x: number; z: number; l: number; room: string; p: P; q: P; both: string }
 
 const { abs, hypot, min, max, floor, ceil, cos, sin, PI } = Math
