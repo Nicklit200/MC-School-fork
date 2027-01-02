@@ -30,9 +30,9 @@ export const gun = (first, dice) => (first || dice() < RARE ? { gives: [["smg", 
 export const BOX = { tube: 1, receiver: 1, powder: 3 }, PLAN = "smg";
 
 // ---------- three of them ----------
-// The first one is always the same wood: he comes from below on the screen and sees it on the right above him, where he sees farthest. Looked for
-// among hundreds, see notes. At dusk one sees the fire in the drum from afar.
-export const FIELD = { seed: 16838, ground: "road", sky: "dusk" };
+// The first one is always the same wood, one of many hundred: he comes from below on the screen and has it on the right above him, where he sees farthest.
+// The road is straight, oaks and firs stand around it, and nothing that has grown there gets in his way. At dusk one sees the fire in the drum from afar.
+export const FIELD = { seed: 17177, ground: "road", sky: "dusk" };
 // Where they lie. Each of them waits on the map until he has been there.
 export const THREE = [
   { spot: "oak1", zone: 9, more: { first: 1, form: "road", back: 0, ...FIELD }, line: ["Застава % от вас не отвечает.", "Но стреляет."], says: "В дубраве стреляют. Очередями." },
