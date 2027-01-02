@@ -121,6 +121,8 @@ describe('Sever: dying in the game', () => {
   const bite = () => {
     const { run } = g.runner
     Object.assign(run, { hp: 1, mercy: 0, knife: 0 })
+    // On two wheels he rides into a stone that fills the whole way: there nobody is bitten to death at once.
+    if (run.chase) run.things = [{ k: 'rock', x: 0, z: run.m + 8, w: 12, d: 0.7, high: 1.4, hit: false, bumped: false, turn: 0, n: 0 }]
     for (let i = 0; i < 1500 && !g.runner.over; i++) {
       const f = run.near.find((o: any) => o.state !== 'down' && o.state !== 'past' && o.z > run.m)
       if (f && i > 20) Object.assign(f, { state: 'grab', x: run.x, z: run.m + 0.3, hit: false, do: 'drift', t: 9 })
