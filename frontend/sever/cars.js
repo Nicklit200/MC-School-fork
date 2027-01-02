@@ -872,6 +872,8 @@ export function createCars(g) {
     wake(then) { const c = his(); if (c) { c.is = nature(c, s.zone, true); c.glow = 5; } then?.(); },
     // It looks another way than when the yard was laid out.
     get grom() { return list.find((q) => q.kind === "grom") || null; },
+    // The boot of his own, as trunk() in saddle.js tells it. open: its lid goes up.
+    trunk() { const c = his(), { hw, hd } = c?.m || {}; return c?.thing?.store ? { ...spot(c, 0, -hd), list: s[c.thing.store], stand: [[0, -0.6], [hw * 0.7, -0.6], [-hw * 0.7, -0.6], [hw + 0.45, 0.25], [-hw - 0.45, 0.25]].map(([u, v]) => spot(c, u, v - hd)), open: () => unlatch(c) } : null; },
     get line() { return fitting.word ? fitting.word : sat?.body ? (sat.hits ? "Вас сейчас вытащат!" : "") : dock ? (dock.done ? "" : "Сам пошёл") : !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" + (grip.by?.name ? ": " + grip.by.name : "") : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : g.known() ? "Вас заметили" : "Вас не видно"; },
     // Where the light of its lamps falls, for a lamp the game has to spare.
     get lamp() { const c = sat?.c; return c?.lit && sat.way === "sit" ? { ...spot(c, 0, c.m.hd + 3), y: 1.3 } : null; },

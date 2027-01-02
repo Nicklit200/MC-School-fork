@@ -90,8 +90,8 @@ describe('Sever people who work by themselves', () => {
   it('always leaves some of it for him: never less than the next part of the house takes, or than what he has pinned', () => {
     const s = house({ carpentry: 2, fence: 3 }, ['carpenter'], { log: 30 })
     pass(s, 600)
-    // The sawmill is the next part that takes logs.
-    expect([of(s, 'log'), of(s, 'plank')]).toEqual([16, 14])
+    // No part that is still to come takes more logs than he leaves anyway.
+    expect([of(s, 'log'), of(s, 'plank')]).toEqual([10, 20])
     const fence = house({ carpentry: 2, fence: 0 }, ['carpenter'], { log: 30 })
     pass(fence, 600)
     expect([of(fence, 'log'), of(fence, 'plank')]).toEqual([24, 6])
@@ -200,7 +200,7 @@ describe('Sever people who work by themselves', () => {
   it('leaves each other what both of them need, and food as long as it does not last them for two days', () => {
     const s = house({ carpentry: 2, smeltery: 2 }, ['carpenter', 'smelter'], { log: 60, iron: 40, coal: 40 })
     pass(s, 1500)
-    expect([of(s, 'ingot') + of(s, 'copperbar') > 5, of(s, 'plank') > 20, of(s, 'log') >= 16]).toEqual([true, true, true])
+    expect([of(s, 'ingot') + of(s, 'copperbar') > 5, of(s, 'plank') > 20, of(s, 'log') >= 10]).toEqual([true, true, true])
     const hungry = house({ kitchen: 2, farm: 2 }, ['farmer'], { meat: 6, log: 40 })
     village.live(hungry)
     hungry.village.auto = 'none'

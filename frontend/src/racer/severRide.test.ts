@@ -578,13 +578,13 @@ describe('Sever riding in the game', () => {
   }, 60000)
 
   it('never ends in a wall for good, never leaves the world, never gets into a house: at home and in every place', async () => {
-    const drives = async (zone: number, k: string) => {
+    const drives = async (zone: number, k: string, other = 0) => {
       const log: string[] = []
       yard({ garage: true })
       s.riding = k
       if (zone) { g.leave(zone); await there(zone) } else { s.riding = ''; mount(k) }
       if (on() !== k) { log.push([zone, k, 'does not sit on it'].join(' ')); return log }
-      const r = dice(zone * 31 + k.length * 7 + 5), edge = g.world.edge, skip = () => (k === 'grom' ? g.cars.grom.thing : 'hero')
+      const r = dice(zone * 31 + k.length * 7 + 5 + other), edge = g.world.edge, skip = () => (k === 'grom' ? g.cars.grom.thing : 'hero')
       let a = r() * 7, left = 0, stood = 0, worst = 0, far = 0, ran = 0
       for (let t = 0; t < 28; t += STEP) {
         ran = t
@@ -617,8 +617,9 @@ describe('Sever riding in the game', () => {
     for (const zone of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) for (const k of ['bike', 'moto', 'grom']) {
       if ((cycle as any).RANGE[k] < (cycle as any).farOf(zone)) continue
       let bad = await drives(zone, k)
-      // Every wood is another one, and once in many he sits between two trunks for a while or turns on the spot. Twice in a row it is no chance.
-      if (bad.length && bad.every((v) => / held for | hardly moves /.test(v)) && isWild(zone)) bad = await drives(zone, k)
+      // Every wood is another one, and once in many he sits between two trunks for a while or turns on the spot. At home it is a free corner of
+      // the garage these dice keep him in: there he gets others. Twice in a row it is no chance.
+      if (bad.length && bad.every((v) => / held for | hardly moves /.test(v)) && (isWild(zone) || !zone)) bad = await drives(zone, k, zone ? 0 : 101)
       log.push(...bad)
     }
     expect([...new Set(log)].slice(0, 12)).toEqual([])

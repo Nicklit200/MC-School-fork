@@ -100,6 +100,18 @@ describe('Sever first hour', () => {
       for (let t = 0; t < 32; t += DT) { wall += DT * 1000; g.site.work(s); still('build', DT, '') }
       g.site.lend(s, 1)
     }
+    // What he puts together at a table he plays with his own thumb, so nobody stands about there either.
+    const played = (k: string) => {
+      if (!g.table.on) return false
+      const thumb = thumbs(() => g.table.now, () => [innerWidth, innerHeight])
+      let t = 0
+      for (; t < 240 && g.table.on && g.table.now.phase !== 'won'; t += 1 / 60) { wall += 1000 / 60; thumb.good(1 / 60); g.table.frame(1 / 60) }
+      still('window', t, '')
+      log.push('by his own hands ' + k + ' ' + Math.round(t) + ' s')
+      expect(g.table.now?.phase, k).toBe('won')
+      g.table.close()
+      return true
+    }
     // One thing after the other, as the mark says it.
     for (let i = 0; i < 400 && s.step < to; i++) {
       if (g.panel.mode) g.panel.close(true)
@@ -136,6 +148,7 @@ describe('Sever first hour', () => {
         g.panel.open('craft', { tab: 'items', recipe: aim.k })
         look()
         op('make')
+        if (played(aim.k)) continue
         for (let j = 0; j < 200 && g.panel.mode; j++) { tick('hands', aim.k); if (!$('.busy')) break }
         log.push('by hand ' + aim.k)
         continue
@@ -168,16 +181,8 @@ describe('Sever first hour', () => {
         if (aim.k && $('[data-op="recipe:' + aim.k + '"]')) { op('recipe:' + aim.k); while (aim.n > 1 && +$('.dial b').textContent! < aim.n && !($('[data-op="times:' + (+$('.dial b').textContent! + 1) + '"]') as HTMLButtonElement)?.disabled) op('times:' + (+$('.dial b').textContent! + 1)) }
         op('make')
         log.push(o.t + ': ' + aim.k + ' x' + (aim.n || 1))
-        // Iron is forged at the table beside the fire: his thumb is busy there as well.
-        if (g.table.on) {
-          const thumb = thumbs(() => g.table.now, () => [innerWidth, innerHeight])
-          let t = 0
-          for (; t < 240 && g.table.on && g.table.now.phase !== 'won'; t += 1 / 60) { wall += 1000 / 60; thumb.good(1 / 60); g.table.frame(1 / 60) }
-          still('window', t, '')
-          log.push('forged ' + aim.k + ' ' + Math.round(t) + ' s')
-          expect(g.table.now?.phase, aim.k).toBe('won')
-          g.table.close()
-        }
+        // Iron is forged at the table beside the fire.
+        played(aim.k)
         if (g.panel.mode) g.panel.close(true)
       }
       // Metal and boards he makes through his own eyes: his thumb is busy there, nobody stands about.

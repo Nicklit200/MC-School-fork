@@ -3,6 +3,7 @@
 // him as it is. The fire of furnace and stove works alone, but only while he is at home. Rules and words without a screen, so
 // that tests can cover them. How it looks: toil.js, in the windows: orders.js, and what the others make for him: works.js.
 import { ITEMS, RECIPES, STANDS, forged } from "./data.js";
+import { cooked } from "./dishes.js";
 import { built, hasOne, put, staffed, sumOf, take, missing } from "./inventory.js";
 import { arrange, attempt, bounty, bring, most, stow } from "./stock.js";
 import { isGun, num } from "./guns.js";
@@ -31,10 +32,10 @@ export const MANY = 99;
 // Where the fire works for him. Everywhere else it is his hands.
 const FIRE = ["furnace", "stove", "smeltery"];
 export const isFire = (t) => FIRE.includes(t);
-// Metal and boards he makes in a game of its own, see crafts.js: there no fire goes on without him. own: 1 on the record says so.
+// Metal, boards and what he cooks himself are games of their own, see crafts.js: there no fire goes on without him. own: 1 on the record says so.
 // What burned before there was such a game burns down as it was.
 // What is forged has a table of its own, see kits/iron.js.
-export const played = (t, k) => ((t === "furnace" || t === "smeltery") && !forged(k)) || ((t === "saw" || t === "sawmill") && /plank$/.test(k)) || (t === "loom" && k === "cloth");
+export const played = (t, k) => ((t === "furnace" || t === "smeltery") && !forged(k)) || ((t === "saw" || t === "sawmill") && /plank$/.test(k)) || (t === "loom" && k === "cloth") || (t === "stove" && cooked(k));
 // What his hands learn by it. Cloth from his backpack is knotted by hand, at the loom it is woven: that is another skill, see table.js.
 export const knack = (t, k) => (t === "loom" && k === "cloth" ? "weave" : k);
 export const burns = (t, q) => isFire(t) && !q.own && !forged(q.k);
@@ -176,7 +177,9 @@ export const secs = (v) => Math.max(1, Math.ceil(v)) + "\u00a0с";
 // Beside the button with the hand: what waits there, or what burns.
 export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : burns(t, q) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q, s))) : played(t, q.k) ? (of ? "" : "начато, ") + low(q.k) + (of ? ", " + count(q) : "") : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
 // What has become of his order, when he is through: n were ordered, so many have come out of it. skill: as in yieldOf().
-const PIECES = { cloth: ["отрез", "отреза", "отрезов", "вышел"], plank: ["доска", "доски", "досок", "вышла"], bar: ["слиток", "слитка", "слитков", "вышел"], spring: ["пружина", "пружины", "пружин", "вышла"], tube: ["ствол", "ствола", "стволов", "вышел"], receiver: ["затвор", "затвора", "затворов", "вышел"], plate: ["лист", "листа", "листов", "вышел"], disc: ["диск", "диска", "дисков", "вышел"] };
+const PIECES = { cloth: ["отрез", "отреза", "отрезов", "вышел"], plank: ["доска", "доски", "досок", "вышла"], bar: ["слиток", "слитка", "слитков", "вышел"], spring: ["пружина", "пружины", "пружин", "вышла"], tube: ["ствол", "ствола", "стволов", "вышел"], receiver: ["затвор", "затвора", "затворов", "вышел"], plate: ["лист", "листа", "листов", "вышел"], disc: ["диск", "диска", "дисков", "вышел"], roast: ["кусок", "куска", "кусков", "вышел"], pie: ["кусок", "куска", "кусков", "вышел"] };
+for (const k of ["omelet", "skewer"]) PIECES[k] = ["тарелка", "тарелки", "тарелок", "вышла"];
+for (const k of ["broth", "ragout", "porridge", "soup"]) PIECES[k] = ["миска", "миски", "мисок", "вышла"];
 export function verdict(k, n, made, skill) {
   const lot = batch(k), all = made * lot, [one, few, many, came] = PIECES[/plank$/.test(k) ? "plank" : k] || PIECES.bar, got = num(all, one, few, many);
   if (made < n) return "Испорчено " + (n - made) * lot + ": " + (all % 10 === 1 && all % 100 !== 11 ? came : "вышло") + " " + got;

@@ -281,6 +281,14 @@ export function person(gear, look) {
     for (const v of ["hold:yes", "hold:no", "grip:yes", "grip:no"]) w.delete(v);
     mesh.geometry = wear(w.add("hold:" + (left ? "yes" : "no")).add("grip:" + (right ? "yes" : "no")), look.sex ? 1 : 0);
   };
+  // He puts his backpack down and takes it up again: another list of corners as well.
+  let bare = false;
+  const unload = (off) => {
+    if (off === bare || !gear.back) return;
+    bare = off;
+    w.delete("back:" + (off ? gear.back.k : "none"));
+    mesh.geometry = wear(w.add("back:" + (off ? "none" : gear.back.k)), look.sex ? 1 : 0);
+  };
   const hold = new T.Group(), of = (name) => bones[BONES[name]];
   hold.userData.joint = true;
   hold.position.set(...HOLD);
@@ -288,7 +296,7 @@ export function person(gear, look) {
   // First around the arm, then the wrist, see clasp().
   for (const i of [0, 1]) of("hand" + i).rotation.order = "YXZ";
   of("load").position.z += mesh.geometry.userData.near;
-  return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, load: of("load"), fine: mesh, fists };
+  return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, load: of("load"), fine: mesh, fists, unload };
 }
 
 // ---------- a garment for itself ----------

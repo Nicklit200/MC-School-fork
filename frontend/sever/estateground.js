@@ -96,31 +96,31 @@ function court(c) {
     if (st.garage) { edge(12.6, 7.7, 12.6, 17.6); edge(17, 4.2, 17, 17.6); }
   } else if (stage) for (let i = 0; i < 9; i++) b.at(wob(0.3) + 0.5, 5 + i * 1.35, wob(0.3)).box(stage > 1 ? "rock" : "wood", stage > 1 ? pick(STONE) : 0xb09070, 0, -0.03, 0, 1.0 + wob(0.2), 0.07, 0.42);
   // Lanterns along the way, further apart at first.
-  if (stage > 1) for (const [x, z] of stage > 2 ? [[-0.75, 8.6], [1.75, 11.2], [-0.75, 13.8], [1.75, 16.4]] : [[-0.7, 9], [1.7, 14.5]]) lantern(c, x, z, stage);
+  if (stage > 1) for (const [x, z] of stage > 2 ? [[-0.75, 8.6], [1.75, 11.2], [-0.75, 13.8], [1.75, 16.28]] : [[-0.7, 9], [1.7, 14.5]]) lantern(c, x, z, stage);
   // Beds of flowers under the windows, hedges at the end.
   if (st.house > 1) for (const [x0, x1] of [[-3.9, -0.9], [2, 4.9]]) for (let x = x0 + 0.35; x < x1; x += 0.5) b.at(x, -1.32 + wob(0.1)).on({ vary: 0.2 }, () => (rand() < 0.55 ? b.plant("bloom", pick(BLOOM), 0, 0, 0.55, 0.5, rand() * 3, 2, 0.3) : b.tuft("clump", pick([0x7aa050, 0x90b868]), 0, 0.18, 0, 0.5, 0.42, 2, 0.12)));
   if (stage > 3) {
-    W.hedge(-1.05, 7, -1.05, 11.6, { h: 0.55, w: 0.5 }); W.hedge(2.05, 7, 2.05, 9.8, { h: 0.55, w: 0.5 }); W.hedge(-1.05, 13.1, -1.05, 17, { h: 0.55, w: 0.5 }); W.hedge(2.05, 12.2, 2.05, 15.6, { h: 0.55, w: 0.5 });
-    // As long as his old car lies where he has found it the hedge begins behind it.
-    if (st.garage) W.hedge(12, W.state.built?.some((b) => b.t === "carbay" && b.car) ? 9 : 15.1, 12, 16.6, { h: 0.7, w: 0.55 });
+    W.hedge(-1.05, 7.5, -1.05, 11.6, { h: 0.55, w: 0.5 }); W.hedge(2.05, 7.5, 2.05, 9.8, { h: 0.55, w: 0.5 }); W.hedge(-1.05, 13.1, -1.05, 16.8, { h: 0.55, w: 0.5 }); W.hedge(2.05, 12.28, 2.05, 15.2, { h: 0.55, w: 0.5 });
+    // As long as his old car lies where he has found it there is no room for the hedge beside the drive. It ends at the tower.
+    if (st.garage && W.state.built?.some((b) => b.t === "carbay" && b.car)) W.hedge(12, 9, 12, st.fence > 2 ? 15.98 : 16.6, { h: 0.7, w: 0.55 });
   }
   // Tubs with flowers left and right of the door, a bench in the sun.
-  if (stage > 2) for (const [x, z] of [[-1.05, -0.9], [2.05, -0.9]]) { b.at(x, z).lathe("claytile", 0xd89a78, [[0.24, 0], [0.34, 0.42], [0.37, 0.44], [0.33, 0.44], [0.3, 0.36], [0, 0.36]], 0, 0, 0, 12); for (let i = 0; i < 5; i++) b.plant("bloom", pick(BLOOM), wob(0.3), wob(0.3), 0.42, 0.42, rand() * 3, 2, 0.3, 0.4); W.solids.push({ x, z, hw: 0.32, hd: 0.32, turn: 0 }); }
-  if (stage > 1) put("bench", 4.2, 0.2, 0.15);
-  if (stage > 2) { put("parasol", 7.2, 5.1, 0, { solid: 1 }); }
+  if (stage > 2) for (const [x, z] of [[-0.9, -1.34], [1.9, -1.34]]) { b.at(x, z).lathe("claytile", 0xd89a78, [[0.24, 0], [0.34, 0.42], [0.37, 0.44], [0.33, 0.44], [0.3, 0.36], [0, 0.36]], 0, 0, 0, 12); for (let i = 0; i < 5; i++) b.plant("bloom", pick(BLOOM), wob(0.3), wob(0.3), 0.42, 0.42, rand() * 3, 2, 0.3, 0.4); W.solids.push({ x, z, hw: 0.32, hd: 0.32, turn: 0 }); }
+  if (stage > 1) put("bench", 3.35, 0.2, 0.15);
+  if (stage > 2) { put("parasol", 6.3, 5.3, 0, { solid: 1 }); }
 }
 // ---------- the fire ----------
 function camp(c) {
   const { W, b, st, stage, put } = c, [fx, fz] = FIRE;
-  // Something to sit on: two logs, later benches in a half circle.
-  if (stage < 3) for (const [a, l] of [[2.4, 1.9], [4.1, 1.7]]) { const x = fx + Math.sin(a) * 2.1, z = fz + Math.cos(a) * 2.1; b.at(x, z, a).rod("bark", 0xe0b494, -l / 2, 0.2, 0, l / 2, 0.2, 0, 0.2, 9); for (const s of [-1, 1]) b.cyl("plain", 0xeac890, s * (l / 2 + 0.004), 0.2, 0, 0.18, 0.012, 9, 0.18, 0, 0, E); W.solids.push({ x, z, hw: l / 2, hd: 0.2, turn: a }); }
+  // Something to sit on: two logs, later benches in a half circle, open towards the door of the house.
+  if (stage < 3) for (const [a, l] of [[2.4, 1.9], [4.1, 1.7]]) { const x = fx + Math.sin(a) * 2.1, z = fz + Math.cos(a) * 2.1; b.at(x, z, a).rod("bark", 0xe0b494, -l / 2, 0.2, 0, l / 2, 0.2, 0, 0.2, 9); for (const s of [-1, 1]) b.cyl("plain", 0xeac890, s * (l / 2 + 0.004), 0.2, 0, 0.18, 0.012, 9, 0.18, 0, 0, E); W.solids.push({ x, z, hw: l / 2, hd: 0.2, turn: a }); W.seat("log", x, z, a + P, { l }); }
   else {
     for (let i = 0; i < 26; i++) { const a = (i / 26) * P * 2; b.at(fx + Math.sin(a) * 1.18, fz + Math.cos(a) * 1.18, a).box("rock", pick(STONE), 0, -0.02, 0, 0.27, 0.13, 0.2); }
-    for (const a of [2.35, 3.35, 4.35]) { const x = fx + Math.sin(a) * 2.3, z = fz + Math.cos(a) * 2.3; b.at(x, z, a).box("grain", 0xc08c58, 0, 0.36, 0, 1.75, 0.09, 0.44); for (const s of [-1, 1]) b.box("rock", 0xc8c0b4, s * 0.62, 0, 0, 0.26, 0.36, 0.4); W.solids.push({ x, z, hw: 0.88, hd: 0.22, turn: a }); }
+    for (const a of [1.35, 3.05, 4.3]) { const x = fx + Math.sin(a) * 2.3, z = fz + Math.cos(a) * 2.3; b.at(x, z, a).box("grain", 0xc08c58, 0, 0.36, 0, 1.75, 0.09, 0.44); for (const s of [-1, 1]) b.box("rock", 0xc8c0b4, s * 0.62, 0, 0, 0.26, 0.36, 0.4); W.solids.push({ x, z, hw: 0.88, hd: 0.22, turn: a }); W.seat("plank", x, z, a + P, { l: 1.75 }); }
   }
   // Lights on strings over it.
   if (stage > 3) {
-    const posts = [[fx - 3.1, fz - 2.5], [fx + 3, fz - 2.7], [fx + 2.9, fz + 2.9], [fx - 3.1, fz + 2.9]];
+    const posts = [[fx - 3.1, fz - 2.5], [fx + 3, fz - 2.7], [fx + 2.98, fz + 2.9], [fx - 3.1, fz + 2.9]];
     for (const [x, z] of posts) { b.at(x, z).on({ tall: true }, () => b.box("grain", OAK, 0, 0, 0, 0.12, 2.7, 0.12)); W.solids.push({ x, z, hw: 0.07, hd: 0.07, turn: 0 }); }
     b.at(0, 0).on({ tall: true }, () => posts.forEach(([x, z], i) => { for (const j of i < 2 ? [(i + 1) % 4, i + 2] : [(i + 1) % 4]) { const [X, Z] = posts[j], n = 8; let was = null; for (let k = 0; k <= n; k++) { const t = k / n, p = [x + (X - x) * t, 2.62 - Math.sin(t * P) * 0.5, z + (Z - z) * t]; if (was) b.rod("plain", 0x1c1a18, ...was, ...p, 0.009, 3); if (k && k < n) bulb(b, p[0], p[1] - 0.06, p[2]); was = p; } } }));
   }
@@ -137,24 +137,27 @@ export const YARDS = {
 };
 
 // ---------- the garden ----------
+// The red tree with the bench around it, an arm's length from where his old car lies. And what is round stops somebody as a round thing.
+const RED = [7.45, 13.75], round = (x, z, r) => ({ x, z, hw: r, hd: r, turn: 0, round: r, test: (X, Z, m) => Math.hypot(X - x, Z - z) < r + m });
 function garden(c) {
   const { W, b, st, stage, put } = c;
   // Trees that belong to the house: they get out of the way when somebody stands behind them.
   if (stage > 0) tree(b, -7.4, 12.2, { kind: "round", tone: "gold", k: 1.05 + stage * 0.03, h: 2.2 });
-  if (stage > 1) tree(b, 8.9, 13.4, { kind: "round", tone: "red", k: 1.1, h: 2.3 });
+  if (stage > 1) tree(b, ...RED, { kind: "round", tone: "red", k: 1.1, h: 2.3 });
   if (stage > 3) { tree(b, -16.8, -12.4, { kind: "birch", tone: "gold", k: 1.05 }); tree(b, -13.4, -14.6, { kind: "birch", tone: "gold", k: 1.15 }); }
-  if (stage > 0) W.solids.push({ x: -7.4, z: 12.2, hw: 0.24, hd: 0.24, turn: 0 }); if (stage > 1) W.solids.push({ x: 8.9, z: 13.4, hw: 0.24, hd: 0.24, turn: 0 });
+  if (stage > 0) W.solids.push({ x: -7.4, z: 12.2, hw: 0.24, hd: 0.24, turn: 0 }); if (stage > 1) W.solids.push(stage > 2 ? round(...RED, 0.86) : { x: RED[0], z: RED[1], hw: 0.24, hd: 0.24, turn: 0 });
   if (stage > 2) {
     // Round the tree a bench, and beds in the lawn.
-    for (let i = 0; i < 6; i++) { const a = (i * P) / 3; b.at(8.9 + Math.sin(a) * 0.72, 13.4 + Math.cos(a) * 0.72, a).box("wood", 0xc89868, 0, 0.36, 0, 0.8, 0.06, 0.3).box("wood", 0x9a7450, 0, 0, 0, 0.07, 0.36, 0.2); }
+    for (let i = 0; i < 6; i++) { const a = (i * P) / 3; b.at(RED[0] + Math.sin(a) * 0.72, RED[1] + Math.cos(a) * 0.72, a).box("wood", 0xc89868, 0, 0.36, 0, 0.8, 0.06, 0.3).box("wood", 0x9a7450, 0, 0, 0, 0.07, 0.36, 0.2); W.seat("plank", RED[0] + Math.sin(a) * 0.74, RED[1] + Math.cos(a) * 0.74, a, { l: 0.8 }); }
     for (const [x, z, r] of [[-4.1, 13.4, 1.15], [5.4, 11.6, 1.05]]) {
       for (let i = 0; i < 16; i++) { const a = (i / 16) * P * 2; b.at(x + Math.sin(a) * r, z + Math.cos(a) * r, a).box("rock", pick(STONE), 0, -0.03, 0, 0.42, 0.18, 0.2); }
       b.at(x, z).cyl("dirt", 0x9a8878, 0, 0, 0, r * 0.95, 0.09, 16);
       for (let i = 0; i < 26; i++) { const a = i * 2.4, q = r * 0.86 * Math.sqrt((i + 0.5) / 26); b.at(x + Math.sin(a) * q, z + Math.cos(a) * q).on({ vary: 0.2 }, () => b.plant("bloom", BLOOM[Math.floor((i / 26) * 4)], 0, 0, 0.5, 0.46 + (1 - i / 26) * 0.25, rand() * 3, 2, 0.35, 0.06)); }
-      W.solids.push({ x, z, hw: r * 0.86, hd: r * 0.86, turn: 0 });
+      W.solids.push(round(x, z, r * 0.96));
     }
   }
-  if (stage > 0) put("mailbox", 2.2, 17.1, 0);
+  // Right at the fence, beside the small gate.
+  if (stage > 0) put("mailbox", 1.96, 17.58, 0);
   void st; void GARDEN;
 }
 
@@ -165,16 +168,16 @@ export function back(c) {
   if (l < 3) {
     // A low fence around the beds, its gate open to the kitchen.
     const post = (x, z) => b.at(x, z).box("wood", 0xd8b890, 0, 0, 0, 0.1, 0.72, 0.1), rail = (x0, z0, x1, z1) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.5); for (let i = 0; i <= n; i++) post(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n); for (const y of [0.28, 0.56]) b.at(0, 0).bar("wood", 0xc8a47c, x0, y + 0.03, z0, x1, y + 0.03, z1, 0.05, 0.08); };
-    rail(6.3, -18.4, 13.6, -18.4); rail(13.6, -18.4, 13.6, -12.3); rail(7.6, -12.3, 13.6, -12.3); put("scarecrow", 9.9, -18, 0.2);
+    rail(6.3, -18.4, 13.6, -18.4); rail(13.6, -18.4, 13.6, -12.3); rail(7.6, -12.3, 13.6, -12.3); put("scarecrow", 9.85, -15.4, 0.2);
   } else greenhouse(c);
-  put("barrow", 14.6, -14.6, 0.7); if (l > 1) { put("hive", 15.2, -17.6, 0.2, { hex: 0xe8c468 }); put("hive", 16.3, -17.9, -0.1, { hex: 0x8ab0b8 }); put("bale", 17.8, -11.6, 0.1); put("picnic", 16.7, -15.2, 0.15, { solid: 1 }); }
+  put("barrow", 13.96, -15.2, 0); if (l > 1) { put("hive", 15.2, -18.48, 0.04, { hex: 0xe8c468 }); put("hive", 16.8, -18.48, -0.04, { hex: 0x8ab0b8 }); put("bale", 17.5, -10.88, 0); put("picnic", 16.8, -15.2, 0.1, { solid: 1 }); }
   for (let i = 0; i < 3; i++) b.at(6.5 + i * 0.36, -11.7).lathe("*metal", 0x8fb0b8, [[0.1, 0], [0.13, 0.26], [0.11, 0.26], [0, 0.04]], 0, 0, 0, 9);
   W.lamp(7.2, 1.9, -11.8, 0xffb860, 10, 7);
   void FARM;
 }
 // Glass over all four beds: white ribs, a ridge, lamps in a row.
 function greenhouse(c) {
-  const { W, b } = c, [x0, z0, x1, z1] = [6.35, -18.55, 13.45, -12.25], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, h = 1.9, rise = 1.35, white = 0xe8ece4, door = 0.75;
+  const { W, b } = c, [x0, z0, x1, z1] = [6.35, -18.7, 13.45, -12.25], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, h = 1.9, rise = 1.35, white = 0xe8ece4, door = 0.75;
   const wall = (x, z, turn, long, gap) => b.at(x, z, turn).on({ tall: true }, () => {
     for (const [a, e] of gap ? [[-long / 2, -door], [door, long / 2]] : [[-long / 2, long / 2]]) { const l = e - a, m = (a + e) / 2; b.box("brick", 0xe0c4b4, m, 0, 0, l, 0.42, 0.16).box("grain", white, m, 0.42, 0, l, 0.06, 0.2).glass(m, 0.48, 0, l, h - 0.5, 0, 0xd8f0ea, 0.13); const n = Math.max(1, Math.round(l / 1.05)); for (let i = 0; i <= n; i++) b.box("*metal", white, a + (l * i) / n, 0.42, 0, 0.055, h - 0.42, 0.07); }
     b.box("*metal", white, 0, h - 0.04, 0, long, 0.09, 0.1);
@@ -200,9 +203,9 @@ function greenhouse(c) {
 // ---------- what the wings need outside ----------
 function works(c) {
   const { b, st, stage, put } = c;
-  if (st.carpentry) { put("woodpile", -13.3, 8.05, P); if (st.carpentry > 1) { put("logs", -16.2, 9, 0, { n: 4, l: 2 }); put("stump", -10.9, 8.5, 0, { solid: 1 }); } }
+  if (st.carpentry) { put("woodpile", -13.3, 8.05, P); if (st.carpentry > 1) { put("logs", -15.5, 8.11, 0, { n: 4 }); put("stump", -10.9, 9.25, 0, { solid: 1 }); } }
   // Behind its back wall, so that the way around the house stays free.
-  if (st.smeltery > 1) put("orebins", -13.6, -7.65, P, { n: 3 });
+  if (st.smeltery > 1) put("orebins", -13.6, -7.56, P, { n: 3 });
   if (st.mine) for (let i = 0; i < 8; i++) b.at(PIT[2] - 0.4 - i * 0.1 + wob(2.4), 10.6 + wob(1.2) + i * 0.75, rand() * 3).box("rock", pick([0xc88a68, 0x8a8a8c, 0xb8a090]), 0, -0.05, 0, 0.3 + rand() * 0.3, 0.24, 0.3, wob(0.4), 0, wob(0.4));
   // The board with the plan of the house: what he will build next, drawn with chalk.
   if (stage < 5) void 0;
@@ -291,14 +294,15 @@ export function leaves(q, level) {
   root.userData.pair = z;
   return root;
 }
-// Beside the drive: a platform with a ladder of steps, a rail and a small roof. He can stand on it.
+// Beside the drive, in the corner between its post and the fence: a platform with a flight of steps, a rail and a small roof. He can stand on it.
 function watchtower({ W, b }) {
-  const x0 = 9.3, z0 = 15.5, x1 = 11.7, z1 = 17.6, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, y = 1.2;
+  const x0 = 9.85, z0 = 16.08, x1 = 12.3, z1 = 17.72, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sz = 17.06, y = 1.2;
   b.at(cx, cz).box("rock", 0xc8c0b4, 0, 0, 0, x1 - x0, y - 0.08, z1 - z0).box("plank", 0xc0946a, 0, y - 0.08, 0, x1 - x0 + 0.16, 0.1, z1 - z0 + 0.16);
   W.floor(x0, z0, x1, z1, y);
   // Four steps in the west: in the north the old car lies in the way until it is pushed into the garage.
-  for (let i = 0; i < 4; i++) { b.at(x0 - 0.17 - (3 - i) * 0.34, cz).box("rock", 0xd2c9bc, 0, 0, 0, 0.36, ((i + 1) * y) / 5, 1.2); W.floor(x0 - (4 - i) * 0.34, cz - 0.6, x0 - (3 - i) * 0.34, cz + 0.6, ((i + 1) * y) / 5, false); }
-  for (const s of [-1, 1]) W.solids.push({ x: x0 - 0.68, z: cz + s * 0.66, hw: 0.68, hd: 0.05, turn: 0 }, { x: x0, z: cz + s * 0.83, hw: 0.06, hd: 0.23, turn: 0 }, { x: cx, z: s < 0 ? z0 : z1, hw: (x1 - x0) / 2, hd: 0.06, turn: 0 });
+  for (let i = 0; i < 4; i++) { b.at(x0 - 0.17 - (3 - i) * 0.34, sz).box("rock", 0xd2c9bc, 0, 0, 0, 0.36, ((i + 1) * y) / 5, 1.2); W.floor(x0 - (4 - i) * 0.34, sz - 0.6, x0 - (3 - i) * 0.34, sz + 0.6, ((i + 1) * y) / 5, false); }
+  for (const s of [-1, 1]) W.solids.push({ x: x0 - 0.68, z: sz + s * 0.66, hw: 0.68, hd: 0.05, turn: 0 }, { x: cx, z: s < 0 ? z0 : z1, hw: (x1 - x0) / 2, hd: 0.06, turn: 0 });
+  W.solids.push({ x: x0, z: (z0 + sz - 0.6) / 2, hw: 0.06, hd: (sz - 0.6 - z0) / 2, turn: 0 });
   W.solids.push({ x: x1, z: cz, hw: 0.06, hd: (z1 - z0) / 2, turn: 0 });
   // Posts, rails and roof get out of the picture together when he stands behind it: what is left is no higher than a wall.
   W.cover("tower", [x0, z0, x1, z1], 4.4, (q) => {

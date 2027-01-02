@@ -361,10 +361,10 @@ describe('Sever crafts in the game', () => {
     play(good, 60, () => { const n = goods().ingot || 0; if (n) { expect(kept()).toBe(n); most = Math.max(most, n) } return n > 2 })
     expect([most, g.crafts.on]).toEqual([3, true])
   })
-  it('counts what went on meanwhile: the stove boils on, and the day passes', () => {
+  it('counts what went on meanwhile: what an older game had put on the stove boils on, and the day passes', () => {
     home(1, { iron: 9, log: 9, meat: 9 })
     beside('furnace')
-    labor.start(s, 'stove', 'broth', 1)
+    labor.start(s, 'stove', 'broth', 1); delete labor.mineOf(s, 'stove').own
     labor.start(s, 'furnace', 'ingot', 2)
     const time = s.time
     g.crafts.open('furnace')

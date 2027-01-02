@@ -37,12 +37,12 @@ export const PARTS = {
   carpentry: { name: "Столярная", folk: "carpenter", levels: [
     { name: "Пила под навесом", say: "Столярный стол и крыша над ним", at: "bench", cost: { log: 8, iron: 2, nails: 4 }, gives: [["logs", "Доски из любого дерева"]], marks: ["build:saw"], goal: ["build:saw"] },
     { name: "Столярная", say: "Тёплый цех, где пахнет смолой", who: "carpenter", cost: { steel: 4, birchplank: 14, bolts: 6, tape: 3 }, gives: [["turn", "Сам делает доски"], ["logs", "Бензопила"]], goal: ["up:saw"] },
-    { name: "Лесопилка", say: "Рама с пилами, бревно идёт само", who: "carpenter", town: true, cost: { log: 16, plank: 14, ingot: 8, rope: 4 }, gives: [["boot", "Сам ходит за брёвнами"], ["logs", "Усиленные балки"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:sawmill"], goal: ["build:sawmill"] },
+    { name: "Лесопилка", say: "Рама с пилами, бревно идёт само", who: "carpenter", cost: { plank: 24, birchplank: 14, ingot: 10, steel: 4, bolts: 6, rope: 4 }, gives: [["boot", "Сам ходит за брёвнами"], ["logs", "Усиленные балки"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:sawmill"], goal: ["build:sawmill"] },
   ] },
   smeltery: { name: "Плавильня", folk: "smelter", levels: [
     { name: "Печь", say: "Печь в кирпичной нише и наковальня", at: "bench", cost: { stone: 12, iron: 3 }, gives: [["fire", "Слитки, сталь, части оружия"], ["sword", "Мачете, лом, каска"]], marks: ["build:furnace"], goal: ["build:furnace"] },
     { name: "Плавильня", say: "Кирпич, труба и новая печь", who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: [["turn", "Сам льёт слитки и сталь"], ["fire", "Титан"], ["sword", "Армейский нож"]], goal: ["up:furnace"] },
-    { name: "Большая плавильня", say: "Печь до потолка, ковш и кран", who: "smelter", town: true, cost: { stone: 16, ingot: 12, plank: 12, bolts: 6, steel: 2 }, gives: [["boot", "Сам ходит за рудой"], ["fire", "Бронеплиты"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smeltery"], goal: ["build:smeltery"] },
+    { name: "Большая плавильня", say: "Печь до потолка, ковш и кран", who: "smelter", cost: { stone: 30, ingot: 14, plank: 16, steel: 6, bolts: 8 }, gives: [["boot", "Сам ходит за рудой"], ["fire", "Бронеплиты"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smeltery"], goal: ["build:smeltery"] },
   ] },
   store: { name: "Склад", levels: [
     { name: "Полки в доме", say: "Ещё одна полка у стены", cost: { log: 4, nails: 2 }, gives: [["shelf", "25 мест"]], marks: ["build:smallbox"], goal: ["build:smallbox"] },
