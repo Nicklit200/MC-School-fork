@@ -14,7 +14,7 @@ import { lacking } from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { RUNS } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
-import { FRAME, NEWS, NEAR as WRECKS, PARTS as RARE, RANGE, SMALL as SCRAPS, WRECK, afar, chance, depart, farOf, lack, loot, news } from '../../sever/cycle.js'
+import { FRAME, NEWS, WHY, NEAR as WRECKS, PARTS as RARE, RANGE, SMALL as SCRAPS, WRECK, afar, chance, depart, farOf, lack, loot, news } from '../../sever/cycle.js'
 // @ts-ignore: plain JS game module
 import { BOXES, PLACES } from '../../sever/boxes.js'
 // @ts-ignore: plain JS game module
@@ -534,9 +534,9 @@ function bicycle(parts: string[] = RARE, r = dice(4711)) {
 }
 
 // ---------- what he is told ----------
-// A place in a hint, whatever case it stands in.
-const SAID: [RegExp, number][] = [[/на земле/i, 0], [/(?<![а-яё])бор(у|а|ом)?(?![а-яё])/i, 1], [/карьер/i, 2], [/депо/i, 3], [/(?<![а-яё])ферм(?!ер)/i, 4], [/город(ок|к[аеуи])/i, 5], [/больниц/i, 6], [/бункер/i, 7], [/торгов[а-яё]* город/i, 8], [/дубов[а-яё]*( и ч[её]рн[а-яё]*)? лес/i, 9], [/рудник/i, 10], [/ч[её]рн[а-яё]* лес/i, 11], [/аэродром/i, 12]]
-const spoken = (text: string) => SAID.map(([r, z]) => [text.search(r), z]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]).map(([, z]) => z), stems = (text: string) => (text.toLowerCase().match(/[а-яё]{4,}/g) || []).map((w) => w.slice(0, 4)), zoneOf = (w: Way) => { const q = w.needs.find((v) => /^(place|did):/.test(v)); return q ? +q.split(':')[1] : -1 }
+// A place in a hint, whatever case it stands in. 0: at home, on the ground, in his own bed.
+const SAID: [RegExp, number][] = [[/на земле|сво(я грядк|й курятник)/i, 0], [/(?<![а-яё])бор(у|а|ом)?(?![а-яё])/i, 1], [/карьер/i, 2], [/депо/i, 3], [/(?<![а-яё])ферм(?!ер)/i, 4], [/город(ок|к[аеуи])/i, 5], [/больниц/i, 6], [/бункер/i, 7], [/торгов[а-яё]* город/i, 8], [/дубов[а-яё]*( и ч[её]рн[а-яё]*)? лес/i, 9], [/рудник/i, 10], [/ч[её]рн[а-яё]* лес/i, 11], [/аэродром/i, 12]]
+const spoken = (text: string) => SAID.map(([r, z]) => [text.search(r), z]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]).map(([, z]) => z), stems = (text: string) => (text.toLowerCase().match(/[а-яё]{4,}/g) || []).map((w) => w.slice(0, 4)), zoneOf = (w: Way) => { const q = w.needs.find((v) => /^(place|did):/.test(v)); return q ? +q.split(':')[1] : w.needs.some((v) => /^at:(field|coop):/.test(v)) ? 0 : -1 }
 // The ways to a thing he finds in these words: a place that is named, or what it grows on, lies in, falls out of.
 const meant = (c: Chart, k: string, text: string) => (c.get('thing:' + k) || []).filter((w) => spoken(text).includes(zoneOf(w)) || stems(w.by).some((v) => stems(text).includes(v)))
 // From which round on nothing but this one thing is missing for something: that is when he looks where it lies. What is only good for making something
@@ -650,6 +650,9 @@ describe('Sever ladder', () => {
       const text = data.FROM[k] as string | undefined, places = (sure.get('thing:' + k) || []).filter((w) => zoneOf(w) >= 0), first = Math.min(Infinity, ...places.map((w) => at(got, w.needs))), named = text ? Math.min(Infinity, ...meant(sure, k, text).map((w) => at(got, w.needs))) : Infinity
       if (!text) wrong.push(ITEMS[k].name + ': нет подсказки')
       else if (named > Math.max(of(k), first)) wrong.push(ITEMS[k].name + ': «' + text + '», но туда он попадёт только в круге ' + named + ', а есть это и ближе: ' + places.filter((w) => at(got, w.needs) < named).map((w) => w.by + ', ' + ZONES[zoneOf(w)].name).join('; '))
+      // What nobody finds alone: then it says whose help that takes.
+      const [who] = (sure.get('thing:' + k) || [])[0].needs.filter((q) => q.startsWith('who:') && sure.get('thing:' + k)!.every((w) => w.needs.includes(q)))
+      if (who && !stems(text || '').includes(stems(FOLK[who.slice(4)].job)[0])) wrong.push(ITEMS[k].name + ': «' + text + '», но без того, кто это умеет, этого не взять: ' + FOLK[who.slice(4)].job)
     }
     // The same at the vehicle: what the window in which he puts it together says under the part he has touched.
     for (const [v, nodes] of Object.entries(KNOTS as Record<string, any[]>)) for (const p of new Set<string>(nodes.flatMap(({ need }) => Object.keys(need)))) {
@@ -689,30 +692,31 @@ describe('Sever ladder', () => {
   })
 
   it('says the same in the guide, in the windows and over the heads of his people', () => {
+    const wrong: string[] = [], check = (ok: unknown, text: string) => { if (!ok) wrong.push(text) }, line = (name: string, r: RegExp) => page(name).match(r)?.[1] || ''
     const near = (k: string) => open((q) => got.has(q)).filter((z) => mean(each(z, k, (q) => got.has(q))) >= STEADY).sort((a, b) => at(got, ['place:' + a]) - at(got, ['place:' + b]))[0]
-    // The trees and the seeds, as the guide has them.
-    const guide = page('panel.js'), [, birch, oak, maple] = guide.match(/Берёзы ищите в ([^,]*), дубы в ([^,]*), клёны в ([^"]*)"/)!
-    for (const [text, k] of [['в ' + birch, 'birchlog'], [oak, 'oaklog'], [maple, 'maplelog'], [guide.match(/Пакетики семян лежат ([^,]*),/)![1], 'seeds'], [page('plots.js').match(/PACKET = "([^"]*)"/)![1], 'seeds']]) expect([k, spoken(text)[0]]).toEqual([k, near(k)])
-    // What they would like to eat: a place he gets to, or what he needs to get there.
-    for (const [n, built] of [[], ['bike'], ['bike', 'moto']].entries()) for (const k of ['meat', 'stew', 'jam', 'choco', 'apple']) { const text = lies({ built: built.map((t) => ({ t })) }, k), [z] = spoken(text); if (z) expect(text.includes('нужен ' + ['велосипед', 'мотоцикл'][farOf(z) - 1]), text).toBe(farOf(z) > n); expect(('Для Михалыча. ' + text).length, text).toBeLessThan(49) }
-    // What his locks take, how long the wood grows, and the three drawings in the same words as in his list.
-    expect(guide).toContain('Для решёток нужен «Взломщик» ' + data.HEAVY + ' ступени, для сейфов ' + data.SAFES)
-    expect(guide).toContain('Всё отрастает примерно за ' + data.REGROW / 60 + ' минут')
+    // The trees and the seeds: the place that is open first comes first.
+    for (const [text, k] of [[line('panel.js', /(Берёзы ищите [^,"]*)/), 'birchlog'], [line('panel.js', /, (дубы [^,"]*)/), 'oaklog'], [line('panel.js', /, (клёны [^,"]*)/), 'maplelog'], [line('panel.js', /([^".]*(?:[Сс]емян|Семена) (?:лежат|растут) [^,."]*)/), 'seeds'], [line('plots.js', /PACKET = "([^"]*)"/), 'seeds']]) check(spoken(text)[0] === near(k), '«' + text + '», а ближе всего ' + low(ITEMS[k].name) + ' есть здесь: ' + ZONES[near(k)].name)
+    // What they would like to eat: a place he gets to, or what he needs to get there, in one line of his phone.
+    for (const [n, built] of [[], ['bike'], ['bike', 'moto']].entries()) for (const k of ['meat', 'stew', 'jam', 'choco', 'apple']) { const text = lies({ built: built.map((t) => ({ t })) }, k), [z] = spoken(text); if (z) check(text.includes('нужен ' + ['велосипед', 'мотоцикл'][farOf(z) - 1]) === farOf(z) > n && ('Для Михалыча. ' + text).length < 49, ITEMS[k].name + ', есть ' + (built.at(-1) || 'только ноги') + ': «' + text + '»') }
+    // What his locks take, and how long the wood grows.
+    for (const text of ['Для решёток нужен «Взломщик» ' + data.HEAVY + ' ступени, для сейфов ' + data.SAFES, 'Всё отрастает примерно за ' + data.REGROW / 60 + ' минут']) check(page('panel.js').includes(text), 'В справке больше нет верных слов: «' + text + '»')
+    // The drawings of the car in the same words as in his list.
     for (const [n, next, DID] of [[2, mall.errand, mall.DID8], [3, flight.errand, flight.DID12]] as [number, (s: any) => any, Record<string, string>][]) {
-      const s = { count: Object.fromEntries(Object.entries(DID).filter(([k]) => !['plan', 'home'].includes(k)).map(([, v]) => [v, 1])), roads: {}, bag: [], chest: [], truck: [], gear: {}, built: [] } as any
-      for (const z of [7, 8, 12]) s.count['zone:' + z] = 1
-      const task = stems(next(s).text)
-      for (const text of [grom.PLANS[n][1], data.FROM[grom.PLANS[n][0]]]) expect(stems(text.split(', ')[1]).some((v) => task.includes(v)), text + ' / ' + next(s).text).toBe(true)
+      const s = { count: Object.fromEntries([...Object.entries(DID).filter(([k]) => !['plan', 'home'].includes(k)).map(([, v]) => [v, 1]), ...[7, 8, 12].map((z) => ['zone:' + z, 1])]), roads: {}, bag: [], chest: [], truck: [], gear: {}, built: [] }, { text: task } = next(s)
+      for (const text of [grom.PLANS[n][1], data.FROM[grom.PLANS[n][0]]]) check(stems(text.split(', ')[1]).some((v) => stems(task).includes(v)), '«' + text + '», а в заданиях: «' + task + '»')
     }
-    // The crowbar is forged where the fire is.
+    // With an empty tank nothing but the bicycle takes him anywhere: the petrol it gets to comes first.
+    for (const text of [WHY.empty.split('. ')[1], line('game.js', /Мотоциклу нужен бензин: ([^"]*)"/), data.FROM.fuel]) check(spoken(text.split(', ')[0])[0] === 3, 'Бензин: «' + text + '», а без бензина он доедет только до депо')
+    // The crowbar is forged where the fire is, and the pot comes with a room.
+    const s = Object.assign(inv.fresh(), { built: [{ t: 'furnace' }, { t: 'moto', store: [] }], roads: { farm: { open: true } } }) as any, pot = line('panel.js', /"Общий котёл", "([^."]*)/), room = got.get('at:pot:1')!.way.by
     expect(RECIPES.crowbar.at).toBe('furnace')
-    const s = Object.assign(inv.fresh(), { built: [{ t: 'furnace' }, { t: 'moto', store: [] }], roads: { farm: { open: true } } }) as any
-    for (const text of [inv.errands(s).find((e: any) => e.id === 'crowbar').text, WORDS.cell.lack]) expect(text).toMatch(/у печи/)
+    for (const text of [inv.errands(s).find((e: any) => e.id === 'crowbar').text, WORDS.cell.lack]) check(/у печи/.test(text), 'Лом куют у печи, а сказано: «' + text + '»')
+    check(stems(pot).includes(stems(room).at(-1)!), '«' + pot + '», а котёл стоит здесь: ' + room)
     // What gets him where.
-    for (const [text, far] of [[NEWS.split('.')[0], 1], [BUILDS.bike.note.split('.')[0], 1], [BUILDS.moto.note.split('.')[1], 2]] as [string, number][]) { expect(spoken(text).length, text).toBeGreaterThan(1); for (const z of spoken(text)) expect([text, farOf(z)]).toEqual([text, far]) }
+    for (const [text, far] of [[NEWS.split('.')[0], 1], [BUILDS.bike.note.split('.')[0], 1], [BUILDS.moto.note.split('.')[1], 2]] as [string, number][]) { expect(spoken(text).length, text).toBeGreaterThan(1); for (const z of spoken(text)) check(farOf(z) === far, '«' + text.trim() + '», но туда на этом не доехать: ' + ZONES[z].name) }
     // The blueprints that come first lie where there is no safe at all.
-    for (const zone of [3, 9, 10]) expect((views[zone].W.finds || []).filter((f: any) => f.lock === 'safe')).toEqual([])
-    expect(page('gossip.js')).not.toMatch(/[Тт]олько в сейфе/)
+    if ([3, 9, 10].every((zone) => !(views[zone].W.finds || []).some((f: any) => f.lock === 'safe'))) check(!/только в сейфе/i.test(page('gossip.js')), 'Чертежи «только в сейфе», а первые лежат там, где сейфов нет')
+    expect(wrong).toEqual([])
   })
 
   it('has nothing in the game that is good for nothing', () => {
