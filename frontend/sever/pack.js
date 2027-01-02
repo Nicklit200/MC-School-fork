@@ -105,10 +105,7 @@ function goes(s, o) {
   const { k } = o, kind = kindOf(k), better = (p) => { const q = s.gear[p]; return !q || (q.k === k && high(k) > 1 ? q.n < high(k) : worth(s, o) > worth(s, q)); };
   if (!kind) return slotOf(k) && better(slotOf(k)) ? slotOf(k) : "";
   if (["food", "tool"].includes(kind)) return "";
-  const open = HANDS.filter((p) => opened(s, p)), own = kind === "cure" && open.filter((p) => s.gear[p]?.k === k);
-  // One pile of it at hand is enough, the rest lies in the backpack.
-  if (own?.length) return own.find(better) || "";
-  const free = freeFor(s, k);
+  const open = HANDS.filter((p) => opened(s, p)), free = freeFor(s, k);
   if (free || !fights(k)) return free;
   const of = (v) => open.filter((p) => kindOf(s.gear[p].k) === v).sort((a, b) => worth(s, s.gear[a]) - worth(s, s.gear[b])), same = of(kind), blades = of("weapon");
   return same.length ? same.find(better) || "" : kind === "gun" && blades.length > 1 ? blades[0] : open.reverse().find((p) => !fights(s.gear[p].k)) || "";
@@ -265,11 +262,13 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
 
   // ---------- what a finger does ----------
   const at = (ref) => root.querySelector('[data-slot="' + ref + '"]'), spot = (ref) => at(ref)?.getBoundingClientRect();
+  // A whole line takes the place of the name of the window, so that nothing beside it moves.
+  const no = (why) => { said = '<b class="no' + (why.length > 24 ? " long" : "") + '">' + why + "</b>"; play("full"); };
   // One thing has gone from here to there: its name for a moment, its sound, and it flies. Or nothing has happened, and why.
   function act(ref, fn) {
     const from = spot(ref), [side0, i0] = ref.split(":"), o = !mine(side0) && listOf(s, side0)?.[i0], own = o && listing().find((v) => v.where === side0 && v.i === +i0), got = tracked(fn);
     glow = "";
-    if (typeof got === "string") { const why = WHY[got] || (got.includes(" ") ? got : ""); if (why) { said = '<b class="no">' + why + "</b>"; play("full"); } return false; }
+    if (typeof got === "string") { const why = WHY[got] || (got.includes(" ") ? got : ""); if (why) no(why); return false; }
     const [side] = got.to[0];
     said = '<b class="named ' + gradeOf(got.k) + '">' + ITEMS[got.k].name + (got.n > 1 ? ", " + got.n : "") + "</b>";
     s.count[KNOWN] = 1;
@@ -280,7 +279,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     return true;
   }
   // What is still locked says what opens it.
-  const locked = (p) => { if (!shut(s, p)) return false; glow = ""; said = '<b class="no">' + SHUT + "</b>"; note(s, "third"); play("full"); return true; };
+  const locked = (p) => { if (!shut(s, p)) return false; glow = ""; note(s, "third"); no(SHUT); return true; };
   // An empty place on him has been touched: the tab opens in which such things lie, and what fits there glows.
   function show(p) {
     if (locked(p)) return;
@@ -319,7 +318,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     last = { id, at: now, k };
     said = "";
     if (house) { look(side, i, k); return render(); }
-    if (!k) { if (side === "gear" && !s.zone) show(i); else glow = ""; }
+    if (!k) { if (side === "gear" && (!s.zone || shut(s, i))) show(i); else glow = ""; }
     else if (box) act(id, () => (side === box ? giveBack(s, side, +i) : stash(s, side, +i, box)));
     // Far from home one tap puts it on or takes it off.
     else if (s.zone && side === "bag") { if (slotOf(k)) act(id, () => grab(s, side, +i)); else said = '<b class="named ' + gradeOf(k) + '">' + ITEMS[k].name + "</b>"; }

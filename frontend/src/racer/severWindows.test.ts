@@ -717,24 +717,24 @@ describe('Sever packing before an outing', () => {
     fill(s.chest, { bandage: 12, pistol: 1, crossbow: 1, can: 5 })
     s.gear.weapon = g.make('bat'); s.skills = { hands: 1 }
     pack()
-    take('arms')
-    expect([s.gear.gun.k, said()]).toEqual(['crossbow', 'Арбалет'])
-    // Worse than what he holds: into the backpack.
-    take('arms')
-    expect([names(s.bag), said()]).toEqual([['pistol1'], 'Пистолет'])
     take('cure')
     expect([s.gear.quick, sum(s.chest, 'bandage'), said()]).toEqual([{ k: 'bandage', n: 5 }, 7, 'Бинт, 5'])
     take('cure')
     expect([s.gear.quick.n, sum(s.chest, 'bandage')]).toEqual([10, 2])
     take('cure')
-    expect([s.gear.quick.n, names(s.bag), sum(s.chest, 'bandage')]).toEqual([10, ['pistol1', 'bandage2'], 0])
+    expect([s.gear.quick.n, s.gear.gun, names(s.bag), sum(s.chest, 'bandage')]).toEqual([10, null, ['bandage2'], 0])
+    take('arms')
+    expect([s.gear.gun.k, said()]).toEqual(['crossbow', 'Арбалет'])
+    // Worse than what he holds: into the backpack.
+    take('arms')
+    expect([names(s.bag), said()]).toEqual([['bandage2', 'pistol1'], 'Пистолет'])
     take('food')
-    expect([names(s.bag), sum(s.chest, 'can')]).toEqual([['pistol1', 'bandage2', 'can3'], 2])
+    expect([names(s.bag), sum(s.chest, 'can')]).toEqual([['bandage2', 'pistol1', 'can3'], 2])
     // Back home, from his hand and out of the backpack.
     tap('gear:gun')
     expect([s.gear.gun, sum(s.chest, 'crossbow'), said()]).toEqual([null, 1, 'Арбалет'])
     tap('bag:' + at(s.bag, 'can'))
-    expect([sum(s.chest, 'can'), names(s.bag)]).toEqual([5, ['pistol1', 'bandage2']])
+    expect([sum(s.chest, 'can'), names(s.bag)]).toEqual([5, ['bandage2', 'pistol1']])
   })
 
   it('has the box of what he rides below his backpack: he puts something there, and a full backpack overflows into it', () => {

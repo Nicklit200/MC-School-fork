@@ -307,9 +307,9 @@ function drawFigure(dt) {
   f.t += dt;
   pose(f.rig, { idle: f.t });
   f.rig.g.rotation.y = turned + (f.spin && fine ? 0.08 : 0.25 + Math.sin(f.t * 0.5) * (fine ? 0.12 : f.spin ? 0.9 : 0.35));
-  // What lies in both of his hands: a tool on his shoulder, a pistol beside his leg, a long gun before his chest.
+  // What lies in both of his hands: a tool on his shoulder, a pistol beside it, a long gun before his chest.
   const { right, left } = grips(s.gear), tool = (!f.spin && s.gear[right]?.k) || "";
-  if (fine) relax(f.rig, f.t + 2, 1, { tool: isGun(tool) ? "" : tool, taken: !!powered(tool), gaze: -f.rig.g.rotation.y });
+  if (fine) relax(f.rig, f.t + 2, 1, { tool: longGun(tool) ? "" : tool, taken: !!powered(tool), gaze: -f.rig.g.rotation.y });
   else if (tool) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
   if (!f.spin) { const other = reveal(f.rig, right, left, 1); if (fine) grasp(f.rig, { tool, other, port: longGun(tool), power: powered(tool) }); }
   if (powered(tool)) power.brace(f.rig, tool, f.rig.hold.children.at(-1), STILL);
@@ -374,7 +374,7 @@ function atEase(dt, busy) {
   const calm = combat <= 0 && hero.move < 0.12 && crouch < 0.1 && swing <= 0 && gunAt <= 0 && !job && !busy && !roll && !taken2(), k = hero.calm || 0;
   hero.calm = Math.max(0, Math.min(1, k + (calm ? 2.6 : -7) * dt));
   jolt(hero, phase, hero.move);
-  relax(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { tool: isGun(held?.k) ? "" : held?.k, taken: !!powered(held?.k) });
+  relax(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { tool: longGun(held?.k) ? "" : held?.k, taken: !!powered(held?.k) });
 }
 // His hands lie on whatever he holds, rides or pushes, see people3d.js.
 function handle(toil) {
@@ -3972,7 +3972,8 @@ function update(dt) {
     swing -= dt;
     if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
     if (swing <= 0 && !(job && job.o.node?.tool)) hold(inHand());
-  } else if (!job) hold(inHand()); else if (job.craft) hold(null);
+    // Whatever he works on with his hands, his gun hangs on him meanwhile.
+  } else if (!job) hold(inHand()); else if (job.craft || isGun(held?.k)) hold(null);
   if (ducking > 0 && (ducking -= dt) <= 0) setSneak(true);
   if ((eager -= dt) > 0 && !roll && winded <= 0) { eager = 0; dive(); }
   if (roll) tumble(dt); else moveHero(dt);

@@ -49,8 +49,8 @@ export function grips(gear) {
 // A weapon into the first hand and a gun into the second one, if he has the choice. What he does not fight with leaves him both as long as it can.
 const ORDER = { weapon: HANDS, gun: ["gun", "weapon", "quick"] }, LATE = ["quick", "gun", "weapon"];
 const ways = (s, k) => (kindOf(k) ? (ORDER[kindOf(k)] || LATE).filter((p) => opened(s, p)) : []), room = (k) => (o) => o?.k === k && o.n < (ITEMS[k].max || 1);
-// The one that is empty, or has room for more of the same. Nothing when both are full.
-export const freeFor = (s, k) => { const list = ways(s, k); return list.find((p) => room(k)(s.gear[p])) || list.find((p) => !s.gear[p]) || ""; };
+// The one that has room for more of the same, or is empty. Nothing when both are full: and one pile of bandages at hand is enough.
+export const freeFor = (s, k) => { const list = ways(s, k), more = list.find((p) => room(k)(s.gear[p])); return more || (kindOf(k) === "cure" && holding(s, k) ? "" : list.find((p) => !s.gear[p])) || ""; };
 // Where he takes it when he wants it in his hands: if none is free in exchange for its own kind, or for something he does not fight with.
 export const handFor = (s, k) => { const list = ways(s, k); return freeFor(s, k) || list.find((p) => kindOf(s.gear[p].k) === kindOf(k)) || list.find((p) => !fights(s.gear[p].k)) || list[0] || ""; };
 

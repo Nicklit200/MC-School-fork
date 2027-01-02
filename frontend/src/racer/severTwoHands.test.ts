@@ -97,6 +97,8 @@ describe('Sever two hands: what lies in them', () => {
     expect([at({}, 'bat'), at({}, 'pistol'), at({}, 'bandage'), at({}, 'bandage', 1)]).toEqual(['weapon', 'gun', 'gun', 'quick'])
     // One of them is free: there it goes, also a second gun and a second weapon.
     expect([at(three(null, 'smg'), 'pistol'), at(three('bat'), 'axe'), at(three('smg'), 'bat')]).toEqual(['weapon', 'gun', 'gun'])
+    // More of the same goes on top, and one pile of bandages at hand is enough.
+    expect([three(m('bandage', 4)), three(m('bandage', 10)), three(null, m('can', 2))].map((v, i) => hand.freeFor(man(v), i > 1 ? 'can' : 'bandage'))).toEqual(['weapon', '', 'gun'])
     // With both of them full in exchange for its own kind, then for what he does not fight with.
     expect([at(three('pistol', 'bat'), 'machete'), at(three('bat', 'pistol'), 'smg'), at(three('bat', 'can'), 'smg'), at(three('med', 'pistol'), 'bat')]).toEqual(['gun', 'gun', 'gun', 'weapon'])
   })

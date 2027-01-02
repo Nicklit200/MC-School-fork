@@ -58,6 +58,8 @@ i.ware { background: #0c15134d; border-color: #ffffff0a; }
 .goods .bin { scrollbar-width: none; }
 .goods .bin::-webkit-scrollbar { display: none; }
 .kit header > span { white-space: nowrap; }
+.kit header:has(.long) h2 { display: none; }
+.kit header:has(.long) > span { flex: 1 1 0; width: 0; min-width: 0; white-space: normal; text-align: right; font-size: 0.95em; line-height: 1.12; }
 .kit .no, .view-boot .store .no { font-weight: 500; color: #ffb27a; }
 .window .kit footer .gold { flex: 1; font-size: 1.16em; }
 .view-packing .hero .figure { margin: 0; }

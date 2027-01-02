@@ -123,7 +123,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #fire b { position: absolute; left: 0; right: 0; bottom: -0.45em; text-align: center; font-size: 1.1em; font-weight: 600; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #fire.few b { color: #ff7a5e; }
 /* Another gun has come to the front: as long as its picture grows it does not fire yet. */
-:is(#fire, #run .fire).draws > :is(.art, :first-child) { animation: drawn var(--draw, 0.8s) cubic-bezier(0.3, 0.8, 0.4, 1); }
+#fire.draws .art, #run .fire.draws > :first-child { animation: drawn var(--draw, 0.8s) cubic-bezier(0.3, 0.8, 0.4, 1); }
 @keyframes drawn { 0% { transform: scale(0.35) rotate(-24deg); opacity: 0.25; } }
 /* He is hurt and what would help him lies in his backpack: a heart beats on it. */
 #dock .heals { position: relative; }

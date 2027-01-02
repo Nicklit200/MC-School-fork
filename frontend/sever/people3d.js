@@ -467,7 +467,7 @@ function settle(r) {
   if (r.turned) { r.hold.quaternion.identity(); r.turned = false; }
   if (r.slid) { r.slid.position.set(0, 0, 0); r.slid = null; }
 }
-// At ease: a tool lies on his shoulder and leans back, the end of a spear stands on the ground.
+// At ease: a tool lies on his shoulder and leans back, the end of a spear stands on the ground, a pistol he holds beside his shoulder with its muzzle up.
 function carry(r, tool, k) {
   const m = r.hold.children.at(-1);
   inward(r);
@@ -477,6 +477,12 @@ function carry(r, tool, k) {
     // So far his hand has gone up along the shaft.
     if (m) { m.position.set(0, -0.99 * k, 0).applyQuaternion(m.quaternion); r.slid = m; }
     return;
+  }
+  if (SHORT.includes(tool)) {
+    spot.set(0.25, 0.3, 0.2); aim.set(0.16, 1, 0.1).normalize(); pole.set(-0.8, 0, 0.6).addScaledVector(aim, -pole.dot(aim)).normalize(); line.copy(pole).negate();
+    clasp(r, 1, spot, line, k);
+    aim.set(0.16, 1, 0.1).normalize(); pole.copy(line).negate();
+    return point(r, lie.setFromRotationMatrix(basis.makeBasis(third.crossVectors(aim, pole), aim, pole)), k);
   }
   spot.set(0.21, 0.34, 0.19); line.set(0.04, tool === "sabre" ? 0.5 : 0.62, -0.78).normalize();
   clasp(r, 1, spot, line, k);
