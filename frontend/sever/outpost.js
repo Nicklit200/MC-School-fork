@@ -119,18 +119,18 @@ function grave(b, i) {
 
 // A tent of the army for six of them. Its front at +z is open: one looks at the beds of those who lie outside now. 3 x 4.4, 2.25 high.
 function barrack(b, w = 3, l = 4.4) {
-  const c = 0x98a278, h = 1.02, top = 2.25, q = w / 2, z = l / 2;
+  const c = 0xe4ecc0, h = 1.02, top = 2.25, q = w / 2, z = l / 2;
   b.shade(w, l, 0.6);
   b.on({ tall: true }, () => {
     for (const s of [-1, 1]) {
       const wall = [[s * q, 0, s * z], [s * q, 0, -s * z], [s * q, h, -s * z], [s * q, h, s * z]], roof = [[s * (q + 0.14), h - 0.1, s * (z + 0.12)], [s * (q + 0.14), h - 0.1, -s * (z + 0.12)], [0, top, -s * (z + 0.12)], [0, top, s * (z + 0.12)]];
-      b.face("canvas", c, wall, 2, 1).face("canvas", s > 0 ? c : 0x8c966c, roof, 2, 1);
+      b.face("canvas", c, wall, 2, 1).face("canvas", s > 0 ? c : 0xd0d8ac, roof, 2, 1);
       // Two bands of a darker cloth over the ridge.
-      for (const u of [-l * 0.22, l * 0.24]) b.face("canvas", 0x7c8660, [[s * (q + 0.145), h - 0.085, u + s * 0.1], [s * (q + 0.145), h - 0.085, u - s * 0.1], [0, top + 0.016, u - s * 0.1], [0, top + 0.016, u + s * 0.1]], 2, 1);
+      for (const u of [-l * 0.22, l * 0.24]) b.face("canvas", 0xa8b088, [[s * (q + 0.145), h - 0.085, u + s * 0.1], [s * (q + 0.145), h - 0.085, u - s * 0.1], [0, top + 0.016, u - s * 0.1], [0, top + 0.016, u + s * 0.1]], 2, 1);
     }
-    b.face("canvas", c, [[q, 0, -z], [-q, 0, -z], [-q, h, -z], [0, top, -z], [q, h, -z]], 0, 1, 0.9).bar("canvas", 0x6c7654, 0, top + 0.02, -z - 0.12, 0, top + 0.02, z + 0.12, 0.09, 0.05);
+    b.face("canvas", c, [[q, 0, -z], [-q, 0, -z], [-q, h, -z], [0, top, -z], [q, h, -z]], 0, 1, 0.9).bar("canvas", 0xa0a880, 0, top + 0.02, -z - 0.12, 0, top + 0.02, z + 0.12, 0.09, 0.05);
     // The front: both wings are tied back.
-    both((s) => { const wing = [[s * 0.62, 0, z + 0.06], [s * q, 0, z], [s * q, h, z], [0, top, z], [s * 0.3, top * 0.72, z]]; b.face("canvas", c, s > 0 ? wing : wing.reverse(), 0, 1).soft("canvas", 0x7c8660, s * 0.66, 0.1, z + 0.08, 0.16, 1.1, 0.16, 0.06, 0, 0, s * 0.16); });
+    both((s) => { const wing = [[s * 0.62, 0, z + 0.06], [s * q, 0, z], [s * q, h, z], [0, top, z], [s * 0.3, top * 0.72, z]]; b.face("canvas", c, s > 0 ? wing : wing.reverse(), 0, 1).soft("canvas", 0xb8c094, s * 0.66, 0.1, z + 0.08, 0.16, 1.1, 0.16, 0.06, 0, 0, s * 0.16); });
     b.face("plain", 0x1c1e16, [[-0.7, 0.01, z - 0.02], [0.7, 0.01, z - 0.02], [0.32, top * 0.72, z - 0.02], [0, top - 0.1, z - 0.02], [-0.32, top * 0.72, z - 0.02]], 0, 1);
   });
   both((s) => { for (const u of [-z, 0, z]) b.rod("plain", 0xe0dac4, s * (q + 0.1), h - 0.08, u, s * (q + 0.72), 0.02, u, 0.009, 3).rod("bark", 0xb89c84, s * (q + 0.72), 0, u, s * (q + 0.76), 0.16, u, 0.02, 4); });
@@ -144,10 +144,13 @@ function barrels(b) {
 // Everything is put down with u and v. back: whoever comes, comes from behind them. first: the first post of his life. men: so many of them.
 // help: what eventprops.js lends.
 export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
-  const { b, W } = L, S = L.site, F = w.back ? -1 : 1, here = (u) => S.along(F * u), facing = (u) => here(u)[2] + (F > 0 ? P : 0), covers = [];
+  const { b, W } = L, S = L.site, F = w.back ? -1 : 1, [x0, z0, a0] = S.along(0), t0 = a0 + (F > 0 ? P : 0), ux = -sin(t0), uz = -cos(t0), covers = [];
   // To which side the camera looks down on it.
-  const t0 = facing(0), k = L.toward(cos(t0), -sin(t0)) > 0 ? 1 : -1;
-  const at = (u, v) => { const [x, z] = here(u), t = facing(u); return [x + cos(t) * v * k, z - sin(t) * v * k]; }, turn = (u, r = 0) => facing(u) + k * r;
+  const k = L.toward(cos(t0), -sin(t0)) > 0 ? 1 : -1, vx = cos(t0) * k, vz = -sin(t0) * k;
+  // The road bends a little. How far its middle lies to the side at u, and how much it is turned there: everything follows it, and still
+  // stands as far from its neighbour as it says here.
+  const bend = (u) => { let q = u, p = S.along(F * q); for (let i = 0; i < 5; i++) { q += u - ((p[0] - x0) * ux + (p[1] - z0) * uz); p = S.along(F * q); } return [(p[0] - x0) * vx + (p[1] - z0) * vz, atan2(sin(p[2] - a0), cos(p[2] - a0))]; };
+  const at = (u, v) => { const q = v + bend(u)[0]; return [x0 + ux * u + vx * q, z0 + uz * u + vz * q]; }, turn = (u, r = 0) => t0 + bend(u)[1] * 0.5 + k * r;
   // Draws something there and tells the grid how large it is. r: its front is turned by so much towards the side of v. size: half as wide as it is, half as deep, how high, and what
   // else the grid should know: what flies when a bullet hits it, or that one goes through it (thin), see cover.js.
   const put = (u, v, r, draw, [hw, hd, h, more] = []) => { const p = at(u, v); L.at(...p, turn(u, r)); draw(b); if (more?.round) L.round(...p, more.round, { h, ...more }); else if (hw) L.box(...p, hw, hd, turn(u, r), { h, ...more }); return p; };
@@ -199,14 +202,14 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
   const form = FORMS[w.form] ? w.form : "road";
   FORMS[form]({ L, W, b, back: !!w.back, first: !!w.first, at, turn, put, wall, hide, man, plate, felled, graves, fire, seat, booth, barrier, truck, box });
   // For whoever measures it, and for the tests: where a point of the world lies, along the road and beside it, and what he can hide behind.
-  W.post = { covers, k, facing, form, back: !!w.back, q: L.q, m: L.m, at: (u, v) => L.to(...at(u, v)), uv: (X, Z) => { const [x, z] = L.back(X, Z); let u = 0; for (let i = 0; i < 9; i++) { const [a, c] = here(u), f = facing(u); u -= (x - a) * sin(f) + (z - c) * cos(f); } const [a, c] = here(u), f = facing(u); return [u, ((x - a) * cos(f) - (z - c) * sin(f)) * k]; } };
+  W.post = { covers, k, form, back: !!w.back, q: L.q, m: L.m, at: (u, v) => L.to(...at(u, v)), uv: (X, Z) => { const [x, z] = L.back(X, Z), u = (x - x0) * ux + (z - z0) * uz; return [u, (x - x0) * vx + (z - z0) * vz - bend(u)[0]]; } };
 }
 
 // ---------- three ways it can look ----------
 export const FORMS = {
   // Bags across the road with a gap in the middle. He has a block to begin with, then a block and boxes on the one side, close together, or the bags on the other one.
   road({ hide, wall, man, plate, felled, graves, fire, seat, booth, barrier, truck, box, first }) {
-    plate(-13.6, -3.5, "halt");
+    plate(-12.6, -3.6, "halt");
     hide.slab(-6.6, 0.2, 0.06); hide.slab(-4.3, -3.5, -0.33, 1.8); hide.boxes(-1.9, -4.6, -0.5); hide.bags(-4.55, 2.2, -3.85, 4.2);
     felled(-9.9, 1.3, 0.5, [-5, 1.3], { coat: 0x7a4a44, legs: 0x3a3c48, up: true }); felled(-3.2, 0.3, 2.3, [-1.1, 1.5], { coat: 0x54606a, legs: 0x4a4038 }); felled(-2, -1.9, 4, null, { coat: 0x6a5a3a, legs: 0x34363a, up: true });
     wall(-0.05, -2.8, 0, -0.6, -0.15); wall(0, 0.6, 0.05, 2.8, 0.2); barrier(0.02, 3.06, -1);
@@ -216,22 +219,22 @@ export const FORMS = {
   },
   // A camp beside the road. Its tents hide whoever goes round behind them, and stop no bullet: that is the long way. On the other side there are things enough.
   camp({ hide, put, wall, man, plate, felled, graves, fire, seat, booth, barrier, box }) {
-    plate(-13.6, -3.5, "halt");
+    plate(-12.6, -3.6, "halt");
     hide.boxes(-6.7, -0.6, 0.08); hide.bags(-4.4, 1.9, -3.9, 3.9); hide.drums(-1.3, 4.7, 0.2);
     felled(-9.4, 0.9, 0.4, [-5.2, 0.9], { coat: 0x54606a, legs: 0x3a3c48, up: true }); felled(-3, -1.9, 1.9, [-1.2, -1.5], { coat: 0x7a5a3a, legs: 0x34363a });
     for (const u of [-0.7, 3.9]) put(u, -6.7, E, (b) => barrack(b), [1.56, 2.22, 2.2, { tall: true, thin: true }]);
     put(0, -1.25, 0, stack, [0.85, 0.47, 0.92, { stuff: "wood" }]); wall(1.05, 1.3, 1.1, 3.4, 0.1); barrier(0.02, -2.36, 1);
     man(0.9, -1.3); man(1.9, 2.3); man(6.2, 1.2);
-    fire(3.5, 0.4); seat(4.2, -1.5, 0.3); box(3.9, -3.95, 0.1, {}); booth(7.1, -3.3); graves(7.4, -6.4, 2);
+    fire(3.5, 0.4); seat(4.2, -1.5, 0.3); box(3.9, -3.95, 0.1, {}); booth(7.6, -3.2); graves(7.8, -6.5, 2);
   },
   // A lorry that has never come any further stands across the road like a wall. Whoever runs up to it is seen by nobody, and can choose whom he comes to from the side.
   lorry({ hide, wall, man, plate, felled, graves, fire, seat, booth, truck, box, put }) {
-    plate(-14, -3.5, "halt");
+    plate(-13, -3.6, "halt");
     hide.slab(-7.4, 0.3, 0.04); hide.boxes(-4.4, -5, -0.35); hide.bags(-4.3, 4.5, -3.6, 6.4);
     felled(-9.8, -1.2, 0.2, [-5.6, -1.6], { coat: 0x7a4a44, legs: 0x4a4038, up: true }); felled(-3.1, 2.3, 2.8, [-1.5, 3.4], { coat: 0x54606a, legs: 0x34363a });
     truck(0, 0.1, E); put(0.1, -4.14, 0.04, (b) => slab(b, 2), [1.02, 0.3, 0.9, { stuff: "stone" }]); wall(0.15, 3.3, 0.2, 5.5, -0.1);
     man(0.95, 4.3); man(0.95, -4.1); man(5.4, 0.6);
-    fire(3.3, 1.5); seat(4.5, 0, 0.4); booth(3.1, -2.9); box(0.02, -2.6, 0.06, { lift: 0.76, solid: 0 }); graves(4.6, -6.3);
+    fire(3.3, 1.5); seat(4.9, -0.1, 0.4); booth(3.1, -2.9); box(0.02, -2.6, 0.06, { lift: 0.76, solid: 0 }); graves(4.6, -6.3);
   },
 };
 export { bar, barrack, barrels, case2, drum, grave, lorry, sandbags, sentrybox, slab, stack };
