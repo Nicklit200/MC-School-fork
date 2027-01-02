@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { inTheGame } from './severCook'
+import { onlyTaps } from './severTaps'
 // @ts-ignore: plain JS game module
 import * as R from '../../sever/dishes/ragout.js'
 // @ts-ignore: plain JS game module
@@ -75,3 +76,5 @@ describe('Sever: the ragout, the rules', () => {
   })
 })
 inTheGame('ragout', { sec: [10, 27], lines: 6 })
+// In the pot he taps where it is still pale.
+onlyTaps('ragout', 28, ({ k }) => (k.cook.q.phase === 'stew' ? k.want?.next : null))

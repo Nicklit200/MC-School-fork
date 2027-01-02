@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { inTheGame } from './severCook'
+import { onlyTaps } from './severTaps'
 // @ts-ignore: plain JS game module
 import * as S from '../../sever/dishes/soup.js'
 // @ts-ignore: plain JS game module
@@ -62,3 +63,5 @@ describe('Sever: the pumpkin soup, the rules', () => {
   })
 })
 inTheGame('soup', { sec: [9, 26], lines: 5 })
+// What he taps on is the first soft one he sees.
+onlyTaps('soup', 24, ({ k }) => { const { q, brew } = k.cook, c = q.cubes.find((v: any) => v.in && !v.gone && S.isSoft(v)), g = brew.m.parent; if (!c) return null; const [x, y] = k.pixels(g.localToWorld(g.position.clone().set(c.x / 1000, brew.deep, c.z / 1000))); return [x, y + 20] })

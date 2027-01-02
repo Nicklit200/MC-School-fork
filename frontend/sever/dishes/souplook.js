@@ -175,16 +175,20 @@ export function cook(K, o) {
   // ---------- against the wall ----------
   const wields = (p, high, more2 = {}) => K.wield(spoon, g.localToWorld(at2.set(p[0] * M, deep + high, p[1] * M)), { pot: { at: g.position }, yaw: -0.3 + 0.0046 * p[1], held: 0.278, stiff: 46, ...more2 });
   function* presses() {
-    const { thumb } = k; let goal = [70, 40], t = 0, high = 0.09, told = 0, hard = 0, auto = null, x0 = 0, y0 = 0; K.say("Прижимайте кусочки к стенке");
+    const { thumb } = k; const todo = []; let goal = [70, 40], t = 0, high = 0.09, told = 0, hard = 0, since = 0, firm = false, x0 = 0, y0 = 0; K.say("Прижимайте кусочки к стенке");
     const spot = [96, 56];
     for (;;) {
       const dt = yield; t += dt; const under = () => { const p = g.worldToLocal(k.ray(thumb.x, thumb.y - 20, g.localToWorld(at.set(0, deep, 0)), UP)); return [p.x / M, p.z / M]; };
-      if (thumb.hit) { x0 = thumb.x; y0 = thumb.y; const [x, z] = under(), c = left(q).filter((v) => isSoft(v)).map((v) => [hypot(v.x - x, v.z - z), v]).sort((a, b) => a[0] - b[0])[0]; auto = c && c[0] < 36 ? { c: c[1], t: 0 } : null; }
-      if (thumb.down) { goal = under(); if (auto && hypot(thumb.x - x0, thumb.y - y0) > 12) auto = null; }
-      // One touch on a soft one is enough as well: then his hand does the rest.
-      if (auto) { auto.t += dt; const { c } = auto, r = hypot(c.x, c.z) || 1, n = [c.x / r, c.z / r], p = q.spoon || { x: spot[0], z: spot[1] }, side = (p.x - c.x) * n[0] + (p.z - c.z) * n[1]; if (c.gone || auto.t > 0.9) { auto = null; goal = [p.x, p.z]; } else goal = side > -20 && auto.t < 0.16 ? [c.x - n[0] * 50, c.z - n[1] * 50] : [c.x + n[0] * 70, c.z + n[1] * 70]; }
-      const in2 = high < 0.004, lifts = auto && auto.t < 0.13; high += ((lifts ? 0.02 : -0.038) - high) * (1 - exp(-dt * (lifts ? 40 : 15)));
-      const on = crushes(q, dt, in2 || (q.spoon && !lifts) ? goal : null); if (q.spoon) { stirred = max(stirred, clamp(hypot(q.pool.vx, q.pool.vz) / 700)); spot[0] += (q.spoon.x - spot[0]) * (1 - exp(-dt * 40)); spot[1] += (q.spoon.z - spot[1]) * (1 - exp(-dt * 40)); } else { const r = hypot(...goal), w = r > WALL - 15 ? (WALL - 15) / r : 1, e = 1 - exp(-dt * 26); spot[0] += (goal[0] * w - spot[0]) * e; spot[1] += (goal[1] * w - spot[1]) * e; }
+      // One touch on a soft one is enough as well: his hand does the rest, and one after the other when he has touched several.
+      if (thumb.hit) { x0 = thumb.x; y0 = thumb.y; const [x, z] = under(), c = left(q).filter(isSoft).map((v) => [hypot(v.x - x, v.z - z), v]).sort((a, b) => a[0] - b[0])[0]; if (!c || c[0] > 36) todo.length = 0; else if (!todo.includes(c[1])) { if (!todo.length) { since = 0; firm = false; } todo.push(c[1]); } }
+      if (thumb.down) { if (hypot(thumb.x - x0, thumb.y - y0) > 12) todo.length = 0; if (!todo.length) goal = under(); }
+      while (todo.length && (todo[0].gone || since > 0.9)) { todo.shift(); since = 0; firm = false; if (q.spoon) goal = [q.spoon.x, q.spoon.z]; }
+      if (todo.length) {
+        // First over to its side that looks to the middle, then down and out to the wall.
+        since += dt; const c = todo[0], r = hypot(c.x, c.z) || 1, n = [c.x / r, c.z / r], behind = [c.x - n[0] * 46, c.z - n[1] * 46]; firm ||= since > 0.3 || hypot(spot[0] - behind[0], spot[1] - behind[1]) < 12; goal = firm && q.spoon ? [c.x + n[0] * 70, c.z + n[1] * 70] : behind;
+      }
+      const in2 = high < 0.004, lifts = todo.length && !firm; high += ((lifts ? 0.02 : -0.038) - high) * (1 - exp(-dt * (lifts ? 40 : 15)));
+      const on = crushes(q, dt, !lifts && (in2 || q.spoon) ? goal : null); if (q.spoon) { stirred = max(stirred, clamp(hypot(q.pool.vx, q.pool.vz) / 700)); spot[0] += (q.spoon.x - spot[0]) * (1 - exp(-dt * 40)); spot[1] += (q.spoon.z - spot[1]) * (1 - exp(-dt * 40)); } else { const r = hypot(...goal), w = r > WALL - 15 ? (WALL - 15) / r : 1, e = 1 - exp(-dt * 26); spot[0] += (goal[0] * w - spot[0]) * e; spot[1] += (goal[1] * w - spot[1]) * e; }
       for (const [e, c, n] of on) {
         if (e === "bursts") { k.play("soup-squash", 0.95, n); k.buzz(12); k.jolt(0.09, UP); soup.ring(c.x, c.z, 5); g.localToWorld(at.set(c.x * M, deep + 0.012, c.z * M)); K.spit(at, 9, 0.9, [1, 0.56, 0.1]); K.steam.add(at2.copy(at).addScaledVector(UP, 0.02), rnd(0.08, 0.12), rnd(0.25, 0.4), 0, rnd(0.8, 1.2)); told = max(told, 1); }
         else if (e === "knocks") { k.play("soup-knock", 0.7); k.buzz(4); hard++; } else if (e === "slips") hard += 2;
