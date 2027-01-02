@@ -14,7 +14,7 @@ import { arrange, barnOf, boxes, loads, many, most, packed, putAll, room, spoils
 import { form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
 import { IDS, PARTS as PLACES, can as canBuild, later, levelOf as levelOfPart, partOf } from "./estate.js";
 import { CLASSES, HOUSE, PALE, classOf, createPack, shut } from "./pack.js";
-import { HANDS, SHUT, bladeOf, fights, gunOf, kindOf, refuses } from "./inhand.js";
+import { HANDS, SHUT, bladeOf, fights, gunOf, kindOf, refuses, relief } from "./inhand.js";
 import { aims, inLine } from "./haul.js";
 import { afar, mountOf } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
@@ -158,7 +158,7 @@ export function createPanel(g) {
   const words = (o) => {
     const it = ITEMS[o.k], on = it.slot === "weapon" ? bladeOf(s) : it.slot === "gun" ? gunOf(s) : s.gear[it.slot], old = on !== o && ITEMS[on?.k], gain = BUFFS[it.buff], to = it.dmg || it.def ? [] : aims(s, o.k, uses(o.k));
     const what = facts(o.k, o) + (!old ? "" : it.def ? ", на вас " + old.def + "%" : it.slot === "weapon" && !it.power && !old.power ? ", в руках " + old.dmg : "");
-    return armoury.told(o) + fixing(o) + (what ? "<b>" + what[0].toUpperCase() + what.slice(1) + ".</b> " : "") + (it.hp > 0 && /\d/.test(it.note) ? "" : armoury.noteOf(o)) + suite(o.k) + (gain ? "<br><b>" + gain.name + ", " + it.long / 60 + " минут:</b> " + gain.note + "." : "") + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : "");
+    return armoury.told(s, o) + fixing(o) + (what ? "<b>" + what[0].toUpperCase() + what.slice(1) + ".</b> " : "") + (it.hp > 0 && /\d/.test(it.note) ? "" : armoury.noteOf(o)) + suite(o.k) + (gain ? "<br><b>" + gain.name + ", " + it.long / 60 + " минут:</b> " + gain.note + "." : "") + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : "");
   };
   // How things are handled he reads until he has done it once: what two touches do, and then that a finger resting on a thing tells what it is.
   const advice = (two) => '<p class="note">' + (!s.count[HOUSE] ? two : !s.count[TOLD] ? "Подержите палец на вещи: узнаете, что это" : "") + "</p>";
@@ -173,7 +173,7 @@ export function createPanel(g) {
   // home: he has just come home, unpacked: and has put away what he brought. What he sees then are his own things on their way: each of them
   // flies from its cell to where it lies now.
   let home = false, unpacked = false;
-  const flying = () => [...root.querySelectorAll(".mine .cell.goes, .mine .cell:not(.goes), .own .cell")].filter((c) => c.dataset.slot && c.querySelector(".art")).map((c) => { const r = c.getBoundingClientRect(); return { k: at(c.dataset.slot.split(":"))?.k, x: r.left + r.width / 2, y: r.top + r.height / 2, slot: c.dataset.slot }; });
+  const flying = () => [...root.querySelectorAll(".mine .cell.goes, .mine .cell:not(.goes), .own .cell")].filter((c) => c.dataset.slot && c.querySelector(".art")).map((c) => { const r = c.getBoundingClientRect(), o = at(c.dataset.slot.split(":")); return { k: o?.k, look: o && looks(o), x: r.left + r.width / 2, y: r.top + r.height / 2, slot: c.dataset.slot }; });
   function land(from, moved) {
     const gone = new Set(moved.map(([k]) => k)), list = from.filter((q) => gone.has(q.k) && at(q.slot.split(":"))?.k !== q.k).slice(0, 18), rack = root.querySelector(".stock .bin, .house .goods .bin");
     if (!list.length || !rack?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -182,7 +182,7 @@ export function createPanel(g) {
       const to = [...root.querySelectorAll(".stock .bin .cell, .goods .bin button.cell")].find((c) => at(c.dataset.slot.split(":"))?.k === q.k && c.getBoundingClientRect().bottom < box.bottom + 8)?.getBoundingClientRect() || box, el = document.createElement("div");
       const spot = (x, y, size) => "translate(" + x + "px," + y + "px) translate(-50%,-50%) scale(" + size + ")", X = to.left + to.width / 2, Y = to.top + Math.min(to.height / 2, 60);
       el.className = "drag";
-      el.innerHTML = art(q.k);
+      el.innerHTML = art(q.look);
       root.append(el);
       el.animate([{ transform: spot(q.x, q.y, 0.85) }, { transform: spot(q.x + (X - q.x) * 0.4, Math.min(q.y, Y) - 34, 1.15), offset: 0.45 }, { transform: spot(X, Y, 0.7), opacity: 0.7 }], { duration: 430, delay: i * 45, easing: "ease-in-out", fill: "backwards" }).onfinish = () => { el.remove(); if (i % 3 === 0) play("drop", 0.5); };
     });
@@ -645,7 +645,7 @@ export function createPanel(g) {
       sel = null;
     } else if (it.slot) {
       // What he fights with goes into the hand that is still free, and with both of them full in exchange for its own kind.
-      const to = placeFor(s, o.k);
+      const to = relief(s, o) || placeFor(s, o.k);
       if (tracked(() => don(listOf(ref[0]), +ref[1], to))) play("equip");
       else if (it.slot === "back") return void g.say("Сначала освободите нижние ряды рюкзака");
       sel = mode === "stock" ? null : ["gear", to];
@@ -856,8 +856,9 @@ export function createPanel(g) {
     if (!c || drag || e.button) return;
     const ref = c.dataset.slot.split(":");
     // In a long list a finger that moves up or down rolls it, always: also when it sets out a little slantwise, and also when it has rested on a
-    // thing first. Only what he leads clearly to the side goes with the finger, and what he has rested on as soon as he leads it out of its list.
-    const list = c.closest(".bin, .bags, .list, .own .cells"), long = !!list && list.scrollHeight > list.clientHeight + 4;
+    // thing first. Only what he leads clearly to the side goes with the finger, and what he has rested on as soon as he leads it out of its list,
+    // on whichever side. What he carries himself lies in one list with both his hands before an outing: what he has rested on there is his at once.
+    const list = c.closest(".bin, .bags, .list, .own .cells"), long = !!list && !list.matches(".bags") && list.scrollHeight > list.clientHeight + 4;
     const mine = (drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y", long, list });
     hush();
     if (mine.has) soon = setTimeout(() => drag === mine && describe(ref), 240);
@@ -908,7 +909,7 @@ export function createPanel(g) {
     list.scrollTop = want;
     if (!held) return true;
     const r = list.getBoundingClientRect();
-    return e.clientY > r.top - 4 && e.clientY < r.bottom + 4;
+    return e.clientY > r.top - 4 && e.clientY < r.bottom + 4 && e.clientX > r.left - 4 && e.clientX < r.right + 4;
   }
   window.addEventListener("pointermove", (e) => {
     if (!drag || drag.id !== e.pointerId || !drag.has) return;

@@ -51,8 +51,18 @@ const ORDER = { weapon: HANDS, gun: ["gun", "weapon", "quick"] }, LATE = ["quick
 const ways = (s, k) => (kindOf(k) ? (ORDER[kindOf(k)] || LATE).filter((p) => opened(s, p)) : []), room = (k) => (o) => o?.k === k && o.n < (ITEMS[k].max || 1);
 // The one that has room for more of the same, or is empty. Nothing when both are full: and one pile of bandages at hand is enough.
 export const freeFor = (s, k) => { const list = ways(s, k), more = list.find((p) => room(k)(s.gear[p])); return more || (kindOf(k) === "cure" && holding(s, k) ? "" : list.find((p) => !s.gear[p])) || ""; };
-// Where he takes it when he wants it in his hands: if none is free in exchange for its own kind, or for something he does not fight with.
-export const handFor = (s, k) => { const list = ways(s, k); return freeFor(s, k) || list.find((p) => kindOf(s.gear[p].k) === kindOf(k)) || list.find((p) => !fights(s.gear[p].k)) || list[0] || ""; };
+// A gun that has jammed does nothing in his hand, so this is the first one that lets go of what it has.
+const stuck = (o) => slot(o?.k) === "gun" && !fires(o);
+// Where he takes it when he wants it in his hands: if none is free in exchange for a gun that has jammed, for its own kind, or for something he does
+// not fight with.
+export const handFor = (s, k) => { const list = ways(s, k); return freeFor(s, k) || list.find((p) => stuck(s.gear[p])) || list.find((p) => kindOf(s.gear[p].k) === kindOf(k)) || list.find((p) => !fights(s.gear[p].k)) || list[0] || ""; };
+
+// At home and with time to choose a gun that fires takes the place of one that has jammed also when his other hand is free, and so does whatever else
+// he fights with when it is not. Which hand that is, or nothing.
+export function relief(s, o) {
+  const p = HANDS.find((v) => opened(s, v) && stuck(s.gear[v]));
+  return p && !stuck(o) && (slot(o.k) === "gun" || (fights(o.k) && !freeFor(s, o.k))) ? p : "";
+}
 
 // ---------- what his buttons do ----------
 // Which place each of them serves. The large one strikes, the one above it shoots. Whatever else he has at hand has a round one of its own: what

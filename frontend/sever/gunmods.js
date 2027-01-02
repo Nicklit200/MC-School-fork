@@ -109,6 +109,8 @@ export const jammed = (o) => !!o && lasts(o.k) && Number.isFinite(o.w) && o.w <=
 // Can he shoot with it now?
 export const ready = (o) => ITEMS[o?.k]?.slot === "gun" && o.w > 0;
 export const JAM = "Заклинило. Почините на верстаке";
+// As long as he has no gun bench he would look for it in vain at the one he has.
+export const EARLY = "Заклинило. Нужен оружейный верстак";
 // What it takes at the bench: a rag, and one or two small things of what it is made of. Much less than a new one.
 export const CARE = {
   pistol: { cloth: 1, spring: 1 }, shotgun: { cloth: 1, spring: 1, birchplank: 1 }, rifle: { cloth: 1, spring: 1, copperbar: 1 }, crossbow: { cloth: 1, rope: 1, nails: 2 },

@@ -16,6 +16,7 @@ import "./flaresound.js";
 import { num } from "./guns.js";
 import { ITEMS } from "./data.js";
 import { HEARD } from "./gunbeam.js";
+import { bare } from "./gunmods.js";
 import { fleet } from "./skills.js";
 import { room, stand } from "./wayside.js";
 
@@ -23,7 +24,8 @@ import { room, stand } from "./wayside.js";
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
 
 // hp, max, armor, rise, quick: the hero as he is. retry: he may start again at once, for trying a road.
-// balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. nimble: it does not slow him down. gun: its key with what is on it, see gunmods.js, or null, beam: it has a laser.
+// balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. nimble: it does not slow him down. gun: its key with what is on it, see gunmods.js, or null, beam: it has a laser,
+// jams: after its last shot it has only jammed, and is not gone.
 // shots(): how often it still fires, few: below that the number turns red, aim, rate and calm: see startRun, sound: how it fires. arms(): every gun he has in his hands as it is now, the one in
 // front first, each of them with all of that and with of: which one it is. onSwap(): the second one comes to the front, swap: so many seconds until it can fire. packed: what
 // would help him lies in his backpack, by its name. knife: how often his knife cuts him free, steel: which one it is. onShot and onStab take a shot and
@@ -31,13 +33,13 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. hung: what hangs on the motorcycle. car: how that one is, { hp, kit, look }, onDent(hp)
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
-export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, arms = null, swap = 0.8, onSwap, packed = "", nimble = false, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, jams = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, arms = null, swap = 0.8, onSwap, packed = "", nimble = false, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
   // On the bicycle and on the motorcycle both his hands are on the handlebar: no gun and no bandage there, and no button for them. What he does about those
   // who are after him he does with his thumbs, see chase.js.
   if (by === "bike" || by === "moto") { gun = balm = null; arms = () => []; packed = ""; }
   // What he shoots with right now. All of it changes with the gun.
   const all = arms || (() => (gun ? [one] : []));
-  let one = arms ? all()[0] || { gun: null, art: "", quiet: false, punch: 40, rate: 0, calm: 0 } : { gun, art, sound, punch, quiet, beam, few, aim, rate, calm, broke: names?.broke };
+  let one = arms ? all()[0] || { gun: null, art: "", quiet: false, punch: 40, rate: 0, calm: 0 } : { gun, art, sound, punch, quiet, beam, jams, few, aim, rate, calm, broke: names?.broke };
   ({ gun = null, art = "", sound = "shot", punch = 40, quiet = false, beam = false, few = 0, aim = null, rate = 0, calm = 0 } = one);
   // What of a shot is heard, and the light of a laser gives him away a little farther.
   const loud = () => (quiet ? 5 : 13) + (beam ? HEARD : 0);
@@ -278,8 +280,10 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       if (!hit) miss(f);
       // Used up. With another one in his hands he goes on with that at once.
       const next = all()[0];
-      if (next?.of && next.of !== one.of) { const was = one.broke; setTimeout(() => play("snap"), 160); bear(next); say(was + ". В руках " + ITEMS[gun].name.toLowerCase(), 2.2); }
-      else if (!armed()) { dry = true; view.disarm(); setTimeout(() => play("snap"), 160); say((one.broke || names.broke) + ". Уклоняйтесь", 2.6); }
+      const ends = one.jams ? "jam" : "snap";
+      if (next?.of && next.of !== one.of) { const was = one.broke, k0 = bare(gun), k = bare(next.gun); setTimeout(() => play(ends), 160); bear(next); say(was + ". В руках " + (k !== k0 ? ITEMS[k].name.toLowerCase() : ITEMS[k].she ? "следующая" : "следующий"), 2.2); }
+      // One that has jammed stays on its button, with the sign that it has to be mended.
+      else if (!armed()) { dry = true; view.disarm(); setTimeout(() => play(ends), 160); say((one.broke || names.broke) + ". Уклоняйтесь", 2.6); if (one.jams) { $(".fire").classList.add("jammed"); $(".fire").insertAdjacentHTML("beforeend", '<i class="jam">' + glyph("craft") + "</i>"); } }
     }
     else if (e.t === "cure") { wound = 0; play("bandage"); }
     // Nothing is used up before it is on.
@@ -445,7 +449,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     // The gun behind it, as long as it still fires.
     const spare = $(".swap"), behind = fire.hidden ? null : all()[1];
     spare.hidden = !behind;
-    if (behind && spare.of !== behind.of) { spare.of = behind.of; spare.innerHTML = behind.art; spare.setAttribute("aria-label", "Взять: " + ITEMS[behind.gun].name.toLowerCase()); }
+    if (behind && spare.of !== behind.of) { spare.of = behind.of; spare.innerHTML = behind.art; spare.setAttribute("aria-label", "Взять: " + ITEMS[bare(behind.gun)].name.toLowerCase()); }
     const hot = $(".boost");
     hot.hidden = over || !blaze;
     if (!hot.hidden) { const { boost, cool } = blaze; hot.classList.toggle("on", !cool); hot.classList.toggle("burns", boost > 0); hot.querySelector(".v").style.strokeDashoffset = String(289 * (boost > 0 ? 1 - boost / break8.FIRE : cool / (break8.FIRE + (inside ? break8.COOL : FIRE.cool)))); }

@@ -89,6 +89,8 @@ export const INSTEAD = { bigmag: "mag" };
 export const WAY = { silencer: [0.16, 0, 0], longbarrel: [0.18, 0, 0], laser: [0, 0.12, 0], foregrip: [0, 0.14, 0], bigmag: [-0.045, 0.17, 0] };
 // Where the red light leaves the gun, [along, down, across].
 export const eyeOf = (k) => { const { rail: [y, z, x], big = 1 } = SEATS[k]; return [y + 0.154 * big, z + 0.026 * big, x]; };
+// How far down its barrel runs: along it goes the rag.
+export const axisOf = (k) => SEATS[k]?.muzzle?.[0][1] ?? 0;
 // The middle of each place, for the light that shows where something belongs.
 export function spotOf(k, at) {
   const q = SEATS[k];

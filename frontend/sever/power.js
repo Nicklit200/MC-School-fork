@@ -3,6 +3,7 @@
 import { ITEMS } from "./data.js";
 import { buffed, equip, give, make, slotCount, unequip, wearOut } from "./inventory.js";
 import { HANDS, bladePlace, bladeOf, handFor, inHands, kindOf } from "./inhand.js";
+import { jammed, ownOf } from "./gunmods.js";
 import { force, mighty, tempo } from "./skills.js";
 import { broke, num } from "./guns.js";
 import { grant, knows } from "./stock.js";
@@ -63,8 +64,8 @@ export function toggle(s) {
 export const OLD = 40;
 // What one wears has been worn before as well, but it is no rag.
 export function handOver(s, k = "chainsaw", w = ITEMS[k].def ? Math.round(ITEMS[k].wear * 0.6) : OLD) {
-  // For a blade he puts no gun away.
-  const it = ITEMS[k], hand = !!kindOf(k), p = hand ? handFor(s, k) : it.slot, to = hand && it.slot !== "gun" && kindOf(s.gear[p]?.k) === "gun" ? "" : p, old = s.gear[to], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
+  // For a blade he puts no gun away, unless it has jammed.
+  const it = ITEMS[k], hand = !!kindOf(k), p = hand ? handFor(s, k) : it.slot, to = hand && it.slot !== "gun" && kindOf(s.gear[p]?.k) === "gun" && !jammed(s.gear[p]) ? "" : p, old = s.gear[to], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
   if (powered(k) && own) return "";
   const lies = (q) => (s.bag.some((o) => o?.k === q) ? " в рюкзаке" : " ждёт дома на складе");
   // It is his own from now on and stays with him at home, like everything he took along.
@@ -77,7 +78,7 @@ export function handOver(s, k = "chainsaw", w = ITEMS[k].def ? Math.round(ITEMS[
   if (powered(k)) { s.sheath = (old || s.gear[was])?.k || s.sheath; s.count["once:" + k] = 1; if (was && was !== to) [s.gear[was], s.gear[to]] = [s.gear[to], s.gear[was]]; }
   const told = it.name + (hand ? " в руках" : " на вас");
   if (!old) return told;
-  grant(s, old.k, old.n, old.w);
+  grant(s, old.k, old.n, ownOf(old));
   return told + ". " + ITEMS[old.k].name + lies(old.k);
 }
 

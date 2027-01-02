@@ -182,6 +182,14 @@ describe('Sever two hands: older games, packing, presents', () => {
     const u = again(full)
     expect([keys(u), u.chest.find((o: any) => o?.k === 'smg')?.w, u.news.hands, all(u)]).toEqual([['fork', 'pistol', ''], 77, ['smg', 'home'], all(full)])
   })
+  it('a gun he has made better keeps its parts when it has to leave his hands by itself', () => {
+    const mods = ['silencer', 'laser'], full = man(three('fork', 'pistol', { ...m('smg', 1, 200), mods }), Array(40).fill(0).map(() => m('stone', 20)))
+    full.bag = full.bag.map((o: any, i: number) => (i < inv.slotCount(full) ? o : null))
+    expect(again(full).chest.find((o: any) => o?.k === 'smg')).toEqual({ k: 'smg', n: 1, w: 200, mods })
+    // Somebody hands him a third one: the gun that makes room for it lies in his backpack as it was.
+    const s = man(three('rifle', { ...m('pistol', 1, 50), mods: ['laser'] }))
+    expect([handOver(s, 'smg', 45), keys(s), s.bag[0]]).toEqual(['Автомат в руках. Пистолет в рюкзаке', ['rifle', 'smg', ''], { k: 'pistol', n: 1, w: 50, mods: ['laser'] }])
+  })
   it('into a hand that is free it just moves over, and with the skill it stays where it is', () => {
     const s = again(man(three(null, 'pistol', m('nailbat', 1, 31)), [m('axe')]))
     expect([keys(s), s.gear.weapon.w, s.news?.hands]).toEqual([['nailbat', 'pistol', ''], 31, undefined])
@@ -340,6 +348,21 @@ describe('Sever two hands in the game', () => {
     up('#hit'); run(1.2)
     expect(seen()).toEqual({ weapon: 'right', gun: 'on him' })
   })
+  it('when the weapon he strikes with breaks he strikes on with the other one as long as his thumb stays down, and one line says with what', () => {
+    has(three(m('axe', 1, 1), m('bat', 1, 9)))
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const line = () => $('#floats').textContent!
+    foe().hp = 1e5
+    down('#hit')
+    expect(run(2, () => !s.gear.weapon)).toBeGreaterThan(0)
+    expect([keys(s), line().includes('Оружие сломалось. В руках бита')]).toEqual([['', 'bat', ''], true])
+    expect(run(2, () => s.gear.gun.w < 9)).toBeGreaterThan(0)
+    run(12, () => !s.gear.gun)
+    expect([keys(s), line().endsWith('Оружие сломалось')]).toEqual([['', '', ''], true])
+    up('#hit')
+    for (const k of Object.keys(ITEMS).filter((v) => hand.wields(v))) expect(('Оружие сломалось. В руках ' + ITEMS[k].name).length, k).toBeLessThanOrEqual(48)
+    vi.restoreAllMocks()
+  })
   it('the heart is there only with something to heal him at hand, and quick hands find it in the backpack as well', () => {
     has(three('axe', m('bandage', 2)), [m('med')])
     s.hp = 40
@@ -484,6 +507,72 @@ describe('Sever two hands in the game', () => {
     tap('bag:0'); tap('bag:0')
     expect(keys(s)).toEqual(['axe', 'smg', ''])
     g.panel.close(true)
+  })
+
+  // On his phone the lists are longer than they are high, and a finger rolls them: [left, top, right, bottom] of the list on the glass.
+  const long = (q: string, [left, top, right, bottom]: number[]) => { const e = $(q); for (const [k, v] of [['scrollHeight', 900], ['clientHeight', bottom - top]] as const) Object.defineProperty(e, k, { configurable: true, value: v }); e.getBoundingClientRect = () => ({ left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top }) as DOMRect }
+  // He rests on the thing at a, and then his finger goes straight to b. Returns whether he has it in hand at once, where on its way he has got it, and
+  // the line above it at the end.
+  const lead = (a: string, [x, y]: number[], b: string, [u, v]: number[]) => {
+    vi.useFakeTimers(); at('pointerdown', cell(a), x, y); vi.advanceTimersByTime(420); vi.useRealTimers()
+    const mine = () => !!$('.drag'), atOnce = mine()
+    let from = -1
+    document.elementFromPoint = () => cell(b)
+    for (let i = 1; i <= 10; i++) { at('pointermove', cell(a), x + ((u - x) * i) / 10, y + ((v - y) * i) / 10); if (from < 0 && mine()) from = i }
+    const line = $('.drag u')?.textContent
+    at('pointerup', cell(b), u, v)
+    return [atOnce, from, line]
+  }
+  it('before an outing his backpack and both hands lie in one list: what he has rested on there goes along with his finger up and down as well', () => {
+    const real = window.getComputedStyle.bind(window), style = vi.spyOn(window, 'getComputedStyle').mockImplementation(((e: Element) => (e.matches?.('[data-slot]') ? { touchAction: 'pan-y' } : real(e))) as never), bags = [492, 42, 763, 328]
+    has({ ...three('axe', 'pistol'), back: m('pack') }, [m('machete'), m('smg'), m('bandage', 3)])
+    g.panel.open('map', { place: 1 })
+    ;($('#overlay [data-op="go"]') as HTMLElement).click()
+    expect(g.panel.mode).toBe('packing')
+    long('.kit .bags', bags)
+    expect([lead('bag:0', [533, 176], 'gear:weapon', [533, 66]), keys(s), s.bag[0].k]).toEqual([[true, 1, 'Первая рука'], ['machete', 'pistol', ''], 'axe'])
+    long('.kit .bags', bags)
+    expect([lead('bag:1', [585, 176], 'gear:gun', [585, 66]), keys(s), s.bag[1].k]).toEqual([[true, 1, 'Вторая рука'], ['machete', 'smg', ''], 'pistol'])
+    // And back again, down into a free cell.
+    long('.kit .bags', bags)
+    expect([lead('gear:gun', [585, 66], 'bag:6', [585, 228]).slice(0, 2), keys(s), s.bag[6].k]).toEqual([[true, 1], ['machete', '', ''], 'smg'])
+    // Without resting a finger still rolls it.
+    long('.kit .bags', bags)
+    at('pointerdown', cell('bag:1'), 585, 176); at('pointermove', cell('bag:1'), 586, 150); at('pointermove', cell('bag:1'), 587, 100)
+    expect(!!$('.drag')).toBe(false)
+    at('pointerup', cell('bag:1'), 587, 100)
+    style.mockRestore()
+    g.panel.close(true)
+  })
+  it('at home what he has rested on rolls with the shelves until his finger leaves them: on the side where his hands are as well', () => {
+    const real = window.getComputedStyle.bind(window), style = vi.spyOn(window, 'getComputedStyle').mockImplementation(((e: Element) => (e.matches?.('[data-slot]') ? { touchAction: 'pan-y' } : real(e))) as never), shelves = [113, 124, 489, 379]
+    has(three('axe'))
+    s.chest.fill(null); s.chest[0] = m('smg'); s.chest[1] = m('med', 2)
+    g.panel.open('bag')
+    long('.goods .bin', shelves)
+    // The second hand lies beside the list, no higher than its first row: steeply up to it, out of the list at its right edge.
+    const [atOnce, from, line] = lead('chest:0', [418, 307], 'gear:gun', [530, 140])
+    expect([atOnce, from, line, keys(s)]).toEqual([false, 7, 'Вторая рука', ['axe', 'smg', '']])
+    long('.goods .bin', shelves)
+    const med = s.chest.findIndex((o: any) => o?.k === 'med')
+    expect([lead('chest:' + med, [418, 307], 'gear:gun', [460, 140]).slice(0, 2), keys(s)]).toEqual([[false, -1], ['axe', 'smg', '']])
+    style.mockRestore()
+    g.panel.close(true)
+  })
+  it('two taps take it off him, and with full shelves it lies in his backpack', () => {
+    for (const pack of [false, true]) {
+      has({ ...three('axe', { ...m('pistol', 1, 50), mods: ['laser'] }), back: m('pack') }, [m('log', 3)])
+      s.chest.length = 0
+      while (s.chest.length < stock.room(s)) s.chest.push(m('stone', 20))
+      if (pack) { g.panel.open('map', { place: 1 }); ($('#overlay [data-op="go"]') as HTMLElement).click(); tap('gear:gun') } else { g.panel.open('bag'); tap('gear:gun'); tap('gear:gun') }
+      expect([g.panel.mode, keys(s), s.bag[1]]).toEqual([pack ? 'packing' : 'bag', ['axe', '', ''], { k: 'pistol', n: 1, w: 50, mods: ['laser'] }])
+      // No room there either: it stays where it is, and he is told so.
+      s.bag.forEach((_: any, i: number) => (s.bag[i] = i < inv.slotCount(s) ? m('stone', 20) : null)); g.changed(); g.panel.refresh()
+      tap('gear:weapon'); if (!pack) tap('gear:weapon')
+      expect([keys(s), $('#overlay .no')?.textContent]).toEqual([['axe', '', ''], 'Места нет'])
+      g.panel.close(true)
+    }
+    s.chest.fill(null)
   })
 
   // ---------- the road ----------

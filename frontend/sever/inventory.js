@@ -589,10 +589,10 @@ function regrip(s) {
     s.gear[p] = null;
     const to = freeFor(s, o.k), single = max(o.k) < 2, at = single ? s.bag.findIndex((v, i) => !v && i < slotCount(s)) : -1;
     if (to && !s.gear[to]) { s.gear[to] = o; continue; }
-    let n = at < 0 ? put(s.bag, slotCount(s), o.k, o.n, o.w) : 0;
+    let n = at < 0 ? put(s.bag, slotCount(s), o.k, o.n, ownOf(o)) : 0;
     if (at >= 0) s.bag[at] = o;
     s.news = { ...s.news, hands: [o.k, n ? "home" : "bag"] };
-    while (n > 0 && (n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0) s.chest.push(null);
+    while (n > 0 && (n = put(s.chest, s.chest.length, o.k, n, ownOf(o))) > 0) s.chest.push(null);
   }
   return s;
 }

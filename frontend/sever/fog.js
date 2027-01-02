@@ -370,6 +370,13 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     if (gun) {
       right.position.set(0.2 * wide + 0.02 + sway * 0.018, -0.235 + Math.abs(a) * 0.008 * on + kick * 0.03, -0.58 + kick * 0.09);
       right.rotation.set(kick * 0.32, 0.02 + sway * 0.05, 0);
+      // With a laser on it one sees where it points: it goes with whoever he could hit.
+      if (beam) {
+        const f = lit() && sight && sight.state !== "down" ? sight : null;
+        turned += ((f ? Math.max(-0.55, Math.min(0.55, Math.atan2(right.position.x + x - f.x, Math.max(1.5, f.z - m)))) : 0) - turned) * Math.min(1, dt * 11);
+        right.rotation.y += turned;
+        flash.position.x = 0.2 - 0.37 * Math.sin(turned);
+      }
       left.position.y -= 0.06;
     } else {
       right.position.set(0.3 * wide + 0.02 + c * 0.012 + sway * 0.02, -0.285 + Math.max(0, -a) * 0.075 * on - (1 - on) * 0.1, -0.56 + a * 0.1 * on);
@@ -398,9 +405,10 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
     streak.visible = trail > 0;
     if (out?.muzzle && trail > 0) { out.muzzle(A, END); fly(); }
-    // His laser: on whoever he could hit, and without anybody far ahead on the road. What he rides holds the gun somewhere else, see barrel().
+    // His laser: on whoever he could hit, and without anybody far ahead on the road. What he rides holds the gun somewhere else, see barrel(). Of two guns
+    // in his hands only the one in front shines.
     if (beam) {
-      const own = right.userData.gun, held = out ? out.barrel?.() : gun && right.visible && own.visible ? own.children[0] : null, to = sight && sight.state !== "down" ? out?.sight?.(END2) || END2.set(sight.x, 1.15, -sight.z) : null;
+      const own = right.userData.gun, held = !lit() ? null : out ? out.barrel?.() : gun && right.visible && own.visible ? own.children[0] : null, to = sight && sight.state !== "down" ? out?.sight?.(END2) || END2.set(sight.x, 1.15, -sight.z) : null;
       if (held && (to || !out)) { const q = to || END2.set(x * 0.6, 0.05, -m - 15); beam.shine(held, bare(gun), [q.x, q.y, q.z], dt, !!to); } else beam.off(dt);
     }
     cloud = Math.max(0, cloud - dt * 1.7);
@@ -428,8 +436,9 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     lost?.move(run, dt, { left, right, busy: !!dash || !!dead || !!run.held || fallen > 0.4 });
   }
   const A = new T.Vector3(), B = new T.Vector3(), END = new T.Vector3(), END2 = new T.Vector3();
-  let lost = null, sight = null;
-  const beam = specOf(gun || "")?.beam ? createBeam(scene, { wide: out ? 1.2 : 0.8, order: 6 }) : null;
+  // turned: so far the gun looks aside.
+  let lost = null, sight = null, turned = 0;
+  const lit = () => !!specOf(gun || "")?.beam, beam = guns.some((k) => specOf(k)?.beam) ? createBeam(scene, out ? { wide: 1.2, thick: 1.8, order: 6 } : { wide: 0.9, clear: true, order: 6 }) : null;
   return {
     scene, cam, faces, meet, move, ride,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
@@ -488,7 +497,7 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); out?.trip?.(high); },
     get drawn() { return mob?.drawn || 0; },
     // Everybody is drawn once behind the curtain, so that nobody costs a picture when he comes out of the fog, and so is the first shot, the first dust, the knife.
-    warm(R) { mob.show(true); const back = out?.show?.(); R.render(scene, cam); mob.show(false); back?.(); },
+    warm(R) { mob.show(true); beam?.warm(true); const back = out?.show?.(); R.render(scene, cam); mob.show(false); beam?.warm(false); back?.(); },
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
     size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); out?.size?.(tall); },

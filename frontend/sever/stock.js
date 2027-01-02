@@ -8,8 +8,8 @@ import { atHome } from "./fallen.js";
 import { knows as drawn } from "./prints.js";
 import { leftOf } from "./table.js";
 import { twins } from "./skills.js";
-import { freeFor, gunPlace, holding, kindOf } from "./inhand.js";
-import { jammed, modsOf, ownOf, ready } from "./gunmods.js";
+import { freeFor, gunPlace, holding, kindOf, relief } from "./inhand.js";
+import { jammed, modsOf, ownOf } from "./gunmods.js";
 
 // ---------- the shelves ----------
 export const isShelf = (b) => !!BUILDS[b?.t]?.shelf;
@@ -190,8 +190,10 @@ export function produce(s, k, times = 1, w) {
   let hand = false;
   const batch = (lots) => attempt(s, () => {
     for (const [i, c] of Object.entries(r.cost)) take(s, i, c * lots);
-    // The first knife goes to his belt and the first gun into a hand that is free, there they are ready for the road.
-    const to = slot === "knife" ? (s.gear.knife ? "" : "knife") : slot === "gun" && !gunPlace(s) ? freeFor(s, k) : "";
+    // The first knife goes to his belt and the first gun into a hand that is free, there they are ready for the road. One that has jammed makes room
+    // for it, and lies among his things until he has mended it.
+    const first = slot === "gun" && !gunPlace(s), at0 = first && relief(s, make(k)), old = at0 && s.gear[at0];
+    const to = slot === "knife" ? (s.gear.knife ? "" : "knife") : !first ? "" : old && !bring(s, old.k, old.n, ownOf(old)) ? at0 : freeFor(s, k);
     if (to) { s.gear[to] = { ...make(k), ...(w ? { w } : {}) }; return (hand = true); }
     let rest = bring(s, k, lots * (r.n || 1), w);
     // What heals finds a place on him, when his pockets are full and one of his hands is free.
