@@ -18,6 +18,8 @@ vi.hoisted(() => {
 // @ts-ignore: plain JS game module
 import { HOLD } from '../../sever/gunmoves.js'
 // @ts-ignore: plain JS game module
+import { oneHanded } from '../../sever/strokes.js'
+// @ts-ignore: plain JS game module
 import { ARMS, bear } from '../../sever/arms.js'
 // @ts-ignore: plain JS game module
 import { sleeper } from '../../sever/bunk.js'
@@ -300,7 +302,7 @@ describe('Sever crowd', () => {
       }
     }
   })
-  it('companions have both hands on their weapon while somebody is near, and one of them when it is quiet', () => {
+  it('companions have both hands on their weapon while somebody is near if it asks for two, and one of them when it is quiet', () => {
     for (const k of HOME) {
       const r = living(FACES[k]), m: any = { ...r, rig: r, k, phase: 0.4, move: 0, idle: 2 }, w = ARMS[k], held = (ready: boolean, act = 0) => {
         for (let i = 0; i < 60; i++) bear(m, 1 / 30, { ready, act })
@@ -312,7 +314,9 @@ describe('Sever crowd', () => {
       }
       // The saw is held by a hoop of its own, see severSaw.test.ts.
       if (w.way === 'saw') { held(true); continue }
-      for (const [ready, act] of [[true, 0], [true, 0.5]] as [boolean, number][]) { const [other, own] = held(ready, act); expect([own < 0.05, other < 0.075], k + ' ' + act + ': ' + other + ' ' + own).toEqual([true, true]) }
+      // What is swung with one hand leaves the other one free: then it is up before him, as a guard. Which weapon that is says strokes.js, for him as for the hero.
+      const one = w.way === 'cleave' && oneHanded(w.k, ''), guard = () => fist(r, 0).y / r.g.scale.y > 0.95
+      for (const [ready, act] of [[true, 0], [true, 0.5]] as [boolean, number][]) { const [other, own] = held(ready, act); expect([own < 0.05, one ? guard() : other < 0.075], k + ' ' + act + ': ' + other + ' ' + own).toEqual([true, true]) }
       const [other, own] = held(false)
       expect(own, k).toBeLessThan(0.05)
       if (w.way !== 'gun') expect(other, k).toBeGreaterThan(0.15)
