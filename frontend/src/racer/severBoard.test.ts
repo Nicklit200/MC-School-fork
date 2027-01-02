@@ -1,7 +1,7 @@
 // Those who jump on to «Гром»: crouch, leap, hold on, beat and pull, and how the driver gets rid of them.
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { AGAIN, POSTS, LEAP, SLOTS, WEIGHT, aboard, many, scraper, shootable } from '../../sever/boarders.js'
+import { AGAIN, GATES, POSTS, LEAP, SLOTS, WEIGHT, aboard, lead, many, scraper, shootable } from '../../sever/boarders.js'
 // @ts-ignore: plain JS game module
 import { THINGS, widthAt } from '../../sever/crowd.js'
 // @ts-ignore: plain JS game module
@@ -174,23 +174,40 @@ describe('how he gets rid of them', () => {
   })
 
   it('the next thing that would take them along is known on each side', () => {
-    const run = empty(), a = thing(run, 'wreck', 5, 30)
+    const run = empty(), a = thing(run, 'wreck', 0.4, 24)
     thing(run, 'wreck', -5, 90)
-    expect([scraper(run, 1), scraper(run, -1)]).toEqual([a, null])
-    a.hit = true
+    // Right before him: whoever hangs on his right is taken along when he passes it on its left, and the other way round.
+    expect([scraper(run, 1), scraper(run, -1), lead(run)]).toEqual([a, a, 0])
+    run.board.on[1].push({ slot: 0 }); expect(lead(run)).toBe(-1)
+    run.board.on[-1].push({ slot: 0 }, { slot: 1 }); expect(lead(run)).toBe(1)
+    run.board.on[-1].length = 0; run.x = 0.4 - THINGS.wreck.w - 1.5; expect(lead(run)).toBe(0)
+    // No room between it and the edge, or too far to the side to get there in time.
+    run.x = 0; a.x = CAR.side - 0.5; expect([scraper(run, -1), scraper(run, 1)]).toEqual([null, null])
+    a.x = 0.4; a.hit = true
     expect(scraper(run, 1)).toBe(null)
   })
 })
 
 describe('the roads for the car', () => {
-  it('have something high along both edges all the way, and room to get through', () => {
+  it('have most of what is high in the middle of the way, every two seconds, something along both edges, and room to get through', () => {
     for (const road of cars) for (const back of [false, true]) for (const seed of [1, 2, 3, 4]) {
       const run = startRun({}, road, back, seed, { by: 'grom', car: { hp: 100, kit: {} } }) as any, name = [road.id, back, seed].join(' ')
       for (const s of [-1, 1]) {
         const l = run.things.filter((o: any) => o.high && o.x * s > 1.5).map((o: any) => o.z)
         let gap = 0
         for (let i = 1; i < l.length; i++) gap = Math.max(gap, l[i] - l[i - 1])
-        expect([l.length > road.length / 75, gap < POSTS[1] * 2.2], name + ' ' + s + ' ' + Math.round(gap)).toEqual([true, true])
+        expect([l.length > road.length / 110, gap < POSTS[1] * 2.2], name + ' ' + s + ' ' + Math.round(gap)).toEqual([true, true])
+      }
+      // Whoever has one of them on him never waits long for the next thing.
+      const mid = run.things.filter((o: any) => o.high && Math.abs(o.x) < 8), z = mid.map((o: any) => o.z)
+      for (let i = 1; i < z.length; i++) expect(z[i] - z[i - 1], name).toBeLessThan(GATES[1] + 2)
+      expect([z[0] < 125, z.at(-1)! > road.length - CAR.quiet * 0.8 - GATES[1] - 2], name).toEqual([true, true])
+      // And past each of them there is room for the car.
+      for (const o of run.things.filter((q: any) => q.gate)) {
+        const row = run.things.filter((q: any) => q.high && Math.abs(q.z - o.z) < 5), W = widthAt(road, o.z, CAR.side) - 0.5
+        let free = 0
+        for (let x = -W; x <= W; x += 0.1) if (row.every((q: any) => Math.abs(x - q.x) > q.w + 0.9)) free += 0.1
+        expect(free, name + ' ' + o.k).toBeGreaterThan(5)
       }
       for (const o of run.things) expect(Math.abs(o.x), name).toBeLessThan(widthAt(road, o.z, CAR.side) + 1)
       expect(run.things.every((o: any, i: number) => o.n === i && (!i || run.things[i - 1].z <= o.z)), name).toBe(true)

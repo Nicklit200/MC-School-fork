@@ -1,7 +1,7 @@
 // What is on the glass while they hang on «Гром», and what he hears. Nothing new to press: his thumbs only steer. The edge of the glass glows on the side
 // where they are, the more the nearer the car is to tipping over, and the arrow there turns gold as long as something stands ahead that would take them
 // along. The rules: boarders.js, the picture: view.board, the clock: runner.js.
-import { aboard, many, scraper } from "./boarders.js";
+import { aboard, lead, many } from "./boarders.js";
 import "./fogsound.js";
 import "./chase.css";
 
@@ -28,7 +28,7 @@ export function createBoardGlass({ run, view, box, play, say, teach, slowly, den
       case "knock8": play("bonk", 0.8, undefined, pan); row(); break;
       case "aboard":
         play("bar", 1, undefined, pan); play("thud", 1, undefined, pan); view.dash?.bump?.(s, 0.8);
-        teach("board", "Прыгают на машину! Прижмите их к столбу", 3.4);
+        teach("board", "Прыгают на машину! Проедьте впритирку к преграде", 3.4);
         if (e.n > 2) teach("board3", "Трое с одного бока перевернут машину", 2.6);
         break;
       case "bang8": play("bonk", 0.45, undefined, pan); if (random() < 0.5) play("attack", 0.5, undefined, pan); dent(e.n, true); break;
@@ -42,9 +42,9 @@ export function createBoardGlass({ run, view, box, play, say, teach, slowly, den
   }
   // For every picture. inside: he sits in the car and it goes.
   function hud(inside) {
-    const tilt = run.board?.tilt || 0;
+    const tilt = run.board?.tilt || 0, way = inside ? lead(run) : 0;
     for (const s of sides) {
-      const q = el[s], n = inside ? aboard(run, s).length : 0, u = max(0, tilt * s), on = n > 0 && !!scraper(run, s), red = n ? min(1, 0.22 + 0.1 * n + 0.5 * u + (u > 0.6 ? 0.16 * sin(run.t * 11) : 0)) : 0;
+      const q = el[s], n = inside ? aboard(run, s).length : 0, u = max(0, tilt * s), on = way === s, red = n ? min(1, 0.22 + 0.1 * n + 0.5 * u + (u > 0.6 ? 0.16 * sin(run.t * 11) : 0)) : 0;
       if (q.on !== on) { q.on = on; q.pad.classList.toggle("lure", on); }
       if (abs(q.red - red) > 0.02 || (!red && q.red)) { q.red = red; q.edge.style.opacity = red.toFixed(2); }
     }

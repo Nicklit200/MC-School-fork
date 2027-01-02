@@ -22,7 +22,10 @@ export const WEIGHT = { first: 1.5, every: 1.4, dent: 0.7, pull: 0.044, over: 0.
 // So much a bullet has to do before somebody lets go, and so long it takes until he shoots again with one hand at the wheel.
 export const TOUGH = 60, AGAIN = 0.6;
 // Along both edges stands something high every so many metres, so that there is always something to lead them against.
-export const POSTS = [32, 50];
+export const POSTS = [56, 84];
+// But most of what takes them along stands in his way: a wreck, a stone, whatever this road has, one every two seconds or so. Now and then there is one on
+// each side with the way between the two: then both flanks are free again.
+export const GATES = [44, 62];
 // calm: so many times longer they leave him alone on this road, for the one he drives first, without a ram.
 export function beginBoard(run, road, feel, calm = 1) {
   run.board = { on: { "-1": [], 1: [] }, gap: 0, tilt: 0, calm, long: road.length, stats: { leaps: 0, aboard: 0, missed: 0, torn: 0, shed: 0, shot: 0, bangs: 0, hung: 0 } };
@@ -32,13 +35,28 @@ export function beginBoard(run, road, feel, calm = 1) {
     if (run.things.some((q) => abs(q.z - m) < q.d + o.d + 3 && abs(q.x - x) < q.w + o.w + 2.6)) continue;
     run.things.push({ k, post: true, x, z: m, w: o.w, d: o.d, high: o.high, hit: false, bumped: false, turn: k === "tree" || k === "rock" ? run.rnd() * 6.3 : (run.rnd() - 0.5) * 0.24, n: 0 });
   }
+  const slim = (k) => THINGS[k].w < 0.4, broad = kinds.filter((k) => !slim(k)), wide = () => (broad.length && run.rnd() > 0.3 ? broad[Math.floor(run.rnd() * broad.length)] : "wreck");
+  for (let m = 96 + run.rnd() * 24, q = run.rnd() < 0.5 ? -1 : 1, j = 0; m < road.length - feel.quiet * 0.8; m += mix(...GATES, run.rnd()), j++) {
+    const u = run.rnd(), k = wide(), w = THINGS[k].w;
+    // What lay there before makes room: past each of them he gets on one side at least.
+    run.things = run.things.filter((o) => abs(o.z - m) > o.d + 6 || abs(o.x) - o.w > 7);
+    const lay = (k2, x) => { const o = THINGS[k2]; run.things.push({ k: k2, gate: true, x, z: m, w: o.w, d: o.d, high: o.high, hit: false, bumped: false, turn: k2 === "tree" || k2 === "rock" ? run.rnd() * 6.3 : (run.rnd() - 0.5) * 0.24, n: 0 }); };
+    // The first one is right before him, with all the time he needs. Never the same side twice.
+    if (!j || u < 0.5) lay(k, (run.rnd() - 0.5) * 2.6);
+    else if (u < 0.76) lay(k, (q = -q) * (2.2 + run.rnd() * 1.6));
+    else { const k2 = wide(), free = HALF + WEIGHT.scrape * (0.74 + run.rnd() * 0.1), x = (run.rnd() - 0.5) * 2; lay(k, x - w - free); lay(k2, x + THINGS[k2].w + free); }
+  }
   run.things.sort((a, b) => a.z - b.z).forEach((o, i) => (o.n = i));
 }
 // Everybody who hangs on that side, and on both. s: -1 on the left, 1 on the right.
 export const aboard = (run, s) => run.board?.on[s] || [];
 export const many = (run) => aboard(run, -1).length + aboard(run, 1).length;
-// The next thing ahead on that side that would take them along, or nothing.
-export const scraper = (run, s) => run.things.find((o) => o.high && !o.hit && !o.bumped && o.z - o.d > run.m + 2 && o.z < run.m + 62 && (o.x - run.x) * s > -0.6) || null;
+// The next thing ahead that would take along who hangs on that side, or nothing: he passes it with that flank. There has to be room for the car, and he has to
+// get there in time.
+const past = (o, s) => o.x - s * (o.w + HALF + WEIGHT.scrape * 0.5);
+export const scraper = (run, s) => run.things.find((o) => o.high && !o.hit && !o.bumped && o.z - o.d > run.m + 2 && o.z < run.m + 62 && abs(past(o, s)) < run.feel.side - 0.4 && abs(past(o, s) - run.x) < 1 + ((o.z - o.d - run.m) / run.feel.speed) * run.feel.strafe * 0.7) || null;
+// Which way he has to steer for that: -1, 1, or 0 when he only has to go on. Where more of them hang counts.
+export const lead = (run) => { const r = aboard(run, 1).length - aboard(run, -1).length, s = r ? sign(r) : sign(run.board?.tilt || 1), o = many(run) ? scraper(run, s) : null, d = o ? past(o, s) - run.x : 0; return abs(d) < 0.4 ? 0 : sign(d); };
 
 // He is off the car. how: torn off at something (then it is o), thrown off by the fire, shot, or his hold is gone.
 function off(run, f, s, how, drop, tell, o) {
