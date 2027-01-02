@@ -8,6 +8,8 @@ import { atHome } from "./fallen.js";
 import { knows as drawn } from "./prints.js";
 import { leftOf } from "./table.js";
 import { twins } from "./skills.js";
+import { freeFor, gunPlace, holding, kindOf } from "./inhand.js";
+import { jammed, modsOf, ownOf, ready } from "./gunmods.js";
 
 // ---------- the shelves ----------
 export const isShelf = (b) => !!BUILDS[b?.t]?.shelf;
@@ -48,7 +50,7 @@ export function stow(s, k, n = 1, w) {
 }
 // What he works with outside. The first one he gets stays with him, or he would stand before the next vein without it.
 const WORK = ["axe", "pick", "crowbar"], ARMS = ["weapon", "gun", "knife"];
-const without = (s, k) => WORK.includes(k) && ![s.gear.weapon, s.gear.quick, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k);
+const without = (s, k) => WORK.includes(k) && !holding(s, k) && !s.bag.slice(0, slotCount(s)).some((o) => o?.k === k);
 const into = (s, ways, k, n, w) => { for (const way of ways) if (n) n = way(s, k, n, w); return n; };
 // Something new that he has made, or that somebody gives him. At home it lies on the shelves among its kind: there he looks for it when he
 // packs. What finds no room there goes into the backpack, and the first axe, pick or crowbar goes there first. Away from home there is only
@@ -100,17 +102,17 @@ export function packed(s, fn) {
 }
 export function unload(s, all = false) {
   const moved = {}, list = s.bag, keep = { ...s.took }, lack = new Set();
-  let gun = !!s.gear.gun;
+  let gun = !!gunPlace(s);
   for (const o of held(s)) keep[o.k] = Math.max(0, (keep[o.k] || 0) - o.n);
-  for (const k of WORK) if (s.gear.weapon?.k !== k && s.gear.quick?.k !== k) keep[k] = Math.max(1, keep[k] || 0);
+  for (const k of WORK) if (!holding(s, k)) keep[k] = Math.max(1, keep[k] || 0);
   const away = (from, i, n, part = "bag") => {
-    const o = from[i], rest = stow(s, o.k, n, o.w), gone = n - rest;
+    const o = from[i], rest = stow(s, o.k, n, ownOf(o)), gone = n - rest;
     if (gone) moved[o.k] = (moved[o.k] || 0) + gone;
     if (rest) lack.add(part);
     if (!(o.n -= gone)) from[i] = null;
   };
-  // The better one of two tools stays in his hands.
-  const order = list.map((o, i) => i).filter((i) => list[i]).sort((a, b) => (list[b].w || 0) - (list[a].w || 0));
+  // The better one of two tools stays in his hands, and of two guns the one he has worked on, as long as it shoots.
+  const good = (o) => (jammed(o) ? -1 : (o.w || 0) + modsOf(o).length * 1e4), order = list.map((o, i) => i).filter((i) => list[i]).sort((a, b) => good(list[b]) - good(list[a]));
   for (const i of order) {
     const { k, n } = list[i], { slot, carry } = ITEMS[k], own = ARMS.includes(slot) || carry;
     if (isLoot(k) || (all && !own)) { away(list, i, n); continue; }
@@ -153,13 +155,13 @@ export const putAll = (s, list, stays = (o) => ["weapon", "gun"].includes(ITEMS[
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.
-export const forgot = (s, tools = []) => tools.filter((k) => s.chest.some((o) => o?.k === k) && ![s.gear.weapon, s.gear.quick, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k));
+export const forgot = (s, tools = []) => tools.filter((k) => s.chest.some((o) => o?.k === k) && !holding(s, k) && !s.bag.slice(0, slotCount(s)).some((o) => o?.k === k));
 // Puts them into the backpack: the best one of several, and a handful of what is used up. Returns what found no room.
 export function carry(s, list) {
   return list.filter((k) => {
     const good = (o) => o.w || o.n, o = s.chest.filter((v) => v?.k === k).sort((a, b) => good(b) - good(a))[0];
     if (!o) return false;
-    const n = Math.min(o.n, 5), rest = give(s, k, n, o.w);
+    const n = Math.min(o.n, 5), rest = give(s, k, n, ownOf(o));
     if (!(o.n -= n - rest)) s.chest[s.chest.indexOf(o)] = null;
     arrange(s);
     return rest === n;
@@ -188,11 +190,13 @@ export function produce(s, k, times = 1, w) {
   let hand = false;
   const batch = (lots) => attempt(s, () => {
     for (const [i, c] of Object.entries(r.cost)) take(s, i, c * lots);
-    // The first knife goes to his belt and the first gun into his hand, there they are ready for the road.
-    if ((slot === "knife" || slot === "gun") && !s.gear[slot]) { s.gear[slot] = { ...make(k), ...(w ? { w } : {}) }; return (hand = true); }
+    // The first knife goes to his belt and the first gun into a hand that is free, there they are ready for the road.
+    const to = slot === "knife" ? (s.gear.knife ? "" : "knife") : slot === "gun" && !gunPlace(s) ? freeFor(s, k) : "";
+    if (to) { s.gear[to] = { ...make(k), ...(w ? { w } : {}) }; return (hand = true); }
     let rest = bring(s, k, lots * (r.n || 1), w);
-    // What heals finds a place on him, when his pockets are full and he has nothing of it at hand.
-    if (rest && ITEMS[k].quick && !s.gear.quick && rest <= ITEMS[k].max) { s.gear.quick = { k, n: rest }; rest = 0; hand = true; }
+    // What heals finds a place on him, when his pockets are full and one of his hands is free.
+    const at = rest && kindOf(k) === "cure" ? freeFor(s, k) : "", had = s.gear[at]?.n || 0;
+    if (at && had + rest <= ITEMS[k].max) { s.gear[at] = { k, n: had + rest }; rest = 0; hand = true; }
     if (!s.zone) arrange(s);
     return !rest;
   });
@@ -245,7 +249,7 @@ export function gather(s) {
   let old = false;
   // And there was a wardrobe in the hall: everything that hung in it hangs in the storehouse now, as worn as it was, also when that is full.
   if (s.closet?.some?.(Boolean)) s.news = { ...s.news, rail: true };
-  for (const o of Array.isArray(s.closet) ? s.closet : []) if (o && Object.hasOwn(ITEMS, o.k ?? "")) for (let n = Math.max(1, Math.floor(+o.n) || 1); n && (n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0;) s.chest.push(null);
+  for (const o of Array.isArray(s.closet) ? s.closet : []) if (o && Object.hasOwn(ITEMS, o.k ?? "")) for (let n = Math.max(1, Math.floor(+o.n) || 1); n && (n = put(s.chest, s.chest.length, o.k, n, ownOf(o))) > 0;) s.chest.push(null);
   delete s.closet;
   for (const b of s.built) for (const part of ["store", "in", "out", "line"]) {
     if (b[part] === undefined || (part === "store" && BUILDS[b.t]?.cells && !isShelf(b))) continue;
@@ -253,7 +257,7 @@ export function gather(s) {
       let n = Object.hasOwn(ITEMS, o?.k ?? "") ? Math.max(0, Math.floor(+o.n) || 0) : 0;
       // The oldest furnaces had a line of things to do. They all come out finished, and count for the story.
       if (n && part === "line") note(s, "craft:" + o.k, n);
-      while (n && (n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0) s.chest.push(null, null, null, null, null);
+      while (n && (n = put(s.chest, s.chest.length, o.k, n, ownOf(o))) > 0) s.chest.push(null, null, null, null, null);
     }
     delete b[part];
     delete b.k;

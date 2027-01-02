@@ -171,7 +171,7 @@ describe('Sever seats in the game', () => {
     for (const q of ['#hit', '#off', '#fire']) up(q)
     g.stick(0, 0)
     g.sitting.drop()
-    Object.assign(s, { zone: 0, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {} })
+    Object.assign(s, { zone: 0, hp: 100, food: 100, water: 100, step: 99, buff: null, skills: {} })
     has({})
     g.setAuto(false)
   })

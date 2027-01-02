@@ -9,6 +9,7 @@ import "./strip.css";
 import "./stripsound.js";
 import { BRIGHT, MAT, U, fading, setCut } from "./batch.js";
 import { ITEMS } from "./data.js";
+import { looks } from "./gunmods.js";
 import { seen, spot as beside } from "./drive.js";
 import { glyph } from "./icons.js";
 import { slotCount } from "./inventory.js";
@@ -101,7 +102,7 @@ export function createStrip(g) {
     let shown = [];
     const got = {};
     function lay() { const n = slotCount(s); shown = Array.from({ length: n }, (_, i) => (s.bag[i] ? { ...s.bag[i] } : null)); cells.innerHTML = '<i class="cell"></i>'.repeat(n); shown.forEach((_, i) => cell(i)); }
-    function cell(i) { const e = cells.children[i], o = shown[i]; if (e) e.innerHTML = o ? g.art(o.k) + (o.n > 1 || (ITEMS[o.k].max || 1) > 1 ? "<b>" + o.n + "</b>" : "") + lineOf(o) + (got[o.k] ? "<u>+" + got[o.k] + "</u>" : "") : ""; }
+    function cell(i) { const e = cells.children[i], o = shown[i]; if (e) e.innerHTML = o ? g.art(looks(o)) + (o.n > 1 || (ITEMS[o.k].max || 1) > 1 ? "<b>" + o.n + "</b>" : "") + lineOf(o) + (got[o.k] ? "<u>+" + got[o.k] + "</u>" : "") : ""; }
     const cellAt = (i) => { const r = cells.children[i]?.getBoundingClientRect(), w = 43; return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : [32 + (max(0, i) % 4) * w, 82 + Math.floor(max(0, i) / 4) * w]; };
     // It is his in this moment. Returns where each of them flies: [{ k, i: the cell, or -1 for the ground }]. What finds no room lies down beside
     // the car, see dropped.js.

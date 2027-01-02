@@ -10,7 +10,7 @@ import { START, stageOf, stations } from "./estate.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 import { scenery } from "./models.js";
-import { topOfHouse, wings } from "./wings.js";
+import { wings } from "./wings.js";
 import { furnishings } from "./storeroom.js";
 import { tree } from "./props.js";
 import { FARM, PINES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS } from "./plot.js";
@@ -27,7 +27,6 @@ export function areaOf(id, l) {
   if (id === "tailor") return WINGS.tailor;
   if (id === "farm") return FARM;
   if (id === "mine") return PIT;
-  if (id === "mast") return WINGS.house;
   if (id === "fence") return [-6.2, 15.4, 1, 21];
   return l > 1 ? WINGS[id] : SHEDS[id];
 }
@@ -98,17 +97,11 @@ export function raise(g, id, level, o = {}) {
     W.lamp = (x, y, z, hex, power = 18, far = 9, flicker = 0) => { if (mine(x, z, 0.4)) lamps.push({ x, y: y + W.batch.base, z, hex, power, far, flicker }); void lamp; };
     // Flames have a drawing of their own, and burn when he has lit them.
     W.fire = (b, x, y, z) => { rest.push({ b, x, y, z, at: [b.X, b.Y, b.Z] }); };
-    wings(W, id === "mast" ? { ...st, mast: level - 1 } : st, o.only && [id]);
+    wings(W, st, o.only && [id]);
     const under = level > 1 || ["house", "kitchen"].includes(id) ? ROOF[id]?.(e, level) : null;
     if (under && !o.bare) timber(W.batch, id === "store" ? area : WINGS[id], under);
     if (!o.only) grounds(W, paint, st, stage);
   }));
-  // On the ridge there is only a box with a post at first, and the ropes of the mast come when it stands.
-  if (id === "mast") {
-    const top = topOfHouse(st.house || 0), b = new Batch(), iron = 0x4a565d;
-    if (level < 2) { b.on({ name: "stub" }, () => b.at(3.2, -7.5).box("*metal", iron, 0, top - 0.25, 0, 0.5, 0.3, 0.6).cyl("*metal", 0x59646b, 0, top, 0, 0.06, 0.8, 8).box("*metal", iron, 0, top + 0.72, 0, 0.22, 0.2, 0.2)); root.add(b.mesh()); }
-    else { b.on({ name: "ropes" }, () => { for (const [x, z] of [[2.6, 2.2], [-2.6, 2.2], [0, -2.6]]) b.at(0, 0).rod("*metal", 0x8c979c, 0, 3.52, 0, x, -1.5, z, 0.008, 3); }); const g3 = b.mesh(); g3.position.set(1.6, top, -7.5); items.push({ name: "ropes", turn: 0, q: {}, l: 0, x: 1.6, z: -7.5, g: g3, home: g3.position.clone(), wall: true, box: new T.Box3(), size: V(1, 1, 1), mid: V(1.6, top + 1, -7.5), fires: [], glow: glimmer(g3), prims: [], whole: true }); }
-  }
   // What stands in the storehouse behind the hall: boards, a stall, a rail, benches, see storeroom.js. The gallery comes into a room that is
   // full of them already, and the crates for the ore he puts there himself, see scripts.js.
   const own = id === "store" && level > 1;

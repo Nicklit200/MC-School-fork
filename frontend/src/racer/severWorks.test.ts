@@ -313,12 +313,7 @@ describe('Sever settlement: orders', () => {
     expect(time(50, village.TIMES)).toBe(400)
     const s = game(RAW, { built: [at('smeltery'), at('barn')] })
     village.live(s)
-    // Whoever hides from an attack does not work either, and goes on as soon as it is over.
     works.order(s, 'plate', 3)
-    s.wave = 1
-    pass(s, 60)
-    expect(jobs1(s)[0]).toEqual({ k: 'plate', n: 3, done: 0 })
-    s.wave = 0
     pass(s, 60)
     expect(of(s, 'plate')).toBe(3)
     s.village.hungry = village.TIMES

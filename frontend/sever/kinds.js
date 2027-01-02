@@ -56,15 +56,6 @@ export const TOLD = {
   tug: TOLD_TUG,
   burner: TOLD_BURNER,
 };
-// Who comes with a horde, and in whose place: lv hordes have been beaten, wave: 1 to 3. The first one is as it always was, then
-// come those who burst, those who leap and spit, and at last the one who calls.
-export function recruits(lv, wave) {
-  const list = [];
-  if (lv > 0) list.push([3, "bloater"], ...(lv > 1 ? [[10, "bloater"]] : []), ...(wave > 1 ? [[15, "bloater"]] : []));
-  if (lv > 1) list.push([6, "leaper"], [7, "spitter"], ...(wave > 1 ? [[12, "leaper"]] : []), ...(wave > 2 ? [[13, "spitter"], [16, "leaper"]] : []));
-  if (lv > 2) list.push([1, "screamer"], ...(wave > 2 ? [[18, "screamer"]] : []));
-  return list;
-}
 const STAY = { go: null, speed: 0 };
 // How the hero sees it: to the right on the screen is this way in the world.
 const RIGHT = [cos(0.62), -sin(0.62)];
@@ -75,7 +66,7 @@ const points = (v) => (v > 0 ? Math.max(1, Math.round(v)) : v);
 export function createKinds(g) {
   const { s } = g, omens = createOmens(g.scene), waves = [], balls = [], pools = [];
   // vx, vz: where the hero is going, reel: he staggers, shove: something pushes him.
-  let px = s.x, pz = s.z, vx = 0, vz = 0, reel = 0, drag = 1, shove = null, leapt = -9, clock = 0, tip = 0, named = null, burnt = 0, scorched = 0, drops = 0, many = 0, lone = false;
+  let px = s.x, pz = s.z, vx = 0, vz = 0, reel = 0, drag = 1, shove = null, leapt = -9, clock = 0, tip = 0, named = null, burnt = 0, scorched = 0, drops = 0, many = 0;
   const flat = (o) => o.l || 0, far = (a, b) => (flat(a) === flat(b) ? hypot(a.x - b.x, a.z - b.z) : 99), loud = (o, r = 19) => max(0, 1 - far(o, s) / r);
   const side = (o) => { const [x] = g.project2(o.x, 1, o.z); return clamp((x / innerWidth) * 2 - 1, -0.9, 0.9); };
   const cry = (name, o, k = 1, more) => g.play(name, k * loud(o), more, side(o));
@@ -407,7 +398,7 @@ export function createKinds(g) {
   // Those of the old airfield, see tug.js and burner.js.
   Object.defineProperty(lent, "hurtAround", { value: hurtAround });
   const tug = createTug(lent), burner = createBurner(lent), BOSS = { commandant: chief, storekeeper: porter, tug };
-  const DO = { leaper, bloater, spitter, screamer, riot, listener, commandant: chief.act, storekeeper: porter.act, tug: tug.act, burner: burner.act }, shy = (f) => f.kind === "spitter" || f.kind === "screamer";
+  const DO = { leaper, bloater, spitter, screamer, riot, listener, commandant: chief.act, storekeeper: porter.act, tug: tug.act, burner: burner.act };
   const marks = {
     leaper(f, y) {
       const K = OWN.leaper;
@@ -427,8 +418,6 @@ export function createKinds(g) {
     // What he does now, or nothing: then he does what all of them do. A blow that has begun he finishes.
     act(f, dt, d, prey) {
       if (!DO[f.kind] || (f.act > 0 && !f.do && f.kind !== "riot")) return;
-      // Who only spits or calls would stay outside of his walls for ever: the last of a horde come in like the others.
-      if (lone && shy(f) && !f.do) { f.face = undefined; if (f.spec.hit < 8) f.spec = { ...f.spec, hit: 8 }; return; }
       return DO[f.kind](f, dt, d, prey);
     },
     // The last touch to how he stands, after the pose of everybody.
@@ -491,7 +480,6 @@ export function createKinds(g) {
     tick(dt) {
       clock += dt;
       reel -= dt;
-      lone = !!s.wave && !g.more && g.foes.length > 0 && g.foes.every(shy);
       const x = (s.x - px) / dt, z = (s.z - pz) / dt, k = min(1, dt * 12), jump = hypot(x, z) > 14;
       px = s.x; pz = s.z;
       vx += ((jump ? 0 : x) - vx) * k; vz += ((jump ? 0 : z) - vz) * k;

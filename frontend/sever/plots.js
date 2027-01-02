@@ -139,7 +139,7 @@ export function createPlots(g) {
     o.eggs.forEach((m, i) => { m.visible = i < Math.min(NEST, b.eggs || 0); });
     if (away > 26 || !dt) return;
     // Somebody comes who is no farmer: they run about and cry.
-    const danger = !!s.wave || g.foes.some((f) => f.alert && !f.spec.timid && Math.hypot(f.x - o.x, f.z - o.z) < 9);
+    const danger = g.foes.some((f) => f.alert && !f.spec.timid && Math.hypot(f.x - o.x, f.z - o.z) < 9);
     o.fear = danger ? 1.6 : Math.max(0, (o.fear || 0) - dt);
     if ((o.voice = (o.voice ?? 3) - dt) < 0) { o.voice = o.fear ? 0.5 + Math.random() * 0.7 : 5 + Math.random() * 9; if (away < 11) g.play(o.fear ? "squawk" : "cluck", loud(o) * (o.fear ? 0.9 : 0.6)); }
     if (o.fear && (o.fluff = (o.fluff || 0) - dt) < 0) { o.fluff = 0.35; const q = o.hens[Math.floor(Math.random() * FLOCK)], p = turned(o, q.x, q.z); if (away < 14) g.burst(p.x, 0.4, p.z, [0xf6efe0, 0xe0a050, 0xc8743a], 2, 0.5, 0.05); }

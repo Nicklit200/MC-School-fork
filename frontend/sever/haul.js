@@ -27,8 +27,8 @@ const mix = (list, r) => { const a = [...list]; for (let i = a.length - 1; i > 0
 // last surprises, home: he has been at home since.
 const sums = (s) => Object.fromEntries(SPECIAL.map((k) => [k, s.count?.["get:" + k] || 0]));
 const brought = (s, L) => SPECIAL.filter((k) => (s.count?.["get:" + k] || 0) > (L.sum?.[k] ?? 1e9));
-// The story asks for them, so they lie there until he has them.
-const must = (s, k) => k === "chip" && !s.count?.["build:radio"];
+// The story asks for three of them, so they lie there until he has found as many.
+const must = (s, k) => k === "chip" && !(s.count?.["get:chip"] >= 3);
 // He comes to a place. Between two places without his own door in between it is still the same outing. Called by setOut() in wild.js.
 export function turn(s, zone, dice = Math.random) {
   const old = s.luck && typeof s.luck === "object" ? s.luck : {};
@@ -101,7 +101,7 @@ export function haul(s, zone, n, red = 0, { held = new Map(), inside = {} } = {}
     if (!special(k) && !more[k]) continue;
     if (rare() < chance && (!special(k) || free(k))) { lay(one(fits("holds", k), rare), k, special(k) ? 1 + (rare() < 0.35 && ITEMS[k].max > 5 ? 1 : 0) : 1 + Math.floor(rare() * 2)); if (special(k)) odd.add(k); }
   }
-  // The boards for the radio: all he needs of them in one of the red boxes.
+  // The boards: all that the story asks for in one of the red boxes.
   if (red && free("chip")) { lay({ list: one(reds, rare) }, "chip", must(s, "chip") ? 3 : 2); odd.add("chip"); }
   // The small parts by the handful, and first of all where there are none yet: whoever opens a box finds something for his engines in it.
   const small = random(seed ^ 0x19f5), rest = parts(s, zone), few = (b) => b.list.filter((o) => o && rest[o.k] >= 0).length;

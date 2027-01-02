@@ -13,6 +13,7 @@ import { shotsOf, isGun } from "./guns.js";
 import { burns, all as mines, played, reach, sane as sound, shelve, batch } from "./labor.js";
 import { TIMES, learned } from "./table.js";
 import { knows, seek } from "./prints.js";
+import { ownOf } from "./gunmods.js";
 import { AGAIN, APART, AWAY, HOME, LATE, SMALL, STAY, USUAL, besieged, find, gone, place, self, spare, tight, walks } from "./forage.js";
 
 // ---------- the numbers ----------
@@ -30,6 +31,7 @@ const SEC = {
   ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 14, receiver: 18, plate: 7, disc: 10, armorplate: 18,
   machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, armypack: 45, cutter: 45, sledge: 30, armyknife: 20,
   powder: 5, pistol: 60, shotgun: 90, rifle: 90, crossbow: 90, smg: 120, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
+  silencer: 40, longbarrel: 40, foregrip: 25, laser: 60, bigmag: 50,
   wrench: 20, fuel: 10, nails: 6, bolts: 8, gasket: 5,
   skewer: 7, omelet: 7, broth: 8, ragout: 10, porridge: 10, soup: 12, pie: 15,
 };
@@ -78,7 +80,7 @@ export function inherit(s, b, list) {
   for (const v of list) if (v.t === "gunbench" && v.grade > 1) b.grade = v.grade - 1;
   // For the story it is the same as if he had built the old ones.
   for (const t of BUILDS[b.t].instead) if (!(s.count["build:" + t] > 0)) note(s, "build:" + t);
-  for (const v of list) if (v.store) for (const o of v.store) if (o) shelve(s, o.k, o.n, o.w);
+  for (const v of list) if (v.store) for (const o of v.store) if (o) shelve(s, o.k, o.n, ownOf(o));
   // What lay half done at the old ones is his. The orders go on in the new building by themselves.
   for (const v of list) for (const [k, n] of Object.entries(held(v))) shelve(s, k, n, v.mine.worn?.[k]);
   arrange(s);
@@ -236,15 +238,14 @@ function stocks(s, o, w) {
 // Puts away what is ready. What finds no room waits with him. Returns true when all of it lies there.
 function clear(s, o) {
   if (!o.ready) return true;
-  o.ready = o.ready.map((q) => ({ ...q, n: stow(s, q.k, q.n, q.w) })).filter((q) => q.n);
+  o.ready = o.ready.map((q) => ({ ...q, n: stow(s, q.k, q.n, ownOf(q)) })).filter((q) => q.n);
   if (!o.ready.length) delete o.ready;
   return !o.ready;
 }
 const has1 = (o) => o.jobs.length || o.extra || o.ready;
 // So many seconds at his bench. What becomes ready goes to got, see work().
 function bench(s, o, w, sec, got) {
-  // As long as the yard is attacked they hide behind their doors.
-  const speed = s.wave ? 0 : speedOf(s, w);
+  const speed = speedOf(s, w);
   for (let i = 0; i < 999 && clear(s, o) && speed; i++) {
     const job = o.jobs.find((q) => q.now) || (sec > 0 && ordered(s, o)) || o.extra || (sec > 0 && stocks(s, o, w));
     if (!job) break;
@@ -355,7 +356,7 @@ export function waits(s, x) {
 // The station at which somebody has something in his hands right now, or nothing. Asked for every picture, so nothing is counted here.
 export function busyAt(s, w) {
   const o = s.orders?.[w], job = o && !o.out && (o.jobs.find((q) => q.now) || o.extra);
-  return job?.now && !o.ready && !s.wave && speedOf(s, w) > 0 ? seatAt(s, job) : null;
+  return job?.now && !o.ready && speedOf(s, w) > 0 ? seatAt(s, job) : null;
 }
 export const active = (s, t) => busyAt(s, WHO[t]) === t;
 export const hands = (s, w) => { const o = dutyOf(s, w); return (!o.out && (o.jobs.find((q) => q.now) || o.extra)) || null; };

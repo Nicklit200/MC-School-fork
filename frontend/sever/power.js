@@ -2,6 +2,7 @@
 // goes into whatever is in front of him, also while he walks. First the rules, then the motor, then its life in the game.
 import { ITEMS } from "./data.js";
 import { buffed, equip, give, make, slotCount, unequip, wearOut } from "./inventory.js";
+import { HANDS, bladePlace, bladeOf, handFor, inHands, kindOf } from "./inhand.js";
 import { force, mighty, tempo } from "./skills.js";
 import { broke, num } from "./guns.js";
 import { grant, knows } from "./stock.js";
@@ -47,31 +48,34 @@ function pick(s, fine, worth, list = s.bag.slice(0, slotCount(s))) {
 export const sawIn = (s) => pick(s, powered, (o) => -o.w);
 // What he had in his hand before the saw, else the hardest blade.
 export const bladeIn = (s, list) => pick(s, (k) => !powered(k), (o) => (o.k === s.sheath ? 1e6 : ITEMS[o.k].dmg), list);
-// One tap takes the saw into his hand, the next one puts it away again and gives him back what he had. Returns the key of
-// what he holds now, "" for his bare hands, or null when there is no room.
+// One tap takes the saw out of his backpack into his hand, the next one puts it away again and gives him back what he had. Returns the key of
+// what he strikes with now, "" for his bare hands, or null when there is no room.
 export function toggle(s) {
-  const w = s.gear.weapon, away = !!powered(w?.k), i = away ? bladeIn(s) : sawIn(s);
-  if (i < 0) return away && unequip(s, "weapon") ? "" : null;
-  equip(s, s.bag, i);
+  const p = bladePlace(s), w = s.gear[p], away = !!powered(w?.k), i = away ? bladeIn(s) : sawIn(s), to = p || handFor(s, "chainsaw");
+  if (i < 0) return away && unequip(s, p) ? "" : null;
+  equip(s, s.bag, i, to);
   if (!away && w) s.sheath = w.k;
-  return s.gear.weapon.k;
+  return s.gear[to].k;
 }
-// Somebody gives him what was his own, an old saw most of all: right into the hand, or where else such a thing belongs.
-// What he had there goes into the backpack, or home when there is no room for it. w: how much of it is left. Returns what
-// he should be told, or "" when he has a saw already: a second one he does not get.
+// Somebody gives him what was his own, an old saw most of all: right into the hand that is free, or where else such a thing belongs.
+// With both of them full it takes the place of its own kind, and what he had there goes into the backpack, or home when there is no room for it.
+// w: how much of it is left. Returns what he should be told, or "" when he has a saw already: a second one he does not get.
 export const OLD = 40;
 // What one wears has been worn before as well, but it is no rag.
 export function handOver(s, k = "chainsaw", w = ITEMS[k].def ? Math.round(ITEMS[k].wear * 0.6) : OLD) {
-  const it = ITEMS[k], old = s.gear[it.slot], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
+  // For a blade he puts no gun away.
+  const it = ITEMS[k], hand = !!kindOf(k), p = hand ? handFor(s, k) : it.slot, to = hand && it.slot !== "gun" && kindOf(s.gear[p]?.k) === "gun" ? "" : p, old = s.gear[to], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
   if (powered(k) && own) return "";
   const lies = (q) => (s.bag.some((o) => o?.k === q) ? " в рюкзаке" : " ждёт дома на складе");
   // It is his own from now on and stays with him at home, like everything he took along.
   if (s.took) s.took[k] = (s.took[k] || 0) + 1;
   // No place on him for it, or the same thing is there already.
-  if (!it.slot || old?.k === k) { grant(s, k, 1, some.w); return it.name + lies(k); }
-  s.gear[it.slot] = { ...make(k), ...some };
-  if (powered(k)) { s.sheath = old?.k || s.sheath; s.count["once:" + k] = 1; }
-  const told = it.name + (["weapon", "gun"].includes(it.slot) ? " в руках" : " на вас");
+  if (!it.slot || !to || old?.k === k || (hand && inHands(s).some((o) => o.k === k))) { grant(s, k, 1, some.w); return it.name + lies(k); }
+  // His own saw comes to the front: that is what he strikes with from now on.
+  const was = bladePlace(s);
+  s.gear[to] = { ...make(k), ...some };
+  if (powered(k)) { s.sheath = (old || s.gear[was])?.k || s.sheath; s.count["once:" + k] = 1; if (was && was !== to) [s.gear[was], s.gear[to]] = [s.gear[to], s.gear[was]]; }
+  const told = it.name + (hand ? " в руках" : " на вас");
   if (!old) return told;
   grant(s, old.k, old.n, old.w);
   return told + ". " + ITEMS[old.k].name + lies(old.k);
@@ -112,8 +116,8 @@ export function createPower(g) {
   const { s } = g, m = createMotor(), look = { run: 0, fell: 0, load: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 };
   // tool: what runs, prey: whom he turns to, trunk: the tree in front of him, job: the one he works on with the other
   // button, log: the one of both that it is in.
-  let tool = null, prey = null, trunk = null, job = null, log = null, jobAt = -9, bitAt = -9, wood = false, jam = 0, loud = 0, turn = 0, far = 0, smoke = 0, dust = 0, n = 0, now = 0, known = s.gear.weapon;
-  const mine = () => (powered(s.gear.weapon?.k) ? s.gear.weapon : null), has = (o) => s.gear.weapon === o || s.bag.includes(o);
+  let tool = null, prey = null, trunk = null, job = null, log = null, jobAt = -9, bitAt = -9, wood = false, jam = 0, loud = 0, turn = 0, far = 0, smoke = 0, dust = 0, n = 0, now = 0, known = bladeOf(s);
+  const mine = () => { const o = bladeOf(s); return powered(o?.k) ? o : null; }, has = (o) => HANDS.some((p) => s.gear[p] === o) || s.bag.includes(o);
   const near = (v, to, k) => v + (to - v) * Math.min(1, k), size = (f) => f.spec.size;
 
   function press(o) { if (tool !== o) { m.stop(); tool = o; } m.press(); }
@@ -136,19 +140,20 @@ export function createPower(g) {
     return best;
   }
   function wear(w) {
-    const { k } = tool, own = s.gear.weapon === tool;
+    const { k } = tool, own = HANDS.find((p) => s.gear[p] === tool);
     if (!wearOut(s, tool, w)) return false;
-    // Used up. What he had before comes back into his hand, at home also from the shelves, and the motor stays whole.
-    const shelf = own && bladeIn(s) < 0 && knows(s) ? s.chest : undefined, i = own ? bladeIn(s, shelf) : -1, whole = !!ITEMS.engine;
+    // Used up. What he had before comes back into his hand, at home also from the shelves, unless he has something in the other one. The motor
+    // stays whole.
+    const more = own && !bladePlace(s), shelf = more && bladeIn(s) < 0 && knows(s) ? s.chest : undefined, i = more ? bladeIn(s, shelf) : -1, whole = !!ITEMS.engine;
     stop();
     g.play("stall");
     g.burst(s.x + Math.sin(g.facing) * 0.7, 1, s.z + Math.cos(g.facing) * 0.7, WRECK, 14, 1.1, 0.085);
-    if (i >= 0) equip(s, shelf || s.bag, i);
-    g.float(s, (whole ? "Пила сломалась, мотор цел" : broke(k)) + (i >= 0 ? ". В руках " + ITEMS[s.gear.weapon.k].name.toLowerCase() : ""), "warn");
+    if (i >= 0) equip(s, shelf || s.bag, i, own);
+    g.float(s, (whole ? "Пила сломалась, мотор цел" : broke(k)) + (own && bladePlace(s) ? ". В руках " + ITEMS[bladeOf(s).k].name.toLowerCase() : ""), "warn");
     // Out there it goes into his backpack like everything else, and without any room in it it lies before him on the ground.
     if (whole && s.zone && give(s, "engine", 1)) g.lay([["engine", 1]]);
     else if (whole) { if (!s.zone) grant(s, "engine", 1); g.float(s, "+1 " + ITEMS.engine.name, "good", "engine"); }
-    known = s.gear.weapon;
+    known = bladeOf(s);
     g.changed();
     return true;
   }
@@ -202,14 +207,14 @@ export function createPower(g) {
     get busy() { return m.on === "run" && !!(prey || trunk || job); },
     slow: () => (m.on === "run" ? ITEMS[tool.k].slow || 1 : 1),
     stop,
-    press() { press(s.gear.weapon); },
+    press() { press(mine()); },
     // The work of the other button: a tree, or boards that have to go. Called as long as it lasts, true while it cuts.
     work(o, t) { if (jam > 0) return false; press(t); job = o; jobAt = now; return m.on === "run"; },
     // held: his thumb is on the button.
     tick(dt, held) {
       now += dt;
       jam -= dt;
-      const was = m.on, own = mine(), plain = s.gear.weapon?.k;
+      const was = m.on, own = mine(), plain = bladeOf(s)?.k;
       if (plain && !own) s.sheath = plain;
       if (own !== known) {
         known = own;
@@ -276,9 +281,12 @@ export function createPower(g) {
       g.play("equip");
       g.changed();
     },
-    // On his own he does not fight with it: it is too loud and too dear. False when he has nothing else.
+    // On his own he does not fight with it: it is too loud and too dear. Something else in his other hand comes to the front, or what is in his
+    // backpack. False when he has nothing else.
     yields() {
       if (!mine()) return true;
+      const p = HANDS.find((v) => s.gear[v] && kindOf(s.gear[v].k) === "weapon" && !powered(s.gear[v].k));
+      if (p) { g.front(p); return true; }
       if (bladeIn(s) < 0) return false;
       this.swap();
       return true;
@@ -287,10 +295,11 @@ export function createPower(g) {
     // How much of its chain is left is told by the ring around the button, not by a number.
     tally: () => "",
     hud(hit, small, set, art, fist) {
-      const own = mine(), i = own ? bladeIn(s) : sawIn(s), o = s.bag[i];
+      const own = mine(), i = own ? bladeIn(s) : sawIn(s), o = s.bag[i], two = own && inHands(s).filter((v) => kindOf(v.k) === "weapon").length > 1;
       hit.classList.toggle("few", !!own && few(own));
       hit.classList.toggle("runs", m.on === "run");
-      small.hidden = !own && !o;
+      // With another weapon in his other hand that one has a button already.
+      small.hidden = two || (!own && !o);
       if (small.hidden) return;
       set(small, o ? art(o.k) + this.tally(o) : fist);
       small.classList.toggle("few", !own && few(o));

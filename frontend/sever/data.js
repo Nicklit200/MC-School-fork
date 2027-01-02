@@ -1,10 +1,11 @@
 // Static rules of the game: items, recipes, enemies, places and the campaign.
 import { total } from "./nodes.js";
 
-// Counted by their places. In the fourth lies an old vest: the one he wears is shown as it is, like everything else he wears.
+// Counted by their places. In the fourth lies an old vest: the one he wears is shown as it is, like everything else he wears. In the
+// twelfth lies a thing that is gone from the game.
 export const SHEET = [
   "axe", "pick", "spear", "", "log", "stone", "iron", "berry",
-  "med", "chip", "bench", "radio", "floor", "wall", "bandage", "pack",
+  "med", "chip", "bench", "", "floor", "wall", "bandage", "pack",
 ];
 // The second sheet, things.webp: painted by tools/pictures.js in this order, eight in a row.
 export const PICTURES = [
@@ -31,17 +32,17 @@ export const ITEMS = {
   mapleplank: { name: "Кленовая доска", max: 20, note: "Ровная и твёрдая. Из неё собирают большой стеллаж." },
   stone: { name: "Известняк", max: 20, note: "Мелкие камни собирают руками. Валуны разбивают киркой." },
   iron: { name: "Железная руда", max: 20, note: "Рыжие жилы в карьере. В печи превращается в слитки." },
-  copper: { name: "Медная руда", max: 20, note: "Зелёные жилы в карьере. Медь идёт на огнестрел и сирену." },
+  copper: { name: "Медная руда", max: 20, note: "Зелёные жилы в карьере. Из меди льют слитки." },
   coal: { name: "Уголь", max: 20, note: "Чёрные глыбы в карьере. Нужен для стали." },
   ingot: { name: "Слиток железа", max: 20, note: "Основа для мачете, лома, брони и оружейного верстака." },
-  copperbar: { name: "Слиток меди", max: 20, note: "Мягкий металл для огнестрела и сирены." },
+  copperbar: { name: "Слиток меди", max: 20, note: "Мягкий металл для огнестрела и для дома." },
   steel: { name: "Слиток стали", max: 20, note: "Прочный сплав железа и угля. Из него отливают части оружия." },
   titan: { name: "Титановая руда", max: 20, note: "Серебристые жилы в Глубоком руднике. Плавится только в печи 2 уровня." },
   titanbar: { name: "Слиток титана", max: 20, note: "Лёгкий и очень прочный. Для лучшей брони." },
   spring: { name: "Пружина", max: 10, note: "Часть оружия. Отливается в печи." },
   tube: { name: "Ствол", max: 10, note: "Часть оружия. Уходит много стали." },
   receiver: { name: "Затвор", max: 10, note: "Часть оружия. Самая сложная отливка." },
-  plate: { name: "Стальной лист", max: 20, note: "Для стен, которые выдержат Орду." },
+  plate: { name: "Стальной лист", max: 20, note: "Для каменной стены и для крепкой брони." },
   // Only the masters in the big buildings of a settlement make these, and only when they are ordered, see works.js.
   armorplate: { name: "Бронеплита", max: 10, note: "Толстая и тяжёлая. Для титановой брони и для машины. Льют в плавильне на заказ." },
   beam: { name: "Усиленная балка", max: 10, note: "Дуб в железной оковке. На ней держится второй ярус склада. Делают на лесопилке на заказ." },
@@ -57,7 +58,7 @@ export const ITEMS = {
   hide: { name: "Шкура", max: 20, note: "Снимается с оленей и волков." },
   nails: { name: "Гвозди", max: 20, note: "Лежат в ящиках и карманах заражённых." },
   tape: { name: "Изолента", max: 20, note: "Для сложных вещей. Ищите в ящиках." },
-  bolts: { name: "Болты", max: 20, note: "Для верстака и рации. Ищите в ящиках." },
+  bolts: { name: "Болты", max: 20, note: "Для станков и комнат дома. Ищите в ящиках." },
   // Small parts of engines and wheels. One of them is worth nothing, a handful from every outing becomes a motorcycle and in the end a car,
   // see rig.js. Many of each fit into one cell: they are found by the handful.
   gasket: { name: "Прокладка", max: 40, note: "Кольцо из чёрной резины. Без них из мотора течёт масло." },
@@ -79,7 +80,13 @@ export const ITEMS = {
   piston: { name: "Поршень", max: 8, note: "Алюминиевый, с кольцами и шатуном." },
   // Two green eyes on a clamp: only the bunker has them, and now and then a soldier. For the best helmet there is.
   nightglass: { name: "Ночной прибор", max: 2, note: "Два зелёных глаза на зажиме, и они ещё горят. Для шлема спецназа." },
-  chip: { name: "Плата", max: 5, note: "Из красных ящиков в депо. Нужна для рации." },
+  // What he puts on his guns himself, at the gun bench and only there: see gunmods.js. Each of them does one thing for him and costs him another.
+  silencer: { name: "Глушитель", max: 1, note: "Стреляет тихо, но бьёт слабее." },
+  longbarrel: { name: "Длинный ствол", max: 1, note: "Дальше и точнее, но вскидывать дольше." },
+  laser: { name: "Лазер", max: 1, note: "Попадает чаще, но луч вас выдаёт." },
+  foregrip: { name: "Передняя рукоять", max: 1, note: "Не дрожит на ходу, но тяжелее." },
+  bigmag: { name: "Увеличенный магазин", max: 1, note: "Дольше служит, но тяжелее." },
+  chip: { name: "Плата", max: 5, note: "Из красных ящиков в депо. Без неё нет минигана." },
   berry: { name: "Ягоды", max: 20, note: "Немного еды и воды.", food: 8, water: 5, hp: 2, sound: "eat" },
   meat: { name: "Сырое мясо", max: 10, note: "Пожарьте на костре. Сырым есть опасно: отнимает 6 здоровья.", food: 10, hp: -6, sound: "eat" },
   roast: { name: "Жареное мясо", max: 10, note: "Сытная еда с костра: 36 еды и 12 здоровья.", food: 36, hp: 12, sound: "eat" },
@@ -158,17 +165,18 @@ export const ITEMS = {
   cutter: { name: "Дисковая пила", carry: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
   bat: { name: "Бита", slot: "weapon", dmg: 8, rate: 0.62, reach: 1.75, wear: 60, note: "Надёжная, пока не треснет." },
   nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 14, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита, в рюкзаке или на складе. Надетую сначала снимите." },
-  // Guns need no rounds. wear: how often a new one can fire, then it breaks. aim: how many shots of a hundred hit,
-  // fade: how many of those are lost at the far end of its range. she: for the grammar.
+  // Guns need no rounds. wear: how often a new one can fire, then it jams until he has mended it at the gun bench, see gunmods.js, only the home made
+  // one is gone. aim: how many shots of a hundred hit, fade: how many of those are lost at the far end of its range. burst: so many in a row,
+  // then it wants a new magazine. she: for the grammar.
   zipgun: { name: "Самопал", slot: "gun", dmg: 40, rate: 1.1, range: 8, aim: 60, wear: 8, sound: "pop", note: "Деревяшка, болт и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
   pistol: { name: "Пистолет", slot: "gun", dmg: 40, rate: 0.4, range: 10, aim: 70, wear: 400, note: "Лёгкий, быстрый и служит долго. Шум слышат все вокруг." },
   shotgun: { name: "Дробовик", slot: "gun", dmg: 62, rate: 1.1, range: 6.5, aim: 92, fade: 36, spread: 0.42, wear: 160, note: "Вблизи не промахнётся и заденет сразу нескольких. Издалека толку мало." },
   rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.75, range: 13, aim: 84, fade: 8, pierce: 2, wear: 240, she: true, note: "Дальний бой. Пуля пробивает двоих." },
   crossbow: { name: "Арбалет", slot: "gun", dmg: 55, rate: 1.1, range: 11, aim: 84, fade: 10, quiet: true, sound: "bow", wear: 200, note: "Стреляет почти бесшумно. По врагу, который вас не видит, бьёт вдвое сильнее." },
-  smg: { name: "Автомат", slot: "gun", dmg: 27, rate: 0.13, range: 11, aim: 68, auto: true, sound: "burst", wear: 1500, note: "Стреляет очередью, пока держите кнопку." },
+  smg: { name: "Автомат", slot: "gun", dmg: 27, rate: 0.13, range: 11, aim: 68, auto: true, burst: 30, sound: "burst", wear: 1500, note: "Стреляет очередью, пока держите кнопку." },
   // Only the armourer on the roof of the trading city has these.
   carbine: { name: "Тихий карабин", slot: "gun", dmg: 66, rate: 0.8, range: 14, aim: 90, fade: 6, pierce: 2, quiet: true, sound: "bow", wear: 300, note: "На стволе глушитель. Бьёт дальше винтовки, а слышно не дальше соседней комнаты." },
-  minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 2500, heavy: true, note: "Раскручивается почти секунду, зато косит толпу. Тяжёлый: в поход его не взять, он для Орды у дома." },
+  minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 2500, heavy: true, note: "Косит толпу у забора. Тяжёлый, в поход не взять." },
   axe: { name: "Топор", slot: "weapon", dmg: 6, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", she: true, dmg: 5, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
   // Power tools run as long as the button is held. power: what they cut besides zombies. bite: how many blows of a simple
@@ -260,8 +268,9 @@ export const BUFFS = {
 };
 // Clothes and armour: what the wardrobe in the house takes.
 export const WEARS = ["head", "body", "legs", "feet", "back"];
+// The places on him. Both hands and the one beside them take anything he can use, see inhand.js.
 export const SLOTS = {
-  weapon: "Первая рука", gun: "Огнестрел", knife: "Нож", back: "Рюкзак", quick: "Вторая рука",
+  weapon: "Первая рука", gun: "Вторая рука", quick: "Под рукой", knife: "Нож", back: "Рюкзак",
   head: "Голова", body: "Тело", legs: "Ноги", feet: "Обувь",
 };
 
@@ -388,6 +397,12 @@ export const RECIPES = {
   pistol: { cost: { tube: 1, receiver: 1, spring: 1, birchplank: 1 }, at: "gunbench" },
   shotgun: { cost: { tube: 2, receiver: 1, spring: 1, birchplank: 3, copperbar: 3, powder: 6 }, at: "gunbench" },
   rifle: { cost: { tube: 2, receiver: 2, spring: 2, oakplank: 3, copperbar: 4, powder: 8 }, at: "gunbench" },
+  // What he puts on them later. Laser and magazine are too much for him alone: the gunsmith has to be there, and with him comes the second level.
+  silencer: { cost: { tube: 1, steel: 1, rubber: 2, tape: 1 }, at: "gunbench" },
+  longbarrel: { cost: { tube: 2, steel: 1, copperbar: 2 }, at: "gunbench" },
+  foregrip: { cost: { birchplank: 2, steel: 1, rubber: 1, bolts: 2 }, at: "gunbench" },
+  laser: { cost: { battery: 1, bulb: 1, wire: 2, plastic: 3, tape: 2 }, at: "gunbench", who: "gunsmith" },
+  bigmag: { cost: { plate: 2, spring: 2, plastic: 2, bolts: 3 }, at: "gunbench", who: "gunsmith" },
   // "lvl" is the level the station needs.
   crossbow: { cost: { birchplank: 4, spring: 2, rope: 3, ingot: 3, nails: 10 }, at: "gunbench", lvl: 2 },
   smg: { cost: { tube: 2, receiver: 2, spring: 3, plastic: 5, copperbar: 6, lead: 12, powder: 12 }, at: "gunbench", lvl: 2 },
@@ -416,7 +431,6 @@ export const BUILDS = {
   smithy: { name: "Кузница", cost: { stone: 24, oakplank: 8, steel: 8, ingot: 12, bolts: 8, coal: 8 }, once: true, town: true, who: "gunsmith", instead: ["bench", "gunbench"], note: "Вместо обоих верстаков. Семён куёт на заказ: оружие, броню, заборы из стали." },
   sawmill: { name: "Лесопилка", cost: { log: 24, plank: 16, ingot: 8, steel: 4, bolts: 6, rope: 4 }, once: true, town: true, who: "carpenter", instead: ["saw"], note: "Вместо столярного стола. Егор пилит на заказ и сушит доски." },
   mine: { name: "Шахта", cost: { log: 12, plank: 10, steel: 3, bolts: 6, rope: 4 }, note: "Даёт руду, камень и уголь, вагонетка везёт их прямо на склад. Работает, только когда у вас живёт шахтёр.", once: true, hands: "smelter" },
-  siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
   bike: { name: "Велосипед с багажником", cost: { bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 }, note: "На нём доезжают до депо, дубового леса и глубокого рудника. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   garage: { name: "Гараж", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, note: "Крыша для велосипеда и место для работы. Здесь собирают мотоцикл.", once: true },
   // The room for the car. He builds it with his own hands, nobody has to live here for it, see carbay.js.
@@ -431,7 +445,6 @@ export const BUILDS = {
   gnome: { name: "Садовый гном", cost: { gnome: 1 }, note: "Украсит двор. Держит фонарь и улыбается.", decor: true },
   flamingo: { name: "Розовый фламинго", cost: { flamingo: 1 }, note: "Украсит двор. Стоит на одной ноге и не жалуется.", decor: true },
   owl: { name: "Каменная сова", cost: { owl: 1 }, note: "Украсит двор. Смотрит за всеми сразу.", decor: true },
-  radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
 // It is put together node by node: what all of them take, see nodes.js and rig.js.
 BUILDS.moto.cost = total("moto");
@@ -511,7 +524,7 @@ export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].
 export const makesAt = (k, t) => !!(RECIPES[k] || BUILDS[k]) && (madeAt(k) === t || (!!t && RECIPES[k]?.also === t));
 // How far the burglar has to be trained.
 export const HEAVY = 3, SAFES = 5;
-// Nine skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
+// Ten skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
 // two, and one comes with every level: for all of it that is not enough, he has to know what he wants. first: what the very first rank
 // brings, he has to feel it at once, step: what every one after that adds. note: the one thing it promises. marks: what comes on top at a
 // rank. What all of that does in the game, and the numbers of its page: skills.js.
@@ -519,17 +532,19 @@ export const RANKS = 10;
 export const TOP = 100;
 export const SKILLS = {
   gather: { name: "Добытчик", art: "axe", first: 0.2, step: 0.075, note: "Больше с дерева, камня, куста и туши", marks: { 5: "Дерево и камень: на удар меньше", 10: "Топор и кирка не ломаются" } },
-  smith: { name: "Мастер", art: "bench", first: 0.15, step: 0.05, note: "Делаете быстрее, иногда сразу две вещи", marks: { 3: "Чините инструменты и биты", 5: "Оружие и вещи в 1,5 раза крепче", 10: "Запчасть из сломанного оружия" } },
+  smith: { name: "Мастер", art: "bench", first: 0.15, step: 0.05, note: "Делаете быстрее, иногда сразу две вещи", marks: { 3: "Чините инструменты и биты", 5: "Оружие и вещи в 1,5 раза крепче", 10: "Чините оружие одной тряпкой" } },
   legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.02, note: "Быстрее бег, быстрее крадётесь", marks: { 5: "Бьёте и стреляете на ходу", 10: "Бегуны не слышат ваших шагов" } },
   // Without the first rank of it he cannot do it at all, so that one is the whole roll, and what every next one adds makes it longer.
   roll: { name: "Кувырок", art: "roll", first: 1, step: 0.06, note: "Уходите кувырком из-под удара", marks: { 1: "Дважды быстро «Пригнуться»", 5: "Кувырок вдвое дешевле", 10: "После кувырка рывок" } },
+  // The same here: the first rank is the third place, and what every next one adds makes his hands quicker.
+  hands: { name: "Ловкие руки", art: "hands", first: 1, step: 0.06, note: "Третье место под рукой, и руки быстрее", marks: { 1: "Открыто третье место", 5: "Бинты из рюкзака под рукой", 10: "Перевязка не замедляет бег" } },
   shoot: { name: "Стрелок", art: "pistol", first: 0.12, step: 0.035, note: "Меньше тратите выстрелов, чаще попадаете", marks: { 5: "Стрельба на 25% быстрее", 10: "Первый выстрел точный" } },
   stamina: { name: "Выносливость", art: "water", first: 0.15, step: 0.05, note: "Меньше тратите еды и воды", marks: { 5: "Раны заживают и натощак", 10: "Ещё один ряд в рюкзаке" } },
   melee: { name: "Сила", art: "machete", first: 0.1, step: 0.03, note: "Бьёте сильнее и чаще", marks: { 5: "Удар может оглушить", 10: "Каждый 4-й удар мощный" } },
   health: { name: "Здоровье", art: "med", first: 0.1, step: 0.03, note: "Больше здоровья, лучше лечат бинты", marks: { 5: "Раны заживают вдвое быстрее", 10: "Второй шанс раз за вылазку" } },
   lock: { name: "Взломщик", art: "crowbar", first: 0.2, step: 0.04, note: "Замки и сейфы быстрее и тише", marks: { 3: "Режете решётки пилой", 5: "Вскрываете сейфы", 10: "Взлом почти бесшумный" } },
 };
-// What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks. Tools take a trained hand, clothes and
+// What a worn thing needs to be as good as new. Guns are mended at their own bench and nowhere else, see CARE in gunmods.js. Tools take a trained hand, clothes and
 // armour anybody can mend, with a little of what they are made of.
 export const FIXES = {
   axe: { log: 1, stone: 1 }, pick: { log: 1, stone: 1 }, spear: { log: 1, stone: 1 }, bat: { log: 1 }, nailbat: { log: 1, nails: 2 }, machete: { ingot: 1 },
@@ -555,8 +570,9 @@ export const FROM = {
   dural: "старый аэродром, самолёты", airradio: "старый аэродром, вышка", flightjacket: "аэродром, комната пилотов",
   v8: "Грузовое депо, на поддоне", radiator: "Тихая ферма, у сломанного пикапа", gearbox: "Пустой городок, автосервис", pump: "Чёрный лес", bigwheel: "Глубокий рудник",
   titan: "Глубокий рудник, светлые жилы", engine: "из старой пилы плотника", frame: "Дубовый лес, разбитый мотоцикл", gastank: "Грузовое депо, разбитый мотоцикл", tyre: "Дубовый лес", block: "Глубокий рудник, лебёдка", fuel: "багажники, гаражи, депо",
+  silencer: "полицейские и оружейные, очень редко", longbarrel: "оружейные, очень редко", laser: "солдаты и оружейные, очень редко", bigmag: "солдаты и оружейные, очень редко", foregrip: "оружейные, очень редко",
   nightglass: "старый бункер, оружейная и хранилище, Барс на крыше торгового города", goggles: "торговый город, спорттовары", leather: "торговый город, магазин одежды", chaps: "торговый город, магазин одежды", highboots: "шкафы городка, торговый город",
-  chip: "красные ящики в депо", berry: "ягодные кусты", roast: "жарят на костре, дома или в лагере", can: "ящики, карманы зомби", water: "ящики и полки, дома из колодца", spring: "Дубовый и Чёрный лес, сундуки охотников", receiver: "награда за Орду", zipgun: "ящики в бору", pistol: "полиция, карманы полицейских", shotgun: "ферма, ружейный шкаф", rifle: "оружейные за решётками", smg: "солдаты, сейфы",
+  chip: "красные ящики в депо", berry: "ягодные кусты", roast: "жарят на костре, дома или в лагере", can: "ящики, карманы зомби", water: "ящики и полки, дома из колодца", spring: "Дубовый и Чёрный лес, сундуки охотников", receiver: "сейфы, оружейные за решётками", zipgun: "ящики в бору", pistol: "полиция, карманы полицейских", shotgun: "ферма, ружейный шкаф", rifle: "оружейные за решётками", smg: "солдаты, сейфы",
 };
 // Walls, embrasures and gates share these grades.
 export const FORT = ["wall", "loop", "gate", "steelfence"];
@@ -577,11 +593,11 @@ export const FOES = {
   farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 16, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25, rubber: [1, 1, 0.12], seeds: [1, 1, 0.1] } },
   citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.3, tape: [1, 1, 0.18], nails: 0.2, can: [1, 1, 0.14], choco: [1, 1, 0.12], bandage: [1, 1, 0.15], bulb: [1, 1, 0.06] } },
   sprinter: { name: "Спринтер", hp: 55, speed: 4.05, hit: 14, sight: 10, ear: 2.6, delay: 1, size: 0.97, xp: 30, quick: true, loot: { cloth: 0.4, bandage: [1, 2, 0.35], soda: [1, 1, 0.3], tape: [1, 1, 0.25] } },
-  cop: { name: "Полицейский", hp: 210, speed: 1.75, hit: 24, sight: 8.5, delay: 1.35, size: 1.06, xp: 55, armor: 0.25, loot: { pistol: [1, 1, 0.3], powder: [1, 2, 0.4], bandage: [1, 1, 0.35], kevlar: [1, 1, 0.35], tape: [1, 1, 0.3] } },
+  cop: { name: "Полицейский", hp: 210, speed: 1.75, hit: 24, sight: 8.5, delay: 1.35, size: 1.06, xp: 55, armor: 0.25, loot: { pistol: [1, 1, 0.3], powder: [1, 2, 0.4], bandage: [1, 1, 0.35], kevlar: [1, 1, 0.35], tape: [1, 1, 0.3], silencer: [1, 1, 0.03] } },
   brute: { name: "Мясник", hp: 480, speed: 1.45, hit: 48, sight: 7.5, delay: 1.8, size: 1.34, xp: 90, big: true, loot: { stew: [1, 3, 0.7], bolts: [1, 3, 0.6], steel: [1, 2, 0.4], med: [1, 1, 0.3], powder: [2, 4, 0.5] } },
   patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.35 } },
   medic: { name: "Санитар", hp: 170, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
-  soldier: { name: "Солдат", hp: 260, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4], nightglass: [1, 1, 0.03] } },
+  soldier: { name: "Солдат", hp: 260, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4], nightglass: [1, 1, 0.03], laser: [1, 1, 0.03], bigmag: [1, 1, 0.03] } },
   // The one who gave the orders under the ground, see commandant.js.
   commandant: { name: "Комендант", hp: 900, speed: 2.5, hit: 56, sight: 13, delay: 1.5, size: 1.6, xp: 420, big: true, boss: true, armor: 0.75, hue: "#b7e04a", loot: { kit: [1, 2, 1], kevlar: [3, 5, 1], chip: [2, 3, 1], titanbar: [2, 3, 1], smg: [1, 1, 1, 0.7, 0.9], berets: [1, 1, 0.6] } },
   // The one with the trolleys in the hall of the trading city, see storekeeper.js.
@@ -608,7 +624,7 @@ export const ZONES = [
   { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [50, 51], marks: ["tree", "rock", "crate"] },
   { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы, олени и чуть железа", at: [32, 29], marks: ["birch", "tree", "ore", "deer", "wolf", "zombie", "crate", "rock"] },
   { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь и уголь", at: [70, 26], marks: ["ore", "copper", "coal", "rock", "zombie", "wolf", "crate", "tree"] },
-  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Сложно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
+  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Сложно", info: "Платы и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
   { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [29, 71], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
   { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить", at: [85, 85], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
   { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [67, 69], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
@@ -678,7 +694,7 @@ export const CHAPTERS = [
     { say: "Их много. Буду брать по одному, со спины.", tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
     { say: "Перебью всех в тумане, и откроется путь дальше.", tasks: [t("clear:bor", 16, "Очистить дорогу до Соснового бора", "road:bor")] },
   ] },
-  { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [
+  { title: "Ржавая жила", story: "Нужно железо. Его много в старом карьере.", steps: [
     // The furnace, the saw and the first three bars take eleven of them.
     { tasks: [t("get:iron", 12, "Добыть железо в карьере", "ore:2")] },
     // The first two things he builds. Whoever has mended his house before does not hear of it (had).
@@ -722,16 +738,10 @@ export const CHAPTERS = [
   { title: "Золотые руки", story: "Машину в одиночку не поднять. За дубовым лесом видели человека, который чинил всё, что ездит.", steps: [
     { say: "Он где-то там: на ферме или в городке.", tasks: [t("with:mechanic", 1, "Найти механика: ферма или городок", "mechanic")] },
   ] },
-  { title: "Крепость", part: "Орда", story: "Орда уже близко. Забор решит всё.", steps: [
+  // The last one for now. The dead come to his house by themselves, see siege.js.
+  { title: "Крепость", part: "Рубеж", story: "Мертвецы под окнами. Забор решит всё.", steps: [
     { say: "Двор открыт со всех сторон. Нужен забор.", tasks: [t("build:fort", 1, "Поставить забор вокруг дома", "build:wall")] },
     { say: "Дерево долго не простоит.", tasks: [t("up", 1, "Укрепить забор кирпичом и сталью", "fort")] },
-    { tasks: [t("build:siren", 1, "Построить сирену", "build:siren")] },
-    { say: "Оружие, бинты, стены. Можно звать.", tasks: [t("horde", 1, "Отбить Орду", "siren")] },
-  ] },
-  { title: "На связи", story: "Сигнал услышат не только спасатели.", steps: [
-    { tasks: [t("build:radio", 1, "Построить радиостанцию", "build:radio")] },
-    { say: "Запасусь бинтами. Будет шумно.", tasks: [t("signal", 1, "Включить радиостанцию", "radio")] },
-    { tasks: [t("wave", 3, "Отбить волны заражённых", "foe", { fresh: true })] },
   ] },
 ];
 export const STEPS = CHAPTERS.flatMap((c, chapter) => c.steps.map((s) => ({ ...s, chapter })));

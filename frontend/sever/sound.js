@@ -368,7 +368,6 @@ const SOUNDS = {
   chapter(t) { bell(t, [392, 523, 659, 784, 1047], 0.12, 0.1); },
   level(t) { bell(t, [440, 554, 659, 880], 0.08); },
   full(t) { tone(210, t, 0.12, 0.17, "square", sfx, 0.004, 0.8); tone(168, t + 0.13, 0.16, 0.15, "square", sfx, 0.004, 0.8); },
-  alarm(t) { for (let i = 0; i < 3; i++) tone(390, t + i * 1.15, 1.1, 0.13, "sawtooth", sfx, 0.4, 1.7).connect(echo); },
   death(t) { tone(196, t, 2.6, 0.2, "sawtooth", echo, 0.05, 0.3); tone(98, t, 2.2, 0.35, "sine", sfx, 0.02, 0.5); },
 };
 // What a motor under a cover sounds like.

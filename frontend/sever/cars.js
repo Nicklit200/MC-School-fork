@@ -12,6 +12,7 @@ import { hash } from "./loot.js";
 import { laid, tiny } from "./finds.js";
 import { ITEMS } from "./data.js";
 import { item, dispose, unpack } from "./models.js";
+import { looks as lookOf } from "./gunmods.js";
 import { more } from "./sound.js";
 import { horn } from "./parking.js";
 import { berth, catches, covers, garaged, glide, hallOf, homed, house } from "./carbay.js";
@@ -734,7 +735,7 @@ export function createCars(g) {
     const size = new T.Vector3(), mid = new T.Vector3(), b = new T.Box3(), few = [];
     let n = 0;
     for (const o of all) {
-      const long = ["weapon", "gun"].includes(ITEMS[o.k].slot), at = long ? [0, 0, 0.06] : [0.45 - (n % 4) * 0.3, 0, n++ > 3 ? 0.24 : -0.15], m = long || !tiny(o.k) ? item(o.k).mesh(c.heap) : null;
+      const long = ["weapon", "gun"].includes(ITEMS[o.k].slot), at = long ? [0, 0, 0.06] : [0.45 - (n % 4) * 0.3, 0, n++ > 3 ? 0.24 : -0.15], m = long || !tiny(o.k) ? item(lookOf(o)).mesh(c.heap) : null;
       if (!m || b.setFromObject(m).isEmpty()) { few.push([o, ...at]); continue; }
       if (long) m.rotation.set(P / 2, 0, 1.35, "YXZ");
       b.setFromObject(m).getSize(size);

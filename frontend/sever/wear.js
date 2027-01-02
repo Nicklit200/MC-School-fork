@@ -3,6 +3,8 @@
 // without a screen, so that tests can cover them, then the column.
 import { ITEMS, RAGS, SEWN, STAYS } from "./data.js";
 import { leftOf } from "./inventory.js";
+import { jammed } from "./gunmods.js";
+import { glyph } from "./icons.js";
 
 // ---------- what a blow does ----------
 // Of a hundred blows so many hit each place of his body.
@@ -17,8 +19,9 @@ export const ragged = (o) => !!o && leftOf(o) < RAGS;
 // Green, yellow, red: the same limits wherever it is shown.
 export const toneOf = (u) => (u >= 0.6 ? "good" : u >= 0.3 ? "worn" : "bad");
 export const share = (o) => Math.ceil(100 * leftOf(o));
-// How much of a thing is left is never a number on the glass, only a line: its length and its colour.
-export const lineOf = (o) => (ITEMS[o?.k]?.wear ? '<em class="' + toneOf(leftOf(o)) + '"><i style="width:' + Math.max(3, share(o)) + '%"></i></em>' : "");
+// How much of a thing is left is never a number on the glass, only a line: its length and its colour. A gun that has jammed waits for him at
+// the bench, and says so with a sign of its own.
+export const lineOf = (o) => (jammed(o) ? '<em class="bad jam"><i style="width:100%"></i></em><i class="jam">' + glyph("craft") + "</i>" : ITEMS[o?.k]?.wear ? '<em class="' + toneOf(leftOf(o)) + '"><i style="width:' + Math.max(3, share(o)) + '%"></i></em>' : "");
 // One blow reaches him. Nothing when it met bare skin, else { slot, k, gone, rags }: where it was and what he wears there, gone: that
 // was the last one, rags: now one can see it.
 export function tear(s, n = 1, dice = Math.random()) {

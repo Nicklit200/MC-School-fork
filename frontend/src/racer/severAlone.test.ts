@@ -33,7 +33,7 @@ const before = (more: any) => { const s = { ...(inv.fresh() as any), trips: 5, .
 
 describe('Sever alone', () => {
   it('begins with three parts, and the first human being comes right after the bicycle', () => {
-    expect(CHAPTERS.map((c: any) => c.part).filter(Boolean)).toEqual(['Один', 'Люди', 'Орда'])
+    expect(CHAPTERS.map((c: any) => c.part).filter(Boolean)).toEqual(['Один', 'Люди', 'Рубеж'])
     expect(at('craft:crowbar')).toBe(at('build:bike') + 1)
     expect(CHAPTERS[STEPS[at('craft:crowbar')].chapter].part).toBe('Люди')
     // Until then nobody is asked for: every step is done with his own hands.

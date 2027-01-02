@@ -87,7 +87,7 @@ describe('Sever what his hands know, in the game', () => {
     if (g.table.on) g.table.close()
     if (g.panel.mode) g.panel.close(true)
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
-    Object.assign(s, { zone: 0, l: 0, hp: 100, step: 99, wave: 0, folk: {}, town: undefined, riding: '', skills: {}, orders: {}, chest: [], x: 2, z: -6 })
+    Object.assign(s, { zone: 0, l: 0, hp: 100, step: 99, folk: {}, town: undefined, riding: '', skills: {}, orders: {}, chest: [], x: 2, z: -6 })
     Object.assign(s.estate, { house: 1, workshop: 1, smeltery: 1, carpentry: 1 })
     s.count = { 'open:chest': 1, house: 1 }
     s.bag.fill(null); s.built.length = 0
@@ -134,10 +134,5 @@ describe('Sever what his hands know, in the game', () => {
     page('saw', 'plank')
     ;($('[data-op="order:go"]') as HTMLButtonElement).click()
     expect([labor.mineOf(s, 'saw'), of(s.chest, 'plank'), of(s.chest, 'log'), g.panel.mode, g.crafts.on]).toEqual([null, 8, log - 2, 'craft', false])
-    // Nobody stands at the fire while they come over the fence.
-    s.wave = 1
-    page('furnace', 'ingot').click()
-    expect([of(s.chest, 'ingot'), g.panel.mode]).toEqual([25, null])
-    s.wave = 0
   })
 })

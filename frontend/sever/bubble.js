@@ -12,7 +12,7 @@ export const long = (text) => Math.max(2.2, Math.min(4.5, 1.35 + text.length * 0
 // ---------- where there is room ----------
 // Nothing he needs may be covered. The title and the message below count only as long as they can be read.
 // Where there is no room at all, the numbers and the lines he can do without are covered first.
-const HUD = ["quest", "map", "gear", "build", "saw", "stick", "auto", "off", "quick", "hit", "fire", "use", "sneak", "dock", "me", "foe", "tip", "settle", "howl", "kin"], NOW = ["banner", "toast"], SOFT = ["me", "foe", "tip", ...NOW], GAP = 4, HEAD = 9;
+const HUD = ["quest", "map", "gear", "build", "saw", "stick", "auto", "off", "more", "quick", "hit", "fire", "use", "sneak", "dock", "me", "foe", "tip", "settle", "howl", "kin"], NOW = ["banner", "toast"], SOFT = ["me", "foe", "tip", ...NOW], GAP = 4, HEAD = 9;
 let read = -1e9, list = [], field = [0, 0, 0, 0];
 // Reading where things are is dear, so it is done a few times in a second for all plates together.
 function boxes(fresh) {
@@ -24,13 +24,13 @@ function boxes(fresh) {
   field = [pad("--sl") + 3, pad("--st") + 3, innerWidth - pad("--sr") - 3, innerHeight - pad("--sb") * 0.6 - 3];
   // While somebody comes to his help there are black strips above and below, see ally.css, and nothing else is on the screen.
   if (document.body.classList.contains("scene")) { const strip = innerHeight * 0.115 + 3; field[1] = Math.max(field[1], strip); field[3] = Math.min(field[3], innerHeight - strip); return (list = []); }
-  // And the cards of what he has brought or found, which hang at the top for a while, and the buttons he has in a car.
-  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true)), [...document.querySelectorAll("#carbar:not([hidden]) button")].map((e) => area(e))).filter(Boolean);
+  // And the cards of what he has brought or found, which hang at the top for a while, the buttons he has in a car, and what he is doing.
+  list = [...HUD, ...NOW].map(of).concat([...document.querySelectorAll(".brought")].map((e) => area(e, true)), [...document.querySelectorAll("#carbar:not([hidden]) button, .does.on")].map((e) => area(e))).filter(Boolean);
   return list;
 }
 const hits = (l, t, w, h, all) => all.some((b) => b.left < l + w + GAP && b.right > l - GAP && b.top < t + h + GAP && b.bottom > t - GAP);
 // Over his head, or a little beside it: parts of its own width, and how much higher.
-const SPOTS = [[0, 0], [0.24, 0], [-0.24, 0], [0.4, 0], [-0.4, 0], [0, 18], [0.4, 18], [-0.4, 18]];
+const SPOTS = [[0, 0], [0.24, 0], [-0.24, 0], [0.4, 0], [-0.4, 0], [0, 18], [0.4, 18], [-0.4, 18], [0, 30]];
 // No line ends with a short word, and none with the hyphen inside of one.
 export const tie = (text) => { for (let i = 0; i < 2; i++) text = text.replace(/(^|[\s«(])([а-яё]{1,2}) /gi, "$1$2\u00a0"); return text.replace(/([а-яё])-(?=[а-яё])/gi, "$1\u2011"); };
 // A plate is as wide as its longest line: where words go on in the next one the box keeps its full width otherwise.

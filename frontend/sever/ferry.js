@@ -4,6 +4,7 @@
 import { came } from "./cycle.js";
 import { ITEMS } from "./data.js";
 import { FIELD, lit as lit12 } from "./flight.js";
+import { jammed } from "./gunmods.js";
 import { leftOf, slotCount } from "./inventory.js";
 import { MALL, lit as lit8 } from "./mall.js";
 import { TOOLS, worth } from "./pack.js";
@@ -28,8 +29,8 @@ export function keeps(s) {
   }, arm = (slot, good) => most((o) => (ITEMS[o.k].slot === slot ? good(o) : 0), true);
   arm("weapon", (o) => worth(s, o));
   arm("gun", (o) => worth(s, o));
-  // One that is nearly used up counts for less.
-  arm("gun", (o) => rareOf(o.k) + (leftOf(o) > 0.35 ? 0.5 : 0));
+  // One that is nearly used up counts for less, and one that has jammed for nothing: it waits in the box until he is at his bench.
+  arm("gun", (o) => (jammed(o) ? 0 : rareOf(o.k) + (leftOf(o) > 0.35 ? 0.5 : 0)));
   arm("knife", (o) => o.w || 1);
   most(({ k }) => (ITEMS[k].quick ? ITEMS[k].hp : 0));
   most(({ k }) => (ITEMS[k].hp < 0 ? 0 : ITEMS[k].food || 0));
