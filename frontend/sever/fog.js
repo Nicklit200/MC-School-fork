@@ -396,7 +396,8 @@ export function createFog({ road, by = "", back = false, gun = null, guns = gun 
     // His laser goes where the barrel looks. What he rides holds the gun somewhere else, see barrel(). Of two guns in his hands only the one in front shines.
     if (beam) {
       const held = !lit() ? null : out ? out.barrel?.() : eyes?.seen ? eyes.mesh : null;
-      if (held) beam.shine(held, bare(gun), dt); else beam.off(dt);
+      // Out of the window it ends at the one who hangs there.
+      if (held) { out?.muzzle?.(A, END); beam.shine(held, bare(gun), dt, out?.muzzle ? END : null); } else beam.off(dt);
     }
     cloud = Math.max(0, cloud - dt * 1.7);
     for (const s of dust) { const u = s.userData, t = 1 - cloud; s.visible = cloud > 0; if (s.visible) { s.position.set(u.x + u.side * t, 0.15 + u.up * t * (1.7 - t), u.z); s.scale.setScalar((0.65 + t * 1.5) * (u.big || 1)); s.material.opacity = 0.95 * cloud; } }
