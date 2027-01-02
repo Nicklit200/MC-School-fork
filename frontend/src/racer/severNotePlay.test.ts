@@ -51,7 +51,7 @@ describe('Sever note in the game', () => {
   const $ = (q: string) => document.querySelector(q) as HTMLElement
   const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
   const finger = (e: Element, type: string, id: number) => e.dispatchEvent(Object.defineProperty(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }), { pointerId: id, pointerType: 'touch', isPrimary: id === 1 }), 'timeStamp', { value: performance.now() }))
-  const sign = () => $('#note button'), hold = () => finger(sign(), 'pointerdown', 2), letGo = () => finger(sign(), 'pointerup', 2), tap = () => { hold(); letGo() }
+  const sign = () => $('#note button'), hold = () => finger(sign(), 'pointerdown', 2), letGo = () => finger(sign(), 'pointerup', 2), tap = () => { hold(); letGo() }, twice = () => { tap(); tap() }
   // The buttons of the game listen with a property, which this browser of paper does not know.
   const thumb = (q: string, type: string, id: number, x = 5, y = 5) => ($(q) as any)['on' + type](Object.assign(new MouseEvent(type, { clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch' }))
   const frames = (k: number) => { for (let i = 0; i < k; i++) (globalThis as any).frame(performance.now() + (at += 40)) }
@@ -85,7 +85,7 @@ describe('Sever note in the game', () => {
 
   it('he dies, is brought home, and is still speaking', async () => {
     s.bag.fill(null); s.bag[0] = inv.make('log', 7)
-    tap(); await until(() => n.state === 'rec')
+    twice(); await until(() => n.state === 'rec')
     g.hurtHero(500)
     expect(g.panel.mode).toBe('dialog')
     frames(60)
@@ -118,7 +118,7 @@ describe('Sever note in the game', () => {
     expect(hero()).toBe(before)
     thumb('#stick', 'lostpointercapture', 1)
     // And the other way round: he strikes while it listens without his finger.
-    tap(); await until(() => n.state === 'rec')
+    twice(); await until(() => n.state === 'rec')
     thumb('#hit', 'pointerdown', 3); expect($('#hit').classList.contains('down')).toBe(true); thumb('#hit', 'lostpointercapture', 3)
     expect(n.state).toBe('rec')
     tap(); await until(() => n.state === '')

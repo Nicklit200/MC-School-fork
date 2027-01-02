@@ -45,9 +45,9 @@ const settle = async (ms = 0) => { await vi.advanceTimersByTimeAsync(ms); for (l
 const sign = () => document.querySelector('#note button') as HTMLButtonElement, line = () => document.querySelector('#note p') as HTMLElement, is = () => sign().className.split(' ').filter(Boolean)
 // at: when the finger did it, if the page only hears of it later.
 const touch = (type: string, x: number, y: number, id = 5, at = performance.now()) => sign().dispatchEvent(Object.defineProperty(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch', isPrimary: false }), 'timeStamp', { value: at }))
-// down: he holds it. tap: he only taps it, the second way.
-const down = async () => { touch('pointerdown', 10, 10); await settle() }, up = async (ms = 400) => { touch('pointerup', 10, 10); await settle(ms) }
-const tap = async () => { touch('pointerdown', 10, 10); touch('pointerup', 10, 10); await settle() }
+// down: he holds it, until it listens. tap: one short touch. twice: two of them, the second way.
+const HOLD = 250, down = async () => { touch('pointerdown', 10, 10); await settle(HOLD) }, up = async (ms = 400) => { touch('pointerup', 10, 10); await settle(ms) }
+const tap = async () => { touch('pointerdown', 10, 10); touch('pointerup', 10, 10); await settle() }, twice = async () => { await tap(); await tap() }
 // @ts-ignore: plain JS game module
 const modules = { note: () => import('../../sever/note.js'), notes: () => import('../../sever/notes.js'), keypad: () => import('../../sever/keypad.js'), sound: () => import('../../sever/sound.js') }
 const create = async (send: (n: any) => Promise<boolean> = async () => true, more = {}) => { const { createNote } = await modules.note(), n = createNote({ now, send, first: 1000, ...more }); open.push(n); await settle(); return n }
@@ -112,9 +112,24 @@ describe('Sever note: the sign', () => {
     expect(n.state).toBe('')
   })
 
-  it('a short tap is the second way: it listens without his finger until he touches it again', async () => {
+  it('a touch in passing is nothing at all: no microphone, no sign, no sound', async () => {
+    const n = await create()
+    for (const ms of [0, 60, 200, HOLD - 10]) {
+      touch('pointerdown', 10, 10); await settle(ms); expect([n.state, is()], String(ms)).toEqual(['', ['held']])
+      await up(1000)
+      expect([n.state, is(), ask.mock.calls.length, Recorder.all.length, line().hidden], String(ms)).toEqual(['', [], 0, 0, true])
+    }
+    // He holds it: from then on it listens.
+    touch('pointerdown', 10, 10); await settle(HOLD + 10)
+    expect([n.state, ask.mock.calls.length]).toEqual(['rec', 1])
+  })
+
+  it('two quick taps are the second way: it listens without his finger until he touches it again', async () => {
     const sent: any[] = [], n = await create(async (v) => { sent.push(v); return true })
-    await tap()
+    // One of them now and one much later are two touches in passing.
+    await tap(); await settle(600); await tap(); await settle(600)
+    expect([n.state, ask.mock.calls.length]).toEqual(['', 0])
+    await twice()
     await settle(4000)
     expect([n.state, sign().textContent]).toEqual(['rec', expect.stringMatching(/^0:0[34]$/)])
     // Already the touch ends it, and this finger begins nothing new.
@@ -123,7 +138,7 @@ describe('Sever note: the sign', () => {
     await up()
     expect([n.state, sent.length, Recorder.all.length]).toEqual(['', 1, 1])
     // A finger that his phone takes away was none: it does not go on without him.
-    touch('pointerdown', 10, 10); await settle(100); touch('pointercancel', 10, 10); await settle(400)
+    await down(); await settle(100); expect(n.state).toBe('rec'); touch('pointercancel', 10, 10); await settle(400)
     expect(n.state).toBe('')
   })
 
@@ -132,8 +147,8 @@ describe('Sever note: the sign', () => {
     await down(); await settle(1000); await up()
     expect([tracks.length, tracks[0].stopped]).toEqual([1, 0])
     await settle(50000)
-    // No waiting this time: with the touch it listens already.
-    touch('pointerdown', 10, 10); await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    // No waiting this time: as soon as his finger has stayed long enough it listens.
+    touch('pointerdown', 10, 10); await settle(HOLD)
     expect([n.state, ask.mock.calls.length, Recorder.all.length]).toEqual(['rec', 1, 2])
     await settle(1000); await up()
     await settle(59000); expect(tracks[0].stopped).toBe(0)
@@ -153,14 +168,15 @@ describe('Sever note: the sign', () => {
     const n = await create(), from = performance.now()
     // The page hears of both only after a second and a half, but his finger was quick.
     touch('pointerdown', 10, 10, 5, from); await settle(1500); touch('pointerup', 10, 10, 5, from + 120); await settle(1000)
-    expect(n.state).toBe('rec')
-    await tap(); await settle(62000)
+    // What it had begun with is thrown away.
+    expect([n.state, idb.all.size]).toEqual(['', 0])
+    await settle(62000)
     const slow = () => ask.mockImplementationOnce(() => new Promise((yes) => setTimeout(() => { const t = new Track(); tracks.push(t); yes({ getTracks: () => [t] }) }, 2500)))
     // It takes two seconds and a half to open. He may have been asked: nothing is recorded.
-    slow(); await tap(); await settle(2600); expect([n.state, line().textContent]).toEqual(['', 'Зажмите и говорите'])
+    slow(); await twice(); await settle(2600); expect([n.state, line().textContent]).toEqual(['', 'Зажмите и говорите'])
     await settle(62000); may.state = 'granted'
     // This time nobody has asked him anything.
-    slow(); await tap(); await settle(2600); expect(n.state).toBe('rec')
+    slow(); await twice(); await settle(2600); expect(n.state).toBe('rec')
     delete (navigator as any).permissions
   })
 
@@ -194,26 +210,39 @@ describe('Sever note: the sign', () => {
     await down(); expect([n.state, ask.mock.calls.length]).toEqual(['rec', 1]); await settle(1000); await up()
     // Only tapped, and it has taken him a while to answer.
     await settle(61000); slow(3000)
-    await tap(); await settle(3100); expect([n.state, line().textContent, Recorder.all.length]).toEqual(['', 'Зажмите и говорите', 1])
+    await twice(); await settle(3100); expect([n.state, line().textContent, Recorder.all.length]).toEqual(['', 'Зажмите и говорите', 1])
     // No question, the microphone only needs a moment: a tap is good, and so is a finger that is still there.
-    await settle(61000); slow(300); await tap(); expect(n.state).toBe('ask'); await settle(400); expect(n.state).toBe('rec'); await tap(); await settle(400)
+    await settle(61000); slow(300); await twice(); expect(n.state).toBe('ask'); await settle(400); expect(n.state).toBe('rec'); await tap(); await settle(400)
     await settle(61000); slow(2000); await down(); await settle(2100); expect(n.state).toBe('rec'); await up()
     // He lets go a little too early: that was nothing yet, and he is told so.
     await settle(61000); slow(600); await down(); await settle(450); touch('pointerup', 10, 10); await settle(300)
     expect([n.state, line().textContent]).toEqual(['', 'Зажмите и говорите'])
   })
 
-  it('lies above everything, in every scene where his thumb is', () => {
+  it('lies above everything, in the corner beside the camera where his thumbs never are, and in the same place in every scene', async () => {
     const css = file('sever/note.css'), rule = (q: string) => css.match(new RegExp(q.replace(/[.#()[\]:>~*]/g, '\\$&') + ' \\{([^}]*)\\}'))?.[1] || ''
     expect(rule('#note')).toMatch(/inset: var\(--st\) var\(--sr\)[^;]*var\(--sl\)/)
     expect(+rule('#note').match(/z-index: (\d+)/)![1]).toBeGreaterThan(99)
     // The pictures of his own hands put everything away that is not theirs: not this one.
     expect(rule('#note#note')).toContain('display: block !important')
-    const own = ['.running #note#note', '.mapping #overlay ~ #note', '.basing #note#note', '#overlay:not([hidden]) ~ #note', '.seated #note', '.building #note']
-    for (const q of own) expect(rule(q), q).toContain('--right:')
-    for (const k of ['tabled', 'rigging', 'handmade']) expect(css).toContain('.' + k + ' #note#note')
+    // On his phone there is a strip beside the camera that every scene leaves free. No scene may put it anywhere else.
+    expect(rule('#note.corner#note.corner')).toMatch(/--x: calc\(var\(--sl\) \* -0\.5/)
+    expect(rule('#note.corner#note.corner button')).toMatch(/left: var\(--x\); right: auto; top: var\(--y\); bottom: auto/)
+    for (const name of ['note.css', 'gunshop.css', 'style.css']) for (const [all] of file('sever/' + name).replace(/\/\*[^]*?\*\//g, '').matchAll(/[^{}]*#note[^{}]*(?=\{)/g)) for (const q of all.split(/,(?![^(]*\))/)) if (!q.includes('.corner') && q.includes('#note#note')) expect((q.match(/#/g) || []).length * 10 + (q.match(/\.[a-z]/g) || []).length, q).toBeLessThan(22)
+    const n = await create(), root = document.documentElement.style, corner = () => document.querySelector('#note')!.classList.contains('corner')
+    expect(corner()).toBe(false)
+    root.setProperty('--sl', '59px'); size(852, 393); expect(corner()).toBe(true)
+    root.setProperty('--sl', '20px'); size(734, 373); expect(corner()).toBe(false)
+    root.removeProperty('--sl'); expect(n.state).toBe('')
     // The finger has 44 points, the eye 32.
     expect([rule('#note button').includes('width: calc(var(--k) * 32)'), rule('#note button::after').includes('inset: calc(var(--k) * -6)')]).toEqual([true, true])
+  })
+
+  it('a note without a voice stays here, and he is told so at once', async () => {
+    const { voiced } = await modules.note(), wave = (f: (i: number) => number, n = 60) => Array.from({ length: n }, (_, i) => f(i))
+    // A hum, a hum with a click in it, nothing at all. And somebody who talks, loud, softly, and in a noisy room.
+    for (const l of [wave(() => 3.5), wave((i) => 3.2 + (i % 5) * 0.25), wave((i) => (i === 40 ? 7.2 : 3.4)), wave((i) => (i === 7 ? 1.8 : 0)), []]) expect(voiced(l)).toBe(false)
+    for (const l of [wave((i) => (i % 9 < 5 ? 10 + (i % 4) * 4 : 0.8)), wave((i) => (i % 7 < 3 ? 3 : 0.1)), wave((i) => (i % 8 < 3 ? 14 : 2.4))]) expect(voiced(l)).toBe(true)
   })
 
   it('a touch on it is nothing for the game, also while his thumb lies on the stick', async () => {
@@ -222,18 +251,18 @@ describe('Sever note: the sign', () => {
     const n = await create()
     for (const t of types) { const e = Object.assign(new MouseEvent(t, { bubbles: true, cancelable: true }), { pointerId: 2, isPrimary: false }); Object.defineProperty(e, 'timeStamp', { value: performance.now() }); sign().dispatchEvent(e); expect(e.defaultPrevented, t).toBe(true) }
     await settle()
-    // All of it together was one tap, and only he and the sign know of it.
-    expect([heard, n.state]).toEqual([[], 'rec'])
+    // All of it together was one tap, and that is nothing for the sign either.
+    expect([heard, n.state]).toEqual([[], ''])
     for (const t of types) { window.removeEventListener(t, hear); document.body.removeEventListener(t, hear) }
   })
 
   it('goes off by itself after three minutes, and sooner when it gets too large', async () => {
     const sent: any[] = [], n = await create(async (v) => { sent.push(v); return true })
-    await tap(); await settle(179100)
+    await twice(); await settle(179100)
     expect([n.state, sign().textContent]).toEqual(['rec', '2:59'])
     await settle(1500)
     expect([n.state, sent.length, Math.round(sent[0]?.seconds)]).toEqual(['', 1, 180])
-    await tap(); await settle(10000)
+    await twice(); await settle(10000)
     Recorder.all[1].piece(1_000_000); await settle(1000)
     expect(n.state).toBe('rec')
     Recorder.all[1].piece(800_000); await settle(1000)
@@ -245,7 +274,7 @@ describe('Sever note: the sign', () => {
     const no = Object.assign(new Error('no'), { name: 'NotAllowedError' })
     ask.mockRejectedValueOnce(no)
     const n = await create()
-    await tap()
+    await twice()
     expect([n.state, line().hidden, line().textContent, Recorder.all.length]).toEqual(['', false, 'Разрешите микрофон для этого сайта', 0])
     await settle(4000)
     expect(line().hidden).toBe(true)
@@ -265,24 +294,24 @@ describe('Sever note: the sign', () => {
     const n = await create(), agent = vi.spyOn(navigator, 'userAgent', 'get')
     for (const [who, knows, gets] of [['iPhone', /mp4|webm/, 'audio/mp4'], ['Chrome', /mp4|webm/, 'audio/webm;codecs=opus'], ['iPhone', /webm/, 'audio/webm;codecs=opus'], ['Chrome', /nothing/, undefined]] as const) {
       agent.mockReturnValue(who); Recorder.knows = (t) => knows.test(t)
-      await tap(); expect(Recorder.all.at(-1)!.o.mimeType, who + knows).toBe(gets)
-      await tap(); await settle(300)
+      await twice(); expect(Recorder.all.at(-1)!.o.mimeType, who + knows).toBe(gets)
+      await tap(); await settle(600)
     }
     expect(n.state).toBe('')
   })
 
   it('ends when he leaves the page or when a call takes the microphone, and what there is goes off', async () => {
     const sent: any[] = [], n = await create(async (v) => { sent.push(v); return true }), look = () => document.dispatchEvent(new Event('visibilitychange'))
-    await tap(); await settle(2000)
+    await twice(); await settle(2000)
     hidden = true; look(); await settle(400)
     expect([n.state, sent.length, sent[0].seconds, sent[0].pictures.length]).toEqual(['', 1, 2, 1])
     // Out of sight it does not begin either.
-    await tap(); expect([n.state, tracks.at(-1)!.stopped]).toEqual(['', 1])
+    await twice(); expect([n.state, tracks.at(-1)!.stopped]).toEqual(['', 1])
     hidden = false; look()
-    await tap(); await settle(2000); tracks.at(-1)!.onended(); await settle(400)
+    await twice(); await settle(2000); tracks.at(-1)!.onended(); await settle(400)
     expect([n.state, sent.length]).toEqual(['', 2])
     // It goes quiet for a moment: that is nothing yet.
-    await tap(); await settle(2000)
+    await twice(); await settle(2000)
     const t = tracks.at(-1)!
     t.muted = true; t.onmute(); await settle(300); t.muted = false; await settle(1000)
     expect(n.state).toBe('rec')
@@ -290,7 +319,7 @@ describe('Sever note: the sign', () => {
     expect([n.state, sent.length]).toEqual(['', 3])
     // Before he goes back to the site it is put away first.
     expect(n.end()).toBeNull()
-    await tap(); await settle(1000)
+    await twice(); await settle(1000)
     const put = n.end(); await settle(400); await put
     expect([n.state, sent.length, n.end()]).toEqual(['', 4, null])
     // Also when he has just let go and it is only on its way into the box.
@@ -302,14 +331,14 @@ describe('Sever note: the sign', () => {
     const sent: any[] = []
     await create(async (v) => { sent.push(v); return true })
     for (let i = 0; i < 7; i++) window.dispatchEvent(Object.assign(new Event('error'), { message: 'broken ' + i, filename: 'https://x/assets/game-1.js', lineno: 9 }))
-    await tap(); await settle(1000); await tap(); await settle(400)
+    await twice(); await settle(1000); await tap(); await settle(400)
     expect(sent[0].info.errors).toHaveLength(5)
     expect(sent[0].info.errors[4]).toMatch(/broken 6 @ game-1\.js:9$/)
     // And when the game itself can no longer be asked, he is heard all the same.
     open.shift()!.away()
     const { createNote } = await modules.note()
     open.push(createNote({ now: () => { throw new Error('gone') }, send: async (v: any) => { sent.push(v); return true } })); await settle()
-    await tap(); await settle(1000); await tap(); await settle(400)
+    await twice(); await settle(1000); await tap(); await settle(400)
     expect([sent.length, sent[1].save, sent[1].info.open]).toEqual([2, null, 'world'])
   })
 
@@ -329,7 +358,7 @@ describe('Sever note: the sign', () => {
 })
 
 describe('Sever note: without a net', () => {
-  const speak = async (ms = 1000) => { await tap(); await settle(ms); await tap(); await settle(400) }
+  const speak = async (ms = 1000) => { await twice(); await settle(ms); await tap(); await settle(400) }
 
   it('it waits and goes off when there is one again, also after a new start of the page', async () => {
     let net = false
@@ -338,7 +367,7 @@ describe('Sever note: without a net', () => {
     await speak(1000); await speak(2000)
     expect([sent.length, idb.all.size, is()]).toEqual([0, 2, ['waits']])
     // He plays on and can speak again meanwhile.
-    await tap(); expect(is()).toEqual(['rec', 'waits']); await settle(3000); await tap(); await settle(400)
+    await twice(); expect(is()).toEqual(['rec', 'waits']); await settle(3000); await tap(); await settle(400)
     n.away()
     expect(idb.all.size).toBe(3)
     await create(send)
@@ -386,7 +415,8 @@ describe('Sever note: the sound of the game', () => {
     const gains: any[] = [], node = (): any => new Proxy({ gain: { value: 1, setTargetAtTime: vi.fn(), setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } } as any, { get: (t, k) => (k in t ? t[k] : k === 'connect' ? (to: any) => to : ['frequency', 'Q', 'threshold', 'pan'].includes(k as string) ? { value: 0, setTargetAtTime() {}, setValueAtTime() {} } : () => {}), set: (t, k, v) => { t[k] = v; return true } })
     const desk: any = { state: 'running', currentTime: 1, sampleRate: 100, destination: {}, resume: vi.fn(() => { desk.state = 'running' }), suspend() {}, createBuffer: () => ({ getChannelData: () => new Float32Array(4) }), createGain: () => { const n = node(); gains.push(n); return n } }
     for (const k of ['DynamicsCompressor', 'Convolver', 'BufferSource', 'BiquadFilter', 'Oscillator', 'StereoPanner', 'Analyser', 'MediaStreamSource', 'WaveShaper']) desk['create' + k] = node
-    let voice = (a: Uint8Array) => { a.fill(168) }
+    // He takes a breath, and then he talks.
+    let n = 0, voice = (a: Uint8Array) => { a.fill(n++ < 5 ? 129 : 168) }
     desk.createAnalyser = () => ({ fftSize: 0, getByteTimeDomainData: (a: Uint8Array) => voice(a) })
     vi.stubGlobal('AudioContext', function () { return desk }); (window as any).AudioContext = (globalThis as any).AudioContext
     const { wake } = await modules.sound()
@@ -403,6 +433,10 @@ describe('Sever note: the sound of the game', () => {
     expect([loud(), desk.state, desk.resume.mock.calls.length > 0, send.mock.calls.length]).toEqual([1, 'running', true, 1])
     // Nobody has said anything: nothing goes off. Where nobody could measure it, it does.
     voice = (a) => { a.fill(128); a[3] = 129 }
+    await down(); await settle(3000); await up(); expect(send).toHaveBeenCalledTimes(1)
+    expect([line().hidden, line().textContent]).toEqual([false, 'Голоса не слышно. Скажите ещё раз'])
+    // A hand lies on the microphone, or he has touched it without knowing: it hums all the time.
+    voice = (a) => { a.fill(132) }
     await down(); await settle(3000); await up(); expect(send).toHaveBeenCalledTimes(1)
     // For two seconds nobody could measure anything, so what he said then must not be taken for silence.
     desk.state = 'interrupted'; const sleep = desk.resume; desk.resume = vi.fn()
@@ -453,7 +487,7 @@ describe('Sever note: who has it', () => {
     await settle(1000)
     expect([document.querySelector('#keypad'), close.mock.calls]).toEqual([null, [[true]]])
     // His voice goes off as the contract says, in JSON and never in an address.
-    await tap(); await settle(1000); await tap(); await settle(400)
+    await twice(); await settle(1000); await tap(); await settle(400)
     await vi.waitFor(() => expect(net.mock.calls.some(([u]) => u === '/api/v1/public/sever-notes')).toBe(true))
     const [, o] = net.mock.calls.find(([u]) => u === '/api/v1/public/sever-notes')!, body = JSON.parse(o.body)
     expect([o.headers['Content-Type'], Object.keys(body).sort(), body.audio, body.pictures]).toEqual(['application/json', ['audio', 'info', 'mime', 'pictures', 'save', 'seconds'], 'AAAAAA==', ['/9j/AQ==', '/9j/AQ==']])
@@ -476,7 +510,7 @@ describe('Sever note: who has it', () => {
     await notes.begin(game, true); await settle()
     expect([there(), notes.listens()]).toEqual([true, true])
     // He is just saying something: that still goes off, and then there is nothing left that could listen.
-    await tap(); await settle(1000)
+    await twice(); await settle(1000)
     const ends = notes.toggle(); await settle(400); await ends
     await vi.waitFor(() => expect(sent()).toBe(1))
     expect([there(), notes.listens(), ask.mock.results.length]).toEqual([false, false, 1])
@@ -497,11 +531,11 @@ describe('Sever note: who has it', () => {
     await begin(game, false); await settle()
     expect([!!document.querySelector('#note'), takers.size, net.mock.calls.length]).toEqual([true, 0, 0])
     request.mockResolvedValue({ id: 'x' })
-    await tap(); await settle(1000); await tap(); await settle(400)
+    await twice(); await settle(1000); await tap(); await settle(400)
     await vi.waitFor(() => expect(request).toHaveBeenCalled())
     expect(request.mock.calls[0].slice(0, 2)).toEqual(['POST', '/sever-notes', expect.anything()].slice(0, 2))
     // What the server will never take is not sent for ever, everything else is.
-    for (const [status, left] of [[413, 0], [500, 1]] as const) { request.mockReset(); request.mockRejectedValue(Object.assign(new Error(), { status })); await tap(); await settle(1000); await tap(); await settle(400); await vi.waitFor(() => expect(request).toHaveBeenCalled()); await settle(); expect(idb.all.size, String(status)).toBe(left) }
+    for (const [status, left] of [[413, 0], [500, 1]] as const) { request.mockReset(); request.mockRejectedValue(Object.assign(new Error(), { status })); await twice(); await settle(1000); await tap(); await settle(400); await vi.waitFor(() => expect(request).toHaveBeenCalled()); await settle(); expect(idb.all.size, String(status)).toBe(left) }
   })
 
   it('another account in the site does not get as far as that', async () => {
