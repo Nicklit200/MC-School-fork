@@ -483,7 +483,7 @@ export function createPanel(g) {
   function tick(dt) {
     const on = !!hand || (busy() && g.orders.alive(tab));
     if (hand) work(dt);
-    if (on) g.flow(dt);
+    if (on) g.flow(dt, busy() ? tab : "");
     // The last piece ends it, and that is to be seen as well.
     if (!busy() || (glance -= dt) > 0) return;
     glance = 0.2;
@@ -974,9 +974,9 @@ export function createPanel(g) {
     mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? title : lack.length ? "Склад полон" : extra.some((v) => v.things.length) ? "На складе прибавилось" : "Пока вас не было") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>" + plus + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
       (lack.length ? "<p>" + (moved.length ? "Склад полон, часть вещей осталась " : "Всё осталось ") + where(lack) + ". " + wider(s) + ".</p>" : first ? "<p>Сюда вы разгружаете рюкзак, когда приходите домой.</p>" : "");
     // Pictures with numbers: more than so many of one kind nobody looks at, and more than four lines would hang over the hero. With five people
-    // who have all brought something they are a little smaller, and nobody is left out.
+    // who have all brought something they are a little smaller, every one of them has one line that stays within the card, and nobody is left out.
     const full = extra.length > 4, goods = (list, n) => list.slice(0, n).map(([k, m]) => '<i aria-label="' + ITEMS[k].name.toLowerCase() + ", " + m + '">' + art(k) + "<b>" + m + "</b></i>").join("") + (list.length > n ? "<small>и ещё " + (list.length - n) + "</small>" : ""), told = [...extra].sort((a, b) => !!b.first - !!a.first || !!b.things.length - !!a.things.length).slice(0, full ? 5 : 4);
-    if (extra.length) mine.innerHTML += '<ul class="deeds' + (full ? " full" : "") + '">' + told.map((v) => "<li><b>" + v.who + "</b><span>" + goods(v.things, 5) + (v.more ? "<small" + (v.lack.length ? ' class="lack">' : ">") + v.more + "</small>" + goods(v.lack, 2) : "") + "</span></li>").join("") + "</ul>";
+    if (extra.length) mine.innerHTML += '<ul class="deeds' + (full ? " full" : "") + '">' + told.map((v) => "<li><b>" + v.who + "</b><span>" + goods(v.things, full && v.more ? 3 : 5) + (v.more ? "<small" + (v.lack.length ? ' class="lack">' : ">") + (full && v.lack.length ? "нет" : v.more) + "</small>" + goods(full ? v.lack.slice(0, 1) : v.lack, 2) : "") + "</span></li>").join("") + "</ul>";
     hang(mine, first || lack || extra.length ? 6500 : 3800 + 130 * shown.length);
   }
   // The blueprint he has found: a blue sheet with the weapon on it. draw: what the table of the gunsmith has as its picture, see table.js.
