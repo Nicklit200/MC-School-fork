@@ -475,7 +475,8 @@ describe('Sever two hands in the game', () => {
     void g.runRoad(1, g.ROADS.bor)
     await until(() => !!g.runner && !$('#fade').className)
     const { run: r } = g.runner
-    r.near.length = r.foes.length = 0; r.next = 1e9
+    // Nobody comes, and nothing stands in his way: he rides straight on.
+    r.near.length = r.foes.length = r.things.length = 0; r.next = 1e9
     if (r.chase) r.chase.groups?.splice?.(0)
     return r
   }
