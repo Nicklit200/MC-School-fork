@@ -74,11 +74,13 @@ describe('Sever what goes into the box of what he rides', () => {
     const left = (gun: Thing, ...bag: Thing[]) => { const s = game(bag); Object.assign(s.gear, { weapon: one('machete', 1, 60), gun }); stock.putAll(s, Array(15).fill(null), keeps(s)); return s.bag.filter(Boolean).map((o: any) => o.k + o.w) }
     // The same gun as the one in his hand, which has two shots left. A new one goes when his own is as good.
     expect([left(one('pistol', 1, 2), one('pistol', 1, 100)), left(one('pistol', 1, 90), one('pistol', 1, 100))]).toEqual([['pistol100'], []])
-    // A rare one with hardly a shot left in his hand: then there is a plain one for when it breaks. Of two rare ones he has found one goes.
+    // A rare one with hardly a shot left in his hand: then there is a plain one for when it jams. Of two rare ones he has found one goes.
     expect(left(one('rifle', 1, 3), one('pistol', 1, 100), one('zipgun', 1, 8))).toEqual(['pistol100'])
-    expect([left(one('pistol', 1, 90), one('smg', 1, 40), one('smg', 1, 200)), left(one('pistol', 1, 90), one('smg', 1, 200), one('rifle', 1, 50))]).toEqual([['smg200'], ['rifle50']])
+    expect([left(one('pistol', 1, 90), one('smg', 1, 40), one('smg', 1, 900)), left(one('pistol', 1, 90), one('smg', 1, 200), one('rifle', 1, 50))]).toEqual([['smg900'], ['rifle50']])
+    // One that has jammed is no gun: it waits in the box until he is at his bench.
+    expect(left(one('pistol', 1, 90), { k: 'smg', n: 1, w: 0, mods: ['laser'] } as any)).toEqual([])
     // What the Commandant takes, see armed() in vault.js, is still with him when he comes back from there.
-    expect(left(one('rifle', 1, 20), one('smg', 1, 200))).toEqual(['smg200'])
+    expect(left(one('rifle', 1, 20), one('smg', 1, 1200))).toEqual(['smg1200'])
     // A sabre with one blow in it is no better than his machete, a whole one is.
     expect([left(null, one('sabre', 1, 1)), left(null, one('sabre', 1, 100), one('sledge', 1, 100))]).toEqual([[], ['sledge100']])
   })
