@@ -464,7 +464,7 @@ function bolted(k, own, top, bent) {
   return t;
 }
 // A weapon has a brush of its own, see gunforge.js, everything else he makes at the table is drawn with the one above.
-const brushOf = (k) => (!KITS[k] ? smith : isMod(k) ? bolted : tools);
+export const brushOf = (k) => (!KITS[k] ? smith : isMod(k) ? bolted : tools);
 // The same tools for whoever wants to draw something that belongs beside them.
 export const brush = (kit, own = () => tools(kit, own)) => tools(kit, own);
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
@@ -510,19 +510,19 @@ function forge(look) {
   return q;
 }
 const kitOf = (list) => { const kit = new Kit(); for (const [kind, g] of list) kit.parts[kind] = [g]; return kit; };
-// What he puts on a gun, as it is there, only by itself: so the picture of it shows the very thing. Its middle is where a part of the table has its own.
-const ALONE = "smg";
-function alone(id) {
+// What he puts on a gun, as it is there, only by itself: so the picture of it shows the very thing. Its middle is where a part of the table has its own. on: for which gun it is, "silencer"
+// by itself is the one for the automatic, "silencer@pistol" that for the pistol.
+function alone(id, on = "smg") {
   const kit = new Kit(), all = new T.Box3();
-  extra(smith(kit, () => smith(kit)), ALONE, id);
+  extra(smith(kit, () => smith(kit)), on, id);
   for (const g of Object.values(kit.parts).flat()) { g.computeBoundingBox(); all.union(g.boundingBox); }
   const [x, y, z] = all.getCenter(new T.Vector3()).toArray();
   for (const g of Object.values(kit.parts).flat()) g.translate(-x, -y, -z);
   return kit;
 }
 export function arm(look) {
-  const { k } = read(look);
-  if (isMod(k)) return alone(k);
+  const { k } = read(look), [id, on] = k.split("@");
+  if (isMod(id)) return alone(id, on);
   if (!KITS[k]) {
     const [near, far] = forge(look), kit = kitOf(near);
     kit.mesh = (parent) => { const g = new T.LOD(); g.addLevel(kitOf(near).mesh(), 0); g.addLevel(kitOf(far).mesh(), FAR); parent?.add(g); return g; };

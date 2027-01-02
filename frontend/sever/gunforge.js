@@ -124,7 +124,7 @@ export function forge(pts, thick, { bevel = 0.004, steps = bevel > 0.0055 ? 2 : 
   for (const L of rims) for (let i = 0; i < L.n; i++) {
     const j = (i + 1) % L.n, rub = (v, e) => max(e, L.bends[v].rub), wet = (v) => max(dirt, L.bends[v].dust), h = half - L.deep, in1 = min(0.006, h * 0.45);
     // The wall, rubbed at both its ends.
-    const rows = h > 0.006 ? [[h, 0.58], [h - in1, 0], [in1 - h, 0], [-h, 0.58]] : [[h, 0.3], [-h, 0.3]];
+    const rows = few ? [[h, 0.3], [-h, 0.3]] : h > 0.006 ? [[h, 0.58], [h - in1, 0], [in1 - h, 0], [-h, 0.58]] : [[h, 0.3], [-h, 0.3]];
     for (let r = 1; r < rows.length; r++) { const c = ([x, e], v) => [at(L, v, 0, x), tilt(L, v, i, 0, 1, 0), rub(v, e), wet(v)]; main.quad(c(rows[r - 1], i), c(rows[r - 1], j), c(rows[r], j), c(rows[r], i)); }
     for (const s of sides) {
       const ring = (v, k) => { const w = ((k / steps) * P) / 2, wide = L.wide[i] || L.deep, c = L.deep * cos(w), q = wide * sin(w), d = hypot(c, q) || 1; return [at(L, v, 1 - cos(w), s * (h + L.deep * sin(w))), tilt(L, v, i, s, c / d, q / d), steps > 1 ? 0.64 + (wide > 0.0075 ? -0.56 : 0.36) * sin(2 * w) : 0.9, L.bends[v].dust * 0.6 + dirt]; };
@@ -192,12 +192,12 @@ export function turned(pts, seg = 18, { cut = 0.0016, unit = 0 } = {}) {
 // ---------- along the barrel ----------
 // Something whose cut is the same all along, or changes from place to place: rows: [how far along, its cut: [across, down] all the way round]. Every cut has as many
 // corners as the others. Corners are broken by "bevel", both ends as well. open: no lid at the ends.
-export function drawn(rows, { bevel = 0.0025, open = false, dirt = 0 } = {}) {
+export function drawn(rows, { bevel = 0.0025, open = false, dirt = 0, few = false } = {}) {
   const h = new Heap(), B = 0.005;
   // Around one cut: where it goes, which way it looks, how much it is rubbed. What kind of corner each of them is the first row says for all of them, so that every
   // row has the same corners, also where the thing grows thinner.
   const turnOf = (en, i) => { const a = en[(i || en.length) - 1], c = en[i]; return atan2(a[0] * c[1] - a[1] * c[0], a[0] * c[0] + a[1] * c[1]); }, loop = (sec) => { const s = area(sec) > 0 ? sec : [...sec].reverse(), n = s.length; return { s, n, en: s.map((p, i) => { const q = s[(i + 1) % n], d = hypot(q[0] - p[0], q[1] - p[1]) || 1e-9; return [(q[1] - p[1]) / d, (p[0] - q[0]) / d, d]; }) }; };
-  const plan = (({ n, en }) => en.map((c, i) => { const w = turnOf(en, i), a = en[(i || n) - 1]; return w > 0.35 ? { out: 1, before: a[2] > 0.006, after: c[2] > 0.006 } : w < -0.35 ? { in: 1 } : {}; }))(loop(rows[0][1]));
+  const plan = (({ n, en }) => en.map((c, i) => { const w = turnOf(en, i), a = en[(i || n) - 1]; return w > 0.35 ? { out: 1, before: !few && a[2] > 0.006, after: !few && c[2] > 0.006 } : w < -0.35 ? { in: 1 } : {}; }))(loop(rows[0][1]));
   const cut = (sec) => {
     const { s, n, en } = loop(sec), out = [];
     s.forEach((p, i) => {
@@ -214,7 +214,7 @@ export function drawn(rows, { bevel = 0.0025, open = false, dirt = 0 } = {}) {
   const lean = (A, C, i) => { const m = A[1][i][3]; return -((C[1][i][0][0] - A[1][i][0][0]) * m[0] + (C[1][i][0][1] - A[1][i][0][1]) * m[1]) / (C[0] - A[0] || 1); };
   for (let r = 1; r < all.length; r++) {
     const A = all[r - 1], C = all[r], first = r === 1 && !open, last = r === all.length - 1 && !open, mid = (u) => [A[0] + (C[0] - A[0]) * u, A[1].map((q, i) => [[q[0][0] + (C[1][i][0][0] - q[0][0]) * u, q[0][1] + (C[1][i][0][1] - q[0][1]) * u], ...q.slice(1)])], d = C[0] - A[0], e = min(bevel, d * 0.2), w = min(0.006, d * 0.25);
-    const cuts = [[first ? mid(e / d) : A, first ? 0.6 : 0], ...(first ? [[mid((e + w) / d), 0]] : []), ...(last ? [[mid(1 - (e + w) / d), 0]] : []), [last ? mid(1 - e / d) : C, last ? 0.6 : 0]];
+    const cuts = [[first ? mid(e / d) : A, first ? 0.6 : 0], ...(first && !few ? [[mid((e + w) / d), 0]] : []), ...(last && !few ? [[mid(1 - (e + w) / d), 0]] : []), [last ? mid(1 - e / d) : C, last ? 0.6 : 0]];
     for (let k = 1; k < cuts.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, s = lean(A, C, i), [p, e0] = cuts[k - 1], [q, e1] = cuts[k]; h.quad(corner(p, i, 1, e0, s), corner(p, j, 0, e0, s), corner(q, j, 0, e1, s), corner(q, i, 1, e1, s)); }
     for (const [is, row, out, s] of [[first, A, cuts[0][0], -1], [last, C, cuts.at(-1)[0], 1]]) if (is) {
       const mx = row[1].reduce((a, q) => a + q[0][0], 0) / n, mz = row[1].reduce((a, q) => a + q[0][1], 0) / n, size = max(...row[1].map((q) => hypot(q[0][0] - mx, q[0][1] - mz))), small = (q) => { const k = 1 - e / size; return [mx + (q[0][0] - mx) * k, mz + (q[0][1] - mz) * k]; }, lid = row[1].map(small);
@@ -274,6 +274,8 @@ export const gunwords = (self) => ({
 // k: the Kit it goes into. own, top, bent: as in gunparts.js. Every word returns the brush, so they can be chained. What all of them understand besides their own:
 // relief: how the surface is worked, rub: so many times as much as usual its edges are rubbed, dirt: so dirty it is everywhere, soot: [from, to, how much]: black
 // along the barrel, down: what runs along the barrel elsewhere, grain, threads, turns of a cord, runs down the grip here.
+// Seen from so far nothing is left of what covers less than this.
+const SMALL = 0.0008;
 // far: the same words, but what is smaller than a finger is not there, and its edges are broken wide, so that they shine: a weapon in his hand in the yard is thirty points long.
 export function smith(k, own, top, bent, far = false) {
   let many = 0;
@@ -333,16 +335,16 @@ export function smith(k, own, top, bent, far = false) {
   if (far) Object.assign(t, {
     slab(kind, hex, pts, thick, { x = 0, bevel = 0.004, hole = [], side, rub, dirt, soot } = {}) {
       const size = abs(area(pts)), wide = (2 * size) / around(pts);
-      if (size > 0.00022) for (const [heap] of forge(pts, thick, { bevel: max(bevel, min(0.01, wide * 0.24)), steps: 1, hole: hole.filter((h) => abs(area(h)) > 0.0002), band: 0, side, few: true })) put(kind, heap.geo().translate(x, 0, 0), hex, { rub, dirt, soot });
+      if (size > SMALL) for (const [heap] of forge(pts, thick, { bevel: max(bevel, min(0.01, wide * 0.24)), steps: 1, hole: hole.filter((h) => abs(area(h)) > SMALL * 0.6), band: 0, side, few: true })) put(kind, heap.geo().translate(x, 0, 0), hex, { rub, dirt, soot });
       return t;
     },
-    bar: (kind, hex, from, to, cut, { x = 0 } = {}) => put(kind, drawn(Array.isArray(from) ? from : [[from, cut], [to, cut]], { bevel: 0.004 }).translate(x, 0, 0), hex),
-    rod: (kind, hex, from, to, z, r, { x = 0, r2 = r } = {}) => (r * (to - from) > 0.0002 ? put(kind, round2([[0, from], [r, from], [r2, to], [0, to]], 8, "none", { cut: 0.003 }).translate(x, 0, z), hex) : t),
-    lathe: (kind, hex, pts, z, { x = 0, soot } = {}) => { const r = pts.map((p) => p[0]), y = pts.map((p) => p[1]); return max(...r) * (max(...y) - min(...y)) > 0.0002 ? put(kind, round2(pts.filter((p, i) => !i || i === pts.length - 1 || abs(p[1] - pts[i - 1][1]) > 0.006 || abs(p[0] - pts[i - 1][0]) > 0.004), 8, "none", { cut: 0.003 }).translate(x, 0, z), hex, { soot }) : t; },
-    pin: (kind, hex, y, z, r, thick, { x = 0 } = {}) => (r * thick > 0.0002 ? put(kind, round2([[0, -thick / 2], [r, -thick / 2], [r, thick / 2], [0, thick / 2]], 8, "none", { cut: 0.003 }).rotateZ(-P / 2).translate(x, y, z), hex) : t),
+    bar(kind, hex, from, to, cut, { x = 0 } = {}) { const rows = Array.isArray(from) ? from : [[from, cut], [to, cut]], wide = rows[0][1].map((v) => v[0]), high = rows[0][1].map((v) => v[1]); return (rows.at(-1)[0] - rows[0][0]) * max(max(...wide) - min(...wide), max(...high) - min(...high)) > SMALL * 1.5 ? put(kind, drawn(rows, { bevel: 0.004, few: true }).translate(x, 0, 0), hex) : t; },
+    rod: (kind, hex, from, to, z, r, { x = 0, r2 = r } = {}) => (2 * r * (to - from) > SMALL ? put(kind, round2([[0, from], [r, from], [r2, to], [0, to]], 8, "none", { cut: 0.003 }).translate(x, 0, z), hex) : t),
+    lathe: (kind, hex, pts, z, { x = 0, soot } = {}) => { const r = pts.map((p) => p[0]), y = pts.map((p) => p[1]); return 2 * max(...r) * (max(...y) - min(...y)) > SMALL ? put(kind, round2(pts.filter((p, i) => !i || i === pts.length - 1 || abs(p[1] - pts[i - 1][1]) > 0.006 || abs(p[0] - pts[i - 1][0]) > 0.004), 8, "none", { cut: 0.003 }).translate(x, 0, z), hex, { soot }) : t; },
+    pin: (kind, hex, y, z, r, thick, { x = 0 } = {}) => (2 * r * thick > SMALL ? put(kind, round2([[0, -thick / 2], [r, -thick / 2], [r, thick / 2], [0, thick / 2]], 8, "none", { cut: 0.003 }).rotateZ(-P / 2).translate(x, y, z), hex) : t),
     coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => t.rod("bare", hex, from, to, z, R, { x }),
     wire: (kind, hex, pts, r) => (r > 0.004 ? put(kind, wire(pts, r, 4), hex) : t),
-    ball: (kind, hex, y, z, r, { x = 0 } = {}) => (r > 0.008 ? put(kind, new T.SphereGeometry(r, 7, 5).translate(x, y, z), hex) : t),
+    ball: (kind, hex, y, z, r, { x = 0 } = {}) => (r > 0.012 ? put(kind, new T.SphereGeometry(r, 7, 5).translate(x, y, z), hex) : t),
     rail: (kind, hex, from, to, z, { x = 0, wide = 0.03, high = 0.011, under = false } = {}) => t.slab(kind, hex, plate(from, under ? z - 0.002 : z - high, to, under ? z + high : z + 0.002), wide, { x }),
     mark: (hex, pts, thick, { kind = "shiny", x = 0 } = {}) => (abs(area(pts)) > 0.0011 ? t.slab(kind, hex, pts, thick + 0.002, { x }) : t),
     line: () => t, screw: () => t, bolt: () => t, seam: () => t, stamp: () => t, bore: () => t,

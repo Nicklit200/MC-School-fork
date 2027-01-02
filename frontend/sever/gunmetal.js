@@ -33,7 +33,7 @@ export function grains(n = N) {
   // Every shade as often as every other one: then a painter who asks for the lightest tenth gets a tenth of the surface.
   const level = (l) => { let a = 1e9, b = -1e9; for (const v of l) { a = min(a, v); b = max(b, v); } const many = new Float32Array(1024), k = 1023 / (b - a || 1); for (const v of l) many[((v - a) * k) | 0]++; let sum = 0; for (let i = 0; i < 1024; i++) { sum += many[i]; many[i] = sum / l.length; } return l.map((v) => many[((v - a) * k) | 0]); };
   const put = (c, l) => { for (let i = 0; i < n * n; i++) data[i * 4 + c] = max(0, min(255, l[i] * 255)); }, empty = () => new Float32Array(n * n);
-  put(0, level(noise(noise(noise(empty(), n / 2, 3, 1), n / 4, 5, 0.8), n / 12, 2, 0.5)));
+  put(0, level(noise(noise(noise(empty(), n >> 1, 3, 1), n >> 2, 5, 0.8), n >> 4, 2, 0.5)));
   put(1, level(noise(noise(noise(noise(noise(noise(empty(), 4, 4, 1), 9, 9, 0.8), 21, 21, 0.62), 47, 47, 0.5), 97, 97, 0.34), 190, 190, 0.2)));
   // Wood: years that wander, fine fibres between them, and short dark pores.
   const bend = noise(noise(empty(), 5, 2, 1), 11, 4, 0.4), fibre = noise(noise(empty(), 128, 6, 1), 64, 3, 0.7), wood = empty();

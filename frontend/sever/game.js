@@ -264,7 +264,7 @@ function icon(look) {
   if (worn) return (iconCache[k] = framed(worn, 160, 160, 0.7));
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
-  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(k) : item(look, true)).mesh(holder);
+  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(isMod(k) ? look : k) : item(look, true)).mesh(holder);
   if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
@@ -287,7 +287,7 @@ function icon(look) {
 // lies: for its picture the lamps are turned up, and it gets a thin pale edge.
 function framed(holder, w, h, deep = 1, gone = true, dark = false) {
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
-  if (dark) shine(8.5, 11, 0.4, 1.35);
+  if (dark) shine(8.5, 12, 0.5, 1.6);
   shoot(holder, c, w, h, () => {
     studioCam.position.set(mid.x, mid.y, mid.z + (size.z / 2) * deep + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);
@@ -298,6 +298,9 @@ function framed(holder, w, h, deep = 1, gone = true, dark = false) {
   const edged = document.createElement("canvas"), x = edged.getContext("2d");
   edged.width = c.width; edged.height = c.height;
   x.shadowColor = "rgba(206,224,226,.85)"; x.shadowBlur = c.width / 54;
+  x.drawImage(c, 0, 0);
+  // And once more as light on itself: black stays black, and what was hardly there is seen.
+  x.shadowBlur = 0; x.shadowColor = "transparent"; x.globalCompositeOperation = "screen"; x.globalAlpha = 0.55;
   x.drawImage(c, 0, 0);
   return edged.toDataURL();
 }

@@ -69,7 +69,8 @@ export const fromRow = ([w, , mods, fix]) => ((Array.isArray(mods) && mods.lengt
 // anything is called what it always was.
 export const looks = (o) => (modsOf(o).length ? o.k + "+" + o.mods.join("+") : o.k);
 export const read = (look) => { const [k, ...mods] = String(look).split("+"); return { k, mods }; };
-export const bare = (look) => (look ? String(look).split("+", 1)[0] : look);
+// What a part looks like on one gun and not on another one: "silencer@pistol".
+export const bare = (look) => (look ? String(look).split(/[+@]/, 1)[0] : look);
 
 // ---------- what such a gun can do ----------
 const specs = new Map();
