@@ -2,7 +2,7 @@
 // there can be. Whatever a station needs comes from there. How long it takes: labor.js and works.js.
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
-import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
+import { STORE, count, give, hasOne, make, missing, note, pour, put, slotCount, staffed, take, tidy } from "./inventory.js";
 import { runs } from "./grom.js";
 import { atHome } from "./fallen.js";
 import { knows as drawn } from "./prints.js";
@@ -48,6 +48,8 @@ export function stow(s, k, n = 1, w) {
 }
 // What he works with outside. The first one he gets stays with him, or he would stand before the next vein without it.
 const WORK = ["axe", "pick", "crowbar"], ARMS = ["weapon", "gun", "knife"];
+// His weapons, his tools, and what opens a door.
+const armed = (k) => ARMS.includes(ITEMS[k].slot) || !!ITEMS[k].carry;
 const without = (s, k) => WORK.includes(k) && ![s.gear.weapon, s.gear.quick, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k);
 const into = (s, ways, k, n, w) => { for (const way of ways) if (n) n = way(s, k, n, w); return n; };
 // Something new that he has made, or that somebody gives him. At home it lies on the shelves among its kind: there he looks for it when he
@@ -112,7 +114,7 @@ export function unload(s, all = false) {
   // The better one of two tools stays in his hands.
   const order = list.map((o, i) => i).filter((i) => list[i]).sort((a, b) => (list[b].w || 0) - (list[a].w || 0));
   for (const i of order) {
-    const { k, n } = list[i], { slot, carry } = ITEMS[k], own = ARMS.includes(slot) || carry;
+    const { k, n } = list[i], { slot, carry } = ITEMS[k], own = armed(k);
     if (isLoot(k) || (all && !own)) { away(list, i, n); continue; }
     // A game that was under way when this rule came does not know what he took along: then it all stays. The saw and its
     // discs always do, at the next grille he would miss them.
@@ -145,6 +147,29 @@ export function unload(s, all = false) {
   return { moved: Object.entries(moved), lack: [...lack] };
 }
 export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в сумках мотоцикла" : lack[0] === "grom" ? "в багажнике «Грома»" : "в рюкзаке");
+
+// ---------- the box of what he rides, out there ----------
+// All he carries goes into this box but for what he strikes and shoots with: one button, see panel.js, and by himself when he has no room
+// left, see ferry.js. stays: what else he keeps. True when everything else has found a place.
+export const putAll = (s, list, stays) => pour(s.bag, slotCount(s), list, list.length, (o) => ["weapon", "gun"].includes(ITEMS[o.k].slot) || !!stays?.(o));
+// What else he keeps when he does it by himself: his knife, what opens a door, of everything he had taken along for himself as much as that was, and
+// always something that heals, something to eat and something to drink, the best of it that he carries.
+export function keeps(s) {
+  const left = { ...s.took }, own = new Set(), bag = s.bag.slice(0, slotCount(s)).filter(Boolean), keep = (o) => { own.add(o); left[o.k] = (left[o.k] || 0) - o.n; };
+  for (const o of held(s)) left[o.k] = (left[o.k] || 0) - o.n;
+  for (const o of bag) if (armed(o.k) || (!isLoot(o.k) && left[o.k] > 0)) keep(o);
+  for (const worth of [(it) => (it.quick ? it.hp : 0), (it) => (it.hp < 0 ? 0 : it.food), (it) => it.water]) {
+    const good = (o) => (o && worth(ITEMS[o.k])) || 0, best = [s.gear.quick, ...own].some(good) ? null : bag.filter(good).sort((a, b) => good(b) - good(a))[0];
+    if (best) keep(best);
+  }
+  return (o) => own.has(o);
+}
+// His backpack as it would be then, or nothing if that would not change it. Nothing is moved by this.
+export function lighter(s, list) {
+  const copy = (l) => l.map((o) => o && { ...o }), t = { ...s, bag: copy(s.bag) }, was = JSON.stringify(t.bag);
+  putAll(t, copy(list), keeps(t));
+  return JSON.stringify(t.bag) === was ? null : t.bag.slice(0, slotCount(s));
+}
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.
