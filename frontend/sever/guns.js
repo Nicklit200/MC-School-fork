@@ -1,6 +1,7 @@
 // Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture.
 import { ITEMS, RECIPES } from "./data.js";
 import { give, rank, slotCount } from "./inventory.js";
+import { steady } from "./sets.js";
 import { eye, solid } from "./skills.js";
 import { grant } from "./stock.js";
 
@@ -13,7 +14,7 @@ export const within = (v) => Math.max(LEAST, Math.min(MOST, Math.round(v)));
 // How sure a shot is, out of a hundred. part: how far away, as a part of the range. Near is surer. On the move a little
 // less, crouched a little more. Without the last three it is the number in the windows: that of half the range.
 export const slope = (k, part) => 8 - (8 + (ITEMS[k].fade ?? 14)) * Math.max(0, Math.min(1, (part - 0.2) / 0.8));
-export const sureOf = (s, k, part = null, moves = false, crouched = false) => within(ITEMS[k].aim + eye(s) + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (crouched ? 8 : 0));
+export const sureOf = (s, k, part = null, moves = false, crouched = false) => within(ITEMS[k].aim + eye(s) + steady(s) + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (crouched ? 8 : 0));
 // A trained shooter fires faster, and after a pause his first shot always hits.
 // least: nobody aims quicker than that while he runs. The skill counts on top of it.
 export const rateOf = (s, k, least = 0) => Math.max(least, ITEMS[k].rate) * (rank(s, "shoot") >= 5 ? 0.8 : 1);

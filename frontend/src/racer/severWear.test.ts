@@ -63,7 +63,7 @@ const box = (...list: any[]) => [...list, ...Array(15 - list.length).fill(null)]
 
 describe('Sever clothes wear out', () => {
   it('each of them has so many blows in it, the better ones several times as many', () => {
-    expect(CLOTHES.sort()).toEqual(['armor', 'berets', 'boots', 'cap', 'flightjacket', 'helmet', 'jacket', 'jeans', 'pads', 'suit', 'titanarmor', 'vest', 'visor'])
+    expect(CLOTHES.sort()).toEqual(['armor', 'assault', 'berets', 'boots', 'cap', 'chaps', 'cloak', 'flightjacket', 'goggles', 'greaves', 'helmet', 'highboots', 'hood', 'ironboots', 'jacket', 'jeans', 'leather', 'mask', 'nvhelmet', 'pads', 'platecarrier', 'platevest', 'softpants', 'suit', 'tacpants', 'titanarmor', 'vest', 'visor', 'wraps'])
     for (const k of CLOTHES) {
       expect(ITEMS[k].wear, k).toBeGreaterThan(9)
       expect(inv.make(k), k).toEqual({ k, n: 1, w: ITEMS[k].wear })
@@ -147,9 +147,13 @@ describe('Sever clothes wear out', () => {
     expect(Object.fromEntries(CLOTHES.map((k) => [k, wear.endOf(k)]))).toEqual({
       cap: 'Кепка порвалась', jacket: 'Куртка порвалась', flightjacket: 'Куртка пилота порвалась', jeans: 'Джинсы порвались', pads: 'Штаны с наколенниками порвались', boots: 'Ботинки развалились', berets: 'Берцы развалились',
       helmet: 'Каска раскололась', visor: 'Шлем с забралом раскололся', vest: 'Бронежилет пробит', armor: 'Тяжёлый бронежилет пробит', suit: 'Костюм сапёра пробит', titanarmor: 'Титановая броня пробита',
+      hood: 'Капюшон с сеткой порвался', cloak: 'Накидка следопыта порвалась', softpants: 'Мягкие штаны порвались', wraps: 'Ботинки в обмотках развалились',
+      goggles: 'Очки и шарф разбились', leather: 'Косуха порвалась', chaps: 'Кожаные штаны порвались', highboots: 'Высокие сапоги развалились',
+      mask: 'Железная маска раскололась', platevest: 'Панцирь пробит', greaves: 'Стальные поножи пробиты', ironboots: 'Кованые ботинки развалились',
+      nvhelmet: 'Шлем спецназа раскололся', platecarrier: 'Разгрузка спецназа пробита', tacpants: 'Тактические штаны порвались', assault: 'Штурмовые ботинки развалились',
     })
     for (const k of CLOTHES) expect(soundNames, k).toContain(wear.soundOf(k))
-    expect([wear.soundOf('jacket'), wear.soundOf('helmet'), wear.soundOf('vest')]).toEqual(['rend', 'shell', 'plates'])
+    expect(['jacket', 'helmet', 'vest', 'cloak', 'mask', 'platevest', 'ironboots'].map(wear.soundOf)).toEqual(['rend', 'shell', 'plates', 'rend', 'shell', 'plates', 'rend'])
   })
 })
 
@@ -173,7 +177,7 @@ describe('Sever mending clothes', () => {
     expect([FIXES.cap, FIXES.jacket, FIXES.jeans, FIXES.boots, FIXES.vest, FIXES.titanarmor]).toEqual([{ cloth: 1 }, { cloth: 2 }, { cloth: 2 }, { hide: 1 }, { ingot: 1 }, { titanbar: 1 }])
     expect([inv.canMend(s, { k: 'axe', n: 1, w: 1 }), inv.canMend(s, { k: 'pistol', n: 1, w: 1 }), inv.canMend(s, { k: 'pack', n: 1 }), inv.canMend(s, null)]).toEqual([false, false, false, false])
     expect(CLOTHES.filter((k) => wear.mendWord(k) === 'Зашить').sort()).toEqual([...SEWN].sort())
-    expect([...SEWN].sort()).toEqual(['cap', 'flightjacket', 'jacket', 'jeans', 'pads'])
+    expect([...SEWN].sort()).toEqual(['cap', 'chaps', 'cloak', 'flightjacket', 'hood', 'jacket', 'jeans', 'leather', 'pads', 'softpants', 'tacpants', 'wraps'])
     expect(wear.mendWord('helmet')).toBe('Починить')
   })
 })
@@ -181,7 +185,7 @@ describe('Sever mending clothes', () => {
 describe('Sever clothes among his things', () => {
   it('the worst one goes first when something is made of them', () => {
     // Three pairs of trousers on the shelves and one in the backpack: the most worn one becomes the pads.
-    const s = game({ built: [{ t: 'bench', x: 0, z: 0, rot: 0 }], chest: box({ k: 'kevlar', n: 9 }, { k: 'plastic', n: 9 }, { k: 'jeans', n: 1, w: 30 }, { k: 'jeans', n: 1, w: 12 }, { k: 'jeans', n: 1, w: 21 }), count: { 'open:chest': 1 } })
+    const s = game({ built: [{ t: 'loom', x: 0, z: 0, rot: 0, grade: 1 }], chest: box({ k: 'kevlar', n: 9 }, { k: 'plastic', n: 9 }, { k: 'jeans', n: 1, w: 30 }, { k: 'jeans', n: 1, w: 12 }, { k: 'jeans', n: 1, w: 21 }), count: { 'open:chest': 1 } })
     s.bag[0] = { k: 'jeans', n: 1, w: 7 }
     const rest = () => [...s.chest, ...s.bag].filter((o: any) => o?.k === 'jeans').map((o: any) => o.w).sort((a: number, b: number) => a - b)
     for (const left of [[12, 21, 30], [21, 30], [30]]) {
@@ -203,20 +207,14 @@ describe('Sever clothes among his things', () => {
     expect(t.bag.filter(Boolean)).toEqual([{ k: 'log', n: 18 }])
   })
 
-  it('what he takes back from the bench or from a master is as worn as before, not new', () => {
-    const s = game({ built: [{ t: 'bench', x: 0, z: 0, rot: 0 }], chest: box({ k: 'kevlar', n: 9 }, { k: 'plastic', n: 9 }, { k: 'jeans', n: 1, w: 5 }), count: { 'open:chest': 1 } }), jeans = () => [...s.chest, ...s.bag].filter((o: any) => o?.k === 'jeans')
-    expect([labor.start(s, 'bench', 'pads', 1), jeans(), labor.mineOf(s, 'bench').worn]).toEqual([true, [], { jeans: 5 }])
-    // Also after a new start of the page.
-    expect(labor.mineOf(again(s), 'bench').worn).toEqual({ jeans: 5 })
-    expect([labor.drop(s, 'bench'), jeans()]).toEqual([true, [{ k: 'jeans', n: 1, w: 5 }]])
-    const t = game({ built: [{ t: 'smithy', x: 0, z: 0, rot: 0 }], town: { at: 0 }, folk: { gunsmith: { t: 0 } }, chest: box({ k: 'kevlar', n: 9 }, { k: 'plastic', n: 9 }, { k: 'jeans', n: 1, w: 5 }), count: { 'open:chest': 1 }, orders: {} })
-    expect(works.order(t, 'pads', 1)).toBe(true)
-    t.time += 1
-    works.work(t)
-    const [job] = works.jobsOf(t, 'gunsmith')
-    expect([job.now?.worn, t.chest.some((o: any) => o?.k === 'jeans')]).toEqual([{ jeans: 5 }, false])
-    works.cancel(t, 'gunsmith', 0)
-    expect(t.chest.filter((o: any) => o?.k === 'jeans')).toEqual([{ k: 'jeans', n: 1, w: 5 }])
+  it('what lay half done at the bench or at a master before there was a loom is his again, and as worn as it was', () => {
+    const jeans = (s: any) => [...s.chest, ...s.bag].filter((o: any) => o?.k === 'jeans'), took = { jeans: 1, kevlar: 2, plastic: 2 }
+    const s = again(game({ built: [{ t: 'bench', x: 0, z: 0, rot: 0, mine: { k: 'pads', n: 1, done: 0, t: 3, took, worn: { jeans: 5 } } }], chest: box(), count: { 'open:chest': 1 } }))
+    expect([labor.mineOf(s, 'bench'), jeans(s), of(s.chest, 'kevlar'), of(s.chest, 'plastic')]).toEqual([null, [{ k: 'jeans', n: 1, w: 5 }], 2, 2])
+    // An order nobody can carry out any more is gone, what had been taken for it is not.
+    const t = again(game({ built: [{ t: 'bench', x: 0, z: 0, rot: 0 }], folk: { gunsmith: { t: 0 } }, chest: box(), count: { 'open:chest': 1 }, orders: { gunsmith: { at: 0, jobs: [{ k: 'pads', n: 2, done: 0, now: { t: 1, all: 40, took, worn: { jeans: 5 } } }] } } }))
+    expect([works.jobsOf(t, 'gunsmith'), jeans(t), of(t.chest, 'kevlar')]).toEqual([[], [{ k: 'jeans', n: 1, w: 5 }], 2])
+    expect(works.order(t, 'pads', 1)).toBe(false)
   })
 
   it('lists with worn, whole and unnumbered ones keep every single piece', () => {

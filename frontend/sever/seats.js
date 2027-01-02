@@ -38,7 +38,7 @@ export const SEATS = {
   plank: (o) => row((o.l || 1.8) > 1.4 ? 2 : 1, 0.8, 0, 0.455, {}),
 };
 // How high the top of a table is, and how far it reaches: half of it along and across, if that is less than what stands there.
-export const TOPS = { table: [0.77], round: [0.76], desk: [0.76], parasol: [0.755], picnic: [0.785, 0.9, 0.39], diner: [0.76, 0.5, 0.38], messtable: [0.77, 9, 0.4], chess: [0.78], coffeebar: [0.95], bar: [1.0] };
+export const TOPS = { table: [0.77], round: [0.76], desk: [0.76], parasol: [0.755], picnic: [0.785, 0.9, 0.39], diner: [0.76, 0.5, 0.38], messtable: [0.77, 9, 0.4], chess: [0.78], sewing: [0.775], coffeebar: [0.95], bar: [1.0] };
 
 // One thing was put somewhere: its places in the world. turn: as it stands there, lift: how high above the ground of its storey.
 export function seatsOf(name, x, z, turn, o = {}, l = 0) {

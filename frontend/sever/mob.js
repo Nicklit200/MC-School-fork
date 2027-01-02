@@ -21,12 +21,13 @@ function alarm() {
 // How near somebody has to be to be drawn at all: before that the fog has swallowed him. brute: for somebody with an engine the big
 // ones are what counts: so much taller they are than the others then, and red. sign: and they have a sign over their heads.
 // own: on a ride somebody else says who can be seen and how he holds himself, see chaseview.js. need: how many of each kind there are then at once.
-// grasp: how one of them holds the hero, see there.
-export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false, own = null, need = null, grasp = null }) {
+// grasp: how one of them holds the hero, see there. seen: so many metres behind him is who sees him from outside: as far back one sees all of them. board: how those hold
+// themselves who jump on to the car, see boardview.js.
+export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false, own = null, need = null, grasp = null, seen = 0, board = null }) {
   const free = new Map(), all = [], red = new Map(), alert = brute && marked ? alarm() : null;
   const tint = (m) => { if (!red.has(m)) { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.color?.setRGB(1.75, 0.62, 0.46); red.set(m, q); } return red.get(m); };
   function grow(look) {
-    const r = infected(look), b = { r, look, f: null, idle: Math.random() * 20, phase: Math.random() * 6, fly: 0, up: 0, yaw: 0, lean: 0, fall: 0, push: 0, slip: 0, x: 0, limp: 0.7 + Math.random() * 0.6, seen: false, swing: 0 };
+    const r = infected(look), b = { r, look, f: null, idle: Math.random() * 20, phase: Math.random() * 6, fly: 0, up: 0, yaw: 0, lean: 0, fall: 0, push: 0, slip: 0, x: 0, limp: 0.7 + Math.random() * 0.6, seen: false, swing: 0, mid: new T.Vector3(), v: new T.Vector3(), tip: 0, spin: 0, twist: 0 };
     r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
     if (brute && look === "heavy") {
       r.g.scale.setScalar(brute);
@@ -77,7 +78,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     if (!b) return null;
     b.f = f;
     f.body = b;
-    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.fly = b.still = b.lies = b.upon = b.sunk = b.deep = 0;
+    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.spin = b.fly = b.how = b.upon = b.sunk = b.deep = 0;
     b.seen = false;
     b.x = f.x;
     b.yaw = facing(f, null);
@@ -178,16 +179,9 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       if (!(b.push > 0.4)) b.slip = sign(-dx - run.vx * 0.1) || f.side;
       b.push = (f.hit ? 1 : clamp((1.2 - abs(dx)) / 0.5, 0, 1)) * max(0, 1.25 - away);
     }
+    // Hit by something with an engine.
+    if ((f.flung && down && f.speed !== undefined) || did === "sprawl8") { soar(b, run, dt); return; }
     // Hit by a motorcycle: he is carried along for a moment, turns over in the air and comes down beside the way.
-    if (f.flung && down && f.speed !== undefined) {
-      // Hit by a car, see ramming.js: over its bonnet and the roof, or away to the side, turning over and over.
-      const t = (b.fly += dt), s1 = f.flung, v = 0.35 + 0.65 * min(1.3, f.speed), up = f.high, far2 = 17 * v * t * max(0.3, 1 - 0.42 * t), y = 0.45 + (6.3 * t - 7.6 * t * t) * up, low = y < 0.14 && t > 0.3;
-      if (low && !b.still) { b.still = t; b.lies = far2; }
-      const go = b.still ? b.lies + min(1.6, (t - b.still) * 3) : far2, spin = min(b.still || t, 2);
-      if (f.over) { g.position.set(f.x + s1 * 0.9 * spin, max(0.12, y), -f.z - go * 0.94); g.rotation.set(low || b.still ? -1.5 : 0.5 + spin * 6.4 / Math.sqrt(up), b.yaw * max(0, 1 - t * 5) + (b.still ? b.yaw : 0), s1 * spin * 1.3); }
-      else { g.position.set(f.x + s1 * (4.2 * v + 1.2) * (1 - Math.exp(-spin * 2.6)), max(0.12, 0.35 + (4.6 * t - 6.4 * t * t) * up), -f.z - go * 0.62); g.rotation.set(-1.5 * min(1, t * 2.6), b.yaw + s1 * spin * 4.6, b.still ? 0 : s1 * -0.7 * sin(min(1, t) * P)); }
-      return;
-    }
     if (f.flung && down) {
       b.fly += dt;
       const t = min(1, b.fly / 0.85), out = 1 - (1 - t) * (1 - t), s1 = f.flung;
@@ -207,6 +201,51 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     g.rotation.set(down ? -1.5 * e : (runs ? 0.1 : 0.06) + lunge * 0.16, b.yaw, down ? 0.25 * e * f.side : sin(b.idle * 0.8 + f.turn) * 0.035 - (runs ? clamp(f.vx * 0.05, -0.2, 0.2) : 0));
   }
   const ARMS = [[0, -1], [1, 1]];
+  // Hit by the car, or by the ram of a motorcycle, see ramming.js: he turns over in the air around his middle. Whom the car has met with the middle of its
+  // bonnet slides over that, up the glass, and the glass throws him over the roof. The others go to their side. Nobody goes through the tin.
+  // OVER: the outline of the car from its tail to its nose: how far before its middle, and how high it is there.
+  const OVER = [[-2.9, 0], [-2.5, 0.9], [-1.5, 1], [-0.5, 1.36], [0.2, 1.36], [0.8, 0.98], [2.3, 0.88], [2.7, 0]], TURN = new T.Euler(0, 0, 0, "YXZ");
+  const tin = (z) => { if (z <= OVER[0][0] || z >= OVER[7][0]) return 0; let i = 1; while (z > OVER[i][0]) i++; const [a, h] = OVER[i - 1], [c, k] = OVER[i]; return mix(h, k, (z - a) / (c - a)); };
+  function soar(b, run, dt) {
+    const f = b.f, { r } = b, g = r.g, s = f.flung || f.side, car = !!run.feel?.car, big = g.scale.y, half = 0.92 * big, u = (f.n * 0.37) % 1, w = (f.n * 0.61) % 1, v = (run.feel?.speed || 17) * min(1.3, f.speed ?? 1);
+    if (!b.fly) {
+      // From where he is, standing, in the air or on the flank of the car. how: he was torn off it at something, thrown off it, or has missed it.
+      const { how } = b;
+      r.hips.getWorldPosition(b.mid);
+      if (how === "torn") b.v.set(s * (0.6 + w), 2 + u * 1.5, -v * (0.1 + 0.16 * u));
+      else if (how === "miss") b.v.set(((f.mark ?? f.x) - (f.from || f.x)) * 1.6, 0.6, -2 - 2 * u);
+      else if (how === "shed") b.v.set(s * (4.5 + 2.5 * w), 3 + u * 1.5, -v * 0.62);
+      else b.v.set(s * (f.over ? 0.3 + 1.5 * w : 3 + 3 * w), (f.over ? 2.2 : 2.9) * f.high + u, -v * (f.over ? 0.4 + 0.16 * u : 0.46 + 0.2 * u));
+      b.tip = how ? 0.9 : 0.35; b.spin = how === "torn" ? -9 - 3 * w : f.over ? 8 + 3 * w : 5 + 3 * w; b.twist = (s || 1) * (f.over ? w * 2 : 3.5 + 2 * u);
+    }
+    b.fly += dt;
+    b.v.y -= 15 * dt;
+    b.mid.addScaledVector(b.v, dt);
+    const flat = abs(cos(b.tip)), low = (0.17 + 0.6 * flat) * big;
+    if (car && run.by !== "foot") {
+      const z = -b.mid.z - run.m + 1.26, h = tin(z), x = b.mid.x - run.x;
+      // Over it, as long as he is above it. Or along its flank.
+      if (h && f.over && abs(x) < 1.15) { const top = h + (0.16 + 0.2 * flat) * big; if (b.mid.y < top) { b.v.y = max(b.v.y, min(7, (top - b.mid.y) / max(dt, 0.008)) * 0.62); b.mid.y = top; } }
+      else if (h && x * s < 1.3) b.mid.x = run.x + s * 1.3;
+    }
+    if (b.mid.y < low) {
+      // Down. He slides on for a little and lies there.
+      b.mid.y = low;
+      b.v.y = b.v.y < -3 ? -b.v.y * 0.24 : 0;
+      const k = Math.exp(-dt * 5);
+      b.v.x *= k; b.v.z *= k; b.spin *= k * k; b.twist *= k;
+      b.tip += (Math.round(b.tip / P - 0.5) * P + P / 2 - b.tip) * min(1, dt * 9);
+    }
+    b.tip += b.spin * dt; b.yaw += b.twist * dt;
+    // Arms and legs fly about, and at last they only lie there.
+    const wild = min(1, b.v.length() / 9), q = b.fly * 13 + f.n, [L, R] = r.arms, [l1, l2] = r.legs;
+    l1.up.rotation.set(-0.15 + sin(q) * 0.9 * wild, 0, -0.14); l1.low.rotation.set(0.25 + (0.5 + 0.5 * cos(q)) * wild, 0, 0); l2.up.rotation.set(-0.1 - sin(q * 0.9) * 0.9 * wild, 0, 0.16); l2.low.rotation.set(0.2 + (0.5 - 0.5 * cos(q)) * wild, 0, 0);
+    L.up.rotation.set(-0.3 - (1.1 + sin(q * 1.1)) * wild, 0, -0.9); L.low.rotation.set(-0.3, 0, 0); R.up.rotation.set(-0.3 - (1.1 - sin(q * 1.2)) * wild, 0, 0.9); R.low.rotation.set(-0.3, 0, 0);
+    r.torso.rotation.set(0.1 + sin(q * 0.7) * 0.35 * wild, 0, sin(q * 0.5) * 0.25 * wild); r.head.rotation.set(sin(q * 0.8) * 0.5 * wild, 0, 0.2);
+    TURN.set(b.tip, b.yaw, f.over ? 0 : s * -0.5 * wild);
+    V.set(0, -half, 0).applyEuler(TURN);
+    g.position.copy(b.mid).add(V); g.rotation.copy(TURN);
+  }
   // Is he the one who has got hold of him?
   const has = (run, f) => run.held?.id === f.id || run.taken === f.id;
 
@@ -214,36 +253,39 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     // Everybody at once, once for every picture.
     move(run, dt, clock) {
       for (const f of run.near) {
-        const away = f.z - run.m, shown = own ? own.shown(f, away, far) : f.state === "down" ? away > -2.6 : away < far && away > -1.25 && !(f.state === "past" && away < -1);
+        const away = f.z - run.m, shown = own ? own.shown(f, away, far) : seen ? away < far && away > -seen : f.state === "down" ? away > -2.6 : away < far && away > -1.25 && !(f.state === "past" && away < -1);
         if (shown || has(run, f)) f.body || take(f);
         else if (f.body) give(f.body);
       }
       for (let i = 0; i < top; i++) {
         const b = all[i], f = b.f, j = i * 6;
         // Whoever is no longer among those who matter has gone.
-        if (f && f.z < run.m - (own ? 34 : 6)) give(b);
+        if (f && f.z < run.m - (own ? 34 : 6 + seen)) give(b);
         if (b.sign) b.sign.visible = false;
         if (!b.f) { shade.setMatrixAt(i, NONE); glow[i * 2] = glow[i * 2 + 1] = 0; continue; }
         // Whoever is dead falls here as everybody does, also when somebody else says how he has held himself before.
-        if (!own || !own.put(b, run, dt, clock)) put(b, run, dt, clock, has(run, f));
+        if (!own?.put(b, run, dt, clock) && !board?.put(b, run, dt)) put(b, run, dt, clock, has(run, f));
+        // Whoever is behind the eye of whoever looks on is not drawn at all.
+        if (own) b.r.g.visible = f.z - run.m > own.near; else if (seen) b.r.g.visible = -b.r.g.position.z - run.m > 1 - seen;
         // Never smaller than a thumb nail in the picture, however far he is, and gone when it is too late for it.
         const off = f.z - run.m;
-        if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, off * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }
+        if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, (off + seen) * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }
         const p = b.r.g.position, flat = f.do === "crawl" || f.do === "lie" ? 1.5 : 1;
-        M.makeScale(1.7 * flat, 1, 1.5 * flat).setPosition(p.x, 0.03, p.z + (f.do === "crawl" ? 0.8 : 0));
+        // Of whoever flies it is there where his middle is.
+        if (b.spin) M.makeScale(1.5, 1, 1.5).setPosition(b.mid.x, 0.03, b.mid.z); else M.makeScale(1.7 * flat, 1, 1.5 * flat).setPosition(p.x, 0.03, p.z + (f.do === "crawl" ? 0.8 : 0));
         shade.setMatrixAt(i, M);
         b.r.g.updateMatrixWorld(true);
-        const e = b.r.head.matrixWorld.elements, on = own ? own.gleam(f) : f.state === "down" || f.do === "lie" ? 0 : 1, to = own && off < 0 ? -2 : 2;
+        const e = b.r.head.matrixWorld.elements, on = own ? own.gleam(f) : f.state === "down" || f.do === "lie" ? 0 : 1;
         for (let k = 0; k < 2; k++) {
           const x = k ? 0.045 : -0.045, y = 0.158, z = 0.135;
           at[j + k * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; at[j + k * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; at[j + k * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
           // They only shine for somebody who is in front of them.
-          glow[i * 2 + k] = on * max(0, min(1, e[10] * to));
+          glow[i * 2 + k] = on * max(0, min(1, e[10] * 2));
         }
       }
       omens.begin(dt);
       for (const f of run.near) {
-        if (!f.line || f.do === "sprawl" || f.do === "ride" || f.do === "hang" || f.state === "down" || !f.body) continue;
+        if (!f.line || (f.do !== "aim" && f.do !== "pounce") || f.state === "down" || !f.body) continue;
         const [a, z] = f.line, long = abs(z - a), sure = f.do === "pounce";
         omens.put(LINE, HUES.leaper, (a + z) / 2, 0, -f.z, 0.62, { fill: sure ? 1 : min(1, f.t / f.sign), light: sure ? 1 - f.t / WILD.air : min(1, f.t * 8), long: long / 2, own: long, turn: z > a ? P / 2 : -P / 2 });
       }
@@ -261,8 +303,6 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     // The head of somebody in the world, or null when he has no body.
     head(f, out) { return f.body ? out.setFromMatrixPosition(f.body.r.head.matrixWorld) : null; },
     get drawn() { let n = 0; for (const b of all) if (b.f) n++; return n; },
-    // What the mirror needs of it, see chaseview.js.
-    bodies: all, spark, shade, gleam,
     clear() { shade.dispose(); alert?.dispose(); for (const m of red.values()) m.dispose(); },
     V,
   };

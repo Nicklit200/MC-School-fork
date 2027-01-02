@@ -31,7 +31,7 @@ export const POOLS = {
   kitchen: { items: [["can", 1, 2, 5], ["crackers", 1, 4, 4], ["water", 1, 1, 3], ["jam", 1, 1, 2], ["choco", 1, 1, 1], ["cloth", 1, 2, 1], ["stew", 1, 2, 1, 1]] },
   fridge: { items: [["soda", 1, 2, 4], ["water", 1, 2, 4], ["apple", 1, 3, 3], ["jam", 1, 1, 2], ["stew", 1, 1, 2], ["meat", 1, 1, 1]] },
   table: { items: [["can", 1, 1, 3], ["water", 1, 1, 3], ["crackers", 1, 3, 3], ["apple", 1, 2, 2], ["soda", 1, 1, 2]] },
-  clothes: { items: [["cloth", 1, 3, 7], ["rope", 1, 1, 2], ["hide", 1, 1, 1], ["cap", 1, 1, 0.8], ["jeans", 1, 1, 0.7], ["boots", 1, 1, 0.6], ["pads", 1, 1, 0.4, 1], ["berets", 1, 1, 0.4, 1]] },
+  clothes: { items: [["cloth", 1, 3, 7], ["rope", 1, 1, 2], ["hide", 1, 1, 1], ["cap", 1, 1, 0.8], ["jeans", 1, 1, 0.7], ["boots", 1, 1, 0.6], ["pads", 1, 1, 0.4, 1], ["berets", 1, 1, 0.4, 1], ["leather", 1, 1, 0.25, 1], ["highboots", 1, 1, 0.25]] },
   drawer: { items: [["tape", 1, 1, 3], ["nails", 2, 4, 3], ["bandage", 1, 1, 3], ["cloth", 1, 1, 2], ["bolts", 1, 2, 2], ["powder", 1, 2, 0.6], ["pistol", 1, 1, 0.12], ["choco", 1, 1, 1], ["battery", 1, 1, 0.25]] },
   desk: { items: [["tape", 1, 2, 4], ["nails", 1, 4, 2], ["bandage", 1, 1, 2], ["powder", 1, 2, 0.8], ["pistol", 1, 1, 0.18], ["choco", 1, 2, 2], ["chip", 1, 1, 0.3, 1], ["battery", 1, 1, 0.5]] },
   toolbox: { items: TOOLS },
@@ -55,11 +55,11 @@ export const POOLS = {
   canteen: { items: [["stew", 1, 2, 3], ["can", 1, 3, 4], ["crackers", 2, 5, 3], ["water", 1, 3, 3], ["soda", 1, 2, 2], ["choco", 1, 2, 1], ["cloth", 1, 2, 1]] },
   barracks: { items: [["cloth", 1, 3, 3], ["bandage", 1, 3, 4], ["choco", 1, 2, 2], ["powder", 1, 4, 2], ["tape", 1, 2, 2], ["berets", 1, 1, 0.7], ["pads", 1, 1, 0.5], ["helmet", 1, 1, 0.4], ["pistol", 1, 1, 0.3]] },
   depot7: { shelf: true, calm: 0.36, items: [["bolts", 2, 5, 5], ["nails", 3, 8, 2], ["tape", 1, 3, 4], ["plastic", 2, 5, 4], ["steel", 1, 3, 3], ["disc", 1, 2, 2], ["spring", 1, 2, 2], ["copperbar", 1, 3, 2], ["motor", 1, 1, 0.8], ["battery", 1, 1, 1], ["chip", 1, 1, 0.5]] },
-  arsenal: { shelf: true, calm: 0.55, slow: true, items: [["powder", 4, 9, 5], ["lead", 4, 9, 3], ["spring", 1, 2, 2], ["tube", 1, 1, 0.8], ["receiver", 1, 1, 0.8], ["kevlar", 1, 3, 3], ["bandage", 1, 3, 2], ["kit", 1, 1, 0.7], ["helmet", 1, 1, 1], ["armor", 1, 1, 0.5], ["berets", 1, 1, 0.8], ["pads", 1, 1, 0.8]] },
+  arsenal: { shelf: true, calm: 0.55, slow: true, items: [["powder", 4, 9, 5], ["lead", 4, 9, 3], ["spring", 1, 2, 2], ["tube", 1, 1, 0.8], ["receiver", 1, 1, 0.8], ["kevlar", 1, 3, 3], ["bandage", 1, 3, 2], ["kit", 1, 1, 0.7], ["helmet", 1, 1, 1], ["armor", 1, 1, 0.5], ["berets", 1, 1, 0.8], ["pads", 1, 1, 0.8], ["nightglass", 1, 1, 0.8], ["tacpants", 1, 1, 0.2], ["assault", 1, 1, 0.2]] },
   arms7: { shelf: true, calm: 0.25, slow: true, items: [["pistol", 1, 1, 1.4], ["shotgun", 1, 1, 2], ["rifle", 1, 1, 2]] },
   staff7: { calm: 0.5, items: [["bandage", 1, 3, 3], ["powder", 3, 8, 3], ["lead", 3, 7, 2], ["tape", 1, 3, 2], ["choco", 1, 3, 2], ["stew", 1, 2, 1.5], ["battery", 1, 1, 1], ["chip", 1, 1, 1], ["kevlar", 1, 2, 1], ["pistol", 1, 1, 0.7], ["kit", 1, 1, 0.5], ["motor", 1, 1, 0.4]] },
   lab7: { shelf: true, calm: 0.5, items: [["med", 1, 2, 3], ["kit", 1, 1, 0.8], ["chip", 1, 2, 1.4], ["sulfur", 2, 5, 2], ["plastic", 2, 4, 2], ["battery", 1, 1, 1], ["bandage", 2, 4, 3]] },
-  vault7: { shelf: true, calm: 0.5, slow: true, items: [["titanbar", 1, 3, 3], ["steel", 2, 6, 4], ["chip", 1, 2, 2.4], ["kevlar", 2, 4, 3], ["kit", 1, 1, 0.9], ["receiver", 1, 1, 2], ["tube", 1, 1, 2], ["motor", 1, 1, 1.2], ["powder", 5, 12, 2], ["battery", 1, 1, 1], ["stew", 2, 5, 2]] },
+  vault7: { shelf: true, calm: 0.5, slow: true, items: [["titanbar", 1, 3, 3], ["steel", 2, 6, 4], ["chip", 1, 2, 2.4], ["kevlar", 2, 4, 3], ["kit", 1, 1, 0.9], ["receiver", 1, 1, 2], ["tube", 1, 1, 2], ["motor", 1, 1, 1.2], ["powder", 5, 12, 2], ["battery", 1, 1, 1], ["stew", 2, 5, 2], ["nightglass", 1, 1, 1.4]] },
   // The trading city. Its open shops have been searched before him, but there was so much of everything. What lies behind
   // grilles and shutters nobody has touched.
   grocery8: { shelf: true, full: 0.3, items: [["can", 1, 4, 5], ["crackers", 2, 6, 5], ["water", 1, 3, 3], ["stew", 1, 2, 3], ["choco", 1, 3, 3], ["jam", 1, 2, 2], ["soda", 1, 3, 2], ["honey", 1, 1, 0.6]] },
@@ -71,8 +71,8 @@ export const POOLS = {
   tech8: { shelf: true, calm: 0.36, items: [["chip", 1, 2, 3], ["battery", 1, 2, 3], ["copperbar", 1, 3, 3], ["plastic", 2, 5, 4], ["tape", 1, 3, 3], ["motor", 1, 1, 1]] },
   // Whatever the body kit of the car is made of.
   kit8: { shelf: true, calm: 0.42, slow: true, items: [["bolts", 3, 8, 5], ["steel", 2, 5, 4], ["plate", 1, 3, 3.4], ["ingot", 2, 4, 3], ["copperbar", 1, 3, 2], ["nails", 4, 9, 2], ["plastic", 2, 5, 2], ["battery", 1, 1, 1], ["motor", 1, 1, 0.8], ["chip", 1, 1, 0.7]] },
-  fashion8: { shelf: true, full: 0.3, items: [["cloth", 2, 5, 6], ["jeans", 1, 1, 1.2], ["boots", 1, 1, 1], ["cap", 1, 1, 1.2], ["jacket", 1, 1, 1], ["hide", 1, 2, 1], ["pads", 1, 1, 0.4], ["berets", 1, 1, 0.4]] },
-  sport8: { shelf: true, full: 0.26, items: [["bat", 1, 1, 2.4], ["helmet", 1, 1, 1], ["pads", 1, 1, 1], ["rope", 1, 3, 2.4], ["bandage", 1, 3, 2], ["water", 1, 2, 2], ["choco", 1, 3, 2], ["berets", 1, 1, 0.4]] },
+  fashion8: { shelf: true, full: 0.3, items: [["cloth", 2, 5, 6], ["jeans", 1, 1, 1.2], ["boots", 1, 1, 1], ["cap", 1, 1, 1.2], ["jacket", 1, 1, 1], ["hide", 1, 2, 1], ["pads", 1, 1, 0.4], ["berets", 1, 1, 0.4], ["leather", 1, 1, 0.5], ["chaps", 1, 1, 0.5], ["highboots", 1, 1, 0.5]] },
+  sport8: { shelf: true, full: 0.26, items: [["bat", 1, 1, 2.4], ["goggles", 1, 1, 1], ["helmet", 1, 1, 1], ["pads", 1, 1, 1], ["rope", 1, 3, 2.4], ["bandage", 1, 3, 2], ["water", 1, 2, 2], ["choco", 1, 3, 2], ["berets", 1, 1, 0.4]] },
   hunter8: { shelf: true, calm: 0.5, slow: true, items: [["powder", 3, 8, 5], ["lead", 3, 8, 3], ["rope", 1, 3, 2], ["hide", 1, 3, 1.4], ["knife", 1, 1, 1], ["kevlar", 1, 2, 1], ["stew", 1, 2, 1.4], ["spring", 1, 2, 1]] },
   guns8: { shelf: true, calm: 0.5, slow: true, items: [["shotgun", 1, 1, 2.4], ["rifle", 1, 1, 2.4], ["pistol", 1, 1, 1.4], ["crossbow", 1, 1, 0.8]] },
   gold8: { shelf: true, calm: 0.8, slow: true, items: [["gold", 1, 3, 4], ["gem", 1, 1, 1]] },

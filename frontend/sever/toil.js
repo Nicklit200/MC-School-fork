@@ -9,13 +9,13 @@ import { glyph } from "./icons.js";
 import { due, left, part, span, titleOf } from "./site.js";
 
 // What his hands do, by the station and by the thing.
-const AT = { saw: "saw", sawmill: "saw", bench: "nail", smithy: "nail", gunbench: "file", garage: "turn" };
+const AT = { saw: "saw", sawmill: "saw", bench: "nail", loom: "sew", smithy: "nail", gunbench: "file", garage: "turn" };
 const FOR = { powder: "stir", fuel: "stir", bigpack: "sew", armypack: "sew", pads: "sew", berets: "sew", chainsaw: "turn", cutter: "turn", blade: "file" };
 export const moveOf = (t, k) => (forged(k) ? "nail" : FOR[k] || AT[t] || "nail");
 // On a bench of steel it rings.
 const METAL = (t, k) => forged(k) || t === "smithy" || t === "gunbench" || (t === "bench" && !["cutter"].includes(k));
 // How high the plate hangs over the ground, and what is ready flies up from there.
-export const HIGH = { furnace: 2.75, stove: 1.75, saw: 1.75, bench: 1.85, gunbench: 1.95, garage: 1.9, smeltery: 2.3, smithy: 2.1, sawmill: 2.2, site: 1.75 };
+export const HIGH = { furnace: 2.75, stove: 1.75, saw: 1.75, bench: 1.85, loom: 2.05, gunbench: 1.95, garage: 1.9, smeltery: 2.3, smithy: 2.1, sawmill: 2.2, site: 1.75 };
 // So near he has to be to see a plate of his own, and one of a master.
 const NEAR = 15, CLOSE = 8;
 

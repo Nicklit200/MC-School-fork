@@ -23,7 +23,7 @@ const GROUPS = { smithy: [["Только на заказ", (k) => RECIPES[k]?.or
 export const LOGO = { barn: "shelf", smeltery: "fire", smithy: "craft", sawmill: "logs" };
 // What his own button says, and where something is made: "to the furnace".
 const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить", sawmill: "Распилить", smeltery: "Выплавить" };
-const INTO = { bench: "К верстаку", gunbench: "К верстаку", saw: "К столярному столу", furnace: "К печи", stove: "К плите", garage: "В гараж", smeltery: "В плавильню", smithy: "В кузницу", sawmill: "На лесопилку" };
+const INTO = { bench: "К верстаку", loom: "К станку", gunbench: "К верстаку", saw: "К столярному столу", furnace: "К печи", stove: "К плите", garage: "В гараж", smeltery: "В плавильню", smithy: "В кузницу", sawmill: "На лесопилку" };
 const secs = (v) => (v < 100 ? labor.secs(v) : works.span(v));
 
 // g: what the game lends it. tell(k, text): this one says it over his head when the hero stands near, begin(): whoever has

@@ -178,6 +178,7 @@ const Y = 0.3, COAT = {
   house: [[0x8d7d6b, 0x7a6a5c, 0.85, 0.75], [0x9a6e4a, 0x8a7a68, 0.85, 0.8], [0xe6d8bc, 0x4e5661, 0.9, 0.95], [0xb87a4a, 0x2c343a, 1.75, 0.85]],
   workshop: [0, [0xa88a68, 0x9a6a5a, 0.7, 0.15], [0x9a6e4a, 0x9a5c3c, 0.85, 0.65], [0xe6d8bc, 0x4e5661, 0.85, 0.65], [0xe6d8bc, 0x4e5661, 0.85, 0.65], [0x9a948c, 0x2c343a, 0.9, 0.7]],
   kitchen: [0, [0x9a6e4a, 0x9a5c3c, 0.85, 0.65], [0xe6d8bc, 0x4e5661, 0.85, 0.65]],
+  tailor: [0, [0x9a6e4a, 0x9a5c3c, 0.85, 0.6], [0xe6d8bc, 0x4e5661, 0.85, 0.6], [0xb87a4a, 0x2c343a, 0.85, 0.6]],
   store: [0, 0, [0x9a6e4a, 0x9a5c3c, 0.8, 0.6], [0xa87a50, 0x9a5c3c, 0.95, 0.9], [0x8a3c2c, 0x4e5661, 1.2, 1]],
   smeltery: [0, [0x9a7060, 0x9a6a5a, 0.7, 0.15], [0xa8604a, 0x4e5661, 0.85, 0.7], [0xa8604a, 0x2c343a, 0.85, 0.75]],
   carpentry: [0, [0xa88a68, 0xa09484, 0.7, 0.15], [0x9a6e4a, 0x9a5c3c, 0.85, 0.7], [0xb87a4a, 0x4e5661, 0.85, 0.7]],
@@ -198,7 +199,7 @@ function house({ m, stand, keep, state, ground }) {
     if (id === "house" && h > 1.5) for (const u of [-0.7, 0.7]) glass(m, u, 0.3, b / 2, 0.7, 0.4);
   }
   // A low passage where a part is still missing.
-  for (const id of passages(lv, state.site?.id)) { const [x0, z0, x1, z1] = PASSAGES[id], turned = id === "smeltery", w = (x1 - x0) * Y, d = (z1 - z0) * Y; stand(((x0 + x1) / 2) * Y, ((z0 + z1) / 2) * Y, turned ? PI / 2 : 0); m.box(0, 0, 0, turned ? d : w, 0.7, turned ? w : d, 0x9a6e4a).roof(0, 0.7, 0, turned ? d : w, 0.25, turned ? w : d, 0x9a5c3c, { wall: 0x9a6e4a, over: 0.05 }); }
+  for (const id of passages(lv, state.site?.id)) { const [x0, z0, x1, z1] = PASSAGES[id], turned = ["smeltery", "back"].includes(id), w = (x1 - x0) * Y, d = (z1 - z0) * Y; stand(((x0 + x1) / 2) * Y, ((z0 + z1) / 2) * Y, turned ? PI / 2 : 0); m.box(0, 0, 0, turned ? d : w, 0.7, turned ? w : d, 0x9a6e4a).roof(0, 0.7, 0, turned ? d : w, 0.25, turned ? w : d, 0x9a5c3c, { wall: 0x9a6e4a, over: 0.05 }); }
   const pipe = (x, z, y, h, hex, r = 0.13) => { stand(x * Y, z * Y); m.box(0, y, 0, r * 2, h, r * 2, hex, { top: DARK }); };
   if (lv.house) { pipe(-0.6, -10.3, 1, 1.4 + (lv.house > 2 ? 0.9 : 0), 0x93564a); stand(-0.6 * Y, -10.3 * Y); m.smoke(0, 2.6 + (lv.house > 2 ? 0.8 : 0), 0, 2.2, 1, 0.2, [0xb9b6ae, 0xcac7c0, 0xdad8d2]); }
   if (lv.smeltery > 1) pipe(-15.8, -2.2, 0.8, lv.smeltery > 2 ? 2 : 1.3, 0xa8604a, 0.16);

@@ -22,7 +22,7 @@ import { ROOMS, boxOf, doorAt } from "./rooms.js";
 import { SEATS, TOPS, pair, seatsOf, turnAway } from "./seats.js";
 
 const P = Math.PI;
-const ROUND = new Set(["round", "parasol", "stool", "barstool", "barrel", "biobarrel", "cask", "stump", "well", "tires", "fountain", "silo", "carousel", "bucket", "milkcan", "bin", "ficus", "hydrant"]);
+const ROUND = new Set(["round", "parasol", "stool", "barstool", "barrel", "biobarrel", "cask", "stump", "well", "tires", "fountain", "silo", "carousel", "bucket", "milkcan", "bin", "ficus", "hydrant", "figurestand"]);
 export const prepare = (sharp) => loadArt(sharp);
 const PLACES = { 0: homestead, 4: farm, 5: town, 6: hospital, 7: bunker, 8: city, 12: airfield };
 

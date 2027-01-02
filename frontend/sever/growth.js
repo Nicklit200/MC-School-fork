@@ -22,6 +22,7 @@ export function site(id, level) {
   if (id === "store") return { r: level > 2 ? w : [-1.6, -15.2, 5, -11], high: level > 2 ? 7.4 : 5, far: level > 2 ? 26 : 22, z: -2 };
   if (id === "garage") return { r: over(level > 1 ? w : SHEDS.garage, PORT), high: 5, far: 27 };
   if (id === "kitchen") return { r: level > 1 ? over(w, TERRACE) : w, high: 5.6, far: 23 };
+  if (id === "tailor") return { r: w, high: 5.6, far: 23 };
   if (SHEDS[id]) return { r: level > 1 ? w : SHEDS[id], high: { smeltery: level > 1 ? 8.6 : 4.4 }[id] || (level > 1 ? 6.8 : 3.8), far: level > 1 ? 24 : 20 };
   if (id === "farm") return { r: FARM, high: 4, far: 26, soft: true };
   if (id === "mine") return { r: PIT, high: 4, far: 22, soft: true };

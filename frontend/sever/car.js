@@ -16,7 +16,9 @@ const wob = (n) => (rand() - 0.5) * 2 * n;
 export const HALF = [0.98, 2.5];
 export const AXLE = { front: 1.5, rear: -1.36, y: 0.345, x: 0.815 };
 // Where the driver sits, the hinge of his door, and the hinge of the boot.
-export const SEAT = [0.36, 0.36, -0.1], HINGE = [0.875, 0, 0.7], LID = [0, 0.972, -1.6];
+export const SEAT = [0.36, 0.36, -0.3], HINGE = [0.875, 0, 0.7], LID = [0, 0.972, -1.6];
+// The middle of the thin wheel in his hands.
+export const WHEEL = [0.36, 0.86, 0.15];
 const D0 = -0.58, D1 = HINGE[2], NOSE = 2.46, TAIL = -2.42, ARCH = 0.425;
 // What lies in the boot: the floor of the tub and its middle.
 export const TUB = [0, 0.56, -1.98];
@@ -94,6 +96,8 @@ function plainly(g) {
 }
 const join = (list) => { const g = mergeGeometries(list.map(plainly)); list.forEach((o) => o.dispose()); return g; };
 const soft = (w, h, d, r = 0.03, n = 1) => new RoundedBoxGeometry(w, h, d, n, min(r, w * 0.48, h * 0.48, d * 0.48));
+// The same with sharp edges, where nobody gets near it.
+const plain = (w, h, d) => new T.BoxGeometry(w, h, d);
 const rod = (r, h, n = 10, top = r) => new T.CylinderGeometry(top, r, h, n);
 const turnOf = (pts, n = 18) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), n);
 
@@ -263,24 +267,26 @@ function drawGlass(c, n, { rust, crack }) {
     film(h, n, rust * 0.35);
   }
   if (!crack) return;
-  // Rays from the point of the blow, rings between them.
-  const X0 = n * 0.68, Y0 = h * 0.42, ray = [];
-  for (let i = 0; i < 15; i++) { let a = (i / 15) * 6.28 + wob(0.16), x = X0, y = Y0; const line = [[x, y]]; for (let k = 0; k < 5; k++) { a += wob(0.16); const l = (6 + k * 13) * (0.6 + rand() * 0.9); x += cos(a) * l * 1.5; y += sin(a) * l; line.push([x, y]); } ray.push(line); }
-  c.save();
-  c.beginPath();
-  c.rect(0, 0, n, h);
-  c.clip();
-  c.lineCap = "round";
-  for (const [w, col] of [[2.4, "rgba(20,24,24,.45)"], [1.1, "rgba(238,244,240,.9)"]]) {
-    c.strokeStyle = col;
-    for (const line of ray) { c.lineWidth = w; c.beginPath(); line.forEach((p, i) => c[i ? "lineTo" : "moveTo"](...p)); c.stroke(); }
-    for (const k of [1, 2, 3]) ray.forEach((line, i) => { const next = ray[(i + 1) % ray.length]; if ((i * 7 + k * 3) % 5 === 0) return; c.lineWidth = w * 0.7; c.beginPath(); c.moveTo(...line[k]); c.lineTo(...next[k]); c.stroke(); });
+  // Rays from the point of the blow, rings between them: in the windscreen, and in the glass behind him.
+  for (const [X0, Y0, x0, y0, w0, wide] of [[n * 0.68, h * 0.42, 0, 0, n, 1.5], [n * 0.17, h * 1.55, 0, h, h, 0.8]]) {
+    const ray = [];
+    for (let i = 0; i < 15; i++) { let a = (i / 15) * 6.28 + wob(0.16), x = X0, y = Y0; const line = [[x, y]]; for (let k = 0; k < 5; k++) { a += wob(0.16); const l = (6 + k * 13) * (0.6 + rand() * 0.9); x += cos(a) * l * wide; y += sin(a) * l; line.push([x, y]); } ray.push(line); }
+    c.save();
+    c.beginPath();
+    c.rect(x0, y0, w0, h);
+    c.clip();
+    c.lineCap = "round";
+    for (const [w, col] of [[2.4, "rgba(20,24,24,.45)"], [1.1, "rgba(238,244,240,.9)"]]) {
+      c.strokeStyle = col;
+      for (const line of ray) { c.lineWidth = w; c.beginPath(); line.forEach((p, i) => c[i ? "lineTo" : "moveTo"](...p)); c.stroke(); }
+      for (const k of [1, 2, 3]) ray.forEach((line, i) => { const next = ray[(i + 1) % ray.length]; if ((i * 7 + k * 3) % 5 === 0) return; c.lineWidth = w * 0.7; c.beginPath(); c.moveTo(...line[k]); c.lineTo(...next[k]); c.stroke(); });
+    }
+    const g = c.createRadialGradient(X0, Y0, 0, X0, Y0, 26);
+    g.addColorStop(0, "rgba(244,248,246,.95)"); g.addColorStop(0.35, "rgba(236,242,240,.55)"); g.addColorStop(1, "rgba(236,242,240,0)");
+    c.fillStyle = g;
+    c.fillRect(X0 - 30, Y0 - 30, 60, 60);
+    c.restore();
   }
-  const g = c.createRadialGradient(X0, Y0, 0, X0, Y0, 26);
-  g.addColorStop(0, "rgba(244,248,246,.95)"); g.addColorStop(0.35, "rgba(236,242,240,.55)"); g.addColorStop(1, "rgba(236,242,240,0)");
-  c.fillStyle = g;
-  c.fillRect(X0 - 30, Y0 - 30, 60, 60);
-  c.restore();
 }
 
 // ---------- materials ----------
@@ -348,10 +354,10 @@ class Heap {
     this.rest.push(g);
     return this;
   }
-  // Glass: rows of points like a skin. half: 0 the windscreen, 1 the dusty other ones.
-  pane(rows, half = 1, turn = false) {
+  // Glass: rows of points like a skin. half: 0 the windscreen, 1 the one behind, 2 the dusty other ones.
+  pane(rows, half = 2, turn = false) {
     const g = skin(rows, turn), n = rows[0].length, m = rows.length, uv = [];
-    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) uv.push(i / (n - 1), (half ? 0 : 0.5) + (j / (m - 1)) * 0.5);
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) uv.push(half ? (half - 1 + i / (n - 1)) * 0.5 : i / (n - 1), (half ? 0 : 0.5) + (j / (m - 1)) * 0.5);
     g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     this.glass.push(g);
     return this;
@@ -389,9 +395,9 @@ function stations(a, b) {
   return list;
 }
 const LOW = [0, 0.1, 0.24, 0.42, 0.6, 0.76, 0.9, 1], HIGH = [0, 0.07, 0.2, 0.42, 0.68, 1];
-// One flank from a to b. s: 1 the side of the driver. dent: how a point is pushed in. lift: its lower edge is that much higher.
-function side(h, a, b, s, { dent = null, lift = 0, from = null } = {}) {
-  const zs = stations(a, b), rows = [], put = (list, turn) => { const at = list.flat(), g = skin(list.map((row) => row.map(([x, y, z]) => { const p = [x * s, y, z]; return dent ? dent(p) : p; })), turn); if (from) g.translate(-from[0], -from[1], -from[2]); h.skin(g, s, (i) => at[i]); };
+// One flank from a to b. s: 1 the side of the driver. lift: its lower edge is that much higher.
+function side(h, a, b, s, { lift = 0, from = null } = {}) {
+  const zs = stations(a, b), rows = [], put = (list, turn) => { const at = list.flat(), g = skin(list.map((row) => row.map(([x, y, z]) => [x * s, y, z])), turn); if (from) g.translate(-from[0], -from[1], -from[2]); h.skin(g, s, (i) => at[i]); };
   // Below the line of the flank, above it, and round to the top.
   put(LOW.map((t) => zs.map((z) => { const y = max(mix(SILL(z) + lift, LINE(z), t), arch(z)); return [flank(z, y), y, z]; })), s > 0);
   for (const t of HIGH) rows.push(zs.map((z) => { const y = max(mix(LINE(z), EDGE(z) - ROUND, t), arch(z)); return [flank(z, y), y, z]; }));
@@ -407,7 +413,8 @@ function wells(h, s) {
   }
 }
 const LAMPS = [0.7, 0.468];
-function face(h, { gone, rust }) {
+// e: where everything goes that is not painted.
+function face(h, { gone, rust }, e = h) {
   const chrome = rust > 0.4 ? 0x5d5750 : CHROME, bright = 1 - rust * 0.45;
   const lip = (z, y) => span(FORE, 0.8 + y * 0.4, 26).map((x) => [x, deck(min(brim(FORE), abs(x)), FORE) + y - 0.012 * ease((abs(x) - 0.78) / 0.1), front(x) + z]);
   // The edge of the bonnet hangs over a little: it frowns.
@@ -417,38 +424,41 @@ function face(h, { gone, rust }) {
   h.skin(skin([low(-0.13, 0.27), low(-0.06, 0.32), low(-0.02, 0.4), low(-0.015, 0.5), low(-0.05, 0.515)], false), 2);
   for (const s of [-1, 1]) h.skin(skin([0.47, 0.6, 0.7, 0.8].map((y) => [0.785, 0.8, 0.84, flank(FORE, y)].map((x, i) => [s * x, y, front(x) - (i ? 0.008 : 0.06)])), s < 0), 2);
   // The dark hole, slats across it, a thin bright frame around it.
-  h.add(soft(1.62, 0.34, 0.06, 0.01), 0x0a0a0b, 0, [0, 0.645, 2.255]);
-  for (const [y, t] of [[0.505, 0.35], [0.785, -0.35]]) h.add(new T.PlaneGeometry(1.6, 0.17), 0x0e0e0f, 0, [0, y, 2.34], [y < 0.6 ? -E + t : E + t, 0, 0]);
-  for (let i = 0; i < 7; i++) h.add(new T.BoxGeometry(1.58, 0.009, 0.02), 0x4b4d4d, 0.25, [0, 0.535 + i * 0.037, 2.318]);
-  for (let i = -2; i <= 2; i++) h.add(new T.BoxGeometry(0.012, 0.25, 0.02), 0x3a3c3c, 0.2, [i * 0.14, 0.648, 2.322]);
+  e.add(soft(1.62, 0.34, 0.06, 0.01), 0x0a0a0b, 0, [0, 0.645, 2.255]);
+  for (const [y, t] of [[0.505, 0.35], [0.785, -0.35]]) e.add(new T.PlaneGeometry(1.6, 0.17), 0x0e0e0f, 0, [0, y, 2.34], [y < 0.6 ? -E + t : E + t, 0, 0]);
+  for (let i = 0; i < 7; i++) e.add(new T.BoxGeometry(1.58, 0.009, 0.02), 0x4b4d4d, 0.25, [0, 0.535 + i * 0.037, 2.318]);
+  for (let i = -2; i <= 2; i++) e.add(new T.BoxGeometry(0.012, 0.25, 0.02), 0x3a3c3c, 0.2, [i * 0.14, 0.648, 2.322]);
   const edge = (y) => seq(14, (t) => { const x = mix(-0.79, 0.79, t); return [x, y, front(x) - 0.008]; });
-  h.add(tube([...edge(0.775), [0.8, 0.65, front(0.8) - 0.02], ...edge(0.518).reverse(), [-0.8, 0.65, front(0.8) - 0.02], [-0.79, 0.775, front(0.79) - 0.008]], 0.0095), chrome, bright);
+  e.add(tube([...edge(0.775), [0.8, 0.65, front(0.8) - 0.02], ...edge(0.518).reverse(), [-0.8, 0.65, front(0.8) - 0.02], [-0.79, 0.775, front(0.79) - 0.008]], 0.0095), chrome, bright);
   // Four round lamps.
   for (const s of [-1, 1]) for (const [i, x] of LAMPS.entries()) {
     const z = 2.352 - i * 0.004, dead = gone && s > 0 && !i;
-    h.add(new T.TorusGeometry(0.098, 0.014, 6, 20), chrome, bright, [s * x, 0.648, z]);
+    e.add(new T.TorusGeometry(0.098, 0.014, 6, 20), chrome, bright, [s * x, 0.648, z]);
     if (dead) {
       // One is gone: a rusty bowl with a wire hanging out.
-      h.add(new T.SphereGeometry(0.092, 14, 6, 0, P * 2, 0, E), 0x4a2a1a, 0, [s * x, 0.648, z - 0.02], [-E, 0, 0], [1, 0.8, 1]);
-      h.add(tube([[s * x, 0.65, z - 0.02], [s * x + 0.02, 0.62, z + 0.05], [s * x + 0.035, 0.52, z + 0.07]], 0.007, 4), 0x8a2a1c).add(soft(0.03, 0.04, 0.03, 0.008), 0xb8b0a0, 0.2, [s * x + 0.036, 0.5, z + 0.07]);
+      e.add(new T.SphereGeometry(0.092, 14, 6, 0, P * 2, 0, E), 0x4a2a1a, 0, [s * x, 0.648, z - 0.02], [-E, 0, 0], [1, 0.8, 1]);
+      e.add(tube([[s * x, 0.65, z - 0.02], [s * x + 0.02, 0.62, z + 0.05], [s * x + 0.035, 0.52, z + 0.07]], 0.007, 4), 0x8a2a1c).add(soft(0.03, 0.04, 0.03, 0.008), 0xb8b0a0, 0.2, [s * x + 0.036, 0.5, z + 0.07]);
       continue;
     }
-    h.add(new T.SphereGeometry(0.092, 16, 6, 0, P * 2, 0, E), 0xd8d2b8, 0.75, [s * x, 0.648, z - 0.008], [E, 0, 0], [1, 0.36, 1]);
-    h.add(new T.CircleGeometry(0.03, 10), 0xfff4d0, 0.6, [s * x, 0.648, z + 0.027]);
+    e.add(new T.SphereGeometry(0.092, 16, 6, 0, P * 2, 0, E), 0xd8d2b8, 0.75, [s * x, 0.648, z - 0.008], [E, 0, 0], [1, 0.36, 1]);
+    e.add(new T.CircleGeometry(0.03, 10), 0xfff4d0, 0.6, [s * x, 0.648, z + 0.027]);
   }
   // The bumper: a bright blade around the corners, on the driver's side it was pulled down.
   const run = seq(30, (t) => { const u = mix(-1, 1, t), x = u * 0.98, k = clamp((abs(u) - 0.92) / 0.08); return k ? [sign(u) * mix(0.905, 0.955, sqrt(k)), mix(front(0.88) + 0.045, 2.16, k * k)] : [x, front(x) + 0.055]; });
-  h.add(band(run.reverse(), [[-0.035, 0.45], [0.012, 0.442], [0.03, 0.462], [0.034, 0.488], [0.026, 0.516], [0.006, 0.532], [-0.04, 0.53]]), chrome, bright);
-  for (const s of [-1, 1]) h.add(soft(0.06, 0.15, 0.07, 0.02), 0x24262a, 0.2, [s * 0.36, 0.487, front(0.36) + 0.1]).add(soft(0.17, 0.05, 0.03, 0.01), 0xd8842a, 0.5, [s * 0.62, 0.385, front(0.62) + 0.0]);
+  e.add(band(run.reverse(), [[-0.035, 0.45], [0.012, 0.442], [0.03, 0.462], [0.034, 0.488], [0.026, 0.516], [0.006, 0.532], [-0.04, 0.53]]), chrome, bright);
+  for (const s of [-1, 1]) e.add(soft(0.06, 0.15, 0.07, 0.02), 0x24262a, 0.2, [s * 0.36, 0.487, front(0.36) + 0.1]).add(soft(0.17, 0.05, 0.03, 0.01), 0xd8842a, 0.5, [s * 0.62, 0.385, front(0.62) + 0.0]);
 }
-function stern(h, { rust }) {
+// Three long red lamps on each side of its tail, and the two pipes below it.
+export const TAILS = [-1, 1].flatMap((s) => [0.3, 0.5, 0.7].map((x) => [s * x, 0.703, rear(x)])), PIPES = [[-0.5, 0.285, TAIL - 0.02], [0.5, 0.285, TAIL - 0.02]];
+function stern(h, { rust, gone }) {
   const chrome = rust > 0.4 ? 0x5a5149 : CHROME, bright = 1 - rust * 0.45, at = (z, y) => span(BACK, y, 24).reverse().map((x) => [x, y, rear(x) + z]);
   const top = span(BACK, 0.86, 24).reverse().map((x) => [x, deck(min(brim(BACK), abs(x)), BACK) - 0.002 - 0.012 * ease((abs(x) - 0.78) / 0.1), rear(x) + 0.02]);
   h.skin(skin([at(0.16, 0.3), at(0.05, 0.36), at(0, 0.44), at(-0.005, 0.6)], false), 3);
   h.skin(skin([at(0.012, 0.8), at(-0.012, 0.86), top.map(([x, y, z]) => [x, y - 0.018, z - 0.03]), top], false), 3);
   // A dark band with a long red lamp on each side.
   h.add(skin([at(0.0, 0.595), at(0.03, 0.62), at(0.03, 0.785), at(0.008, 0.805)], false), DARK, 0.25);
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = s * (0.3 + i * 0.2); h.add(soft(0.18, 0.105, 0.03, 0.012), i === 2 ? 0xc42a18 : 0xa81f14, 0.55, [x, 0.703, rear(x) + 0.012]); }
+  TAILS.forEach(([x, y, z], i) => h.add(soft(0.18, 0.105, 0.03, 0.012), gone && i < 3 ? 0x2a100c : i % 3 === 2 ? 0xc42a18 : 0xa81f14, gone && i < 3 ? 0.1 : 0.55, [x, y, z + 0.012]));
+  for (const [x, y, z] of PIPES) for (const q of [-0.05, 0.05]) h.add(rod(0.036, 0.3, 9), chrome, bright, [x + q, y, z + 0.15], [E, 0, 0]).add(new T.CircleGeometry(0.029, 9), 0x0a0908, 0, [x + q, y, z - 0.001], [0, P, 0]);
   h.add(tube([[-0.84, 0.812, rear(0.84) - 0.004], ...seq(8, (t) => { const x = mix(-0.8, 0.8, t); return [x, 0.812, rear(x) - 0.006]; }), [0.84, 0.812, rear(0.84) - 0.004]], 0.008), chrome, bright);
   const run = seq(30, (t) => { const u = mix(-1, 1, t), x = u * 0.98, k = clamp((abs(u) - 0.92) / 0.08); return k ? [sign(u) * mix(0.905, 0.972, sqrt(k)), mix(rear(0.88) - 0.04, -2.1, k * k)] : [x, rear(x) - 0.05]; });
   h.add(band(run, [[-0.035, 0.47], [0.012, 0.462], [0.03, 0.482], [0.034, 0.508], [0.026, 0.536], [0.006, 0.552], [-0.04, 0.55]]), chrome, bright);
@@ -456,25 +466,23 @@ function stern(h, { rust }) {
   h.add(soft(0.46, 0.12, 0.012, 0.006), 0xd8d2be, 0.1, [0, 0.4, rear(0) - 0.012], [0.12, 0, 0]);
 }
 // What one sees through the doors and the glass.
-function cabin(h, { rust, ride }) {
+function cabin(h, { rust }) {
   const hide = rust > 0.5 ? LEATHER : 0x7c4526, dark = 0x1d1a18;
   h.add(new T.BoxGeometry(1.62, 0.04, 2.5), 0x1c1916, 0, [0, 0.3, -0.3]).add(soft(0.26, 0.16, 1.9, 0.05), 0x26211d, 0, [0, 0.38, -0.05]);
   for (const s of [-1, 1]) {
-    // Two seats with high backs, one of them torn.
-    h.add(soft(0.5, 0.17, 0.52, 0.06), hide, 0.12, [s * 0.36, 0.44, -0.08], [-0.08, 0, 0]).add(soft(0.48, 0.6, 0.15, 0.06), hide, 0.12, [s * 0.36, 0.75, -0.37], [-0.2, 0, 0]);
-    for (const x of [-0.12, 0, 0.12]) h.add(soft(0.012, 0.42, 0.012, 0.004), SEAM, 0, [s * 0.36 + x, 0.74, -0.288], [-0.2, 0, 0]).add(soft(0.012, 0.012, 0.38, 0.004), SEAM, 0, [s * 0.36 + x, 0.528, -0.06], [-0.08, 0, 0]);
+    // Two seats with low backs, as they were built then: whoever looks in from behind sees the shoulders of the one who drives.
+    h.add(soft(0.5, 0.17, 0.52, 0.06), hide, 0.12, [s * 0.36, 0.44, -0.28], [-0.08, 0, 0]).add(soft(0.48, 0.46, 0.15, 0.06), hide, 0.12, [s * 0.36, 0.67, -0.55], [-0.2, 0, 0]);
+    for (const x of [-0.12, 0, 0.12]) h.add(new T.BoxGeometry(0.012, 0.3, 0.012), SEAM, 0, [s * 0.36 + x, 0.66, -0.468], [-0.2, 0, 0]).add(new T.BoxGeometry(0.012, 0.012, 0.38), SEAM, 0, [s * 0.36 + x, 0.528, -0.26], [-0.08, 0, 0]);
     h.add(soft(0.05, 0.5, 1.2, 0.02), dark, 0, [s * 0.83, 0.6, -0.95]);
   }
-  // On the way the wheel turns and the needles move: then they are drawn for themselves, see dash.js. And what is behind his
-  // back is not drawn at all.
-  if (!ride) h.add(soft(1.3, 0.16, 0.44, 0.06), hide, 0.12, [0, 0.45, -0.88]).add(soft(1.3, 0.42, 0.14, 0.06), hide, 0.12, [0, 0.7, -1.13], [-0.32, 0, 0]);
-  if (!ride) h.add(soft(1.34, 0.03, 0.3, 0.01), dark, 0, [0, 0.93, -1.32], [-0.1, 0, 0]);
+  h.add(soft(1.3, 0.16, 0.4, 0.06), hide, 0.12, [0, 0.45, -0.92]).add(soft(1.3, 0.42, 0.14, 0.06), hide, 0.12, [0, 0.7, -1.13], [-0.32, 0, 0]);
+  h.add(soft(1.34, 0.03, 0.3, 0.01), dark, 0, [0, 0.93, -1.32], [-0.1, 0, 0]);
   // The board: a hood over the dials, a glove box, a thin wheel with three spokes.
   h.add(soft(1.56, 0.2, 0.3, 0.06), 0x2a2420, 0.1, [0, 0.82, 0.62]).add(soft(0.5, 0.09, 0.22, 0.035), 0x1c1a19, 0.1, [0.36, 0.93, 0.58]).add(soft(1.5, 0.07, 0.02, 0.008), 0x7a5230, 0.3, [0, 0.8, 0.468]);
-  if (ride) return;
   for (const x of [0.25, 0.36, 0.47]) h.add(new T.CircleGeometry(0.042, 12), 0xd8d0b0, 0.3, [x, 0.905, 0.467], [0.1, P, 0]);
-  h.add(new T.TorusGeometry(0.185, 0.014, 6, 22), 0x2a1a12, 0.35, [0.36, 0.86, 0.33], [0.38, 0, 0]).add(tube([[0.36, 0.86, 0.33], [0.36, 0.76, 0.55]], 0.02), 0x2a2a2a, 0.3);
-  for (const a of [0, 2.09, 4.19]) h.add(soft(0.03, 0.18, 0.008, 0.003), CHROME, 0.7, [0.36 + sin(a) * 0.09, 0.86 + cos(a) * 0.084, 0.33 + cos(a) * 0.034], [0.38, 0, -a]);
+  const [wx, wy, wz] = WHEEL;
+  h.add(new T.TorusGeometry(0.185, 0.014, 6, 22), 0x2a1a12, 0.35, WHEEL, [0.38, 0, 0]).add(tube([WHEEL, [wx, 0.76, 0.5]], 0.02), 0x2a2a2a, 0.3);
+  for (const a of [0, 2.09, 4.19]) h.add(soft(0.03, 0.18, 0.008, 0.003), CHROME, 0.7, [wx + sin(a) * 0.09, wy + cos(a) * 0.084, wz + cos(a) * 0.034], [0.38, 0, -a]);
   h.add(tube([[0.03, 0.44, 0.22], [0.05, 0.64, 0.12]], 0.011), CHROME, 0.7).add(new T.SphereGeometry(0.03, 8, 6), 0x1a1a1a, 0.6, [0.05, 0.655, 0.115]);
 }
 // A low scoop on the bonnet, its mouth in front. from: the hinge of what it stands on. full: the engine breathes through it, a
@@ -488,7 +496,7 @@ function scoop(h, from = [0, 0, 0], full = false) {
   const at0 = rows.flat();
   h.skin(skin(rows, true), 0, (i) => at0[i]);
   const y = deck(0, z1), w = wide(1);
-  if (full) for (let i = 0; i < 9; i++) h.add(soft(0.012, 0.07, 0.012, 0.004), 0xc9cfd1, 0.8, [-0.22 + i * 0.055, y + 0.045, z1 - 0.004]);
+  if (full) for (let i = 0; i < 9; i++) h.add(new T.BoxGeometry(0.012, 0.07, 0.012), 0xc9cfd1, 0.8, [-0.22 + i * 0.055, y + 0.045, z1 - 0.004]);
   if (full) h.add(tube([[-w - 0.022, y + 0.004, z1], [-w + 0.004, y + 0.094, z1], [0, y + 0.106, z1], [w - 0.004, y + 0.094, z1], [w + 0.022, y + 0.004, z1]], 0.0085, 5), 0xc9cfd1, 0.85);
   h.add(skin([[[-w - 0.03, y, z1 - 0.004], [w + 0.03, y, z1 - 0.004]], [[-w, y + 0.09, z1 - 0.006], [w, y + 0.09, z1 - 0.006]]], true), 0x070707, 0);
   h.add(skin([[[-w - 0.03, y, z1 - 0.004], [w + 0.03, y, z1 - 0.004]], [[-w, y + 0.09, z1 - 0.006], [w, y + 0.09, z1 - 0.006]]], false), 0x070707, 0);
@@ -527,7 +535,9 @@ function bay(h, { v8 = false, radiator = false, battery = false } = {}) {
 }
 
 // ---------- roof and glass ----------
-const RT = 1.285, BELT = 0.93;
+// The roof ends behind his head. From there the glass comes down between its two rails, so that from behind one sees who drives: u from -1 to 1 across the roof.
+const RT = 1.285, BELT = 0.93, AFTER = -0.5, INNER = 0.8;
+const ROOF = curve([[-0.77, 0.59], [-0.3, 0.625], [0.2, 0.6]]), over = (u, z) => [u * ROOF(z), RT + 0.064 * (1 - abs(u) ** 2.7) - 0.03 * ease((z - 0.02) / 0.18) - 0.03 * ease((-0.6 - z) / 0.17), z];
 const RAIL = [[0.605, RT, 0.17], [0.62, RT + 0.004, -0.25], [0.6, RT, -0.7]], FOOT = [0.79, BELT, 0.735];
 const post = (h, a, b, w, d, s) => {
   // A flat bar between two points with its broad side outside.
@@ -535,74 +545,81 @@ const post = (h, a, b, w, d, s) => {
   h.skin(g, s);
 };
 function roof(h) {
-  const rows = seq(10, (t) => { const z = mix(-0.77, 0.2, t), w = curve([[-0.77, 0.59], [-0.3, 0.625], [0.2, 0.6]])(z), fall = 0.03 * ease((z - 0.02) / 0.18) + 0.03 * ease((-0.6 - z) / 0.17); return seq(16, (u) => { const x = mix(-1, 1, u); return [x * w, RT + 0.064 * (1 - abs(x) ** 2.7) - fall, z]; }); });
-  h.skin(skin(rows, true), 0);
+  h.skin(skin(seq(8, (t) => seq(16, (u) => over(mix(-1, 1, u), mix(AFTER, 0.2, t)))), true), 0);
   for (const s of [-1, 1]) {
     post(h, [FOOT[0], FOOT[1] - 0.02, FOOT[2]], [0.6, RT + 0.005, 0.18], 0.045, 0.034, s);
     // The broad rear pillar, and its inner edge down to the glass.
     const quad = (u, v) => { const top = [mix(0.6, 0.565, u), RT + 0.006 - 0.012 * u, mix(-0.62, -0.79, u)], low = [mix(0.8, 0.735, u), mix(0.945, 1.0, u), mix(-0.98, -1.56, u)], k = 0.03 * sin(v * P); return [s * (mix(low[0], top[0], v) + k), mix(low[1], top[1], v) + k * 0.4, mix(low[2], top[2], v)]; };
     h.skin(skin(seq(8, (v) => seq(6, (u) => quad(1 - u, v))), s > 0), s);
-    h.skin(skin(seq(8, (v) => [quad(1, v), [s * mix(0.665, 0.54, v), mix(0.985, RT - 0.004, v), mix(-1.53, -0.79, v)]].reverse()), s > 0), s);
+    h.skin(skin(seq(8, (v) => [quad(1, v), behind(s * 1.01, v * 0.72)].reverse()), s > 0), s);
+    // The rail of the roof beside the glass, and its inner edge.
+    h.skin(skin(seq(3, (t) => seq(2, (u) => over(s * mix(s > 0 ? INNER : 1, s > 0 ? 1 : INNER, u), mix(-0.77, AFTER, t)))), true), 0);
+    h.add(tube(seq(8, (v) => behind(s, mix(0.7, 1, v))), 0.012, 4), 0x202224, 0.3);
     h.add(tube([[s * 0.8, BELT + 0.004, 0.72], ...RAIL.map(([x, y, z]) => [s * (x + 0.012), y, z]), [s * 0.79, 0.95, -0.97]], 0.0085, 4), CHROME, 0.55);
     // The rail between the two side windows.
     h.add(tube([[s * 0.8, 0.93, -0.46], [s * 0.63, RT - 0.005, -0.42]], 0.011, 4), 0x2a2c2c, 0.3);
   }
 }
 const windscreen = () => seq(6, (v) => seq(12, (t) => { const u = mix(1, -1, t), bow = 0.024 * sin(v * P); return [u * mix(0.755, 0.572, v), mix(0.94, RT + 0.012, v) + 0.014 * (1 - u * u) + bow, mix(0.8 - 0.075 * u * u, 0.215 - 0.03 * u * u, v) + bow]; }));
-const rearGlass = () => seq(5, (v) => seq(10, (t) => { const u = mix(-1, 1, t); return [u * mix(0.655, 0.53, v), mix(0.985, RT - 0.004, v) + 0.012 * (1 - u * u) + 0.02 * sin(v * P), mix(-1.53 + 0.02 * u * u, -0.785, v)]; }));
+// The glass behind him, u across it, v from the lid of the boot up to the roof: it bends over from the one to the other.
+const behind = (u, v) => { const [x, y] = over(u * INNER, AFTER); return [mix(u * 0.655, x, v), mix(0.985 + 0.012 * (1 - u * u), y, v) + 0.045 * sin(v * P), mix(-1.53 + 0.02 * u * u, AFTER, v)]; };
+const rearGlass = () => seq(8, (v) => seq(10, (t) => behind(mix(-1, 1, t), v)));
 function glass(h, { drop }) {
   h.pane(windscreen(), 0, true).pane(rearGlass(), 1, true);
   for (const s of [-1, 1]) {
     const side = (a, b, c, d) => seq(3, (v) => seq(3, (u) => { const low = mix(a, b, u), top = mix(c, d, u); return [s * (mix(0.79, 0.612, v) + 0.012 * sin(v * P)), mix(BELT - 0.01, RT - 0.004, v), mix(low, top, v)]; }));
-    if (!(drop && s > 0)) h.pane(side(-0.45, 0.68, -0.41, 0.19), 1, s > 0);
-    h.pane(side(-0.96, -0.47, -0.64, -0.43), 1, s > 0);
+    // windows: which corners of all the glass are the one in the door, on the side of the driver, 1, and on the other one, -1: for the moment when it bursts.
+    (h.windows ??= {})[s] = [h.glass.reduce((n, g) => n + g.index.count, 0), 54];
+    if (!(drop && s > 0)) h.pane(side(-0.45, 0.68, -0.41, 0.19), 2, s > 0);
+    h.pane(side(-0.96, -0.47, -0.64, -0.43), 2, s > 0);
   }
-  h.add(tube(windscreen()[0], 0.011, 4), 0x202224, 0.3).add(tube(windscreen()[6].map(([x, y, z]) => [x, y + 0.002, z]), 0.009, 4), CHROME, 0.5).add(tube(rearGlass()[0], 0.01, 4), CHROME, 0.4);
+  h.add(tube(windscreen()[0], 0.011, 4), 0x202224, 0.3).add(tube(windscreen()[6].map(([x, y, z]) => [x, y + 0.002, z]), 0.009, 4), CHROME, 0.5).add(tube(rearGlass()[0], 0.01, 4), CHROME, 0.4).add(tube(rearGlass()[8], 0.01, 4), CHROME, 0.4);
 }
 
 // ---------- wheels ----------
 // The tyre stands still, only the rim turns: nobody sees a round thing turn. low: how flat it is.
-function tyre(h, at, wide, { low = 0, turn = 0, rust = 1 }) {
-  const g = turnOf([[0.225, -0.44], [0.29, -0.5], [0.326, -0.46], [0.345, -0.36], [0.345, 0.36], [0.326, 0.46], [0.29, 0.5], [0.225, 0.44]].map(([r, x]) => [r, x * wide]), 26).rotateZ(-E), line = turnOf([[0.272, wide * 0.494], [0.284, wide * 0.505]], 26).rotateZ(-E * at[3]);
+function tyre(h, at, wide, { low = 0, turn = 0, rust = 1, round = 26 }) {
+  const g = turnOf([[0.225, -0.44], [0.29, -0.5], [0.326, -0.46], [0.345, -0.36], [0.345, 0.36], [0.326, 0.46], [0.29, 0.5], [0.225, 0.44]].map(([r, x]) => [r, x * wide]), round).rotateZ(-E), line = turnOf([[0.272, wide * 0.494], [0.284, wide * 0.505]], round).rotateZ(-E * at[3]);
   const flat = (q) => { if (!low) return q; const p = q.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), down = clamp((-y - 0.19) / 0.15); if (y < -0.345 + low) p.setY(i, -0.345 + low + (y + 0.345 - low) * 0.12); p.setX(i, p.getX(i) * (1 + down * 0.34)); } q.computeVertexNormals(); return q; };
   const put = (q, hex, k) => { flat(q).rotateY(turn).translate(at[0], at[1] - low, at[2]); h.add(q, hex, k); };
   put(g, RUBBER, 0.05);
   put(line, rust > 0.4 ? 0x9a8f7c : 0xe8e2d2, 0);
 }
-function rim(h, rust, wide, s) {
+// far: nobody gets near it, so its edges are plain and its bolts are missing.
+function rim(h, rust, wide, s, far = false) {
   const metal = rust > 0.4 ? 0x57524c : 0x7a7f80, k = 0.9 - rust * 0.55, x = wide * 0.44;
-  const ring = turnOf([[0.232, x], [0.226, x + 0.008], [0.214, x], [0.2, x - 0.06], [0.05, x - 0.085], [0.001, x - 0.085]], 22).rotateZ(-E);
+  const ring = turnOf([[0.232, x], [0.226, x + 0.008], [0.214, x], [0.2, x - 0.06], [0.05, x - 0.085], [0.001, x - 0.085]], far ? 16 : 22).rotateZ(-E);
   h.add(ring, metal, k);
-  h.add(turnOf([[0.198, x - 0.058], [0.05, x - 0.078], [0.001, x - 0.078]], 18).rotateZ(-E), 0x17181a, 0.1);
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * P * 2; h.add(soft(0.03, 0.155, 0.075, 0.012), metal, k, [x - 0.045, cos(a) * 0.125, sin(a) * 0.125], [a, 0, 0]); }
+  h.add(turnOf([[0.198, x - 0.058], [0.05, x - 0.078], [0.001, x - 0.078]], far ? 10 : 18).rotateZ(-E), 0x17181a, 0.1);
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * P * 2; h.add(far ? new T.BoxGeometry(0.03, 0.155, 0.075) : soft(0.03, 0.155, 0.075, 0.012), metal, k, [x - 0.045, cos(a) * 0.125, sin(a) * 0.125], [a, 0, 0]); }
   h.add(rod(0.05, 0.05, 12, 0.042), rust > 0.4 ? 0x9c6a48 : CHROME, k, [x - 0.03, 0, 0], [0, 0, -E]);
-  for (let i = 0; i < 5; i++) { const a = ((i + 0.5) / 5) * P * 2; h.add(rod(0.011, 0.02, 5), 0x5a5654, 0.3, [x - 0.058, cos(a) * 0.075, sin(a) * 0.075], [0, 0, -E]); }
+  if (!far) for (let i = 0; i < 5; i++) { const a = ((i + 0.5) / 5) * P * 2; h.add(rod(0.011, 0.02, 5), 0x5a5654, 0.3, [x - 0.058, cos(a) * 0.075, sin(a) * 0.075], [0, 0, -E]); }
   if (s < 0) h.rest.forEach((g) => { g.scale(-1, 1, 1); const i = g.index; for (let j = 0; j < i.count; j += 3) { const q = i.getX(j); i.setX(j, i.getX(j + 1)); i.setX(j + 1, q); } g.computeVertexNormals(); });
 }
 
 // ---------- the armour of later days ----------
 const STEELY = 0x6d747a, PLATE = 0x59606a;
+// h: where it goes, edge: how a plate is made, e: where everything goes that one does not see from behind.
 const KITS = {
   // A plough of pipes and spikes before the grille.
-  ram(h) {
+  ram(h, edge = soft, e = h) {
     const y0 = 0.3, y1 = 0.82, z = 2.68;
-    for (const y of [y0, 0.47, 0.64, y1]) h.add(tube(seq(8, (t) => { const x = mix(-0.94, 0.94, t); return [x, y, z - 0.2 * (x / 0.94) ** 2]; }), 0.032, 6), STEELY, 0.35);
-    for (const x of [-0.8, -0.42, 0, 0.42, 0.8]) h.add(tube([[x, y0 - 0.02, z - 0.2 * (x / 0.94) ** 2], [x, y1 + 0.02, z - 0.2 * (x / 0.94) ** 2]], 0.036, 6), STEELY, 0.35);
-    for (const x of [-0.6, -0.2, 0.2, 0.6]) for (const y of [0.4, 0.72]) h.add(rod(0.035, 0.26, 6, 0.002), 0xb4babc, 0.5, [x, y, z + 0.1 - 0.2 * (x / 0.94) ** 2], [E, 0, 0]);
-    for (const x of [-0.5, 0.5]) h.add(tube([[x, 0.36, 2.3], [x, 0.44, z - 0.05]], 0.04, 6), 0x3a3f43, 0.2);
-    // A hoop over the bonnet: he sees it from his seat.
+    for (const y of [y0, 0.47, 0.64, y1]) (y < y1 ? e : h).add(tube(seq(8, (t) => { const x = mix(-0.94, 0.94, t); return [x, y, z - 0.2 * (x / 0.94) ** 2]; }), 0.032, 6), STEELY, 0.35);
+    for (const x of [-0.8, -0.42, 0, 0.42, 0.8]) e.add(tube([[x, y0 - 0.02, z - 0.2 * (x / 0.94) ** 2], [x, y1 + 0.02, z - 0.2 * (x / 0.94) ** 2]], 0.036, 6), STEELY, 0.35);
+    for (const x of [-0.6, -0.2, 0.2, 0.6]) for (const y of [0.4, 0.72]) e.add(rod(0.035, 0.26, 6, 0.002), 0xb4babc, 0.5, [x, y, z + 0.1 - 0.2 * (x / 0.94) ** 2], [E, 0, 0]);
+    for (const x of [-0.5, 0.5]) e.add(tube([[x, 0.36, 2.3], [x, 0.44, z - 0.05]], 0.04, 6), 0x3a3f43, 0.2);
+    // A hoop over the bonnet: that is what one sees of it from behind.
     h.add(tube([[-0.56, y1, z - 0.07], [-0.5, 1.0, z - 0.1], [-0.4, 1.05, z - 0.11], [0.4, 1.05, z - 0.11], [0.5, 1.0, z - 0.1], [0.56, y1, z - 0.07]], 0.034, 6), STEELY, 0.35);
     for (const x of [-0.26, 0, 0.26]) h.add(rod(0.03, 0.17, 6, 0.002), 0xb4babc, 0.5, [x, 1.14, z - 0.11]);
   },
   // Riveted plates on the flanks and before the glass.
-  plates(h, ride) {
+  plates(h, edge = soft) {
     for (const s of [-1, 1]) {
-      for (const [a, b] of [[-0.52, 0.04], [0.1, 0.66], [-2.16, -1.86]]) { const z = (a + b) / 2, w = b - a; h.add(soft(0.022, 0.4, w, 0.008), PLATE, 0.25, [s * (flank(z, 0.55) + 0.02), 0.52, z], [0, 0, s * 0.05]); for (const i of [-1, 1]) for (const j of [-1, 1]) h.add(new T.SphereGeometry(0.014, 6, 4), 0xaab0b4, 0.5, [s * (flank(z, 0.55) + 0.034), 0.52 + j * 0.165, z + i * (w / 2 - 0.04)]); }
-      if (!ride) h.add(soft(0.02, 0.2, 0.9, 0.006), PLATE, 0.25, [s * 0.735, 1.05, 0.02], [0, 0, s * 0.46]);
+      for (const [a, b] of [[-0.52, 0.04], [0.1, 0.66], [-2.16, -1.86]]) { const z = (a + b) / 2, w = b - a; h.add(edge(0.022, 0.4, w, 0.008), PLATE, 0.25, [s * (flank(z, 0.55) + 0.02), 0.52, z], [0, 0, s * 0.05]); for (const i of [-1, 1]) for (const j of [-1, 1]) h.add(new T.SphereGeometry(0.014, 6, 4), 0xaab0b4, 0.5, [s * (flank(z, 0.55) + 0.034), 0.52 + j * 0.165, z + i * (w / 2 - 0.04)]); }
+      h.add(edge(0.02, 0.2, 0.9, 0.006), PLATE, 0.25, [s * 0.735, 1.05, 0.02], [0, 0, s * 0.46]);
     }
-    if (ride) return;
-    for (let i = 0; i < 6; i++) h.add(soft(0.05, 0.02, 0.62, 0.008), PLATE, 0.25, [-0.55 + i * 0.22, 1.13, 0.53], [0.54, 0, 0]);
-    h.add(soft(1.3, 0.05, 0.03, 0.01), PLATE, 0.25, [0, 1.0, 0.78], [0.54, 0, 0]);
+    for (let i = 0; i < 6; i++) h.add(edge(0.05, 0.02, 0.62, 0.008), PLATE, 0.25, [-0.55 + i * 0.22, 1.13, 0.53], [0.54, 0, 0]);
+    h.add(edge(1.3, 0.05, 0.03, 0.01), PLATE, 0.25, [0, 1.0, 0.78], [0.54, 0, 0]);
   },
   // Spikes that turn with nobody: along the sills and on the bonnet.
   spikes(h) { for (const s of [-1, 1]) for (let i = 0; i < 7; i++) h.add(rod(0.03, 0.2, 6, 0.002), 0xb4babc, 0.5, [s * (flank(-0.5 + i * 0.2, 0.3) + 0.09), 0.3, -0.5 + i * 0.2], [0, 0, -s * E]); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) h.add(rod(0.024, 0.13, 6, 0.002), 0xb4babc, 0.5, [s * 0.8, EDGE(1.2 + i * 0.3) + 0.055, 1.2 + i * 0.3], [0, 0, -s * 0.4]); },
@@ -646,27 +663,42 @@ export function emblem(k) {
 export function twin(o) { const { userData } = o; o.userData = {}; const c = o.clone(false); o.userData = userData; for (const k of o.children) c.add(twin(k)); return c; }
 
 // ---------- the whole of it ----------
-// Where something hit the front wing on the side of the driver: the metal is pushed in and thrown into folds.
-const HIT = [0.93, 0.74, 2.13];
-const dented = ([x, y, z]) => { if (x < 0.2) return [x, y, z]; const d = hypot(x - HIT[0], (y - HIT[1]) * 1.15, z - HIT[2]), k = exp(-((d / 0.24) ** 2)); if (k < 0.01) return [x, y, z]; const fold = sin((z * 1.3 + y * 0.8) * 34) * 0.012 + sin((z * 0.6 - y * 1.6) * 21) * 0.012; return [x - k * (0.1 + fold), y - k * 0.03 - abs(fold) * k, z - k * (0.05 + fold)]; };
+// Where something has hit it: the front wing on the side of the driver, the corner behind on the other side, and the tail. The metal is pushed in there and thrown
+// into folds. [where], how far around, [how far it is pushed].
+const HITS = [[[0.93, 0.74, 2.13], 0.24, [-0.1, -0.03, -0.05]], [[-0.9, 0.8, -2.22], 0.34, [0.17, -0.07, 0.12]], [[0.34, 0.78, -2.4], 0.3, [0, -0.03, 0.1]], [[-0.3, 0.97, -2], 0.26, [0, -0.06, 0]]];
+// g: one piece of it, from: where its own middle is on the car. The bumper behind has come off on that side and hangs down there.
+export function crumple(g, from = [0, 0, 0], tin = true) {
+  const p = g.attributes.position;
+  let hit = false;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i) + from[0], y = p.getY(i) + from[1], z = p.getZ(i) + from[2];
+    const fold = sin((z * 1.3 + y * 0.8 + x * 0.5) * 34) * 0.012 + sin((z * 0.6 - y * 1.6) * 21) * 0.012, a = x, b = y, c = z;
+    for (const [[u, v, w], r, [dx, dy, dz]] of HITS) { const k = exp(-(((a - u) ** 2 + ((b - v) * 1.15) ** 2 + (c - w) ** 2) / (r * r))); if (k < 0.01) continue; x += k * (dx + sign(dx) * fold); y += k * dy - abs(fold) * k; z += k * (dz + sign(dz) * fold); hit = true; }
+    if (!tin && y > 0.44 && y < 0.565 && (c < -2.38 || (abs(a) > 0.88 && c < -2.05))) { y -= 0.24 * clamp((0.75 - a) / 1.7) ** 1.3; z -= 0.05 * clamp((0.75 - a) / 1.7); hit = true; }
+    p.setXYZ(i, x - from[0], y - from[1], z - from[2]);
+  }
+  if (!hit) return;
+  p.needsUpdate = true;
+  if (tin) g.computeVertexNormals();
+}
 
 // rust: 1 as it stood in the grass for years, 0 new. kit: { ram, plates, spikes, rack, lamps, pipes }. flat: a wheel without
 // air, gone: a lamp that is missing, crack: the windscreen, dent: the wing. door: how far his door stands open. ink: the colour
-// of the stripes. worn: how old the wheels are. under: what lies under the bonnet, lit: it runs, so its lamps are clear.
+// of the stripes. worn: how old the wheels are. under: what lies under the bonnet, lit: it runs, so its lamps are clear. ride: on the road
+// every wheel is one piece with its tyre, so that it can turn and steer, and what nobody sees from behind is a piece of its own, see outcar.js.
 export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust > 0.5, gone = rust > 0.5, crack = rust > 0.5, dent = rust > 0.5, drop = rust > 0.5, door = rust > 0.5 ? 0.42 : 0, worn = rust, bay: under = {}, lit = false, ride = false } = {}) {
   return apart(9100, () => {
-    const o = { rust, hex, ink, crack: !!crack, gone, drop, lit, ride }, l = look(o), root = new T.Group(), body = new T.Group(), push = dent ? dented : null;
+    const o = { rust, hex, ink, crack: !!crack, gone, drop, lit }, l = look(o), root = new T.Group(), body = new T.Group();
     root.name = "grom";
     root.add(body);
     // The body: what never moves by itself.
     const h = new Heap(l);
-    side(h, BACK, D0 - 0.007, 1); side(h, D1 + 0.007, FORE, 1, { dent: push }); side(h, BACK, FORE, -1);
+    side(h, BACK, D0 - 0.007, 1); side(h, D1 + 0.007, FORE, 1); side(h, BACK, FORE, -1);
     wells(h, 1); wells(h, -1);
-    const width = (n, w) => seq(n, (t) => mix(-w, w, t)), flatRow = (z, w = brim(z), n = 28) => width(n, w).map((x) => { const p = [x, deck(x, z), z]; return push && z > 0.8 ? push(p) : p; });
-    // Before the bonnet and behind it a narrow strip, beside it the tops of the wings. A point that is pushed in keeps its
-    // place in the picture.
+    const width = (n, w) => seq(n, (t) => mix(-w, w, t)), flatRow = (z, w = brim(z), n = 28) => width(n, w).map((x) => [x, deck(x, z), z]);
+    // Before the bonnet and behind it a narrow strip, beside it the tops of the wings.
     const plate = (zs, xs, to = h, from = null) => {
-      const at = zs.map((z) => xs(z).map((x) => [x, deck(x, z), z])), was = at.flat(), g = skin(at.map((r) => r.map((p) => (push ? push(p) : p))), true);
+      const at = zs.map((z) => xs(z).map((x) => [x, deck(x, z), z])), was = at.flat(), g = skin(at, true);
       if (from) g.translate(-from[0], -from[1], -from[2]);
       to.skin(g, 0, (i) => was[i]);
       return was;
@@ -677,7 +709,7 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     for (const s of [-1, 1]) plate(zw, (z) => { const w = brim(z), row = seq(7, (t) => s * mix(WING, w, t)); return s > 0 ? row : row.reverse(); });
     // Before the glass a dark slot, beside the cabin a narrow shelf, behind the glass a piece before the lid.
     h.add(skin([flatRow(0.735, 0.8, 12).map(([x, y, z]) => [x, y - 0.012, z]), flatRow(0.805, 0.8, 12).map(([x, y, z]) => [x, y - 0.012, z])], true), 0x151413, 0);
-    for (let i = 0; i < 11; i++) h.add(soft(0.05, 0.006, 0.05, 0.002), 0x34322f, 0.1, [-0.6 + i * 0.12, 0.905, 0.775]);
+    for (let i = 0; i < 11; i++) h.add(new T.BoxGeometry(0.05, 0.006, 0.05), 0x34322f, 0.1, [-0.6 + i * 0.12, 0.905, 0.775]);
     for (const s of [-1, 1]) {
       const zs = seq(18, (t) => mix(-1.62, 0.82, t)), inner = (z) => (z > -1 ? 0.775 : mix(0.775, 0.66, ease((-1 - z) / 0.5)));
       h.skin(skin(zs.map((z) => { const w = brim(z), a = inner(z), row = [a, mix(a, w, 0.5), w].map((x) => [s * x, EDGE(z) + 0.004 + (x === a ? 0.012 : 0), z]); return s > 0 ? row : row.reverse(); }), true), 0);
@@ -686,8 +718,12 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     // Left and right of the lid.
     const zs = seq(12, (t) => mix(BACK - 0.028, LID[2] - 0.005, t));
     for (const s of [-1, 1]) h.skin(skin(zs.map((z) => { const w = brim(z), row = [0.683, mix(0.683, w, 0.5), w].map((x) => [s * x, deck(x, z), z]); return s > 0 ? row : row.reverse(); }), true), 0);
-    face(h, o); if (!ride) stern(h, o); cabin(h, o); if (!ride) glass(h, o); bay(h, under);
+    const e = ride ? new Heap(l) : h;
+    face(h, o, e); stern(h, o); cabin(h, o); glass(h, o); bay(e, under);
     h.add(new T.BoxGeometry(1.6, 0.1, 4.1), 0x100f0e, 0, [0, 0.27, 0]);
+    // What nobody sees as long as it stands on its wheels: gearbox and shaft, the axle behind, the tank, two long pipes.
+    e.add(soft(0.34, 0.14, 0.8, 0.04), 0x4a4f52, 0.2, [0, 0.2, 0.75]).add(rod(0.04, 1.7, 7), 0x5c6164, 0.3, [0, 0.19, -0.45], [E, 0, 0]).add(rod(0.05, 1.5, 8), 0x4a4f52, 0.3, [0, 0.24, AXLE.rear], [0, 0, E]).add(new T.SphereGeometry(0.15, 9, 6), 0x565b5e, 0.3, [0, 0.24, AXLE.rear]).add(soft(0.9, 0.12, 0.44, 0.04), 0x6a5a48, 0.15, [0, 0.2, -1.95]);
+    for (const s of [-1, 1]) e.add(tube([[s * 0.3, 0.2, 1.3], [s * 0.5, 0.18, 0.6], [s * 0.5, 0.18, -1], [s * 0.5, 0.24, -2.2]], 0.034, 6), 0x8a8276, 0.4).add(soft(0.17, 0.09, 0.5, 0.04), 0x7a746a, 0.35, [s * 0.5, 0.18, -0.35]);
     // The sill under his door, and the frame he sees when it is open.
     h.add(soft(0.12, 0.08, D1 - D0 + 0.1, 0.02), 0x5a2a14, 0.1, [0.8, 0.29, (D0 + D1) / 2]).add(soft(0.06, 0.6, 0.05, 0.015), 0x4a2210, 0.1, [0.86, 0.6, D0 - 0.035]).add(soft(0.1, 0.56, 0.05, 0.015), 0x3a1c10, 0.1, [0.83, 0.58, D1 + 0.03]);
     // The tub of the boot.
@@ -696,26 +732,31 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     for (const s of [-1, 1]) h.add(new T.BoxGeometry(0.02, 0.34, 0.78), wall, 0, [s * 0.67, ty + 0.16, tz]);
     // Small things: mirror, wipers, the cap of the tank, a crooked aerial, handles.
     h.add(soft(0.12, 0.09, 0.06, 0.028), rust > 0.4 ? 0x6a645c : CHROME, 0.6, [-0.93, 0.985, 0.5]).add(tube([[-0.87, 0.9, 0.53], [-0.92, 0.96, 0.51]], 0.011, 5), CHROME, 0.5);
-    if (!ride) for (const [x, a] of [[0.36, 0.5], [-0.2, 0.42]]) h.add(tube([[x, 0.93, 0.79], [x - 0.36, 1.03 + a * 0.02, 0.655]], 0.0075, 4), 0x17181a, 0.2);
+    for (const [x, a] of [[0.36, 0.5], [-0.2, 0.42]]) h.add(tube([[x, 0.93, 0.79], [x - 0.36, 1.03 + a * 0.02, 0.655]], 0.0075, 4), 0x17181a, 0.2);
     h.add(rod(0.075, 0.022, 16, 0.068), rust > 0.4 ? 0x77716a : CHROME, 0.75, [0.79, 0.985, -1.78], [0, 0, -0.1]).add(rod(0.03, 0.02, 8), 0x7d7f80, 0.5, [0.79, 0.998, -1.78]);
     h.add(tube([[-0.82, 0.89, 0.98], [-0.86, 1.1, 0.94], [-0.98, 1.32, 0.8]], 0.005, 4), 0x5a5e5e, 0.4);
     h.add(soft(0.02, 0.028, 0.17, 0.008), CHROME, 0.6, [-0.915, 0.78, -0.42]);
-    for (const [k, on] of Object.entries(kit)) if (on && k !== "rack" && k !== "lamps") KITS[k](h, ride);
+    for (const [k, on] of Object.entries(kit)) if (on && k !== "rack" && k !== "lamps") KITS[k](h, ride ? plain : soft, e);
+    const hit = (heap, from) => { if (dent) { heap.paint.forEach((g) => crumple(g, from)); heap.rest.forEach((g) => crumple(g, from, false)); } };
+    hit(h);
     h.mesh(body);
+    const front = ride ? e.mesh() : null;
+    if (front) body.add(front);
 
     // The bonnet, seen from its hinge before the glass: with the scoop, dark from below.
     const n = new Heap(l), nj = new T.Group(), top0 = plate(seq(16, (t) => mix(H0 + 0.004, H1 - 0.004, t)), () => width(18, WING - 0.004), n, HOOD), inner = [];
     for (let j = 0; j < 17; j++) inner.push(top0.slice(j * 19, j * 19 + 19).map(([x, y, z]) => [x - HOOD[0], y - 0.02 - HOOD[1], z - HOOD[2]]));
     n.add(skin(inner, false), 0x2a2320, 0.05);
     scoop(n, HOOD, !!under.v8);
+    hit(n, HOOD);
     n.mesh(nj);
     nj.position.set(...HOOD);
     body.add(nj);
 
     // The roof by itself: it turns to glass for whoever sits inside.
     const top = new Heap(l);
-    // Seen from his seat there is only the frame of the glass, and that is higher than it really is, see dash.js.
-    if (!ride) { roof(top); for (const k of ["rack", "lamps"]) if (kit[k]) KITS[k](top); }
+    roof(top);
+    for (const k of ["rack", "lamps"]) if (kit[k]) KITS[k](top);
     const lidOf = top.mesh();
     body.add(lidOf);
 
@@ -737,16 +778,17 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     b.skin(skin(rows, true).translate(-LID[0], -LID[1], -LID[2]), 0, (i) => flatAt[i]);
     b.add(skin(rows.map((r) => r.map(([x, y, z]) => [x, y - 0.03, z])), false).translate(-LID[0], -LID[1], -LID[2]), 0x3a1d12, 0.05);
     b.add(skin([rows[0], rows[0].map(([x, y, z]) => [x, y - 0.045, z + 0.012])], true).translate(-LID[0], -LID[1], -LID[2]), 0x6a2c12, 0.1);
+    hit(b, LID);
     b.mesh(bj);
     bj.position.set(...LID);
     body.add(bj);
 
     // Wheels. The front ones look a little to the side: nobody straightened them any more.
-    const w = new Heap(l), rims = [], steer = flat ? 0.24 : 0;
+    const w = new Heap(l), rims = [], steer = flat && !ride ? 0.24 : 0;
     for (const s of [1, -1]) for (const z of [AXLE.front, AXLE.rear]) {
-      const fore = z > 0, wide = fore ? 0.235 : 0.29, low = flat && fore && s > 0 ? 0.075 : 0, at = [s * (fore ? AXLE.x : AXLE.x + 0.005), AXLE.y, z, s], r = new Heap(l);
-      tyre(w, at, wide, { low, turn: fore ? steer : 0, rust: worn });
-      rim(r, worn, wide, s);
+      const fore = z > 0, wide = fore ? 0.235 : 0.29, low = flat && !ride && fore && s > 0 ? 0.075 : 0, at = [s * (fore ? AXLE.x : AXLE.x + 0.005), AXLE.y, z, s], r = new Heap(l);
+      rim(r, worn, wide, s, ride);
+      if (ride) tyre(r, [0, 0, 0, s], wide, { rust: worn, round: 18 }); else tyre(w, at, wide, { low, turn: fore ? steer : 0, rust: worn });
       // The spikes turn with them.
       if (kit.spikes) { r.add(rod(0.05, 0.22, 7, 0.003), 0xb4babc, 0.6, [s * (wide * 0.44 + 0.09), 0, 0], [0, 0, -s * E]); for (let i = 0; i < 5; i++) { const a = ((i + 0.5) / 5) * P * 2; r.add(rod(0.022, 0.12, 6, 0.002), 0xb4babc, 0.6, [s * (wide * 0.44 + 0.04), cos(a) * 0.17, sin(a) * 0.17], [0, 0, -s * E]); } }
       const spin = r.mesh(), axle = new T.Group();
@@ -762,7 +804,7 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     // Without air in one wheel it hangs to that side.
     if (flat) { body.rotation.set(0.018, 0, -0.022); body.position.y = -0.03; }
     // The handles for the rules, see cars.js.
-    Object.assign(root.userData, { kind: "grom", hex, body, door: { j: dj, open: -1.12, rest: -door }, lids: [{ j: bj, axis: "x", shut: 0, open: 1.5 }], hood: { j: nj, shut: 0, open: -1.02 }, roof: lidOf.children.slice(), thin: l.thin, rims, seat: SEAT, lamps: [[-0.7, 0.65, 2.4], [-0.47, 0.65, 2.4], [0.47, 0.65, 2.4], ...(gone ? [] : [[0.7, 0.65, 2.4]])], nose: 2.45, tub: TUB });
+    Object.assign(root.userData, { kind: "grom", hex, body, door: { j: dj, open: -1.12, rest: -door }, lids: [{ j: bj, axis: "x", shut: 0, open: 1.5 }], hood: { j: nj, shut: 0, open: -1.02 }, roof: lidOf.children.slice(), thin: l.thin, rims, seat: SEAT, lamps: [[-0.7, 0.65, 2.4], [-0.47, 0.65, 2.4], [0.47, 0.65, 2.4], ...(gone ? [] : [[0.7, 0.65, 2.4]])], nose: 2.45, tub: TUB, windows: h.windows, front });
     return root;
   });
 }

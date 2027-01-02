@@ -13,6 +13,7 @@ import { guest, lines, met } from "./people.js";
 import { IDS, PARTS, can, damage, hindered, levelOf, mendable, needs, next, open as many, topOf } from "./estate.js";
 import { site } from "./growth.js";
 import * as pins from "./pins.js";
+import { rareOf } from "./rarity.js";
 import * as works from "./site.js";
 
 const YAW = 0.62, TILT = 0.86, GLIDE = 0.55, TURN = 0.95, ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -65,6 +66,8 @@ export function createBase(g) {
   }
 
   // ---------- the card ----------
+  // What comes out of this room, in pictures, each on the colour of its rarity.
+  const shows = (list) => (list ? '<p class="shows">' + list.map((k) => '<span class="r' + rareOf(k) + '" role="img" aria-label="' + ITEMS[k].name + '">' + g.art(k) + "</span>").join("") + "</p>" : "");
   const art = (n) => g.art(n), pips = (l, n) => '<i class="pips">' + Array.from({ length: n }, (_, i) => '<i class="' + (i < l ? "on" : i === l ? "next" : "") + '"></i>').join("") + "</i>";
   const chips = (cost) => '<ul class="cost">' + Object.entries(cost).map(([q, n]) => { const have = count(s, q); return '<li role="button" data-op="thing:' + q + '" class="' + (have < n ? "short" : "") + (q === pick ? " on" : "") + '" aria-label="' + ITEMS[q].name + ": " + have + " из " + n + '">' + art(q) + "<b>" + Math.min(have, 999) + "<small>/" + n + "</small></b></li>"; }).join("") + "</ul>";
   // Nobody knows who it is that calls for help: it may be the one he needs. Whoever has said his name is known.
@@ -86,9 +89,9 @@ export function createBase(g) {
     // It is being built just now: how long still, who is at it, and that he can take a hand in it himself.
     if (s.site?.id === id) return head +
       '<div class="body"><div class="going"><ul class="halves"><li class="own' + (s.site.hand > 0.999 ? " done" : "") + '">' + glyph("craft") + "<span>Своими руками</span><b>" + (s.site.hand > 0.999 ? glyph("check") : "сразу готово") + '</b><i class="line"><i></i></i></li><li class="alone">' + glyph("clock") + '<span>Или само</span><b class="left"></b><i class="line"><i></i></i></li></ul><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, даже пока вас нет</span>") + "</p></div>" +
-      '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul></div>" +
+      '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + shows(cur.shows) + "</div>" +
       (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">' + (s.site.hand ? "Достроить" : "Построить") + " руками<small>и сразу готово</small></button></footer>" : works.due(s) ? '<p class="done">' + glyph("check") + "Готово, закройте окно и смотрите</p>" : s.wave ? '<p class="stop">В атаку никто не строит</p>' : '<p class="done">' + glyph("check") + "Готово</p>");
-    return head + '<div class="body">' + (stop ? '<p class="stop">' + stop + "</p>" : named(n?.cost) || who || '<p class="say">' + (harm || cur.say) + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + (n ? chips(n.cost) : "") + "</div>" +
+    return head + '<div class="body">' + (stop ? '<p class="stop">' + stop + "</p>" : named(n?.cost) || who || '<p class="say">' + (harm || cur.say) + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + shows(cur.shows) + (n ? chips(n.cost) : "") + "</div>" +
       (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? "<footer>" + pins.button(s, "part:" + id, { glyph }) + '<button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
   }
   function draw() {

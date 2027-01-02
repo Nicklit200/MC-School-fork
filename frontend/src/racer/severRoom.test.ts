@@ -52,10 +52,12 @@ function wrong(w: any) {
     ...blockedTables(w, map, list).map((q) => `no way around the ${q.name} in ${q.room || 'outside'} (${q.l}) ${q.x.toFixed(1)}, ${q.z.toFixed(1)}`),
   ]
 }
-// Every level of every part by itself and with all the others finished, and the whole house step by step.
+// Every level of every part by itself and with all the others finished, and the whole house step by step. One gets into the weaving room
+// only through the workshop, and nobody can build it before that one: so it never stands alone, but every level of both meets.
+const THROUGH: Record<string, string> = { tailor: 'workshop' }
 const STATES: [string, Estate, boolean][] = [
   ['nothing', {}, false],
-  ...E.IDS.flatMap((id: string) => Array.from({ length: TOP[id] }, (_, i) => [[`${id} ${i + 1} alone`, { house: 1, [id]: i + 1 }, false], [`${id} ${i + 1}, all the rest finished`, { ...TOP, [id]: i + 1 }, true]]).flat()),
+  ...E.IDS.flatMap((id: string) => Array.from({ length: TOP[id] }, (_, i) => [...(THROUGH[id] ? Array.from({ length: TOP[THROUGH[id]] }, (_, k) => [`${THROUGH[id]} ${k + 1} with ${id} ${i + 1}`, { house: 1, [THROUGH[id]]: k + 1, [id]: i + 1 }, false]) : [[`${id} ${i + 1} alone`, { house: 1, [id]: i + 1 }, false]]), [`${id} ${i + 1}, all the rest finished`, { ...TOP, [id]: i + 1 }, true]]).flat()),
   ...[1, 2, 3, 4].map((k) => [`everything on level ${k}`, Object.fromEntries(E.IDS.map((id: string) => [id, Math.min(k, TOP[id])])), true]),
 ] as [string, Estate, boolean][]
 

@@ -222,7 +222,7 @@ describe('Sever storehouse window', () => {
     use()
     expect([s.hp, at(s.chest, 'bandage')]).toEqual([99, -1])
     // Armour stands beside what he wears now. What he has read about is what the buttons are for.
-    expect(rest('store:' + at(s.chest, 'vest'))).toMatch(/^БронежилетРедкоеЗащита 26%, на вас 8%\. /)
+    expect(rest('store:' + at(s.chest, 'vest'))).toMatch(/^БронежилетРедкоеЗащита 26%, тяжелее бежать, громче, на вас 8%\. /)
     use()
     // What he wore hangs there now in its place.
     expect([s.gear.body.k, sum(s.chest, 'jacket'), text('.stock .note')]).toEqual(['vest', 1, 'Бронежилет: уже на вас.'])

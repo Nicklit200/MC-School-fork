@@ -15,7 +15,8 @@ import { lives } from "./people.js";
 import { attempt, bounty, bring, produce, taught } from "./stock.js";
 import { shotsOf } from "./guns.js";
 import { knows, seek } from "./prints.js";
-import { PARTS, did, doneOf, has, keep, known, knownLine, learned, leftOf, mastered, nameOf, next, paceOf, prizeOf, readyLine, shotsFor, showOf, stateOf, twice, word } from "./table.js";
+import { PARTS, did, doneOf, has, keep, known, knownLine, learned, leftOf, mastered, nameOf, next, paceOf, prizeOf, readyLine, shotsFor, showOf, stateOf, twice, wearFor, betterBy, word } from "./table.js";
+import { more as third } from "./sets.js";
 import { KITS } from "./kits.js";
 import { FINGER, createGestures } from "./gestures.js";
 import { rareOf } from "./rarity.js";
@@ -94,19 +95,20 @@ export function createTable(g) {
     return got;
   }
   // times: so many of a small thing. The first one is made by his hands, the others lie there at the end.
-  function open(k, times = 1) {
+  // at: at the loom, where every third one brings one more, see sets.js.
+  function open(k, times = 1, at = "") {
     if (on || !has(k)) return false;
     if (!knows(s, k)) { g.play("full"); g.say(seek(k)); return false; }
     if (KITS[k] && hasOne(s, k)) { g.play("full"); g.say(ITEMS[k].name + ": уже есть"); return false; }
     const got = room(k);
     if (!got || got === "full") { g.play("full"); if (got) g.say(g.nowhere()); return false; }
     if (!g.panel().mode) g.rest();
-    on = sit(k, KITS[k] && (ITEMS[k].max || 1) > 1 ? max(1, Math.floor(times)) : 1);
+    on = sit(k, KITS[k] && (ITEMS[k].max || 1) > 1 ? max(1, Math.floor(times)) : 1, at);
     return true;
   }
 
   // ---------- he sits down ----------
-  function sit(k, times) {
+  function sit(k, times, station = "") {
     const { R } = g, kit = KITS[k] || null, set = layout(k), S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
     const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", forge = where === "forge", first = !known(s, k), pace = paceOf(s, k), show = showOf(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
     for (const o of Object.values(light)) keepJunk(o);
@@ -646,7 +648,7 @@ export function createTable(g) {
       told = 0;
       el.classList.remove("holds");
       // Only now he pays for it, and only now it is his.
-      const prize = prizeOf(k), w = prize === "shots" ? shotsFor(shotsOf(s, k), bad) : prize === "wear" ? shotsFor(ITEMS[k].wear, bad) : undefined, was = lies(), got = produce(s, k, times, w);
+      const prize = prizeOf(k), w = prize === "shots" ? shotsFor(shotsOf(s, k), bad) : prize === "wear" ? wearFor(k, bad) : undefined, was = lies(), got = produce(s, k, times, w);
       if (!got || got === "full") { phase = "last"; g.say(got ? g.nowhere() : "Не хватает деталей"); return shut(); }
       given = { ...got, clean: !bad, w, before: learned(s, k), knew: mastered(s, k) };
       // And where it lies now.
@@ -654,6 +656,8 @@ export function createTable(g) {
       // Clean work leaves something over: a piece of the material, or one on top for every five.
       if (!bad && prize === "left") given.left = gift(leftOf(k), 1) && leftOf(k);
       if (!bad && prize === "more") { given.more = Math.floor(got.n / 5); if (given.more && !gift(k, given.more)) given.more = 0; }
+      // The loom gets more out of the same material.
+      if (station === "loom") { given.third = third(s, k, got.n); if (given.third && !gift(k, given.third)) given.third = 0; }
       // And what his trained hand has got out of it besides.
       given.top = bounty(s, k, times)[0];
       if (did(s, k, bad) && lives(s, "gunsmith")) s.watched = k;
@@ -700,10 +704,10 @@ export function createTable(g) {
     // What is made in a moment needs no page of its own: that it is ready, how many there are, and he is back in the window.
     const small = kit && rareOf(k) < 3;
     // What clean work has brought him, in words.
-    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
-    const above = () => (given.more || 0) + (given.top?.k === k ? given.top.n : 0);
+    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": " + betterBy(k), left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
+    const above = () => (given.more || 0) + (given.third || 0) + (given.top?.k === k ? given.top.n : 0);
     const ready = () => readyLine(k, given.n + above());
-    function tally() { const w = $(".prize"); w.innerHTML = "<h1>" + ready() + "</h1>" + (show > 1 && (given.more || given.left || given.top || prizeOf(k) === "wear") ? gain() : ""); w.classList.toggle("quick", show < 2); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
+    function tally() { const w = $(".prize"); w.innerHTML = "<h1>" + ready() + "</h1>" + (show > 1 && (given.more || given.left || given.top || prizeOf(k) === "wear") ? gain() : "") + (show > 1 && given.third ? '<p class="clean">На станке: ещё ' + given.third + "</p>" : ""); w.classList.toggle("quick", show < 2); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
     // The gunsmith has learned it, or he himself: that is told in one line, wherever there is no page for it.
     const master = () => (lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник"), taught2 = () => master() + " теперь соберёт " + (ITEMS[k].she ? "её" : "его") + " сам";
     const news = () => (show < 2 && !given.before && learned(s, k) ? taught2() : !given.knew && mastered(s, k) ? knownLine(k) : ready());

@@ -10,10 +10,10 @@ more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
   // A body on sheet metal, and one that is as big as a door.
   bonk(t, v) { tone(rnd(94, 112), t, 0.17, 0.6 * v, "sine", sfx(), 0.002, 0.5); tone(rnd(210, 250), t, 0.12, 0.2 * v, "triangle", sfx(), 0.002, 0.7); hiss(t, 0.1, 480, 0.5 * v, { type: "lowpass" }); hiss(t + 0.03, 0.12, 1500, 0.16 * v, { bend: 0.5 }); tone(rnd(76, 88), t + rnd(0.13, 0.19), 0.13, 0.34 * v, "sine", sfx(), 0.003, 0.6); },
   smash(t, v) { tone(58, t, 0.5, 0.85 * v, "sine", sfx(), 0.002, 0.42); hiss(t, 0.34, 520, 0.8 * v, { type: "lowpass", bend: 0.5, wet: 0.3 }); hiss(t, 0.16, 2300, 0.45 * v, { wet: 0.3 }); for (const f of [212, 388, 655, 1190]) tone(f * rnd(0.96, 1.04), t, 0.5, 0.075 * v, "triangle", sfx(), 0.002, 0.94); for (let i = 0; i < 7; i++) tone(rnd(1400, 3600), t + 0.07 + i * 0.05 + rnd(0, 0.03), 0.08, 0.04 * v, "triangle", sfx(), 0.001, 0.8); },
-  // The brakes, the water that boils over, a wiper on dry glass, a lever that finds its gear.
+  // The brakes, the water that boils over, the wheels in a puddle, a lever that finds its gear.
   screech(t, v) { for (const f of [860, 1130, 1490]) tone(f * rnd(0.98, 1.02), t, 0.62, 0.05 * v, "sawtooth", sfx(), 0.05, 0.86); hiss(t, 0.6, 1900, 0.22 * v, { q: 2.4, attack: 0.05, bend: 0.8 }); },
   boil(t, v) { hiss(t, 2.6, 4300, 0.42 * v, { attack: 0.12, q: 0.6, bend: 0.7, wet: 0.2 }); hiss(t, 1.8, 900, 0.16 * v, { attack: 0.3, bend: 0.6 }); for (let i = 0; i < 6; i++) tone(rnd(150, 230), t + 0.3 + i * 0.2, 0.09, 0.09 * v, "sine", sfx(), 0.01, 1.8); },
-  wiper(t, v) { hiss(t, 0.26, 1150, 0.1 * v, { q: 2.2, attack: 0.06, bend: 1.3 }); tone(rnd(430, 470), t, 0.22, 0.012 * v, "sawtooth", sfx(), 0.05, 0.8); },
+  puddle(t, v) { hiss(t, 0.46, 1250, 0.34 * v, { q: 0.5, attack: 0.015, bend: 0.5 }); hiss(t + 0.03, 0.26, 4200, 0.12 * v, { attack: 0.02, bend: 0.6 }); tone(150, t, 0.12, 0.16 * v, "sine", sfx(), 0.004, 0.5); },
   shift(t, v) { tone(170, t, 0.06, 0.2 * v, "triangle", sfx(), 0.002, 0.6); hiss(t, 0.03, 2300, 0.2 * v); hiss(t + 0.05, 0.03, 1500, 0.16 * v); },
   // Air that is pressed in, and the fire behind.
   boost(t, v) { hiss(t, 0.9, 900, 0.4 * v, { q: 1.6, attack: 0.25, bend: 4.4 }); tone(320, t, 0.8, 0.05 * v, "triangle", sfx(), 0.2, 4.6); hiss(t + 0.1, 0.7, 240, 0.7 * v, { type: "lowpass", attack: 0.06 }); tone(74, t + 0.08, 0.6, 0.5 * v, "sawtooth", echo(), 0.03, 1.7); },

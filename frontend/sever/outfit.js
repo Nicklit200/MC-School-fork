@@ -1,5 +1,5 @@
 // What he can hang on his motorcycle: what it takes, what it is good for, and how many bags it carries. Rules and words without a
-// screen, so that tests can cover them. How it looks: motokit.js, from the saddle: cockpit.js, its page in the garage: motoview.js, the
+// screen, so that tests can cover them. How it looks: motokit.js, while he rides: behind.js, its page in the garage: motoview.js, the
 // moment it is put on: hanging.js, what it does in the fog: roads.js (TRIM), on the maps: bumper.js. It is written down on the motorcycle
 // itself: { t: "moto", store, kit: { ram: 1 } }.
 import { BUILDS, FROM, RECIPES } from "./data.js";
@@ -54,7 +54,7 @@ export function roomy(s) {
 // ---------- words ----------
 // What he lacks most of a price, and where a thing of it is to be had.
 export const lacks = (s, k) => missing(s, KIT[k].cost).sort(([a, n], [b, m]) => m / KIT[k].cost[b] - n / KIT[k].cost[a])[0]?.[0] || "";
-const MAKES = { furnace: "плавят в печи", saw: "пилят на столярном столе", smithy: "куют в кузнице" };
+const MAKES = { loom: "ткут и шьют в ткацкой", furnace: "плавят в печи", saw: "пилят на столярном столе", smithy: "куют в кузнице" };
 export const whence = (k) => FROM[k] || (RECIPES[k] ? MAKES[RECIPES[k].at] || (RECIPES[k].at ? "делают на верстаке" : "делают руками") : "ящики и старые машины");
 
 // What a thing is good for on the motorcycle once that stands: [{ id, name, n }], for its page. Those that hang there already want nothing more.

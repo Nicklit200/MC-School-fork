@@ -4,10 +4,10 @@ import { ITEMS } from "./data.js";
 
 const STEPS = {
   1: "log birchlog plank stone iron coal fiber rope cloth hide nails berry meat roast apple corn gourd potato cabbage egg can crackers soda water bandage axe pick knife spear bat zipgun cap jacket jeans boots gasket rubber spoke wire bulb fuse lever",
-  2: "oaklog maplelog birchplank oakplank mapleplank copper copperbar ingot sulfur lead powder plastic tape bolts stew choco jam honey skewer broth porridge soup omelet med crowbar machete nailbat armyknife fork pack hose bearing belt filter plug jet float valve cog",
-  3: "steel spring tube receiver plate disc kevlar motor battery fuel wheel chain bikeframe bikebar bikeseat pedals carrier ragout pie kit pistol crossbow wrench helmet vest pads berets bigpack bluecard piston seeds",
-  4: "titan titanbar armorplate beam section cararmor chip engine frame gastank tyre block bigwheel radiator pump gearbox gold redcard shotgun rifle smg chainsaw cutter sledge titanpick visor flightjacket armor armypack",
-  5: "minigun carbine sabre v8 plan plan2 plan3 dural airradio gem gnome flamingo owl titanarmor suit",
+  2: "oaklog maplelog birchplank oakplank mapleplank copper copperbar ingot sulfur lead powder plastic tape bolts stew choco jam honey skewer broth porridge soup omelet med crowbar machete nailbat armyknife fork pack hood cloak softpants wraps hose bearing belt filter plug jet float valve cog",
+  3: "steel spring tube receiver plate disc kevlar motor battery fuel wheel chain bikeframe bikebar bikeseat pedals carrier ragout pie kit pistol crossbow wrench helmet vest pads berets goggles leather chaps highboots bigpack bluecard piston seeds",
+  4: "titan titanbar armorplate beam section cararmor chip engine frame gastank tyre block bigwheel radiator pump gearbox gold redcard shotgun rifle smg chainsaw cutter sledge titanpick visor flightjacket armor mask platevest greaves ironboots nightglass armypack",
+  5: "minigun carbine sabre v8 plan plan2 plan3 dural airradio gem gnome flamingo owl titanarmor suit nvhelmet platecarrier tacpants assault",
 };
 const RARE = Object.fromEntries(Object.entries(STEPS).flatMap(([n, l]) => l.split(" ").map((k) => [k, +n])));
 export const GRADE = [null, "Обычное", "Необычное", "Редкое", "Эпическое", "Легендарное"];

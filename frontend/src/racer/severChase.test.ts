@@ -793,17 +793,23 @@ describe('Sever ride: his thumbs', () => {
     for (const text of ['Прижмите его к столбу или дереву', 'Скиньте его о столб, пока не упали!', 'Он сзади! Влево, вправо, влево', 'Коснитесь экрана, чтобы встать', 'Нож сломан', 'Нож выдержит ещё раз']) expect(text.length).toBeLessThanOrEqual(48)
   })
 
-  it('both mirrors are one small picture, drawn at every other large one at most, and hardly ever while nobody is behind him', () => {
-    start()
-    r.run.foes = []; r.run.near = []; r.run.chase.next = 0; r.run.chase.waves = []
-    R.small = R.large = 0
-    frames(2)
-    expect([R.large, R.small <= 6]).toEqual([120, true])
-    alone(1); r.run.chase.gap = 99
-    R.small = R.large = 0
-    frames(2)
-    expect(R.small).toBeGreaterThan(40)
-    expect(R.small).toBeLessThanOrEqual(R.large / 2 + 1)
+  it('he sees himself from behind and above from the first picture to the last one, every picture is drawn once, and nobody stands right before the camera', () => {
+    for (const by of ['bike', 'moto']) {
+      const run = start({ by, road: by === 'bike' ? depot : farm }), { cam, scene } = r.view, groups = () => scene.children.filter((o: any) => o.rotation.order === 'YXZ' && o !== cam), me = groups().find((o: any) => o.children.some((q: any) => q.isSkinnedMesh))
+      R.small = R.large = 0
+      let n = 0, off = 0, low = 9, near = 99
+      // One of them comes from behind, runs past the camera and pulls until it lies there, and nobody helps him.
+      alone(1, { n: 1, z: run.m - 12 })
+      for (; n < 1500 && !r.over; n++) {
+        r.frame(1 / 60)
+        cam.updateMatrixWorld()
+        const at = new T.Vector3(me.position.x, 1, me.position.z).project(cam)
+        expect([me.position.x === run.x, me.position.z <= -run.m, cam.position.z - me.position.z > 3.4, abs(at.x) < 0.3, at.y < 0.3 && at.y > -0.75]).toEqual([true, true, true, true, true])
+        if (run.off) { off++; low = min(low, cam.position.y) } else expect(cam.position.y).toBeGreaterThan(3)
+        for (const g of groups()) if (g !== me && g.visible) near = min(near, cam.position.z - g.position.z)
+      }
+      expect([run.state, off > 20, low < 3.5, near > 0.7 && near < 4, R.small, R.large]).toEqual(['lost', true, true, true, 0, n])
+    }
   })
 
   it('goes from one end to the other with the picture on every road, and leaves nothing behind', async () => {

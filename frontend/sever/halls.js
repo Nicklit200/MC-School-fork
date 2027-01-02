@@ -22,12 +22,12 @@ export const PLAN = {
     solid: [{ x: -0.74, z: -2.15, hw: 1.35, hd: 0.95, tall: true }, { x: -0.11, z: 0.42, hw: 1, hd: 0.65 }, { x: -1.95, z: -1.05, hw: 0.12, hd: 0.12 }, { x: -0.11, z: 1.38, hw: 0.8, hd: 0.3 }],
     work: [{ x: -0.74, z: -0.72, look: [-0.74, -2.15], hands: "poke" }, { x: -1.6, z: 0.42, look: [-0.14, 0.42], hands: "poke" }, { x: 1.34, z: 0.5, look: [-0.14, 0.42], hands: "poke" }],
   },
-  // The anvil in the middle, the great hammer left of it, the forge under its hood in the back.
+  // The anvil in the middle, the great hammer left of it, the forge under its hood in the back. Beside the forge there is room for the way to the loom.
   smithy: {
     half: [3, 2.4], desk: { x: 0, z: 0, hw: 0.55, hd: 0.45 },
-    solid: [{ x: 0.13, z: 0, hw: 0.47, hd: 0.32 }, { x: 1.86, z: -3.87, hw: 0.98, hd: 0.58, tall: true }, { x: -2.15, z: -1.19, hw: 0.68, hd: 0.7, tall: true }, { x: 0.93, z: -0.02, hw: 0.3, hd: 0.3 }],
+    solid: [{ x: 0.13, z: 0, hw: 0.47, hd: 0.32 }, { x: 0.86, z: -3.87, hw: 0.77, hd: 0.58, tall: true }, { x: -2.15, z: -1.19, hw: 0.68, hd: 0.7, tall: true }, { x: 0.93, z: -0.02, hw: 0.3, hd: 0.3 }],
     // Behind the anvil and close to the hammer: between the two doors of the room nobody stands in the way.
-    work: [{ x: 0, z: -0.78, look: [0, 0], hands: "nail" }, { x: -2.15, z: -0.17, look: [-2.15, -1.19], hands: "poke" }, { x: 1.86, z: -2.82, look: [1.86, -3.87], hands: "poke" }],
+    work: [{ x: 0, z: -0.78, look: [0, 0], hands: "nail" }, { x: -2.15, z: -0.17, look: [-2.15, -1.19], hands: "poke" }, { x: 0.86, z: -2.82, look: [0.86, -3.87], hands: "poke" }],
   },
   // The gang saw with the log on its carriage.
   sawmill: {

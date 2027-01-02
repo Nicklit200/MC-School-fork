@@ -2,13 +2,14 @@
 // that the wheels and the pedals turn and the front wheel goes with the handlebar. And how he sits on them: his feet follow the
 // pedals, his hands the grips. The nose looks along +z, a wheel turns around x. How they are driven: drive.js, the game: saddle.js.
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Batch } from "./batch.js";
 import { Kit, ball, box, cyl, unpack } from "./models.js";
 import { FORE, HEAD, HUB, REAR, motorcycle, wheel as tyred } from "./moto.js";
 import { grip } from "./people3d.js";
 import { lay, rest, steered } from "./lean.js";
 
-const P = Math.PI, { sin, cos, max, min, hypot, atan2, acos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const P = Math.PI, { sin, cos, hypot, atan2, acos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // ---------- the bicycle ----------
 const PAINT = 0x3a8a76, DARK = 0x3a3e40, RIM = 0xb0b8ba, SKIN = 0x1a1b1d;
@@ -31,9 +32,9 @@ function spokes(k, [x, y, z]) {
 // k: where each piece of it goes: { frame, bar, fore, rear, crank, stand }, all of them the same one when it only stands there.
 // grade: 1 with the big box from the garage. While he still puts it together, see rigstand.js, more of its pieces go where they are
 // told: fork, seat, rack, guard: [rear, front], hood: over the chain, lamp, and only then one sees chain and tape. wrap: the tape that is not on
-// the handlebar.
+// the handlebar. mirrors: how far out they stand: whoever rides turns them out, at the wall they are turned in.
 export function bicycle(k, grade = 0) {
-  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape, wrap = tape } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
+  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape, wrap = tape, mirrors = 0.17 } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
   spokes(rear, back);
   spokes(fore, AXLE.fore);
   // Two triangles, the way every one of them is built.
@@ -56,6 +57,8 @@ export function bicycle(k, grade = 0) {
   ahead.add("shiny", GUARDS[1], PAINT, AXLE.fore);
   lamp.add("shiny", cyl, 0xc8ced0, [0, 1.0, 0.5], [0.12, 0.1, 0.12], [P / 2, 0, 0]).add("glow", ball, 0xffe7a8, [0, 1.0, 0.555], [0.1, 0.1, 0.03]);
   b.add("shiny", ball, 0xe8c04a, [0.11, 1.15, 0.36], [0.085, 0.07, 0.085]);
+  // A small round mirror on each side, on a stalk as high as his shoulder.
+  for (const s of [-1, 1]) { rod(b, "shiny", [s * 0.19, 1.13, 0.335], [s * (mirrors - 0.02), 1.35, 0.33], 0.016, DARK); b.add("plain", cyl, SKIN, [s * mirrors, 1.41, 0.332], [0.14, 0.022, 0.14], [P / 2 - 0.12, s * -0.12, 0]).add("glow", cyl, 0x7f97a0, [s * (mirrors - 0.001), 1.41, 0.318], [0.118, 0.012, 0.118], [P / 2 - 0.12, s * -0.12, 0]); }
   // Two cranks, one up, one down, each with its pedal.
   c.add("shiny", cyl, 0x9aa2a5, [-0.06, low[1], low[2]], [0.21, 0.018, 0.21], [0, 0, P / 2]);
   for (const s of [-1, 1]) { rod(c, "shiny", [s * 0.09, low[1], low[2]], [s * 0.1, low[1] - s * ARM, low[2]], 0.03, 0x9aa2a5); c.add("plain", box, 0x26282a, [s * 0.16, low[1] - s * ARM, low[2]], [0.11, 0.035, 0.09]); }
@@ -106,7 +109,7 @@ export function mount(k, grade = 0, kit = {}) {
     return { k, g, body, bar, fore, rear, crank: null, stand: null, wide: 0.33, seat: [0, 0.89, -0.36], grips: [0.36, 1.07, 0.21], pegs: [0.24, 0.26, -0.12], bend: 0.3, lamp: kit.lamp ? [0, 0.9, 0.78] : [0, 0.88, 0.7] };
   }
   const kits = Object.fromEntries(["frame", "bar", "fore", "rear", "crank", "stand"].map((n) => [n, new Kit()])), crank = joint(body, AXLE.crank), stand = joint(body, LEGS);
-  bicycle(kits, grade);
+  bicycle({ ...kits, mirrors: 0.36 }, grade);
   body.add(kits.frame.mesh());
   hang(bar, kits.bar.mesh(), at.bar);
   hang(fore, kits.fore.mesh(), at.fore);
@@ -123,6 +126,32 @@ export function moves(m, far, turn, pedal) {
   if (m.stand) m.stand.rotation.x = far > 0.05 ? UP : 0;
 }
 
+// All the meshes in these parts become as few as there are materials, and every corner goes with its joint: for whoever is in the picture all the time. parts:
+// what is taken to pieces, joints: what still moves. at: where the new meshes hang.
+export function weld(parts, joints, at) {
+  const lots = new Map(), M = new T.Matrix4();
+  for (const p of parts) {
+    p.updateWorldMatrix(true, true);
+    const all = [];
+    p.traverse((o) => o.isMesh && !o.isSkinnedMesh && all.push(o));
+    for (const o of all) {
+      let on = o.parent;
+      while (on && !joints.includes(on)) on = on.parent;
+      if (!on) continue;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = g.attributes.position.count, i = joints.indexOf(on), who = new Uint8Array(n * 4), share = new Float32Array(n * 4);
+      g.applyMatrix4(M.copy(on.matrixWorld).invert().multiply(o.matrixWorld));
+      for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv", "color"].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute("uv", new T.BufferAttribute(new Float32Array(n * 2), 2));
+      for (let k = 0; k < n; k++) { who[k * 4] = i; share[k * 4] = 1; }
+      g.setAttribute("skinIndex", new T.BufferAttribute(who, 4)); g.setAttribute("skinWeight", new T.BufferAttribute(share, 4));
+      (lots.get(o.material) || lots.set(o.material, []).get(o.material)).push(g);
+      o.removeFromParent(); if (!o.userData.shared) o.geometry.dispose();
+    }
+  }
+  const bones = new T.Skeleton(joints, joints.map(() => new T.Matrix4()));
+  for (const [m, l] of lots) { const q = new T.SkinnedMesh(mergeGeometries(l), m); q.bind(bones, new T.Matrix4()); q.frustumCulled = false; at.add(q); for (const g of l) g.dispose(); }
+}
+
 // ---------- how he sits ----------
 // Two bones to a point in front of a joint: how far the first one is turned, and the bend between them. way: 1 a knee, -1 an elbow.
 function reach(y, z, a, b, way) {
@@ -131,27 +160,30 @@ function reach(y, z, a, b, way) {
 }
 const THIGH = 0.43, SHIN = 0.46, UPPER = 0.27, LOWER = 0.31;
 // r: his bones, m: what he sits on, k: how far he is on it already, from 0 to 1, pedal: as above, o.lean: how far he lies forward
-// over the handlebar because he is in a hurry, o.look: where his head turns to, o.over: one leg swings over it.
-export function sit(r, m, k, pedal, { hurry = 0, look = 0, over = 0, sway = 0 } = {}) {
-  const [, sy, sz] = m.seat, hy = sy + 0.06, bend = m.bend + hurry * 0.22, mix = (o, axis, v) => { o[axis] += (v - o[axis]) * k; };
+// over the handlebar because he is in a hurry, o.look: where his head turns to, o.over: one leg swings over it. o.stand: how far he stands on the pedals,
+// o.tip: how far his trunk leans to the side, o.twist: how far it turns, o.free: the arm that has something else to do, 0 or 1.
+export function sit(r, m, k, pedal, { hurry = 0, look = 0, over = 0, sway = 0, stand = 0, tip = 0, twist = 0, free = -1 } = {}) {
+  const [, sy, sz] = m.seat, hy = sy + 0.06 + stand * 0.12, fore = stand * 0.12, bend = m.bend + hurry * 0.22 + stand * 0.12, mix = (o, axis, v) => { o[axis] += (v - o[axis]) * k; };
   mix(r.hips.position, "y", hy);
+  if (fore || r.hips.position.z) mix(r.hips.position, "z", fore);
   r.legs.forEach((leg, i) => {
     const s = i ? 1 : -1, a = pedal, low = AXLE.crank, foot = m.crank ? [low[1] - s * ARM * cos(a) + 0.045, low[2] - s * ARM * sin(a)] : [m.pegs[1], m.pegs[2]];
-    const [u, v] = reach(foot[0] - (hy - 0.03), foot[1] - sz, THIGH, SHIN, 1);
+    const [u, v] = reach(foot[0] - (hy - 0.03), foot[1] - sz - fore, THIGH, SHIN, 1);
     mix(leg.up.rotation, "x", u);
     mix(leg.low.rotation, "x", v);
     mix(leg.up.rotation, "z", s * (m.crank ? 0.05 : 0.17));
   });
   if (over > 0) { const leg = r.legs[0]; leg.up.rotation.x += (0.5 - leg.up.rotation.x) * over; leg.up.rotation.z -= over * 1.15; leg.low.rotation.x += (0.7 - leg.low.rotation.x) * over; }
   mix(r.torso.rotation, "x", bend);
-  mix(r.torso.rotation, "y", sway * 0.12);
-  mix(r.torso.rotation, "z", 0);
+  mix(r.torso.rotation, "y", sway * 0.12 + twist);
+  mix(r.torso.rotation, "z", tip);
   mix(r.head.rotation, "x", -bend * 0.75);
   mix(r.head.rotation, "y", look);
   const [w, gy, gz] = m.grips, t = m.bar.rotation.y;
   // Real arms do not get longer in a bend: he goes with the handlebar.
-  if (r.fine) { const far = Math.abs(t) * 0.4; mix(r.torso.rotation, "x", bend + far); mix(r.torso.rotation, "y", sway * 0.12 + t * 0.75); mix(r.head.rotation, "x", -(bend + far) * 0.75); mix(r.head.rotation, "y", look - t * 0.75); }
+  if (r.fine) { const far = Math.abs(t) * 0.4; mix(r.torso.rotation, "x", bend + far); mix(r.torso.rotation, "y", sway * 0.12 + twist + t * 0.75); mix(r.head.rotation, "x", -(bend + far) * 0.75); mix(r.head.rotation, "y", look - t * 0.75); }
   r.arms.forEach((arm, i) => {
+    if (i === free) return;
     const s = i ? 1 : -1, x = s * w * cos(t) + (gz - m.bar.position.z) * sin(t), z = m.bar.position.z + (gz - m.bar.position.z) * cos(t) - s * w * sin(t), y = gy - (hy + 0.435 * cos(bend)), far = z - (sz + 0.435 * sin(bend)), [u, v] = reach(y, far, UPPER, LOWER, -1);
     mix(arm.up.rotation, "x", u - bend);
     mix(arm.low.rotation, "x", v);

@@ -34,9 +34,9 @@ export function tear(s, n = 1, dice = Math.random()) {
 
 // ---------- words ----------
 // What becomes of it when nothing is left, in its own gender, and how that sounds: cloth rips, a shell cracks, plates give way.
-const ENDS = { cap: "порвалась", jacket: "порвалась", flightjacket: "порвалась", jeans: "порвались", pads: "порвались", boots: "развалились", berets: "развалились", helmet: "раскололась", visor: "раскололся", vest: "пробит", armor: "пробит", suit: "пробит", titanarmor: "пробита" };
+const ENDS = { cap: "порвалась", jacket: "порвалась", flightjacket: "порвалась", jeans: "порвались", pads: "порвались", boots: "развалились", berets: "развалились", helmet: "раскололась", visor: "раскололся", vest: "пробит", armor: "пробит", suit: "пробит", titanarmor: "пробита", hood: "порвался", cloak: "порвалась", softpants: "порвались", wraps: "развалились", goggles: "разбились", leather: "порвалась", chaps: "порвались", highboots: "развалились", mask: "раскололась", platevest: "пробит", greaves: "пробиты", ironboots: "развалились", nvhelmet: "раскололся", platecarrier: "пробита", tacpants: "порвались", assault: "развалились" };
 export const endOf = (k) => ITEMS[k].name + " " + ENDS[k];
-export const soundOf = (k) => (SEWN.includes(k) || ["boots", "berets"].includes(k) ? "rend" : ["helmet", "visor"].includes(k) ? "shell" : "plates");
+export const soundOf = (k) => (SEWN.includes(k) || ["boots", "berets", "highboots", "ironboots", "assault"].includes(k) ? "rend" : ["helmet", "visor", "mask", "nvhelmet", "goggles"].includes(k) ? "shell" : "plates");
 export const mendWord = (k) => (SEWN.includes(k) ? "Зашить" : "Починить");
 
 // ---------- the column beside the map ----------

@@ -160,7 +160,7 @@ describe('Sever people at home', () => {
   })
 
   it('leave him the thing they stand at when he comes to it, and take it back when he is gone', () => {
-    const v = village({ x: 14, z: 14 }), p = v.of('gunsmith'), bench = v.world.objects.find((o: any) => o.t === 'gunbench'), by = { x: bench.x, z: bench.z + 0.98 }
+    const v = village({ x: 14, z: 14 }), p = v.of('gunsmith'), bench = v.world.objects.find((o: any) => o.t === 'gunbench'), by = { x: bench.x + Math.sin(bench.rot) * 0.98, z: bench.z + Math.cos(bench.rot) * 0.98 }
     Object.assign(p, { at: { id: 'work', ...by, look: bench, bench, hands: 'file' }, way: null, left: 60 })
     Object.assign(p.o, by)
     for (const q of v.life.list) if (q !== p) Object.assign(q, { at: { id: 'wait', x: q.o.x, z: q.o.z }, way: null, left: 999 })
