@@ -21,6 +21,7 @@ import { MENDS, effort, heals, life, rank, reaches, rollPrice, roomy, solid, spa
 import { check } from "./pins.js";
 import { lose, settleFallen } from "./fallen.js";
 import { HANDS, freeFor, gunPlace, handFor, inHands, kindOf, takes } from "./inhand.js";
+import { harmless, honest } from "./honest.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 5;
@@ -586,7 +587,8 @@ function retrain(s) {
 }
 export function restore(raw, oldRaw) {
   try {
-    const s = JSON.parse(raw);
+    // Nothing of it is believed: it may come from anybody, see honest.js.
+    const s = honest(JSON.parse(raw));
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
       // From before there was a carpenter: he is told once that somebody can be found.
@@ -625,7 +627,7 @@ export function restore(raw, oldRaw) {
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
-    const old = JSON.parse(oldRaw);
+    const old = harmless(JSON.parse(oldRaw));
     if (old?.inv) return check(settleIn({ ...migrate(old), estate: undefined }));
   } catch { /* Same here. */ }
   return fresh();

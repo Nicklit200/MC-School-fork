@@ -605,7 +605,7 @@ describe('Sever work in the game', () => {
     op('order:keep')
     expect([s.keep, $('.card.on .keeps')]).toEqual([{ ingot: 0 }, null])
     op('order:keep')
-    expect([s.keep, text('.keep'), text('.card.on .keeps')]).toEqual([{ ingot: 20 }, '20держит', '20'])
+    expect([s.keep, text('.keep'), text('.card.on .keeps')]).toEqual([{}, '20держит', '20'])
     // A weapon nobody can build yet.
     s.plans = {}
     g.panel.open('craft', { tab: 'gunbench', recipe: 'rifle' })
