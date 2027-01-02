@@ -207,7 +207,7 @@ export function cook(K, o) {
       // It goes down with his thumb, and a little up as well.
       const want = thumb.down && t > lead ? clamp((thumb.y - top) / KNOCK) : 0; u += clamp(want - u, -dt * 7, dt * 16);
       p.lerpVectors(up, low, u); if (!thumb.down) p.y += 0.004 * sin(t * 2.4); e.g.position.lerp(p, 1 - exp(-dt * 40)); whole(e); e.set({ cracked: soft * 0.5 });
-      const q2 = k.pixels(e.g.position), x = clamp(q2[0], 60, k.W - 100), y = q2[1]; k.want = { how: "swipe", kind: "knock", sec: 1.2, path: [[x, clamp(y - 24, 60, k.H - 90)], [x, clamp(y + 40, 90, k.H - 30)]], next: thumb.down ? [thumb.x, thumb.y + 60] : [x, clamp(y - 24, 60, k.H - 90)], quiet: !o.talk };
+      const q2 = k.pixels(e.g.position), x = clamp(q2[0], 60, k.W - 100), y = q2[1]; k.want = { how: "swipe", kind: "knock", sec: 1.2, path: [[x, clamp(y - 24, 60, k.H - 90)], [x, clamp(y + 40, 90, k.H - 30)]], next: thumb.down ? [thumb.x, thumb.y + 60] : [x, clamp(y - 24, 60, k.H - 90)], quiet: K.hush };
       if (u < 0.99) continue;
       // How quick he was says whether it breaks. The third time it does in any case.
       const fast = went.length ? (thumb.y - went[0][1]) / max(0.03, t - went[0][0]) : 0;
@@ -229,7 +229,7 @@ export function cook(K, o) {
       e.g.position.lerpVectors(from, to, w).addScaledVector(UP, 0.02 * sin(w * P)); e.g.quaternion.slerpQuaternions(q0, q1, w);
       const hang = fell ? 1 : clamp((u - 0.18) / 0.5); e.set({ cracked: 1, open: u * (0.4 + 0.6 * w), hang }); side(k.right, e, 1, 40); side(k.left, e, -1, t < 0.3 ? 16 : 40);
       if (!heard && u > 0.12) { heard = true; k.play("egg-open"); }
-      const [x, y] = k.pixels(e.g.position), a = clamp(x - 20, 60, k.W - 60 - OPEN * 1.3); k.want = o.deft ? null : { how: "swipe", kind: "open", sec: 1.3, path: [[a, y + 20], [a + OPEN * 1.25, y + 20]], next: thumb.down ? [thumb.x + 60, thumb.y] : [a, y + 20], quiet: !o.talk };
+      const [x, y] = k.pixels(e.g.position), a = clamp(x - 20, 60, k.W - 60 - OPEN * 1.3); k.want = o.deft ? null : { how: "swipe", kind: "open", sec: 1.3, path: [[a, y + 20], [a + OPEN * 1.25, y + 20]], next: thumb.down ? [thumb.x + 60, thumb.y] : [a, y + 20], quiet: K.hush };
       if (!fell && u > 0.66 && w > 0.9) { fell = true; yield* falls(e, i); break; }
     }
     k.want = null;
@@ -261,7 +261,7 @@ export function cook(K, o) {
         const v = hypot(q.slip.vx, q.slip.vz); slid += v * dt; if (slid > 16) { slid = 0; k.play("egg-slide", 0.7); }
       }
       // What a good hand does now: round and round as long as it runs, and then to himself.
-      const c = [k.W * 0.56, k.H * 0.56], w = k.clock() * 4.2; k.want = q.loose && ripe() ? { how: "swipe", kind: "off", sec: 1.4, path: [[c[0], c[1] - 40], [c[0], c[1] + 108]], next: thumb.down ? [thumb.x, thumb.y + 60] : [c[0], c[1] - 40], quiet: !o.talk && q.burnt < 0.1 } : { how: "turn", kind: "tilt", speed: 5, at: c, r: TILT * 0.9, quiet: !o.talk, next: [c[0] + cos(w) * TILT, c[1] + sin(w) * TILT] };
+      const c = [k.W * 0.56, k.H * 0.56], w = k.clock() * 4.2; k.want = q.loose && ripe() ? { how: "swipe", kind: "off", sec: 1.4, path: [[c[0], c[1] - 40], [c[0], c[1] + 108]], next: thumb.down ? [thumb.x, thumb.y + 60] : [c[0], c[1] - 40], quiet: q.burnt < 0.1 && K.hush } : { how: "turn", kind: "tilt", speed: 5, at: c, r: TILT * 0.9, quiet: K.hush, next: [c[0] + cos(w) * TILT, c[1] + sin(w) * TILT] };
       if (pulls(q, h) || gone(q)) break;
     }
     k.want = null;

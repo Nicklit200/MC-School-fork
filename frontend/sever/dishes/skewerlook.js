@@ -44,8 +44,8 @@ const rosemary = () => mesh((b) => apart(671, () => {
 
 // ---------- shapes ----------
 const round = (r, n) => { const g = new T.PlaneGeometry(r * 2, r * 2, n, n).rotateX(-P / 2), p = g.attributes.position, i = g.index.array, keep = []; for (let k = 0; k < i.length; k += 3) if ([0, 1, 2].some((c) => hypot(p.getX(i[k + c]), p.getZ(i[k + c])) < r)) keep.push(i[k], i[k + 1], i[k + 2]); g.setIndex(keep); return g; };
-// How they lie on his plate: six around, three on top of them. [x, y, z, how turned, how it leans]. They are a little larger there, and so is the whole portion.
-const MORE = 1.14, HEAP = [...Array.from({ length: 6 }, (_, i) => { const a = i * 1.047 + 0.3; return [cos(a) * 57, 0, sin(a) * 52, -a + 0.5 * sin(i * 2.7), 0.06 * sin(i * 3.1)]; }), [6, 33, -23, 0.6, 0.14], [-23, 32, 15, 2.2, -0.12], [26, 32.5, 17, -0.8, 0.1]];
+// How they lie on his plate: six around, three on top of them. [x, y, z, how turned, how it leans]. They are a little larger there, and so is the whole portion. ROUND: this plate is smaller than the one for the eggs: it looks full.
+const MORE = 1.14, ROUND = 0.86, HEAP = [...Array.from({ length: 6 }, (_, i) => { const a = i * 1.047 + 0.3; return [cos(a) * 57, 0, sin(a) * 52, -a + 0.5 * sin(i * 2.7), 0.06 * sin(i * 3.1)]; }), [6, 33, -23, 0.6, 0.14], [-23, 32, 15, 2.2, -0.12], [26, 32.5, 17, -0.8, 0.1]];
 // And what has splashed beside the puddle under them: [x, z, how wide].
 const SPLASH = [[104, 46, 15], [121, 58, 9], [-98, -40, 13], [-44, 104, 11]];
 const FRESH = [[2, 60, 4, 0], [-42, 30, -33, 1], [46, 30, -28, 2], [-66, 9.5, 46, 3], [74, 9.5, 33, 4], [10, 9.5, 82, 5], [-12, 9.5, -84, 6], [-84, 9.5, -8, 7], [58, 9.5, 66, 8]];
@@ -57,6 +57,8 @@ more(({ tone, hiss, rnd: r, sfx, echo }) => ({
   "skewer-hop"(t, v) { tone(132, t, 0.06, 0.24 * v, "sine", sfx(), 0.002, 0.7); hiss(t, 0.07, 1700, 0.2 * v, { attack: 0.008 }); },
   // One piece after the other comes down in the fat.
   "skewer-slap"(t, v) { const f = r(0.86, 1.2); tone(116 * f, t, 0.09, 0.5 * v, "sine", sfx(), 0.001, 0.55); tone(232 * f, t, 0.045, 0.2 * v, "triangle", sfx(), 0.001, 0.6); hiss(t, 0.035, 1100 * f, 0.5 * v, { q: 0.7 }); hiss(t + 0.01, 0.42, 4400 * f, 0.34 * v, { attack: 0.01, bend: 0.7, q: 0.45 }); for (let i = 0; i < 3; i++) hiss(t + 0.03 + r(0, 0.25), 0.012, r(2800, 6200), 0.16 * v); },
+  // They let go of the iron and dance in the fat.
+  "skewer-dance"(t, v) { for (let i = 0; i < 4; i++) hiss(t + r(0, 0.16), 0.016, r(2600, 5200), 0.34 * v, { q: 0.9 }); tone(r(150, 190), t + r(0, 0.05), 0.04, 0.16 * v, "sine", sfx(), 0.001, 0.7); },
   "skewer-drop"(t, v) { tone(r(900, 1250), t, 0.03, 0.09 * v, "triangle", sfx(), 0.001, 0.7); hiss(t, 0.014, 2600, 0.12 * v); },
   // A berry gives way: a small wet knock, every next one a step higher.
   "skewer-pop"(t, v, i = 0) { const f = [330, 370, 415, 440, 494, 554, 587, 659, 740, 831, 880, 988][min(11, i)]; tone(f, t, 0.07, 0.3 * v, "sine", sfx(), 0.001, 1.6); tone(f * 0.5, t, 0.05, 0.3 * v, "sine", sfx(), 0.001, 0.6); hiss(t, 0.05, 1500, 0.5 * v, { q: 0.8, bend: 0.7 }); hiss(t + 0.02, 0.2, 4600, 0.22 * v, { attack: 0.01, bend: 0.6 }); },
@@ -75,14 +77,14 @@ export function cook(K, o) {
   for (const m of [juice, fat]) m.userData.uni.sheet.value = map.tex;
   const floor3 = inside(fat), wet = new T.Mesh(round(EDGE * M * 0.985, 64), juice), meat = flock(morsel(0, 9), flesh, MANY, SIDES), berries = flock(berry(7), skin, BERRY.many, [["kind", 2]]);
   floor3.position.y = PAN.bed; wet.position.y = PAN.bed + 0.0009; wet.renderOrder = 2; wet.frustumCulled = false; wet.receiveShadow = true; pan.add(floor3, wet, meat.m, berries.m); meat.m.position.y = berries.m.position.y = PAN.bed;
-  const dish = plate(), wood = board(), ladle = wooden(), green = rosemary(), serving = new T.Group(), puddle = net(N), pond = new T.Mesh(wet.geometry, pool);
+  const dish = plate(), small = plate({ n: 30 }); dish.scale.set(ROUND, 1, ROUND); K.solid(small).scale(ROUND, 1, ROUND); const wood = board(), ladle = wooden(), green = rosemary(), serving = new T.Group(), puddle = net(N), pond = new T.Mesh(wet.geometry, pool);
   K.stands(dish, FIRES[SIDE] + 0.03, STAND, 0.03); K.put(wood); wood.visible = false; wood.scale.set(0.9, 0.8, 0.82); K.put(ladle.g); K.put(serving); serving.add(pond, green); pond.visible = green.visible = false; pond.renderOrder = 2; pond.frustumCulled = false; pool.userData.uni.sheet.value = puddle.tex; Object.assign(pool.userData.uni.thick, { value: 1 }); pool.userData.uni.fade.value = 0;
   const top = flock(berry(6), skin, FRESH.length, [["kind", 2]]); serving.add(top.m); FRESH.forEach((_, i) => top.tell("kind", i, [(i * 0.618 + 0.4) % 1, 0]));
-  const shape = q.meat.map((_, i) => ({ s: V(HALF[0], HALF[1], HALF[2]).multiplyScalar(M * (0.94 + 0.13 * ((i * 0.618) % 1))), coat: 0, hop: 9, seed: (i * 0.381 + 0.07) % 1 })), pips = Array.from({ length: BERRY.many }, (_, i) => ({ seed: (i * 0.618) % 1, yaw: i * 2.4, roll: 0, x: 0, z: 0 }));
+  const shape = q.meat.map((_, i) => ({ s: V(HALF[0], HALF[1], HALF[2]).multiplyScalar(M * (0.94 + 0.13 * ((i * 0.618) % 1))), coat: 0, hop: 9, skip: 9, rest: 0, way: 0, seed: (i * 0.381 + 0.07) % 1 })), pips = Array.from({ length: BERRY.many }, (_, i) => ({ seed: (i * 0.618) % 1, yaw: i * 2.4, roll: 0, x: 0, z: 0 }));
   // The others of his order are like his own one: what they know of themselves is told when he is through.
   const place = (list) => list.map(([p, r, s]) => { const g = new T.Object3D(); g.position.copy(p); g.quaternion.copy(r); g.scale.copy(s); return g; }), heap = HEAP.map(([x, y, z, yaw, lean], i) => [V(x * M, PLATE.deep + (HALF[1] * MORE * (i < 6 ? 1 : 1.04) + y) * M, z * M), EU(lean, yaw, lean * 0.7), V().copy(shape[i].s).multiplyScalar(MORE)]), few = FRESH.map(([x, y, z, i]) => [V(x * M, PLATE.deep + y * M, z * M), EU(0.5 * sin(i * 2), i * 1.3, 0.6 * cos(i)), V(1, 1, 1).multiplyScalar(0.0104)]);
   const mine = place(heap), geoM = morsel(0, 4), geoB = berry(4); for (const [name, n] of SIDES) geoM.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(MANY * n), n)); geoB.setAttribute("kind", new T.InstancedBufferAttribute(new Float32Array(FRESH.flatMap((_, i) => [(i * 0.618 + 0.4) % 1, 0])), 2));
-  const many = K.crowd([{ geo: K.solid(plate({ n: 30 })), mat: K.solid(dish, true) }, { geo: round(EDGE * M * 0.985, 22), mat: pool, y: PLATE.deep + 0.0006, order: 2 }, { geo: geoM, mat: flesh, each: mine }, { geo: geoB, mat: skin, each: place(few) }, { geo: K.solid(green), mat: K.solid(green, true), y: PLATE.deep + 0.052 }]);
+  const many = K.crowd([{ geo: K.solid(small), mat: K.solid(dish, true) }, { geo: round(EDGE * M * 0.985, 22), mat: pool, y: PLATE.deep + 0.0006, order: 2 }, { geo: geoM, mat: flesh, each: mine }, { geo: geoB, mat: skin, each: place(few) }, { geo: K.solid(green), mat: K.solid(green, true), y: PLATE.deep + 0.052 }]);
   k.drops.push(() => { for (const m of paints) back(m); map.tex.dispose(); puddle.tex.dispose(); });
 
   // ---------- where everything is ----------
@@ -92,6 +94,7 @@ export function cook(K, o) {
   // Nobody lays it on its two ends: the hot fat browns them, and they stay a little behind the rest.
   const ends = (p, far = 0) => (0.74 + 0.12 * ((p.i * 0.618 + far * 0.5) % 1)) * (p.sides[0] + p.sides[1] + p.sides[2] + p.sides[3]) / 4;
   const tall = (side) => (side < 2 ? HALF[1] : HALF[2]), lies = (to, yaw, roll, flip = 0) => to.setFromAxisAngle(Y, yaw).multiply(q1.setFromAxisAngle(Z, flip)).multiply(q1.setFromAxisAngle(X, roll));
+  const jig = (v) => { const u = v.skip / 0.13; return u < 1 ? 4 * u * (1 - u) : 0; };
   let jerk = null, loose = null, taken = false;
   function pose() {
     skillet.pose(); pan.position.addScaledVector(F.h, L.dz); pan.updateMatrixWorld(true); if (taken) return;
@@ -103,7 +106,7 @@ export function cook(K, o) {
         if (a.in) { const w = slides(a, tall(p.down), at2, at, 0.6); lies(q0, p.yaw, laid(p.down)); q0.premultiply(q1.setFromAxisAngle(Z, -L.steep * (1 - w) - 0.5 * sin(w * P))); }
         else { a.from ??= within(p.x, p.z, tall(p.down)).clone(); at.lerpVectors(a.from, at2, u).addScaledVector(UP, 4 * a.high * u * (1 - u)); lies(q0, p.yaw + a.spin * u, laid(p.down) + a.roll * u, (a.flip || 0) * 2 * P * u); }
         pan.worldToLocal(at); at.y -= PAN.bed; q0.premultiply(q1.copy(pan.quaternion).invert().multiply(F.q)); v.hop = 0;
-      } else { at.set(p.x * M, tall(p.down) * M * (1 - 0.06 * hump(v.hop, 0, 0.03, 0.12)) + 0.0045 * abs(sin(v.hop * 26)) * exp(-v.hop * 16), p.z * M); lies(q0, p.yaw, laid(p.down)); }
+      } else { at.set(p.x * M, tall(p.down) * M * (1 - 0.06 * hump(v.hop, 0, 0.03, 0.12)) + 0.0045 * abs(sin(v.hop * 26)) * exp(-v.hop * 16) + 0.0055 * jig(v), p.z * M); lies(q0, p.yaw + 0.06 * v.way * jig(v), laid(p.down) + 0.11 * v.way * jig(v)); }
       meat.put(i, at, q0, v.s); meat.tell("side0", i, [p.sides[0], p.sides[1], ends(p), ends(p, 1)]); meat.tell("side1", i, [p.sides[2], p.sides[3], v.coat, v.seed]);
     });
     q.berries.forEach((b, i) => {
@@ -139,7 +142,9 @@ export function cook(K, o) {
     if (jerk) moves(dt);
     L.dip = max(0, (L.dip || 0) - dt * 7); L.lift += ((jerk?.lift || 0) - 0.004 * L.dip - L.lift) * (jerk ? 1 : e); L.dz += ((jerk?.dz || 0) - L.dz) * (jerk ? 1 : e);
     if (!taken) heard(fry(q, dt, [L.tx, L.tz]));
-    shape.forEach((v, i) => { v.hop += dt; const want = q.meat[i].coat; v.coat += (want - v.coat) * (1 - exp(-dt * 7)); });
+    shape.forEach((v, i) => { v.hop += dt; v.skip += dt; const want = q.meat[i].coat; v.coat += (want - v.coat) * (1 - exp(-dt * 7)); });
+    // What is brown below lets go of the iron, and the fat makes it dance: so he sees and hears that they want to be thrown.
+    if (ripe() && !jerk) shape.forEach((v, i) => { if ((v.rest -= dt) > 0) return; v.rest = rnd(0.2, 0.5); v.skip = 0; v.way = rnd(-1, 1); within(q.meat[i].x, q.meat[i].z, 3); K.spit(at, 2, 0.7); if (i % 3 === 0) k.play("skewer-dance", 0.5); }); else for (const v of shape) v.rest = rnd(0, 0.3);
     pose(); if (!taken) lay();
     const air = q.flying / MANY, sear = q.juice > 0 ? 0 : 1, b = clamp(below(q) / 1.1), burns = sear * clamp((below(q) - 1.15) / 0.6) + q.bitter; hush += ((L.hot ? 1 : 0.12) - hush) * (1 - exp(-dt * 5));
     L.fizz = hush * (0.75 + 0.3 * S.flash) * (1 - 0.6 * air); fat.userData.uni.fizz.value = L.fizz; flesh.userData.uni.fry.value = L.fizz * sear; Object.assign(flesh.userData.uni.level, { value: q.juice > 0 ? 0.0024 * clamp(q.juice * 2) : 0 }); flesh.userData.uni.thick.value = 0.35 + 0.65 * q.thick; flesh.userData.uni.hue.value.setRGB(0.24 - 0.11 * q.thick - 0.08 * q.bitter, 0.012, 0.022 * (1 - q.bitter));
@@ -169,11 +174,14 @@ export function cook(K, o) {
       if (h.fast && !jerk && !q.flying) jerks(h.fast);
       // His eyes go up with them.
       const up = q.flying ? q.meat.reduce((a, p) => (p.air && !p.air.in ? max(a, 4 * p.air.high * clamp(p.air.t / p.air.last) * (1 - clamp(p.air.t / p.air.last))) : a), 0) : 0; k.stand(eye.copy(view.p).addScaledVector(UP, 0.12 * up), look.copy(view.at).addScaledVector(UP, 0.42 * up), 9);
-      const x = k.W * 0.5, y = k.H * 0.74; k.want = ripe() && !jerk && !q.flying ? { how: "swipe", kind: "toss", sec: 1.05, quiet: !o.talk, path: [[x, y], [x, k.H * 0.28]], next: thumb.down ? [thumb.x, h.spent ? thumb.y + 60 : thumb.y - 150] : [x, y] } : null;
+      const x = k.W * 0.5, y = k.H * 0.74; k.want = ripe() && !jerk && !q.flying ? { how: "swipe", kind: "toss", sec: 1.05, quiet: K.hush, path: [[x, y], [x, k.H * 0.28]], next: thumb.down ? [thumb.x, h.spent ? thumb.y + 60 : thumb.y - 150] : [x, y] } : null;
       if (until()) break;
     }
     k.want = null;
   }
+
+  // All of them are brown below.
+  const ripe = () => q.phase === "meat" && !q.flying && below(q) >= RIPE;
 
   // ---------- down the board ----------
   // It comes in from his left with its edge over the rim of the pan, he lifts its other end, and everything slides into the pan. u: from 0 to 1 and out of the picture again.
@@ -189,6 +197,8 @@ export function cook(K, o) {
   }
 
   // ---------- the berries ----------
+  // The spoon is so many points over his thumb: so he sees it, and what lies right under his thumb is crushed all the same.
+  const AIM = 13;
   function* crushes() {
     const { thumb } = k; let t = 0, lift = 0.07, stab = null, goal = [36, 34], told = false; const p = V();
     pour(q); k.stand(K.view.pan.p, K.view.pan.at, 4.5); k.rest(8); L.tx = L.tz = 0;
@@ -197,12 +207,12 @@ export function cook(K, o) {
       const dt = yield; t += dt; const e = 1 - exp(-dt * 12); L.tx *= 1 - e; L.tz *= 1 - e; if (t < 1.1) tips(t / 1.05); else if (wood.visible) { wood.visible = false; k.rest(9); }
       if (t > 0.4 && !told) { told = true; K.say("Раздавите ягоды ложкой"); }
       // Wherever his thumb comes down the spoon comes down as well, also when he has only touched the glass.
-      if (thumb.down || thumb.hit) { const w = pan.worldToLocal(k.ray(thumb.x, thumb.y - 24, rests(0, 0, 8, at2), UP)), x = w.x / M, z = w.z / M, r = hypot(x, z), s = r > FLOOR - 24 ? (FLOOR - 24) / r : 1; goal = [x * s, z * s]; if (thumb.hit) stab = goal; }
+      if (thumb.down || thumb.hit) { const w = pan.worldToLocal(k.ray(thumb.x, thumb.y - AIM, rests(0, 0, 8, at2), UP)), x = w.x / M, z = w.z / M, r = hypot(x, z), s = r > FLOOR - 24 ? (FLOOR - 24) / r : 1; goal = [x * s, z * s]; if (thumb.hit) stab = goal; }
       const aim = stab || goal, low = (thumb.down || stab) && t > 0.3, far = hypot(aim[0] - spot[0], aim[1] - spot[1]), v = 1 - exp(-dt * (low ? 26 : 9)); spot[0] += (aim[0] - spot[0]) * v; spot[1] += (aim[1] - spot[1]) * v;
       lift += ((low ? (far < 46 ? 0.0135 : 0.045) : 0.062 + 0.004 * sin(k.clock() * 2)) - lift) * (1 - exp(-dt * (low ? 34 : 11)));
       const on = press(q, low && lift < 0.024 ? spot : null); if (on.length) { heard(on); lift = max(lift, 0.017); } if (stab && lift < 0.02 && far < 12) stab = null;
       K.wield(ladle, within(spot[0], spot[1], lift * 1000).clone(), { pot: { at: pan.position, r: 0.172, high: PAN.high + 0.012 }, yaw: -0.5, lean: 1.2, roll: 0.24, held: 0.262, stiff: 44 });
-      const left = whole(q), near = left.map((b) => [hypot(b.x - spot[0], b.z - spot[1]), b]).sort((a, b) => a[0] - b[0])[0]?.[1]; if (near && t > 1) { const g = (b) => { const [x, y] = k.pixels(within(b.x, b.z, 8)); return [clamp(x, 40, k.W - 90), clamp(y + 24, 60, k.H - 24)]; }, a = g(near), z = g(left.find((b) => b !== near && hypot(b.x - near.x, b.z - near.z) > 50) || near); k.want = { how: "swipe", kind: "crush", sec: 1.1, quiet: !o.talk, path: [a, abs(a[0] - z[0]) + abs(a[1] - z[1]) < 20 ? [a[0] + 40, a[1]] : z], next: a }; } else k.want = null;
+      const left = whole(q), near = left.map((b) => [hypot(b.x - spot[0], b.z - spot[1]), b]).sort((a, b) => a[0] - b[0])[0]?.[1]; if (near && t > 1) { const g = (b) => { const [x, y] = k.pixels(within(b.x, b.z, 8)); return [clamp(x, 40, k.W - 90), clamp(y + AIM, 60, k.H - 24)]; }, a = g(near), z = g(left.find((b) => b !== near && hypot(b.x - near.x, b.z - near.z) > 50) || near); k.want = { how: "swipe", kind: "crush", sec: 1.1, quiet: K.hush, path: [a, abs(a[0] - z[0]) + abs(a[1] - z[1]) < 20 ? [a[0] + 40, a[1]] : z], next: a }; } else k.want = null;
       if (q.phase !== "berries") break;
     }
     k.want = null; wood.visible = false; const p1 = ladle.g.position.clone();
@@ -220,7 +230,13 @@ export function cook(K, o) {
       // Raw meat meets hot iron. A trained hand has done that already.
       if (q.good < 1) { tip(q); let t = 0; tips(0.001); k.later(0.5, () => k.play("roast-lay", 0.9)); k.alive.push((_, dt) => { if (t > 1.2) return; if ((t += dt) < 1.2) tips(t / 1.15); else { wood.visible = false; k.rest(9); k.busy(k.right); } }); }
       pose(); lay(); let told = 0;
-      yield* throws(view, () => { if (!told && q.t > 0.8) { told = 1; K.say("Смотрите на мясо: снизу оно румянится"); } if (told === 1 && below(q) > RIPE * 0.94 && !q.flying) { told = 2; K.say("Пора! Подбросьте: смахните вверх"); } return (q.phase !== "meat" && !jerk); }, () => q.phase === "meat" && below(q) >= RIPE);
+      const turns = ["Пора! Подбросьте: смахните вверх", "Ещё раз: бока пока сырые", "И ещё раз: сырой бок вверху"], good0 = q.good;
+      yield* throws(view, () => {
+        if (!told && q.t > 0.8) { told = 1; K.say("Смотрите на мясо: снизу оно румянится"); }
+        // As soon as he has thrown them the line is gone, and it comes again with the next side that is brown.
+        if (q.flying && told === 2) { told = 1; k.line(null); } else if (told === 1 && ripe()) { told = 2; K.say(turns[min(2, q.good - good0)]); }
+        return q.phase !== "meat" && !jerk;
+      }, ripe);
       if (q.phase === "gone") { q.on = false; return worth(q); }
       yield* crushes();
       k.stand(last.p, last.at, 4); let said = false, tossed = false;
@@ -229,7 +245,7 @@ export function cook(K, o) {
     },
     // Over the rim of the pan on to his plate: the pieces one after the other, and the sauce with them.
     *plate() {
-      const give = { p: K.at(a0 - 0.01, TOP + 0.44, 0.63), at: K.at(a0 + 0.02, TOP + 0.03, 0.2) }, to = K.at(a0 + 0.01, TOP - 0.005, 0.37), from = dish.position.clone(), t0 = [L.tx, L.tz], carry = () => K.holds(k.left, dish.position, PLATE.r, -1, 34);
+      const give = { p: K.at(a0 - 0.01, TOP + 0.44, 0.63), at: K.at(a0 + 0.02, TOP + 0.03, 0.2) }, to = K.at(a0 + 0.01, TOP - 0.005, 0.37), from = dish.position.clone(), t0 = [L.tx, L.tz], carry = () => K.holds(k.left, dish.position, PLATE.r * ROUND, -1, 34);
       jerk = null; k.stand(give.p, give.at, 6); k.play("hand-lift", 0.6); S.fog = 0.6; L.hot = 0; K.fire(MAIN, 0.4); k.line(null);
       yield* over(0.34, (u) => { const w = ease(u); L.tx = t0[0] * (1 - w); L.tz = t0[1] + (1 - t0[1]) * w; L.out = 0.92 * w; pose(); dish.position.lerpVectors(from, to, w).addScaledVector(UP, 0.05 * sin(w * P)); holds(40); carry(); });
       // From now on plate and food are one thing.
@@ -253,7 +269,7 @@ export function cook(K, o) {
       k.play("cook-fall", 0.8); green.visible = true; const g0 = V(0.004, PLATE.deep + 0.052, 0.006), tilt = EU(0.05, 0.7, 0.04); let n = 0;
       yield* over(0.62, (_, t) => { const w = clamp(t / 0.24); green.position.copy(g0).addScaledVector(UP, 0.16 * (1 - w * w)); green.quaternion.copy(tilt); few.forEach(([p, r, s], i) => { const u = clamp((t - 0.14 - i * 0.045) / 0.2); if (u <= 0) return; if (i >= n) { n = i + 1; k.play("skewer-drop", 0.7); } top.put(i, at.copy(p).addScaledVector(UP, 0.15 * (1 - u * u)), r, s.x); }); });
     },
-    g: serving, high: 0.06,
+    g: serving, r: PLATE.r * ROUND, high: 0.06,
     // They are as brown as his own one, and lie the same way.
     copies(list) { many.set(list); mine.forEach((g, i) => { g.position.copy(heap[i][0]); g.quaternion.copy(heap[i][1]); }); const order = q.meat.map((p, i) => ({ p, i })); for (let n = 0; n < 8; n++) order.forEach(({ p, i }) => { geoM.attributes.side0.array.set([p.sides[0], p.sides[1], ends(p), ends(p, 1)], (n * MANY + i) * 4); geoM.attributes.side1.array.set([p.sides[2], p.sides[3], p.coat, (shape[i].seed + n * 0.13) % 1], (n * MANY + i) * 4); }); geoM.attributes.side0.needsUpdate = geoM.attributes.side1.needsUpdate = true; },
     comes: (list) => many.move(list),

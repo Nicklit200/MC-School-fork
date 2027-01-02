@@ -8,14 +8,15 @@ const { max, min, hypot, exp, round, PI } = Math, clamp = (v, a = 0, b = 1) => m
 // ---------- the numbers ----------
 // DEEP: points his thumb has to go down until the knife is through, BITE: so far it goes in at once. BLOW: whoever is that quick, in points a second, needs only the half of it. TAP: so far it goes in with a
 // short tap.
-export const DEEP = 150, BITE = 0.24, BLOW = 900, TAP = 0.34;
+export const DEEP = 125, BITE = 0.24, BLOW = 750, TAP = 0.34;
 // many: so many cubes, and so many of them are left for a trained hand. half: half as wide as one is, spoon: as the spoon is.
 export const CUBE = { many: 13, least: 0.55, half: 17, spoon: 23 };
 // first, last: after so many seconds the first and the last of them is soft. holds: so long it stays as it has to be, and after that it falls apart.
 export const SOFT = { first: 0.5, last: 4.4, holds: 9 };
 // gives: so many seconds it takes until a soft one has given way, hard: so far a hard one can be squeezed, slips: after so long it is gone from under his spoon. chain: so near to one that bursts another soft
-// one at the wall bursts as well.
-export const PRESS = { gives: 0.13, hard: 0.16, slips: 0.32, bursts: 0.62, chain: 2.5 };
+// one at the wall bursts as well. jams: so many millimetres a soft one is squeezed when it cannot get out of his way, and after stuck seconds of that it gives way wherever it is: also in a heap, and also when
+// his spoon does not go all the way to the wall.
+export const PRESS = { gives: 0.13, hard: 0.16, slips: 0.32, bursts: 0.62, chain: 2.5, jams: 3, stuck: 0.2 };
 // So many of them may fall apart by themselves: nothing at all, and a small mistake.
 export const LOST = [0.08, 0.24];
 
@@ -86,6 +87,7 @@ export function crushes(q, dt, goal) {
   }
   for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const a = live[i], b = live[j]; if (a.gone || b.gone) continue; const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz) || 1, o = ((a.r + b.r) * 0.96 - d) * 0.3; if (o > 0) { const wa = a.press > 0.02 ? 0 : 1, wb = b.press > 0.02 ? 0 : 1; a.x -= (dx / d) * o * wa; a.z -= (dz / d) * o * wa; b.x += (dx / d) * o * wb; b.z += (dz / d) * o * wb; } }
   for (const c of live) if (!c.gone) { const r = hypot(c.x, c.z), o = r - (WALL - c.r * (1 - 0.5 * c.press)); if (o > 0) { c.x -= (c.x / r) * o; c.z -= (c.z / r) * o; } }
+  if (at) for (const c of live) { if (c.gone) continue; c.stuck = c.touched && isSoft(c) && CUBE.spoon + c.r - hypot(c.x - at.x, c.z - at.z) > PRESS.jams ? (c.stuck || 0) + dt : 0; if (c.stuck > PRESS.stuck) bursts(q, c, on); }
   // ---------- how soft they get ----------
   if (q.phase === "crush" && q.on) for (const c of live) { if (c.gone) continue; const k = c.done; c.done += k < 1 ? dt / c.takes : dt / (SOFT.holds * (q.soft ? 1.6 : 1)); if (k < 1 && c.done >= 1) { c.done = 1; on.push(["softens", c]); } if (c.done >= 2) bursts(q, c, on, true); }
   carries(pool, q.b, dt, q.phase === "smooth" ? 9 : 1.4); { const { b } = q; let sum = 0; for (let i = 0; i < NUM.length; i++) { const n = NUM[i]; if (b[n] > 2.4) b[n] = 2.4; sum += b[n]; } if (sum > q.ran) { const k = q.ran / sum; for (let i = 0; i < NUM.length; i++) b[NUM[i]] *= k; } } if (q.lost) carries(pool, q.s, dt, 0.4);

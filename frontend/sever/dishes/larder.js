@@ -96,7 +96,8 @@ export const seared = (name = "seared") => { const m = turned(name, {
   head: "uniform sampler2D veins; uniform float level, thick, fry; uniform vec3 hue; float coated = 0., oily = 0., charred = 0.; " + ramp("crust", [[0.1, 0xb07464], [0.3, 0xae7046], [0.55, 0xa35c26], [0.82, 0x863f16], [1.08, 0x652c0f], [1.36, 0x3c1a0c], [1.64, 0x1e0f0a], [1.95, 0x0d0a0a]]),
   paint: `
     float sd = vside1.w; vec4 A = grain3(1.6, sd * 3.7), B = grain3(5.2, sd * 5.1); vec3 up = 1. - vL, low = 1. + vL; float rag = (A.r - .5) * .34 + (B.r - .5) * .16, v = 0.;
-    #define CLIMB(b, d) v = max(v, (b) * smoothstep(.2 + 1.06 * min(1.05, b), .1 + .52 * max(0., (b) - 1.05), (d) + rag * smoothstep(.0, .3, (d))))
+    // From a side that is brown it climbs up the next ones, but not all the way: a band in their middle stays raw until they have lain on the iron themselves. So he sees what is still missing.
+    #define CLIMB(b, d) v = max(v, (b) * smoothstep(.2 + .76 * min(1.05, b), .1 + .52 * max(0., (b) - 1.05), (d) + rag * smoothstep(.0, .3, (d))))
     CLIMB(vside0.x, low.y); CLIMB(vside0.y, up.y); CLIMB(vside0.z, low.x); CLIMB(vside0.w, up.x); CLIMB(vside1.x, low.z); CLIMB(vside1.y, up.z);
     float all = (vside0.x + vside0.y + vside0.z + vside0.w + vside1.x + vside1.y) / 4., was = v;
     // No side of it is brown all over: blotches, and darker where it stood out.
@@ -104,7 +105,7 @@ export const seared = (name = "seared") => { const m = turned(name, {
     float strand = mix(A.b, B.b, .45), fat = smoothstep(.34, .78, texture2D(veins, vM.xz * 4.1 + sd * 7.).r) * wide3.y + smoothstep(.34, .78, texture2D(veins, vM.zy * 4.1 + sd * 5.).r) * wide3.x + smoothstep(.34, .78, texture2D(veins, vM.xy * 4.1 + sd * 3.).r) * wide3.z, cooked = smoothstep(.05, .24, v);
     vec3 raw = mix(${lin(0x6a1a1c)}, ${lin(0xb24c45)}, strand * .85 + (A.r - .5) * .5); raw = mix(raw, ${lin(0xe9c9b4)}, fat * .72);
     // The heat goes through it: what is still raw gets paler.
-    raw = mix(raw, mix(${lin(0xa8665a)}, ${lin(0xd0a08a)}, strand), smoothstep(.25, 1.5, all) * .9);
+    raw = mix(raw, mix(${lin(0xa8665a)}, ${lin(0xd0a08a)}, strand), smoothstep(.25, 1.5, all) * .6);
     vec3 meat = crust(v) * (.74 + .5 * strand) * (.9 + .22 * B.g); meat = mix(meat, crust(v * .8) * vec3(1.25, 1.18, 1.05), fat * .5); c3 = mix(raw, meat, cooked); charred = smoothstep(1.45, 1.9, v);
     oily = smoothstep(.34, .8, v) * (1. - charred); gloss = mix(.34, mix(.62, .2, smoothstep(.4, .66, A.r * .6 + B.g * .4)), cooked); gloss = mix(gloss, .95, charred);
     lie = slope3(1.6, sd * 3.7) * mix(.3, .9, cooked) + slope3(5.2, sd * 5.1) * mix(.2, .85, cooked);

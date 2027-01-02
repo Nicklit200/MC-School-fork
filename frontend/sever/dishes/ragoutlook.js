@@ -148,7 +148,7 @@ export function cook(K, o) {
       const gone = q.rest < 46; lift += ((gone ? 1 : 0) - lift) * (1 - exp(-dt * 8)); keeps(FROM + clamp(q.rest * M - 0.098, -0.045, 0.02) - 0.07 * lift, 0.05 * lift);
       // His eyes go with the knife.
       const aside = (FROM + edge(q) * M - 0.03) * 0.42; k.stand(eye.copy(view.p).addScaledVector(F.u, aside), look.copy(view.at).addScaledVector(F.u, aside), 5);
-      const px = k.W * 0.6, py = k.H * 0.56, goes = h.way === 0 && h.u < 0.5 && q.ahead > 11.5; k.want = q.phase === "cut" ? { how: "swipe", kind: "cut", sec: 0.55, quiet: !o.talk, path: [[px, py - 26], [px, py + 34]], next: thumb.down ? [thumb.x, thumb.y + (goes ? 1 : -1) * (goes && !h.low ? 60 : h.low && !goes ? 60 : 0)] : [px, py - 26] } : null;
+      const px = k.W * 0.6, py = k.H * 0.56, goes = h.way === 0 && h.u < 0.5 && q.ahead > 11.5; k.want = q.phase === "cut" ? { how: "swipe", kind: "cut", sec: 0.55, quiet: K.hush, path: [[px, py - 26], [px, py + 34]], next: thumb.down ? [thumb.x, thumb.y + (goes ? 1 : -1) * (goes && !h.low ? 60 : h.low && !goes ? 60 : 0)] : [px, py - 26] } : null;
       if (q.phase !== "cut" && h.u <= 0.3 && falls.every((v) => v.lean >= v.to)) break;
     }
     k.want = null;
@@ -163,7 +163,8 @@ export function cook(K, o) {
     for (const v of falls) v.s.lies = (v.x + v.slide) * 1000 + 200; cutting = false; sweeping = true; k.rest(10); k.play("hand-lift", 0.6); k.stand(wide.p, wide.at, 4.5);
     yield* over(0.5, (u) => { const w = ease(u); tray.position.lerpVectors(p0, over2, w).addScaledVector(UP, 0.1 * sin(w * P)); tray.quaternion.slerpQuaternions(r0, tipped, w); carried(); scrapes(blade2, 0.05 * (1 - w), 30); });
     k.play("hand-board", 0.5); K.say("Сдвиньте всё в кастрюлю");
-    const gain = 330 / (k.W * 0.38);
+    // A thumb that still lies there from cutting pushes nothing before it goes on.
+    const gain = 330 / (k.W * 0.38); x0 = thumb.x; base = goal;
     for (let t = 0; ; ) {
       const dt = yield; t += dt; if (thumb.hit) { x0 = thumb.x; base = goal; since = t; } if (thumb.down) goal = clamp(max(goal, base + (thumb.x - x0) * gain), blade2, 404);
       // A short tap pushes it a good piece on as well.
@@ -171,7 +172,7 @@ export function cook(K, o) {
       const was = blade2; blade2 += (goal - blade2) * (1 - exp(-dt * 20)); const on = sweeps(q, blade2), far = blade2 - was; made += far; if (made > 26) { made = 0; k.play("ragout-sweep", 0.8); }
       for (const v of falls) { if (v.s.gone || v.s.lies < blade2 + 9) continue; const near = clamp(1 - (v.s.lies - blade2) / 120); if (far > 0.05 && v.s.lies > (v.had ?? v.s.lies) + 0.02) { v.yaw += far * 0.006 * sin(v.s.i * 3.1); v.lean += (1.2 + 0.25 * sin(v.s.i * 1.9) - v.lean) * min(1, far * 0.03); v.up += ((0.004 + 0.012 * ((v.s.i * 0.618) % 1)) * near - v.up) * min(1, far * 0.05); } v.had = v.s.lies; }
       on.forEach((s) => { drops(falls[s.i]); k.buzz(5); }); carried(); scrapes(blade2, 0.0015 * sin(t * 3));
-      const a = k.pixels(tray.localToWorld(at.set(blade2 * M - 0.2, ON, 0.05))), from = [clamp(a[0], 60, k.W - 80 - k.W * 0.38), clamp(a[1] + 10, 70, k.H - 40)]; hint ??= from; k.want = { how: "swipe", kind: "sweep", sec: 1.1, quiet: !o.talk, path: [hint, [hint[0] + k.W * 0.36, hint[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : from };
+      const a = k.pixels(tray.localToWorld(at.set(blade2 * M - 0.2, ON, 0.05))), from = [clamp(a[0], 60, k.W - 80 - k.W * 0.38), clamp(a[1] + 10, 70, k.H - 40)]; hint ??= from; k.want = { how: "swipe", kind: "sweep", sec: 1.1, quiet: K.hush, path: [hint, [hint[0] + k.W * 0.36, hint[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : from };
       if (q.phase === "stew") break;
     }
     k.want = null;
@@ -181,6 +182,8 @@ export function cook(K, o) {
 
   // ---------- the spoon ----------
   // The nearer to him it stirs, the more the stick leans out to the side: or his own hand would be before the pot.
+  // So deep the spoon goes in: a part of its bowl stays over the stew, so he sees where he stirs.
+  const DIP = -0.012;
   const wields = (p, high, more2 = {}) => K.wield(spoon, g.localToWorld(at2.set(p[0] * M, deep + high, p[1] * M)), { pot: { at: g.position }, yaw: -0.3 + 0.0046 * p[1], held: 0.278, stiff: 46, ...more2 });
   function* stirs() {
     const { thumb } = k; stage = "stew"; k.stand(K.view.pot.p, K.view.pot.at, 4); const spot = [104, 62]; let goal = [84, 48], t = 0, high = 0.1, told = false, last = 0;
@@ -188,12 +191,12 @@ export function cook(K, o) {
     for (;;) {
       const dt = yield; t += dt; const e = 1 - exp(-dt * 24);
       if (thumb.down) { const p = g.worldToLocal(k.ray(thumb.x, thumb.y - 22, g.localToWorld(at.set(0, deep, 0)), UP)), x = p.x / M, z = p.z / M, r = hypot(x, z), s = r > 112 ? 112 / r : 1; goal = [x * s, z * s]; }
-      spot[0] += (goal[0] - spot[0]) * e; spot[1] += (goal[1] - spot[1]) * e; high += (-0.036 - high) * (1 - exp(-dt * 11));
-      const had = q.left, x1 = q.pool.x, z1 = q.pool.z, on = stews(q, dt, high < 0.006 ? spot : null), far = hypot(q.pool.x - x1, q.pool.z - z1); stirred = max(stirred, clamp(far / 9));
+      spot[0] += (goal[0] - spot[0]) * e; spot[1] += (goal[1] - spot[1]) * e; high += (DIP - high) * (1 - exp(-dt * 11));
+      const had = q.left, x1 = q.pool.x, z1 = q.pool.z, on = stews(q, dt, high < 0.012 ? spot : null), far = hypot(q.pool.x - x1, q.pool.z - z1); stirred = max(stirred, clamp(far / 9));
       if ((digs += (had - q.left) * 90) > 1 && (last -= dt) < 0) { digs = 0; last = 0.1; k.play("ragout-dig", 0.7); k.buzz(4); }
       wields(spot, high, { roll: clamp(q.pool.vz * 0.0006, -0.25, 0.25), tip: clamp(-q.pool.vx * 0.0006, -0.25, 0.25) });
       for (const e2 of on) if (e2 === "catches") { k.play("ragout-catch", 0.9); if (!told) { told = true; K.say("Пригорает! Мешайте там, где дым"); } }
-      const c = pale(q), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 22, 56, k.H - 22)]; }; k.want = c ? { how: "swipe", kind: "stir", sec: 1.5, quiet: !o.talk, path: [glass(-70, -30), glass(80, 40)], next: glass(...c) } : null;
+      const c = pale(q), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 22, 56, k.H - 22)]; }; k.want = c ? { how: "swipe", kind: "stir", sec: 1.5, quiet: K.hush, path: [glass(-70, -30), glass(80, 40)], next: glass(...c) } : null;
       if (q.phase !== "stew") break;
     }
     k.want = null;

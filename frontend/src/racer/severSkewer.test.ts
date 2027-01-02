@@ -84,4 +84,4 @@ describe('Sever: meat with berries, the rules', () => {
     expect(Math.hypot(...(h.lean as [number, number]))).toBeLessThanOrEqual(1.001); S.hold(h, DT, { down: false }); expect([h.held, h.lean]).toEqual([false, [0, 0]])
   })
 })
-inTheGame('skewer', { sec: [10, 26], lines: 5 })
+inTheGame('skewer', { sec: [10, 26], lines: 6 })

@@ -106,7 +106,7 @@ export function cook(K, o) {
       gap = clamp((h.u - BITE) / (1 - BITE)) ** 1.3; cracks(dt); chops(h.u + (h.u < BITE ? 0.02 * sin(t * 2.2) : 0), 80);
       // His other hand holds it until it is in.
       K.lay(k.left, tray.localToWorld(at.set(-BIG * 0.98 - 0.012 - 0.09 * clamp(h.u * 1.6 - 0.7), ON + 0.098, 0.03)), at2.copy(F.u).multiplyScalar(0.66).addScaledVector(UP, -0.18).addScaledVector(F.h, -0.72).normalize(), V().copy(F.u).multiplyScalar(-0.66).addScaledVector(UP, 0.74).addScaledVector(F.h, 0.06), "claw", 20);
-      const x = k.W * 0.62, y = k.H * 0.3; k.want = { how: "swipe", kind: "split", sec: 0.9, quiet: !o.talk, path: [[x, y], [x, k.H * 0.82]], next: thumb.down ? [thumb.x, thumb.y + 120] : [x, y] };
+      const x = k.W * 0.62, y = k.H * 0.3; k.want = { how: "swipe", kind: "split", sec: 0.9, quiet: K.hush, path: [[x, y], [x, k.H * 0.82]], next: thumb.down ? [thumb.x, thumb.y + 120] : [x, y] };
       if (on.includes("splits")) break;
     }
     k.want = null; k.play("soup-split", 0.85); k.jolt(0.55, UP); k.buzz(26); k.halt(0.05); k.line(null); for (const h2 of halves) { h2.free = true; h2.v = 1.5; }
@@ -173,6 +173,8 @@ export function cook(K, o) {
   });
 
   // ---------- against the wall ----------
+  // So deep the spoon goes in: half of its bowl stays over the soup, so he sees what it pushes.
+  const DIP = -0.008;
   const wields = (p, high, more2 = {}) => K.wield(spoon, g.localToWorld(at2.set(p[0] * M, deep + high, p[1] * M)), { pot: { at: g.position }, yaw: -0.3 + 0.0046 * p[1], held: 0.278, stiff: 46, ...more2 });
   function* presses() {
     const { thumb } = k; const todo = []; let goal = [70, 40], t = 0, high = 0.09, told = 0, hard = 0, since = 0, firm = false, x0 = 0, y0 = 0; K.say("Прижимайте кусочки к стенке");
@@ -187,7 +189,7 @@ export function cook(K, o) {
         // First over to its side that looks to the middle, then down and out to the wall.
         since += dt; const c = todo[0], r = hypot(c.x, c.z) || 1, n = [c.x / r, c.z / r], behind = [c.x - n[0] * 46, c.z - n[1] * 46]; firm ||= since > 0.3 || hypot(spot[0] - behind[0], spot[1] - behind[1]) < 12; goal = firm && q.spoon ? [c.x + n[0] * 70, c.z + n[1] * 70] : behind;
       }
-      const in2 = high < 0.004, lifts = todo.length && !firm; high += ((lifts ? 0.02 : -0.038) - high) * (1 - exp(-dt * (lifts ? 40 : 15)));
+      const in2 = high < 0.01, lifts = todo.length && !firm; high += ((lifts ? 0.03 : DIP) - high) * (1 - exp(-dt * (lifts ? 40 : 15)));
       const on = crushes(q, dt, !lifts && (in2 || q.spoon) ? goal : null); if (q.spoon) { stirred = max(stirred, clamp(hypot(q.pool.vx, q.pool.vz) / 700)); spot[0] += (q.spoon.x - spot[0]) * (1 - exp(-dt * 40)); spot[1] += (q.spoon.z - spot[1]) * (1 - exp(-dt * 40)); } else { const r = hypot(...goal), w = r > WALL - 15 ? (WALL - 15) / r : 1, e = 1 - exp(-dt * 26); spot[0] += (goal[0] * w - spot[0]) * e; spot[1] += (goal[1] * w - spot[1]) * e; }
       for (const [e, c, n] of on) {
         if (e === "bursts") { k.play("soup-squash", 0.95, n); k.buzz(12); k.jolt(0.09, UP); soup.ring(c.x, c.z, 5); g.localToWorld(at.set(c.x * M, deep + 0.012, c.z * M)); K.spit(at, 9, 0.9, [1, 0.56, 0.1]); K.steam.add(at2.copy(at).addScaledVector(UP, 0.02), rnd(0.08, 0.12), rnd(0.25, 0.4), 0, rnd(0.8, 1.2)); told = max(told, 1); }
@@ -198,7 +200,7 @@ export function cook(K, o) {
         if (hard > 3 && !told) { told = 1; K.say("Твёрдый. Берите мягкие, они темнее"); }
       }
       wields(spot, high);
-      const to = next(q, spot), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 20, 56, k.H - 22)]; }, show = left(q).find(isSoft), r1 = show && (hypot(show.x, show.z) || 1); k.want = to && t > 0.25 ? { how: "swipe", kind: "crush", sec: 1.1, quiet: !o.talk, path: show ? [glass(show.x * 0.45, show.z * 0.45), glass((show.x / r1) * 150, (show.z / r1) * 150)] : [glass(0, 0), glass(90, 90)], next: glass(...to) } : null;
+      const to = next(q, spot), glass = (x, z) => { const [u, v] = k.pixels(g.localToWorld(at.set(x * M, deep, z * M))); return [clamp(u, 40, k.W - 90), clamp(v + 20, 56, k.H - 22)]; }, show = left(q).find(isSoft), r1 = show && (hypot(show.x, show.z) || 1); k.want = to && t > 0.25 ? { how: "swipe", kind: "press", sec: 1.1, quiet: K.hush, path: show ? [glass(show.x * 0.45, show.z * 0.45), glass((show.x / r1) * 150, (show.z / r1) * 150)] : [glass(0, 0), glass(90, 90)], next: glass(...to) } : null;
       if (q.phase !== "crush") break;
     }
     k.want = null; k.play("soup-smooth", 0.9); k.buzz(14); const from = [...spot], h0 = high; let knocks2 = 0;

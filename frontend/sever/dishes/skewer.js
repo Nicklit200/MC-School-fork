@@ -20,7 +20,7 @@ export const GOLD = 0.7, RIPE = 0.96, DARK = 1.5, COAL = 2.2, PATIENCE = 7.5;
 // SOFT, GOOD: a flick of so many points a second: below it they only hop, from there on all of them turn. high: how high they fly then, in metres, last: how long.
 export const FLICK = 30, WITHIN = 0.13, SOFT = 300, GOOD = 620, FAST = 2000, FLY = { high: [0.085, 0.19], last: [0.42, 0.62] };
 // many: so many berries, juice: so much is in one of them. press: so far around the middle of the spoon nothing stays whole. bursts: after so long the heat does it.
-export const BERRY = { many: 12, r: 9.4, juice: 9800, press: 31, bursts: 7 };
+export const BERRY = { many: 12, r: 9.4, juice: 9800, press: 33, bursts: 7 };
 // thick: so long the juice boils until it is a sauce, left: so much of it is left then. waits: so long it stays good, and so long after that until it is black.
 export const SAUCE = { thick: 1.7, left: 0.62, waits: 3.2, black: 3.4 };
 // So many sides of all may be black, and so far may the sauce be burnt: nothing at all, and a small mistake.

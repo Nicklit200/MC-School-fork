@@ -19,6 +19,12 @@ import "./cooksound.js";
 const P = Math.PI, E = P / 2, { sin, cos, max, min, exp, hypot, atan2 } = Math, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
 // As over() in deeds.js, but he may cut it short.
 export function* over(sec, fn, done) { let t = 0; while (t < sec && !done?.()) { t += (yield) * tempo.of; fn(min(1, t / sec), t); } }
+// A new step begins with a touch of its own: a thumb that still lies there from the step before does nothing by itself. But whoever simply goes on with it has begun as well: after a breath, as soon as it
+// moves on. Ask it in every picture: has he begun?
+export function anew(thumb, rest = 0.4, far = 24) {
+  let t = 0, x = thumb.x, y = thumb.y, on = false;
+  return (dt) => { t += dt; if (thumb.hit) on = true; else if (!on && thumb.down) { if (t < rest) { x = thumb.x; y = thumb.y; } else on = hypot(thumb.x - x, thumb.y - y) > far; } return on; };
+}
 // The crown of flames around what stands on a fire: how wide at its foot, at its tips, and how high.
 const CROWN = { pan: [0.15, 0.226, 0.066], pot: [0.15, 0.196, 0.12], none: [0.05, 0.098, 0.13] };
 // The fire he cooks on, and the other one.
@@ -189,6 +195,8 @@ export function kitchen(k, o) {
     tool.lean(lean); c.updateMatrixWorld(true); grab(hand, tool.at(held, w1).applyMatrix4(c.matrixWorld), tool.way(w2).transformDirection(c.matrixWorld), stiff);
   }
   const say = (text) => { if (o.talk) k.line(text); };
+  // What the small hand does: the first times it shows him everything, and later it only comes when he has done nothing for so many seconds: whoever has not cooked for weeks may have forgotten it.
+  const hush = o.talk ? false : 7;
 
   // ---------- the end ----------
   // He takes it to his table, and there it stands. dish: see cooking.js, r: what crafts.js says has come of it, skill: how well he has done it. He may go as soon as he likes: it is his already.
@@ -231,7 +239,7 @@ export function kitchen(k, o) {
   }
   // ---------- many of a kind ----------
   // The rest of his order on the table, all of it in a few drawings. parts: [{ geo, mat, y, each, order }]: each: a drawing of many, or several of them, that belong to one plate. scale: how large
-  // the food is on it. set(list): so many there will be, move(list): they come down on their places.
+  // the food is on it. set(list): so many there will be, move(list): they come down on their places. parts: the drawings, in the same order.
   function crowd(parts, scale = 1) {
     const MOST = 8, X = new T.Matrix4(), Y = new T.Matrix4(), Z = new T.Matrix4(), C = new T.Color(), none = new T.Matrix4().makeScale(0, 0, 0), sets = parts.map((v) => {
       const own = v.each ? (v.each.isInstancedMesh ? v.each.count : v.each.length) : 1, geo = v.each?.isInstancedMesh ? v.geo.clone() : v.geo, m = new T.InstancedMesh(geo, v.mat, MOST * own);
@@ -241,6 +249,7 @@ export function kitchen(k, o) {
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = v.order || 0; if (v.order) m.castShadow = false; m.visible = false; put(m); k.drops.push(() => m.dispose()); return { ...v, own, m };
     });
     return {
+      parts: sets.map((v) => v.m),
       set(list) { for (const { own, m } of sets) { m.visible = list.length > 0; m.count = list.length * own; list.forEach((q, i) => { for (let j = 0; j < own; j++) m.setColorAt(i * own + j, q.bad ? C.setRGB(0.09, 0.065, 0.055) : C.setRGB(1, 1, 1)); }); m.instanceColor.needsUpdate = true; } },
       move(list) {
         list.forEach((q, i) => {
@@ -259,7 +268,7 @@ export function kitchen(k, o) {
   // The drawing of a thing of the house, or its paint.
   const solid = (g, paint) => { let m = null; g.traverse((q) => { if (!m && q.isMesh) m = q; }); return paint ? m.material : m.geometry; };
 
-  return { k, o, s, F, S, view, look, put, stands, spit, steam, soft, burns, lids, room, level, at: F.at, grab, lay, holds, skillet, wield, say, lays, serve, dine, greens, crowd, solid, oven,
+  return { k, o, s, F, S, view, look, put, stands, spit, steam, soft, burns, lids, room, level, at: F.at, grab, lay, holds, skillet, wield, say, hush, lays, serve, dine, greens, crowd, solid, oven,
     // How high a fire burns, and what stands on it: around a pan the flames lie flatter than around a pot.
     fire(i, u, around2) { burns[i].to = u; if (around2) burns[i].crown = CROWN[around2]; },
     crown(i, around2) { burns[i].crown = CROWN[around2]; },

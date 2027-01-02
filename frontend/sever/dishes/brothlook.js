@@ -6,7 +6,7 @@ import { ease, span } from "../deeds.js";
 import { apart, rand } from "../dice.js";
 import { SPLINE, back, dye, lin, net } from "../gloss.js";
 import { FIRES, STAND, TOP } from "../hob.js";
-import { MAIN, SIDE, over } from "../kitchen.js";
+import { MAIN, SIDE, anew, over } from "../kitchen.js";
 import { EU } from "../layers.js";
 import { V } from "../palms.js";
 import { more } from "../sound.js";
@@ -204,12 +204,12 @@ export function cook(K, o) {
   function runs() { spill.visible = true; S.gust[MAIN] = 0; for (let i = 0; i < 16; i++) { const a = rnd(0, 7); K.steam.add(V().copy(g.position).add(V(cos(a) * 0.17, 0.02, sin(a) * 0.17)), rnd(0.1, 0.18), rnd(0.6, 0.95), 0, rnd(1, 1.7), V(cos(a) * 0.2, 0, sin(a) * 0.2)); } K.fire(MAIN, 0.35); k.later(1.6, () => K.fire(MAIN, 0.8)); }
   // For the small hand and for the robots: to the thickest heap and over it, or the pot aside.
   function wants() {
-    const { thumb } = k; if (q.rage > 0) { const a = [k.W * 0.42, k.H * 0.6], to = a[0] + RISE.way * 1.35; k.want = { how: "swipe", kind: "off", sec: 1, quiet: !o.talk, path: [a, [to, a[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : a }; return; }
+    const { thumb } = k; if (q.rage > 0) { const a = [k.W * 0.42, k.H * 0.6], to = a[0] + RISE.way * 1.35; k.want = { how: "swipe", kind: "off", sec: 1, quiet: K.hush, path: [a, [to, a[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : a }; return; }
     const c = thick(q), glass = (x, z) => { const [u, v] = k.pixels(point(x, z)); return [clamp(u, 40, k.W - 90), clamp(v + 30, 50, k.H - 20)]; }; if (!c && !q.ladle.load) L.brings = false;
     if (L.off > 0.01 || (!c && !q.ladle.load)) { k.want = null; return; }
     // To the thickest of it; and a full ladle goes out over the wall.
     L.brings = q.ladle.load > 0 && (L.brings || q.ladle.load >= LOAD - 3 || !c); const p = c ? glass(...c) : glass(0, 0), e = glass(WIDE + 74, 30);
-    k.want = { how: "swipe", kind: "skim", sec: 1.7, quiet: !o.talk, path: [p, e], next: L.brings ? e : p };
+    k.want = { how: "swipe", kind: "skim", sec: 1.7, quiet: K.hush, path: [p, e], next: L.brings ? e : p };
   }
 
   // ---------- into the bowl ----------
@@ -218,19 +218,19 @@ export function cook(K, o) {
     k.stand(K.view.give.p, K.view.give.at, 3.4); k.play("broth-clear"); k.line(null);
     // He dips it in, and it comes up full and golden.
     const x0 = L.x, z0 = L.z, l0 = L.lift, t0 = L.tip; yield* over(0.62, (u) => { const w = ease(min(1, u * 1.7)), v = ease(max(0, u * 1.7 - 0.7)); L.x = x0 + (42 - x0) * w; L.z = z0 + (26 - z0) * w; L.tip = t0 * (1 - w) + 0.5 * sin(w * P); L.lift = (l0 + (-0.034 - l0) * w) * (1 - v) + 0.085 * v; simmer(q, k.dt, null, 0); wield(36); cap.visible = false; full.visible = u > 0.5; if (u > 0.42 && u - k.dt / 0.62 <= 0.42) k.play("cook-plop", 0.8); });
-    fill(q); from.copy(spoon.g.position); p.copy(from); to.copy(from); let hold = false, off = V(), t = 0, drip = 0;
+    fill(q); from.copy(spoon.g.position); p.copy(from); to.copy(from); let hold = false, off = V(), t = 0, drip = 0; const begins = anew(thumb);
     if (o.talk) k.line("Налейте в миску, не расплескайте");
     for (;;) {
       const dt = yield; t += dt; simmer(q, dt, null, 0);
       const high = V().copy(goal); high.y = from.y;
-      if (thumb.hit) { hold = true; off.copy(p).sub(k.ray(thumb.x, thumb.y - 26, p, UP)); if (off.length() > 0.12) off.setLength(0.12); }
+      const on = begins(dt); if (thumb.hit || (on && thumb.down && !hold)) { hold = true; off.copy(p).sub(k.ray(thumb.x, thumb.y - 26, p, UP)); if (off.length() > 0.12) off.setLength(0.12); }
       if (thumb.down && hold) { off.multiplyScalar(exp(-dt * 3)); to.copy(k.ray(thumb.x, thumb.y - 26, from, UP)).add(off); to.y = from.y; } else { hold = false; to.copy(p); }
       // Over the bowl it is drawn in a little.
       const near = hypot(to.x - high.x, to.z - high.z); if (near < 0.09) to.lerp(high, 0.75 * (1 - near / 0.09));
       p.lerp(to, 1 - exp(-dt * 13)); const lost = carries(q, dt, p.x, p.z), s = q.spoon;
       hovers(p, 40); full.rotation.set(clamp(-s.lz, -0.6, 0.6), 0, clamp(s.lx, -0.6, 0.6)); full.position.y = -0.004 - 0.016 * (1 - s.full);
       if (lost > 0 && (drip -= lost * 60) < 0) { drip = 1; const a = Math.atan2(s.lz, s.lx); up2.set(p.x - cos(a) * 0.046, p.y, p.z - sin(a) * 0.046); K.spit(up2, 5, 0.9, [1, 0.72, 0.24]); k.play("broth-drop"); k.buzz(6); K.steam.add(V(up2.x, TOP + K.F.base + 0.01, up2.z), 0.08, 0.4, 0, 1.2); }
-      const [a, b] = k.pixels(p), [c, d] = k.pixels(high); k.want = { how: "drag", from: [clamp(a, 50, k.W - 90), clamp(b + 26, 60, k.H - 24)], to: [clamp(c, 50, k.W - 90), clamp(d + 26, 60, k.H - 24)], lift: 0, free: t > 0.1, slow: true };
+      const [a, b] = k.pixels(p), [c, d] = k.pixels(high); k.want = { how: "drag", from: [clamp(a, 50, k.W - 90), clamp(b + 26, 60, k.H - 24)], to: [clamp(c, 50, k.W - 90), clamp(d + 26, 60, k.H - 24)], lift: 0, free: t > 0.1, slow: true, quiet: K.hush };
       if (hypot(p.x - high.x, p.z - high.z) < 0.026 && hypot(s.vx, s.vz) < 0.5) break;
       if (s.full < 0.12) break;
     }

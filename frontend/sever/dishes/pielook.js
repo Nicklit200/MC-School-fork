@@ -6,7 +6,7 @@ import { apart, rand } from "../dice.js";
 import { PLATE, plate } from "../cookware.js";
 import { back, dye, lin, ramp } from "../gloss.js";
 import { DEEP, RACK, TOP, blaze } from "../hob.js";
-import { MAIN, SIDE, TABLE, over } from "../kitchen.js";
+import { MAIN, SIDE, TABLE, anew, over } from "../kitchen.js";
 import { EU, mesh } from "../layers.js";
 import { V } from "../palms.js";
 import { more } from "../sound.js";
@@ -29,8 +29,8 @@ const pastry = () => dye("pastry", {
   head: "uniform float glaze, sugar; varying vec2 vR; varying vec4 vD; varying vec3 vH; varying float vU; float done = 0., wet = 0.; " + PIECE + ramp("toast", [[0, 0xf4dfb0], [0.3, 0xf6d692], [0.62, 0xeeb85a], [0.95, 0xd98f34], [1.3, 0xb8641f], [1.7, 0x7a3a15], [2.2, 0x33190d], [2.8, 0x120a07]]),
   paint: `
     cuts(vH.xz); vec2 p = vR / .17; vec4 G = texture2D(hills, p * 1.7), H = texture2D(hills, p * 4.3 + .3), K = texture2D(hills, p * 9.1 + .7); float h = vD.x, b = vD.y;
-    // Thin as paper the iron shines through, and then it tears.
-    if (h < 2.2 + (K.r - .5) * .9 && h > 0. && h < 1.95 + (H.r - .5) * .5) discard;
+    // Thin as paper the iron shines through, and then it tears. A piece on a plate has no iron under it.
+    if (piece.z > -.5 && h < 2.2 + (K.r - .5) * .9 && h > 0. && h < 1.95 + (H.r - .5) * .5) discard;
     vec3 raw = mix(${lin(0xd2b075)}, ${lin(0xecd7a4)}, clamp(.15 + .55 * G.r + .4 * H.r, 0., 1.)); raw = mix(raw, ${lin(0xf0cf6a)}, smoothstep(.62, .8, H.g) * .55); raw = mix(raw, ${lin(0xfffaf0)}, smoothstep(.54, .76, G.g * .55 + H.b * .3 + K.g * .2) * .72 * vD.z); raw *= mix(.58, 1., smoothstep(.0, .008, vH.y)); raw = mix(raw, raw * vec3(.66, .55, .43), smoothstep(3., 1.9, h));
     float v = b * (.74 + .34 * G.r + .3 * (H.g - .35)) + .16 * smoothstep(.3, 1., b) * smoothstep(.62, .8, K.g); done = smoothstep(.04, .5, b); vec3 c = mix(raw, toast(v), done); c *= mix(1., .93 + .14 * H.r, done); float snow = sugar * smoothstep(.45, .85, vU) * smoothstep(.52, .74, texture2D(hills, vH.xz / .17 * 6.3).g * .8 + .35 * texture2D(hills, vH.xz / .17 * 1.1).r); c = mix(c, ${lin(0xfffdf8)}, snow * .78);
     vec2 s = (texture2D(slopes, p * 1.7).rg - .5) * mix(.2, .26, done) + (texture2D(slopes, p * 4.3 + .3).rg - .5) * mix(.2, .42, done) + (texture2D(slopes, p * 9.1 + .7).rg - .5) * mix(.08, .3, done); lie = vec3(s.x, 0., s.y); wet = glaze * (1. - .6 * smoothstep(1.5, 2.3, v)) * (1. - snow); gloss = mix(mix(.72, .5, done), .2, wet * .8); diffuseColor = vec4(c, 1.);`,
@@ -40,9 +40,10 @@ const pastry = () => dye("pastry", {
 const flour = (name, more2 = {}) => dye(name, { transparent: true, depthWrite: false, uni: { thick: 1 }, vertex: "varying vec3 vL;", place: "vL = position;", head: "uniform float thick; varying vec3 vL;", paint: `vec2 p = vL.xz / .17; vec4 G = texture2D(hills, p * .55 + .2), H = texture2D(hills, p * 1.9), K = texture2D(hills, p * 6.); float a = smoothstep(.42, .8, G.r * .62 + H.g * .3 + K.g * .2) * .85 + .5 * smoothstep(.74, .8, K.g) * smoothstep(.3, .6, G.r); diffuseColor = vec4(mix(${lin(0xf2e6cc)}, ${lin(0xfffaf0)}, K.r), a * thick * smoothstep(1., .72, length(vL.xz) / REACH)); gloss = .9;`, light: "totalEmissiveRadiance += diffuseColor.rgb * .1;", ...more2 });
 const iron = () => dye("bakeiron", { vertex: "varying vec3 vL;", place: "vL = position;", head: "varying vec3 vL;", paint: `vec2 p = vL.xz / .17; vec4 G = texture2D(hills, p * .9), H = texture2D(hills, p * 3.1 + .3); vec3 c = mix(${lin(0x232224)}, ${lin(0x3a3634)}, G.r * .6 + H.r * .4); c = mix(c, ${lin(0x4a2f1c)}, smoothstep(.55, .8, G.g) * .5); vec2 s = (texture2D(slopes, p * 3.1).rg - .5) * .12; lie = vec3(s.x, 0., s.y); gloss = .42 + .2 * H.g; diffuseColor = vec4(c, 1.);`, light: "totalEmissiveRadiance += mirror(normal, eye, .4) * sheen(normal, eye, .06);" });
 
-// A slice of apple: white and juicy, a red skin around its back; in the oven it gets soft and golden, and brown where it sticks out. seed: every one is another, toast: how brown it is.
+// A slice of apple: white and juicy, a red skin around its back; in the oven it gets soft and golden, and brown where it sticks out. seed: every one is another, toast: how brown it is. home0, home1: where
+// it lies in the pie, for the knife: told when it is cut, see PIECE.
 const fruit = () => dye("slice", {
-  uni: { glaze: 0, soft: 0, boil: 0, baked: 0, piece: new T.Vector3() }, vertex: "attribute float seed; attribute float toast; uniform float baked; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT; varying vec2 vP;", place: "vL = position; vO = normal; vS = seed; vT = toast + baked; vP = (instanceMatrix * vec4(position, 1.)).xz;",
+  uni: { glaze: 0, soft: 0, boil: 0, baked: 0, piece: new T.Vector3() }, vertex: "attribute float seed; attribute float toast; attribute vec4 home0; attribute vec4 home1; uniform float baked; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT; varying vec2 vP;", place: "vL = position; vO = normal; vS = seed; vT = toast + baked; vP = vec2(dot(home0, vec4(position, 1.)), dot(home1, vec4(position, 1.)));",
   head: "varying vec2 vP; " + PIECE + "uniform float glaze, soft, boil; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT; float wet = 0.; " + LAMP,
   paint: `
     cuts(vP); vec2 q = vec2(vL.x / ${(MOON.l * M).toFixed(4)}, (vL.z + .001) / ${(MOON.w * M).toFixed(4)}), p = vL.xz / .17; float r = length(q), skin = max(smoothstep(.95, .985, r), step(abs(vO.y), .6) * step(.84, r)) * step(.004, q.y); vec4 G = texture2D(hills, p * 1.3 + vS * 7.3), H = texture2D(hills, p * 3.7 + vS * 3.1), F = texture2D(hills, vec2(atan(q.x, q.y + .3) * .5 + vS, r * .3));
@@ -145,11 +146,11 @@ export function cook(K, o) {
   under.position.y = IRONED + 0.0002; under.renderOrder = 1; under.receiveShadow = true; skin.m.position.y = IRONED; pie.add(tray, under, skin.m); serving.add(pie); serving.position.copy(bed); serving.quaternion.copy(K.F.q); K.put(serving); cloth.position.copy(bed).y += 0.0006; cloth.receiveShadow = true; cloth.renderOrder = 1; K.put(cloth); K.put(pin.g); pin.g.quaternion.copy(K.F.q); K.put(hook); hook.visible = false; const honey = jar(gold); K.stands(honey, TABLE.a + 0.095, TOP, -0.262, 0.4); K.stands(apples(), TABLE.a, TOP, 0);
   // The slices: outer ring, inner ring, and a rose in the middle. w: where, from him around to the right, r: how far from the middle, t: since when it lies.
   const MANY = FAN.outer + FAN.inner + FAN.rose, slots = [], cut = moon(), seed = Float32Array.from({ length: MANY }, (_, i) => (i * 0.618 + 0.13) % 1), toast = new Float32Array(MANY), slices = new T.InstancedMesh(cut, apple, MANY), X = new T.Matrix4(), Q = new T.Quaternion(), pos = V(), size = V();
-  cut.setAttribute("seed", new T.InstancedBufferAttribute(seed, 1)); cut.setAttribute("toast", new T.InstancedBufferAttribute(toast, 1).setUsage(T.DynamicDrawUsage)); slices.castShadow = slices.receiveShadow = true; slices.frustumCulled = false; slices.position.y = IRONED; pie.add(slices);
+  cut.setAttribute("seed", new T.InstancedBufferAttribute(seed, 1)); cut.setAttribute("toast", new T.InstancedBufferAttribute(toast, 1).setUsage(T.DynamicDrawUsage)); for (const n of ["home0", "home1"]) cut.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(MANY * 4), 4)); slices.castShadow = slices.receiveShadow = true; slices.frustumCulled = false; slices.position.y = IRONED; pie.add(slices);
   const NONE = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MANY; i++) slices.setMatrixAt(i, NONE);
   // ---------- the pieces ----------
   // One of them is taken out of the pie in the end, the others lie on plates around it: one drawing of a piece for all of them. Made now, filled when it is baked.
-  const STEP = TAU / 6, COLS = 19, slab = new T.BufferGeometry(), faces = new T.BufferGeometry(), wedge = new T.Group(), HIGH = 62, SMALL = 0.86, FEW = 8, holder = new T.Object3D(), bits = new T.InstancedMesh(cut, apple3, FEW), dish = plate({ n: 30 });
+  const STEP = TAU / 6, COLS = 25, slab = new T.BufferGeometry(), faces = new T.BufferGeometry(), wedge = new T.Group(), HIGH = 62, SMALL = 0.86, FEW = 18, holder = new T.Object3D(), bits = new T.InstancedMesh(cut, apple3, FEW), dish = plate({ n: 30 });
   { const nv = ROW.length * COLS, idx = []; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) slab.setAttribute(name, new T.BufferAttribute(new Float32Array(nv * k2), k2)); for (let r = 0; r < ROW.length - 1; r++) for (let j = 0; j < COLS - 1; j++) { const a = r * COLS + j, b = a + COLS; idx.push(a, b, a + 1, a + 1, b, b + 1); } slab.setIndex(idx); for (const [name, k2] of [["position", 3], ["normal", 3], ["cut2", 3]]) faces.setAttribute(name, new T.BufferAttribute(new Float32Array(HIGH * 12 * k2), k2)); faces.setDrawRange(0, 0); }
   const gap = new T.Mesh(faces, inner), side2 = new T.Mesh(faces, inner), slice1 = new T.Mesh(skin.m.geometry, dough2), slice2 = new T.InstancedMesh(cut, apple2, MANY); slice2.instanceMatrix = slices.instanceMatrix;
   for (const m of [gap, side2, slice1, slice2]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.position.y = IRONED; } gap.visible = false; wedge.visible = false; wedge.add(side2, slice1, slice2); pie.add(gap, wedge);
@@ -234,7 +235,7 @@ export function cook(K, o) {
       posePin(dt); lay(); loud += ((q.pin.on && q.pin.h ? clamp(abs(q.pin.v) / 700) : 0) - loud) * (1 - exp(-dt * 14)); voice("pin", loud * 0.9, clamp(0.2 + 0.5 * clamp(abs(q.pin.v) / 1200) + 0.3 * (1 - q.pin.load)), 1);
       // A good hand goes from one edge to the other, and back.
       const r = min(150, 24 + [0, 21, 42, 63].reduce((a, j) => a + hypot(q.x[RINGS * ROUND + j], q.z[RINGS * ROUND + j]) / 4, 0)); if (up && q.pin.z < -r + 14) up = false; else if (!up && q.pin.z > r - 14) up = true;
-      k.want = { how: "swipe", kind: "roll", sec: 1.5, quiet: !o.talk || t > 6, path: [glass(0, r), glass(0, -r), glass(0, r)], next: glass(0, (up ? -1 : 1) * (r + 46)) };
+      k.want = { how: "swipe", kind: "roll", sec: 1.5, quiet: t > 6 ? 7 : K.hush, path: [glass(0, r), glass(0, -r), glass(0, r)], next: glass(0, (up ? -1 : 1) * (r + 46)) };
       if (q.done) break;
     }
     k.want = null;
@@ -253,12 +254,12 @@ export function cook(K, o) {
     for (let j = 0; j < ROUND; j++) curl[j] += (0.5 * (curl[(j + 1) % ROUND] + curl[(j + ROUND - 1) % ROUND]) - curl[j]) * min(1, dt * 9) * (curl[j] < 1 ? 1 : 0); lay(); return c;
   }
   function* fanning() {
-    const { thumb } = k, f = fans(q), p = V(), goal = V(), side = V(); let t = 0, folds = 0, held = false, begun = false; L.hand = 0;
+    const { thumb } = k, f = fans(q), p = V(), goal = V(), side = V(); let t = 0, folds = 0, held = false; const begins = anew(thumb); L.hand = 0;
     K.say("Ведите по краю: дольки лягут сами");
     for (;;) {
       const dt = yield; t += dt; let w = null;
-      // It begins with a new touch: the last stroke of the pin is none.
-      begun ||= thumb.hit; held = begun && thumb.down; if (held) { const [x, z] = local(k.ray(thumb.x, thumb.y - 14, point(0, 0, 0.01), UP)); if (hypot(x, z) > 34) w = atan2(x, z); }
+      // The last stroke of the pin is none for the apples.
+      held = begins(dt) && thumb.down; if (held) { const [x, z] = local(k.ray(thumb.x, thumb.y - 14, point(0, 0, 0.01), UP)); if (hypot(x, z) > 34) w = atan2(x, z); }
       for (const e of lays(q, dt, w)) {
         if (!slots.length) for (let i = 0; i < MANY; i++) slots.push(slot(i, f.a0, f.way || 1));
         if (e === "lays") { const i = f.laid > 1 ? [...slots.keys()].find((n) => slots[n].t < 0) : 0; if (i === 1) for (let j = 1; j < MANY; j++) slots[j] = slot(j, f.a0, f.way || 1); slots[i].t = 0; k.play("pie-lay", 0.8, i); k.buzz(4); }
@@ -271,7 +272,7 @@ export function cook(K, o) {
       const c = curls(dt); if (c > 0.02 && !folds) { folds = 1; k.play("pie-folds", 0.7); }
       // From the far side to the right, and all around; or the way he has begun.
       const way = f.way || -1, n = f.a0 === null ? P : f.a0 + way * (f.done + 0.55), ahead = Array.from({ length: 19 }, (_, i) => { const a = n + way * (i / 18) * TAU * 0.94; return glass(sin(a) * 104, cos(a) * 104, 0, 14); });
-      k.want = { how: "swipe", kind: "fan", sec: 2.4, quiet: !o.talk, path: ahead, next: ahead[0] };
+      k.want = { how: "swipe", kind: "fan", sec: 2.4, quiet: K.hush, path: ahead, next: ahead[0] };
       if (f.ready) break;
     }
     k.want = null; k.line(null); k.rest(9);
@@ -296,7 +297,7 @@ export function cook(K, o) {
     const { thumb } = k; let t = 0, u = 0, top = thumb.y; K.say("В печь: толкните от себя"); k.stand(SHOVE.p, SHOVE.at, 5);
     for (;;) {
       const dt = yield; t += dt; if (thumb.hit || !thumb.down) top = thumb.y + u * 84; const want = thumb.down ? clamp((top - thumb.y) / 84) : 0; u += clamp(want - u, -dt * 3, dt * 7); serving.position.copy(K.at(0, HOT.y + 0.05 * (1 - ease(min(1, u * 2.4))), BEFORE - (BEFORE - HOT.c) * 0.45 * u)); both(44);
-      const a = k.safe(serving.position, 0, -100); k.want = { how: "pull", kind: "in", at: a, dir: [0, -1], long: 96, free: t > 0.12, quiet: !o.talk };
+      const a = k.safe(serving.position, 0, -100); k.want = { how: "pull", kind: "in", at: a, dir: [0, -1], long: 96, free: t > 0.12, quiet: K.hush };
       if (u > 0.62 || t > 30) break;
     }
     k.want = null; k.play("pie-slides", 1); const z0 = BEFORE - (BEFORE - HOT.c) * 0.45 * u; k.stand(look.p, look.at, 5.5);
@@ -311,11 +312,13 @@ export function cook(K, o) {
       hold(h, thumb); let turn = null;
       // Wherever he takes hold of it: it goes with his thumb.
       if (thumb.down) { const dx = thumb.x - cx, dy = (thumb.y - cy) / flat2, a = atan2(dx, -dy); if (thumb.hit || was === null) { k.play("pie-hook", 0.7); turn = 0; side = clamp(dx / 130, -0.9, 0.9); } else { const d = a - was; turn = clamp(d - TAU * Math.round(d / TAU), -0.4, 0.4) * clamp(hypot(dx, dy) / 40); } was = a; } else was = null;
-      for (const e of bake(q, dt, turn)) { if (e === "smokes") { k.play("pie-smokes", 0.9); if (!told) K.say("Дымит: поверните другой стороной"); } else if (e === "golden" && !told) { told = true; k.play("pie-golden", 1); k.buzz(12); K.say("Золотистый! Тяните к себе"); } }
+      for (const e of bake(q, dt, turn)) { if (e === "smokes") { k.play("pie-smokes", 0.9); if (!told) K.say("Дымит: поверните другой стороной"); } else if (e === "golden" && !told) { told = true; k.play("pie-golden", 1); k.buzz(12); K.say(ov.dark > 0.02 ? "Готов! Тяните скорее к себе" : "Золотистый! Тяните к себе"); } }
+      // Nobody waits for the last pale bit while all the rest of it burns.
+      if (!told && ov.dark > 0.3) { told = true; K.say("Горит! Тяните к себе"); }
       slid += abs(ov.v) * dt; if (slid > 0.5) { slid = 0; k.play("pie-scrapes", 0.7); if (thumb.down) k.buzz(3); }
       // The tip of his hook sticks to the near rim and goes along with it, as far as his arm goes.
       if (turn !== null) { side = clamp(side - turn, -0.95, 0.95); } L.hook += ((turn !== null ? 1 : 0) - L.hook) * (1 - exp(-dt * 16)); goal.copy(point(sin(side) * (IRON + 2), cos(side) * (IRON + 2), 0.008 + 0.035 * (1 - L.hook))); tip.lerp(goal, 1 - exp(-dt * 30)); pokes(tip, hand, way);
-      k.want = ov.all || ov.dark > 0.3 ? { how: "swipe", kind: "out", sec: 1.3, path: [[cx, clamp(cy - 20, 60, k.H - 150)], [cx, clamp(cy + 110, 90, k.H - 24)]], next: thumb.down ? [cx, thumb.y + 90] : [cx, clamp(cy - 20, 60, k.H - 150)], quiet: !o.talk && ov.dark < 0.1 } : { how: "turn", kind: "spin", at: [cx, cy], r: 74, speed: 3.4, quiet: !o.talk };
+      k.want = ov.all || ov.dark > 0.3 ? { how: "swipe", kind: "out", sec: 1.3, path: [[cx, clamp(cy - 20, 60, k.H - 150)], [cx, clamp(cy + 110, 90, k.H - 24)]], next: thumb.down ? [cx, thumb.y + 90] : [cx, clamp(cy - 20, 60, k.H - 150)], quiet: ov.dark < 0.1 && K.hush } : { how: "turn", kind: "spin", at: [cx, cy], r: 74, speed: 3.4, quiet: K.hush };
       const pulled = h.pull >= OUT && h.far <= h.pull * STRAY; if ((pulled && lets(q)) || gone(q)) break;
       // It is not ready: it only comes a little way, and goes back.
       if (pulled && !tugs) { tugs = true; L.tug = 1; k.play("pie-scrapes", 1); } else if (!pulled) tugs = false; L.tug *= exp(-dt * 7); serving.position.copy(K.at(0, HOT.y, HOT.c + 0.03 * L.tug * (1 - L.tug) * 4));
@@ -332,8 +335,9 @@ export function cook(K, o) {
   function cutsIt(to3) {
     const w0 = to3 - STEP / 2, mean = (f) => Array.from({ length: RINGS + 1 }, (_, i) => { let v = 0; for (let j = 0; j < ROUND; j++) v += f[i * ROUND + j]; return v / ROUND; }), R1 = mean(far), H1 = mean(q.h), src = skin.m.geometry.attributes, from = (((w0 - angle[RINGS * ROUND]) / TAU) * ROUND % ROUND + ROUND) % ROUND;
     for (const [m, v] of [[dough, 1], [apple, 1], [dough2, -1], [apple2, -1]]) m.userData.uni.piece.value.set(w0, STEP, v);
-    // Its crust: so many columns of the whole one, a little more than it needs: the paint cuts them off.
-    const j0 = floor(from) - 2; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) { const a = slab.attributes[name].array, b = src[name].array; for (let r = 0; r < ROW.length; r++) for (let j = 0; j < COLS; j++) { const u = (r * COLS + j) * k2, v = (r * ROUND + ((j0 + j + ROUND) % ROUND)) * k2; for (let c = 0; c < k2; c++) a[u + c] = b[v + c]; } slab.attributes[name].needsUpdate = true; }
+    // Its crust: so many columns of the whole one, a little more than it needs: the paint cuts them off. The rolling has drawn them aside, so it begins with the first one that lies before the knife all the way.
+    const P2 = src.position.array, late = (j) => { let v = -9; for (let r = 0; r < ROW.length; r++) { const n = (r * ROUND + ((j % ROUND) + ROUND) % ROUND) * 3, x = P2[n], z = P2[n + 2]; if (hypot(x, z) > 0.006) v = max(v, Math.atan2(sin(Math.atan2(x, z) - w0), cos(Math.atan2(x, z) - w0))); } return v; };
+    let j0 = floor(from) + 5; for (let i = 0; i < 16 && late(j0) > 0; i++) j0--; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) { const a = slab.attributes[name].array, b = src[name].array; for (let r = 0; r < ROW.length; r++) for (let j = 0; j < COLS; j++) { const u = (r * COLS + j) * k2, v = (r * ROUND + ((j0 + j + ROUND) % ROUND)) * k2; for (let c = 0; c < k2; c++) a[u + c] = b[v + c]; } slab.attributes[name].needsUpdate = true; }
     // Both of its sides: a band of crust, and what it holds: as high as the slices that lie there, and between their rings there is only dough.
     const hump = (x, a, l, h) => h * clamp((x - a + 1) / 5) ** 0.5 * clamp((a + l - x) / 5) ** 0.5; let n = 0; const A = faces.attributes, add = (w, [x, y, c], sg) => { const i = n++ * 3; A.position.array.set([sin(w) * x * M, y * M, cos(w) * x * M], i); A.normal.array.set([cos(w) * sg, 0, -sin(w) * sg], i); A.cut2.array.set([x * M, y * M, c], i); };
     for (const [w, sg] of [[w0, -1], [w0 + STEP, 1]]) {
@@ -345,7 +349,15 @@ export function cook(K, o) {
     faces.setDrawRange(0, n); for (const a of Object.values(A)) a.needsUpdate = true;
     // On a plate it lies with its point to him.
     const c = V(sin(to3) * 0.078, 0, cos(to3) * 0.078).multiplyScalar(SMALL); holder.rotation.y = P - to3; holder.scale.setScalar(SMALL); holder.position.copy(c).applyAxisAngle(UP, P - to3).multiplyScalar(-1); holder.updateMatrix();
-    const near2 = slots.map((v, i) => [abs(Math.atan2(sin(v.w - to3), cos(v.w - to3))) + (i >= FAN.outer + FAN.inner ? 0.24 : 0), i]).sort((a, b) => a[0] - b[0]).slice(0, FEW); near2.forEach(([d, i], j) => { slices.getMatrixAt(i, X); if (d > STEP * 0.52) X.makeScale(0, 0, 0); bits.setMatrixAt(j, X.premultiply(holder.matrix)); });
+    // Every slice that reaches into the piece lies on it, and the knife has gone through it: what is beside the piece is not there.
+    const A2 = cut.attributes, B2 = rest.parts[3].geometry.attributes, rows = (to2, n2, { elements: e }) => { to2.home0.array.set([e[0], e[4], e[8], e[12]], n2 * 4); to2.home1.array.set([e[2], e[6], e[10], e[14]], n2 * 4); };
+    for (let i = 0; i < MANY; i++) { slices.getMatrixAt(i, X); rows(A2, i, X); }
+    const near2 = slots.map((v, i) => [abs(Math.atan2(sin(v.w - to3), cos(v.w - to3))) - MOON.l / max(20, v.r) * 0.9, i]).sort((a, b) => a[0] - b[0]).slice(0, FEW); near2.forEach(([d, i], j) => { slices.getMatrixAt(i, X); if (d > STEP * 0.5) X.makeScale(0, 0, 0); for (let n2 = 0; n2 < B2.home0.count; n2 += FEW) { rows(B2, n2 + j, X); B2.seed.array[n2 + j] = seed[i]; } bits.setMatrixAt(j, X.premultiply(holder.matrix)); });
+    for (const a of [A2.home0, A2.home1, B2.home0, B2.home1, B2.seed]) a.needsUpdate = true;
+    // A shadow knows nothing of the knife: that of the cut sides is enough.
+    rest.parts[1].castShadow = rest.parts[3].castShadow = false;
+    // The same knife for the others.
+    apple3.userData.uni.piece.value.set(w0, STEP, -1);
     const b = q.oven.b.reduce((a, v) => a + v, 0) / PARTS, u = apple.userData.uni; for (const m of [apple2, apple3]) for (const name of ["glaze", "soft"]) m.userData.uni[name].value = u[name].value; apple3.userData.uni.baked.value = b * 0.95; dough2.userData.uni.glaze.value = dough.userData.uni.glaze.value;
   }
 

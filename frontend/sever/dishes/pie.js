@@ -76,8 +76,8 @@ export function roll(q, dt, to = null) {
   if (q.cover > 0.94) { q.done = true; on.push("done"); }
   return on;
 }
-// The last bit it does by itself: round as the iron. u: how far that is, from 0 to 1, told once and again.
-export function rounds(q, u) { const { x, z } = q; q.was ??= { x: x.slice(), z: z.slice(), f: Float32Array.from({ length: ROUND }, (_, j) => GOAL / edge(q, j)) }; const { x: x0, z: z0, f } = q.was; for (let i = 0, n = 0; i <= RINGS; i++) for (let j = 0; j < ROUND; j++, n++) { const k = 1 + (f[j] - 1) * u * ring(i) ** 2; x[n] = x0[n] * k; z[n] = z0[n] * k; } settles(q); }
+// The last bit it does by itself: round as the iron, and its middle comes to lie in the middle of it, or the pieces would have no point. u: how far that is, from 0 to 1, told once and again.
+export function rounds(q, u) { const { x, z } = q; q.was ??= { x: x.slice(), z: z.slice(), f: Float32Array.from({ length: ROUND }, (_, j) => GOAL / edge(q, j)) }; const { x: x0, z: z0, f } = q.was; for (let i = 0, n = 0; i <= RINGS; i++) for (let j = 0; j < ROUND; j++, n++) { const v = ring(i) ** 2, k = 1 + (f[j] - 1) * u * v, w = (1 - v) * u; x[n] = x0[n] * k - x0[0] * w; z[n] = z0[n] * k - z0[0] * w; } settles(q); }
 
 // ---------- the fan ----------
 // Slices of apple: so many in the outer ring, in the inner one and in the middle, and so far from the middle they lie. FOLD: there the rim of the dough curls over.
