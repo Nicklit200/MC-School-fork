@@ -7,6 +7,8 @@ import { apart, rand } from "./dice.js";
 import { ITEMS, WEARS } from "./data.js";
 import { isTool, tool } from "./heldtools.js";
 import { drawsOf, isArm } from "./gunparts.js";
+import { gunwords } from "./gunforge.js";
+import { aged, isStuff } from "./gunmetal.js";
 import { read } from "./gunmods.js";
 import { CURIOS, DECOR } from "./curios.js";
 import { loose } from "./finds.js";
@@ -78,28 +80,43 @@ function soupOf(m, bright = 1) {
 // ---------- guns from far away ----------
 // The very parts he puts together at his table, drawn by another brush: outlines without broken edges, tubes with five sides, and nothing
 // of what is smaller than a finger.
+// What they are made of is another word there, see gunmetal.js, and its colours are meant for metal that mirrors: here they have to be lighter.
+const METAL = ["steel", "bare", "brass", "lens"], paper = new T.Color();
 function coarse(s, to = (v) => v, lost = false) {
-  const code = (kind) => (kind === "shiny" || kind === "metal" ? SHINY : kind === "glow" ? PLAIN + 64 : kind === "wood" ? CODE("grain") : PLAIN);
+  const code = (kind) => (kind === "glow" ? PLAIN + 64 : METAL.includes(stuffOf(kind, 0x444444)[0]) ? SHINY : stuffOf(kind, 0x444444)[0] === "oiled" ? CODE("grain") : PLAIN);
+  const stuffOf = (kind, hex) => (isStuff(kind) || kind === "glow" ? [kind, hex] : aged(kind, hex)), hue = (kind, hex) => { const [what, c] = stuffOf(kind, hex); return what === "glow" ? c : paper.setHex(c).multiplyScalar(what === "oiled" ? 2.1 : METAL.includes(what) ? 1.5 : 1.4).getHex(); };
   // Turned the right way round: everything looks away from its own middle.
   const face = (pts, mid, hex, k, tone) => { const a = pts.map(to), [p, q, r] = a, n = [(q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]), (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]), (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])], m = to(mid), c = [0, 1, 2].map((i) => a.reduce((t, v) => t + v[i], 0) / a.length - m[i]); if (!lost) s.flat(n[0] * c[0] + n[1] * c[1] + n[2] * c[2] < 0 ? a.reverse() : a, hex, k, tone); };
   const bounds = (l) => [0, 1].map((c) => { const v = l.map((p) => p[c]); return [min(...v), max(...v)]; });
   const corners = (pts) => pts.flatMap((p, i) => { const r = p[2] || 0; if (r < 0.02) return [[p[0], p[1]]]; const a = pts[(i || pts.length) - 1], b = pts[(i + 1) % pts.length]; return [a, b].map((q) => { const l = hypot(q[0] - p[0], q[1] - p[1]) || 1, d = min(r, l * 0.4) / l; return [p[0] + (q[0] - p[0]) * d, p[1] + (q[1] - p[1]) * d]; }); });
   // Something round around a line from a to c, with two ends.
   const tube = (kind, hex, a, c, r1, r2, n) => {
+    hex = hue(kind, hex);
     const d = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], l = hypot(...d) || 1, e = d.map((v) => v / l), u = abs(e[1]) > 0.9 ? [1, 0, 0] : [e[2], 0, -e[0]], m = hypot(...u), p = u.map((v) => v / m), w = [e[1] * p[2] - e[2] * p[1], e[2] * p[0] - e[0] * p[2], e[0] * p[1] - e[1] * p[0]];
     const ring = (o, r) => Array.from({ length: n }, (_, i) => { const t = ((i + 0.5) / n) * 2 * P, x = cos(t) * r, y = sin(t) * r; return [0, 1, 2].map((j) => o[j] + p[j] * x + w[j] * y); }), A = ring(a, r1), B = ring(c, r2), mid = [0, 1, 2].map((j) => (a[j] + c[j]) / 2), k = code(kind);
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; face([A[i], A[j], B[j], B[i]], mid, hex, k); }
     face(A, mid, hex, k); face(B, mid, hex, k);
   };
   const o = {
-    slab(kind, hex, pts, thick, { x = 0, hole = [] } = {}) {
+    slab(kind, hex, pts, thick, { x = 0, hole = [], pocket = [] } = {}) {
       const line = corners(pts), [[a0, a1], [b0, b1]] = bounds(line);
       if (max(a1 - a0, b1 - b0) < 0.05 || (a1 - a0) * (b1 - b0) < 0.0006) return o;
+      hex = hue(kind, hex);
       const holes = hole.map(corners).filter((h) => { const [[c, d], [e, f]] = bounds(h); return (d - c) * (f - e) > 0.002; }), all = [...line, ...holes.flat()], k = code(kind), half = thick / 2, tone = (q) => 1.12 - 0.3 * ((q[2] - b0) / (b1 - b0 || 1)), v2 = (l) => l.map((p) => new T.Vector2(...p)), plain = to([0, 0, 1])[2] === 1;
       for (const t of T.ShapeUtils.triangulateShape(v2(line), holes.map(v2))) for (const side of [-1, 1]) face(t.map((i) => [x + side * half, ...all[i]]), [x, ...[0, 1].map((c) => t.reduce((m, i) => m + all[i][c], 0) / 3)], hex, k, plain ? tone : undefined);
       // Around its edge: every stretch looks away from a point just inside of it.
       const area = line.reduce((m, p, i) => { const q = line[(i + 1) % line.length]; return m + p[0] * q[1] - q[0] * p[1]; }, 0);
       line.forEach((p, i) => { const q = line[(i + 1) % line.length], l = hypot(q[0] - p[0], q[1] - p[1]) || 1, n = [((q[1] - p[1]) / l) * Math.sign(area), ((p[0] - q[0]) / l) * Math.sign(area)]; face([[x - half, ...p], [x + half, ...p], [x + half, ...q], [x - half, ...q]], [x, (p[0] + q[0]) / 2 - n[0] * 0.01, (p[1] + q[1]) / 2 - n[1] * 0.01], hex, k); });
+      // What is cut into its faces is a dark spot, if it is large enough for that.
+      for (const q of pocket) { const l = corners(q.pts || q), [[c, d], [e, f]] = bounds(l); if ((d - c) * (f - e) > 0.0009 && min(d - c, f - e) > 0.008) for (const side of q.side ? [q.side] : [-1, 1]) face(l.map((v) => [x + side * (half + 0.002), ...v]), [x, (c + d) / 2, (e + f) / 2], q.hex !== undefined ? hue(q.kind || kind, q.hex) : paper.setHex(hex).multiplyScalar(0.45).getHex(), k); }
+      return o;
+    },
+    // What runs along the barrel with the same cut, or from cut to cut.
+    bar(kind, hex, from, to, cut, { x = 0 } = {}) {
+      const rows = Array.isArray(from) ? from : [[from, cut], [to, cut]], all = rows.flatMap((r) => r[1]), [[a, b], [c, d]] = bounds(all), k = code(kind), at = ([y, l]) => l.map((v) => [x + v[0], y, v[1]]);
+      if (rows.at(-1)[0] - rows[0][0] < 0.03 || (b - a) + (d - c) < 0.03) return o;
+      hex = hue(kind, hex);
+      rows.slice(1).forEach((r, i) => { const A = at(rows[i]), B = at(r), mid = [x + (a + b) / 2, (rows[i][0] + r[0]) / 2, (c + d) / 2]; A.forEach((_, j) => { const n = (j + 1) % A.length; face([A[j], A[n], B[n], B[j]], mid, hex, k); }); if (!i) face(A, mid, hex, k); if (i === rows.length - 2) face(B, mid, hex, k); });
       return o;
     },
     rod(kind, hex, from, end, z, r, { x = 0, r2 = r } = {}) { if (r > 0.006 || abs(end - from) > 0.1) tube(kind, hex, [x, from, z], [x, end, z], max(r, 0.01), max(r2, 0.01), r > 0.03 ? 7 : 5); return o; },
@@ -114,7 +131,7 @@ function coarse(s, to = (v) => v, lost = false) {
     mark(hex, pts, thick, { x = 0, both = true } = {}) {
       const [[a, b], [c, d]] = bounds(pts);
       if ((b - a) * (d - c) < 0.0009 || min(b - a, d - c) < 0.012) return o;
-      for (const side of both ? [-1, 1] : [-1]) face(corners(pts).map((p) => [x + side * (thick / 2 + 0.003), ...p]), [x, (a + b) / 2, (c + d) / 2], hex, SHINY);
+      for (const side of both ? [-1, 1] : [-1]) face(corners(pts).map((p) => [x + side * (thick / 2 + 0.003), ...p]), [x, (a + b) / 2, (c + d) / 2], hue("shiny", hex), SHINY);
       return o;
     },
     line: () => o, coil: (hex, from, end, z, R, r, turns, { x = 0 } = {}) => (R > 0.02 && tube("shiny", hex, [x, from, z], [x, end, z], R, R, 6), o),
@@ -124,7 +141,8 @@ function coarse(s, to = (v) => v, lost = false) {
     own(name, at = [0, 0, 0], drawn = 0) { const c = cos(0.21 * drawn), n = sin(0.21 * drawn); return coarse(s, drawn ? ([x, y, z]) => to([x * c - (y - at[0]) * n, x * n + (y - at[0]) * c + at[0], z]) : to, lost || name[0] === "_"); },
     top: () => coarse(s, ([x, y, z]) => to([-z, y, x]), lost),
   };
-  return o;
+  // A rail is a bar from there, and nobody reads what is stamped on it or sees its screws.
+  return Object.assign(o, gunwords(() => o), { bolt: () => o, seam: () => o, stamp: () => o });
 }
 const SOUPS = new Map();
 // look: what it is, and what is on it if it is a gun he has worked on.
