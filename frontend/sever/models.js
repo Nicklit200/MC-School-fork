@@ -559,6 +559,7 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, left = 0, id
     l.up.rotation.z = (i ? 1 : -1) * (0.03 + crouch * 0.08);
   });
   r.hips.position.y = 0.92 - crouch * 0.29 + Math.abs(s) * 0.035 * move - 0.02 * move;
+  r.hips.rotation.y = 0;
   let twist = s * 0.12 * move, lean = 0.05 + 0.09 * move + crouch * 0.55 + breath;
   r.arms.forEach((a, i) => {
     a.up.rotation.set((i ? s : -s) * 0.55 * move + 0.05 - crouch * 0.35, 0, (i ? 1 : -1) * (0.13 + breath));

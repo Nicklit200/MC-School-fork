@@ -5,7 +5,7 @@ import * as T from "three";
 import { carried, follows, inHand, laid } from "./gunhold.js";
 import { HOLD } from "./gunmoves.js";
 
-const { max, min, sin, exp } = Math, clamp = (v) => max(0, min(1, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); };
+const { max, min, sin, exp } = Math, clamp = (v) => max(0, min(1, v));
 // From here on his hand is on its way to a thing that still hangs: this part of the whole.
 const REACH = -0.3, ALONG = new T.Vector3(0, 1, 0), MIDDLE = new T.Vector3();
 // Where his fist is on it, in the numbers of its drawing, and what goes through it. Everything but a gun he holds in its middle.

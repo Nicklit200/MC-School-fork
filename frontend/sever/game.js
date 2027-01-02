@@ -33,7 +33,7 @@ import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.j
 import * as attire from "./sets.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, roadSure, salvage, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { bare as plainOf, isMod, jammed, lasts as jams, loadOf, looks, specOf } from "./gunmods.js";
-import { createBeam, SEEN as GLARE } from "./gunbeam.js";
+import { LONG, createBeam, SEEN as GLARE } from "./gunbeam.js";
 import "./gunsound.js";
 import { cutFree, cuts } from "./knives.js";
 import { createRunner } from "./runner.js";
@@ -79,7 +79,7 @@ import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
 import { createGunshop } from "./gunshop.js";
-import { canCare, gunAt as lying, pick as anyGun, waiting } from "./gunwork.js";
+import { canCare, gunAt as lying, guns as gunsOf, waiting } from "./gunwork.js";
 import { counted, did, has as tabled, knownLine, mastered as knowsHow, readyLine, shotsFor, showOf, wearFor } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
@@ -363,7 +363,7 @@ function drawFigure(dt) {
   }
 }
 
-let hero, world, foes = [], corpses = [], held, clock = 0, paused = false, placing = false, joy = { x: 0, z: 0 }, facing = 2.4, sneaking = false, crouch = 0, small = 0, auto = false, hitting = false, using = false;
+let hero, world, foes = [], corpses = [], held, beam = null, clock = 0, paused = false, placing = false, joy = { x: 0, z: 0 }, facing = 2.4, sneaking = false, crouch = 0, small = 0, auto = false, hitting = false, using = false;
 let spun = 0, swing = 0, swingLen = 0.6, struck = true, swingAt = null, job = null, way = null, cd = 0, stepAt = 0, phase = 0, shake = 0, hurt = 0, combat = 0, atEdge = false, regen = 0, drain = 0, gunAt = 0, gunCd = 0, recoil = 0, slowed = 0, firing = false, combo = 0, shotAt = -9;
 // Another storey is always far away.
 const apart = (a, b) => ((a.l || 0) === (b.l || 0) ? 0 : 40), dist = (a, b = s) => Math.hypot(a.x - b.x, a.z - b.z) + apart(a, b), inv = () => slotCount(s), foot = (o) => world.floor(o.x, o.z, o.l || 0);
@@ -402,6 +402,7 @@ function hold(o = null) {
   const look = !o ? null : typeof o === "string" ? o : looks(o), k = look && plainOf(look), p = !o ? "" : Object.keys(s.gear).find((v) => (o.k ? s.gear[v] === o : s.gear[v]?.k === k)) || "";
   if (held?.look === look) return void (held.p = p);
   const was = held;
+  if (was?.m) beam?.off();
   held = { k, look, p, m: k ? guns.mesh(look, hero.hold) || fitted(item(look).mesh(hero.hold), look) : null };
   if (held.m && !isGun(k)) held.m.rotation.x = Math.PI / 2 - 0.25;
   // In a fight and at work it is in his hand at once, otherwise one sees where it comes from, see sling.js.
@@ -744,7 +745,7 @@ let runner = null;
 // heals him. The backpack stays closed while he runs: what lies in there helps him only with quick hands. `spare`: a gun in it. One that has jammed is no gun for the road: `jam`.
 const remedyOf = () => { const at = balmAt(s); return at && at[0][at[1]]; };
 // A gun as the road has to know it, see runner.js. of: which one it is. A longer barrel has to be brought round to each of them.
-const gunFor = (o) => { const it = specOf(o), look = looks(o); return { of: o, gun: look, art: panel.art(look), sound: it.sound || (it.spread ? "blast" : "shot"), quiet: !!it.quiet, beam: !!it.beam, jams: jams(o.k), punch: it.dmg, few: it.wear / 5, aim: (part) => roadSure(s, o, part), rate: rateOf(s, o, RUN.rate) * (it.lift ? 1.2 : 1), calm: calm(s, PAUSE) ? PAUSE : 0, broke: broke(o.k) }; };
+const gunFor = (o) => { const it = specOf(o), look = looks(o); return { of: o, gun: look, art: panel.art(look), sound: it.sound || (it.spread ? "blast" : "shot"), quiet: !!it.quiet, beam: !!it.beam, jams: jams(o.k), punch: it.dmg, few: it.wear / 5, aim: (part) => roadSure(s, o, part), rate: rateOf(s, o, RUN.rate) * (it.lift ? 1.2 : 1), calm: calm(s, PAUSE) ? PAUSE : 0, broke: broke(o.k, { ...o, w: 0 }) }; };
 export const hands = () => {
   const g = gunOf(s);
   return { gun: g?.k || null, look: g && looks(g), jam: !g && inHands(s).some(jammed), shots: g?.w || 0, few: low(g), sure: g ? sureOf(s, g) : 0, knife: cuts(s.gear.knife), balm: remedyOf(), hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), spare: s.bag[spareGun(s)]?.k || null };
@@ -1351,7 +1352,7 @@ function attack(own = blade()) {
   out = false;
   loader.breaks();
   hold((sly && s.gear.knife) || (strikes.left || !own ? atRest() : own));
-  if (f) facing = Math.atan2(f.x - s.x, f.z - s.z);
+  if (f) { facing = Math.atan2(f.x - s.x, f.z - s.z); eyed = f; eyedAt = 0.14; }
   // One hears it when it flies, see strikeOut().
   if (!hero.fine) play("swing", sly ? 0.35 : 1);
 }
@@ -1640,12 +1641,25 @@ function gunTick(dt) {
   if (firing || keys.has("KeyQ") || (due && lifting <= 0)) fire();
 }
 // The red light of a laser goes with the gun in his hand, see gunbeam.js. Nothing of it is there without one.
-let beam = null;
+let stop = null, stopAt = 0;
 function glare(dt) {
   const on = gunAt > 0 && swing <= 0 && !!gun()?.beam && held?.look === looks(gunOf(s)) && !!held.m;
   if (!on) return void beam?.off(dt);
   beam ??= createBeam(scene, { thick: 1.7 });
-  beam.shine(held.m, gunOf(s).k, dt);
+  if ((stopAt -= dt) < 0) { stopAt = 0.1; stop = inWay(LONG + 1); }
+  beam.shine(held.m, gunOf(s).k, dt, stop);
+}
+// Who or what stands right before his barrel, at most so far away: a place, or nothing.
+function inWay(far) {
+  const n = Math.sin(facing), c = Math.cos(facing), at = (d) => ({ x: s.x + n * d, z: s.z + c * d, l: s.l || 0 });
+  let free = 0, to = far;
+  for (const f of foes) {
+    const x = f.x - s.x, z = f.z - s.z, d = x * n + z * c;
+    if (d > 0 && d < to && Math.abs(x * c - z * n) < 0.3 * f.spec.size && !f.sleep && f.hp > 0 && !hidden(f) && !apart(f, s)) to = d;
+  }
+  if (!world.between(s, at(to), true)) return to < far ? at(to) : null;
+  for (let i = 0; i < 5; i++) { const mid = (free + to) / 2; if (world.between(s, at(mid), true)) to = mid; else free = mid; }
+  return at(to);
 }
 function kill(f) {
   if (kinds.last(f)) return;
@@ -1753,6 +1767,7 @@ function die(from) {
   s.hp = 0;
   auto = hitting = firing = false;
   gunAt = 0;
+  beam?.off();
   paused = true;
   setDanger(false);
   play("death");
@@ -1885,6 +1900,8 @@ function nearest() {
   // Whoever sits in a car or pushes one has no hand free. On a chair it means to get up.
   if (sitting.on) return sitting.nearest();
   if (taken2()) return null;
+  // His hand means what he has gone to, whoever he looks at meanwhile.
+  const bound = hero.faces ? headed : facing;
   let best = null, bd = 9;
   const wheels = [cars.hand(), saddle.hand()].filter(Boolean);
   for (const o of wheels.length ? [...around(), ...wheels] : around()) {
@@ -1895,7 +1912,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : knocks.able(o) ? 1.6 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, strip: 0.6, push: 1 }[o.what] : o.t === "saddle" ? (o.of.housed ? 0.25 : -0.15) : 0) + (isFort(o.built) || o.ruin || o.leads ? 1.1 : o.t === "corpse" ? (o.beast ? -0.45 : 0.25) : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - bound), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : knocks.able(o) ? 1.6 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, strip: 0.6, push: 1 }[o.what] : o.t === "saddle" ? (o.of.housed ? 0.25 : -0.15) : 0) + (isFort(o.built) || o.ruin || o.leads ? 1.1 : o.t === "corpse" ? (o.beast ? -0.45 : 0.25) : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // At a bed where everything only grows he can talk to the one who hoes it.
@@ -1903,7 +1920,7 @@ function nearest() {
   // A chair beside him, if nothing else is there for his hand and nobody stands nearer. By the fire he means the log as long as he
   // looks at it and is nearer to it, and at the common table the bench if he stands right before it.
   const pal = plot || best ? null : life.close(), by = ["fire", "pot"].includes(best?.t), seat = plot || (best && !by) ? null : sitting.nearest();
-  const chair = seat && (by ? dist(seat) < (best.t === "pot" ? 0.8 : dist(best)) && Math.cos(Math.atan2(seat.x - s.x, seat.z - s.z) - facing) > 0.5 : !(pal && dist(pal) < dist(seat))) ? seat : null;
+  const chair = seat && (by ? dist(seat) < (best.t === "pot" ? 0.8 : dist(best)) && Math.cos(Math.atan2(seat.x - s.x, seat.z - s.z) - bound) > 0.5 : !(pal && dist(pal) < dist(seat))) ? seat : null;
   return bubble.hand(best) ? bubble.who : plot || chair || best || pal;
 }
 // wish: he has pressed the hand button while his arm was still in a blow. It counts for a moment.
@@ -3138,6 +3155,8 @@ function dive() {
   }
   const [jx, jz] = pull();
   if (Math.hypot(jx, jz) > 0.05) facing = Math.atan2(jx * COS + jz * SIN, jz * COS - jx * SIN);
+  // From here on he is turned as his legs were.
+  hero.veer = 0;
   roll = { t: 0, x: Math.sin(facing), z: Math.cos(facing), dust: 0, ...skill.rollOf(s, ROLL) };
   rolledAt = clock;
   // Until he is up again his hands are as busy as in the middle of a blow, and whatever he worked on has to wait.
@@ -3206,12 +3225,13 @@ function getUp() {
 
 // Whoever is near and has noticed him he looks in the face, with his whole chest and with what he holds, also while he walks past him. With a gun that has
 // just been fired it is the one he shoots at, however far away. He only shows them his back when he runs from them, and even then not as long as he shoots or
-// strikes: then he walks backwards. FACE: so near, CLOSE: so near also somebody who has not noticed him.
-const FACE = 6, CLOSE = 2.6;
-let eyed = null, eyedAt = 0;
+// strikes: then he walks backwards. FACE: so near, CLOSE: so near also somebody who has not noticed him. headed: where his feet have gone last, halted: so long he
+// has stood, for between two parts of a way he does so for a moment, and that is no time to look round.
+const FACE = 6, CLOSE = 2.6, PAUSED = 0.12;
+let eyed = null, eyedAt = 0, headed = facing, halted = 0;
 function faced(dt) {
   const fine = (f) => f && f.hp > 0 && foes.includes(f);
-  if ((eyedAt -= dt) > 0 && fine(eyed)) return eyed;
+  if ((eyedAt -= dt) > 0 && (!eyed || fine(eyed))) return eyed;
   eyedAt = 0.14;
   if (gunAt > 0 && swing <= 0) { const f = aimAt(gun()?.range || FACE); if (f && !f.spec.timid) return (eyed = f); }
   // Whoever has the turn to fire at him he looks at from afar, if nobody else is right before him.
@@ -3231,17 +3251,24 @@ function faced(dt) {
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // The direction he turns to, or nothing. [dx, dz]: where he goes.
 function looksTo(dt, moving, dx, dz) {
-  const way2 = moving ? Math.atan2(dx, dz) : null, f = job ? null : swing > 0 ? (foes.includes(swingAt) ? swingAt : null) : faced(dt);
-  hero.faces = false;
+  const was = hero.faces, way2 = moving ? Math.atan2(dx, dz) : null;
+  // The running saw turns him by itself, see power.js.
+  hero.faces = power.busy;
+  if (power.busy) return null;
+  const f = job ? null : swing > 0 ? (foes.includes(swingAt) ? swingAt : null) : faced(dt);
+  halted = moving ? 0 : halted + dt;
   if (!f) return swing > 0 ? null : way2;
+  if (!was && !moving && halted < PAUSED && swing <= 0 && gunAt <= 0) return null;
   const at = Math.atan2(f.x - s.x, f.z - s.z);
-  if (moving && Math.cos(at - way2) < -0.2 && !firing && !(gunAt > 1.8) && !wants() && swing <= 0) return way2;
+  // Once he looks at him he goes on with it until he has him well behind him, or he would turn to and fro whenever he goes past him.
+  if (moving && Math.cos(at - way2) < (was ? -0.5 : 0) && !firing && !keys.has("KeyQ") && !(gunAt > 1.8) && !wants() && swing <= 0) return way2;
   hero.faces = true;
   return at;
 }
 // His legs go where he goes: to the side from his hips down, and backwards when that is behind him.
 function gait(dt, moving, dx, dz) {
-  const off = moving && hero.faces ? wrap(Math.atan2(dx, dz) - facing) : 0;
+  if (moving) headed = Math.atan2(dx, dz); else if (!hero.faces) headed = facing;
+  const off = moving && hero.faces ? wrap(headed - facing) : 0;
   hero.back = Math.abs(off) > (hero.back ? 1.4 : 1.8);
   const to = Math.max(-1.2, Math.min(1.2, hero.back ? wrap(off + Math.PI) : off));
   hero.veer = (hero.veer || 0) + (to - (hero.veer || 0)) * Math.min(1, dt * 11);
@@ -3293,7 +3320,7 @@ function moveHero(dt) {
   pace *= attire.paceOf(s) * loadOf(s.gear) * (sneaking ? attire.creep(s) : 1);
   const moving = !!(dx || dz), speed = (sneaking ? 2.3 * skill.creep(s) : 4.5 * skill.fleet(s)) * (skill.rushes(s) && clock - rolledAt < skill.RUSH.long ? skill.RUSH.fast : 1) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * skill.stride(s, swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
   going = [dx, dz];
-  const eye = power.busy ? null : looksTo(dt, moving, dx, dz);
+  const eye = looksTo(dt, moving, dx, dz);
   if (eye !== null) facing += wrap(eye - facing) * Math.min(1, dt * 13);
   gait(dt, moving, dx, dz);
   if (moving) {
@@ -3760,8 +3787,8 @@ function unarmed() {
   const kept = !!s.count["open:chest"] && bestGun(s, s.chest) >= 0;
   if (kept && !s.zone) return { at: shelves(), tip: "Возьмите со склада оружие" };
   // One that has jammed is mended sooner than another one is made, if everything for it lies at home.
-  const lame = !kept && built(s, "gunbench") && lying(anyGun(s));
-  if (jammed(lame) && canCare({ ...s, zone: 0 }, lame)) return s.zone ? { zone: 0, tip: "Заклинило. Почините оружие дома" } : { at: standing("gunbench"), tip: "Почините оружие на верстаке" };
+  const lame = !kept && built(s, "gunbench") && gunsOf(s).map(lying).some((o) => jammed(o) && canCare({ ...s, zone: 0 }, o));
+  if (lame) return s.zone ? { zone: 0, tip: "Заклинило. Почините оружие дома" } : { at: standing("gunbench"), tip: "Почините оружие на верстаке" };
   const w = want("zipgun");
   if (w.button) return { ...w, tip: "Сначала соберите самопал" };
   if (kept) return { zone: 0, tip: "Стрелять нечем. Оружие лежит дома на складе" };
@@ -4215,8 +4242,6 @@ function update(dt) {
   saddle.posture(hero);
   saddle.upright(hero);
   handle(toil, dt);
-  // Only now the gun is where one sees it.
-  glare(dt);
   sitting.posture(hero);
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   plots.tick(dt);
@@ -4328,6 +4353,8 @@ function animate(dt) {
   const f = quarry() || closestFoe(6.5);
   foeRing.visible = !!f && (f.alert || dist(f) < 4) && !moment.on;
   if (foeRing.visible) { foeRing.position.set(f.x, 0.1 + (big ? foot(f) : 0), f.z); foeRing.rotation.z = clock * 1.4; foeRing.scale.setScalar(0.62 * f.spec.size); }
+  // Here the gun is where one sees it, and it goes dark as well when nothing else moves.
+  glare(dt);
   arrow.visible = !placing && !moment.on && !sitting.on;
   arrow.position.set(s.x + Math.sin(facing) * 0.85, 0.12 + floorY, s.z + Math.cos(facing) * 0.85);
   arrow.rotation.set(-Math.PI / 2, 0, facing + Math.PI);

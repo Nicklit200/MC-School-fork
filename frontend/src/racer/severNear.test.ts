@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as HAND from '../../sever/inhand.js'
 // @ts-ignore: plain JS game module
-import { ITEMS } from '../../sever/data.js'
+import { ITEMS, NODES } from '../../sever/data.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -121,6 +121,88 @@ describe('Sever: whoever is near he looks in the face', () => {
     expect(g.hero().back).toBe(false)
     go(0, 0); run(0.3)
     for (const v of [g.hero().veer, g.hero().hips.rotation.y]) expect(Math.abs(v)).toBeLessThan(1e-3)
+  })
+
+  it('does not turn to and fro when he goes past somebody with a thumb that is never quite still', () => {
+    for (const deg of [88, 95, 102, 108]) {
+      const f = dead(0, 3)
+      run(0.3)
+      let looks = g.hero().faces, n = 0, i = 0
+      // He goes with him, so that it stays like this.
+      run(2, () => {
+        const a = Math.atan2(f.x - s.x, f.z - s.z), w = a + (deg + 6 * Math.sin(i++ * 0.7)) / 57.3
+        go(Math.sin(w), Math.cos(w)); f.x = s.x + Math.sin(a) * 3; f.z = s.z + Math.cos(a) * 3
+        if (g.hero().faces !== looks) { looks = g.hero().faces; n++ }
+      })
+      expect(n, String(deg)).toBeLessThan(2)
+      go(0, 0); run(0.2)
+      f.hp = 0; g.foes.splice(0)
+      Object.assign(s, { x: 14, z: 14 })
+    }
+  })
+
+  it('goes on looking at the one he has struck, also when another one was before his eyes', () => {
+    const far = dead(0, 1.9)
+    run(0.4)
+    expect(off(far)).toBeLessThan(0.1)
+    const near = dead(1.3, 0)
+    g.attack()
+    run(1.6, () => expect(off(near)).toBeLessThan(0.1))
+  })
+
+  it('means with his hand what he has gone to, whoever he looks at meanwhile', () => {
+    const at = (x: number, z: number) => g.world.add('grass', x, z, 0, { id: 900 + x, node: NODES.grass }), all = g.world.objects.splice(0), a = at(s.x + 0.9, s.z), b = at(s.x, s.z + 0.9)
+    try {
+      // Nobody is near: he has gone to the one before him.
+      go(1, 0); run(0.1); go(0, 0); Object.assign(s, { x: 14, z: 14 }); run(0.3)
+      expect(g.nearest()).toBe(a)
+      const f = dead(0, 3.5)
+      run(0.5)
+      expect(off(f)).toBeLessThan(0.1)
+      expect(g.nearest()).toBe(a)
+      go(0, 1); run(0.1); go(0, 0); Object.assign(s, { x: 14, z: 14 }); run(0.3)
+      expect(g.nearest()).toBe(b)
+    } finally { for (const o of [a, b]) g.world.remove(o); g.world.objects.splice(0, 99, ...all) }
+  })
+
+  it('begins a roll with his legs under him, and every scene as well', async () => {
+    // @ts-ignore: plain JS game module
+    const { pose } = await import('../../sever/models.js')
+    dead(1, 2.6)
+    s.skills = { roll: 1 }
+    go(1, 0); run(0.3)
+    expect(Math.abs(g.hero().veer)).toBeGreaterThan(0.6)
+    for (const timeStamp of [1000, 1100]) (document.getElementById('sneak') as any).onpointerdown({ pointerId: 1, timeStamp })
+    run(0.07)
+    expect(s.count.roll).toBeGreaterThan(0)
+    expect([g.hero().veer, g.hero().hips.rotation.y]).toEqual([0, 0])
+    g.hero().hips.rotation.y = 1
+    pose(g.hero(), { idle: 1 })
+    expect(g.hero().hips.rotation.y).toBe(0)
+  })
+
+  it('has a red line that ends at whoever stands in it, and goes dark with him', () => {
+    s.gear.gun = gun('pistol', 200, 'laser')
+    g.changed(true)
+    const line = () => g.scene.getObjectByName('beam'), long = () => line().geometry.drawRange.count
+    const f = dead(0, 5)
+    run(0.4); g.fire(); run(0.4)
+    expect([line().visible, long()]).toEqual([true, 144])
+    f.z = s.z + 1.6
+    run(0.3)
+    expect(long()).toBeGreaterThan(0)
+    expect(long()).toBeLessThan(80)
+    // The gun is no longer in his hand: then it is gone with it.
+    const own = s.gear.gun
+    s.gear.gun = null
+    g.changed()
+    expect(line().visible).toBe(false)
+    s.gear.gun = own
+    g.changed(); g.fire(); run(0.3)
+    expect(line().visible).toBe(true)
+    // He falls: nothing of it stays in the air, although nothing moves any more.
+    g.hurtHero(9999)
+    expect(line().visible).toBe(false)
   })
 
   it('carries weapons that fit him: a pistol is not as long as half his leg', async () => {

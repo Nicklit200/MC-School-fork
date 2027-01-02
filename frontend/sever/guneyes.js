@@ -9,7 +9,7 @@ import { bare, specOf } from "./gunmods.js";
 import { sizeOf } from "./inhand.js";
 import { dispose } from "./models.js";
 
-const { PI: P, abs, cos, exp, max, min, sin } = Math, clamp = (v) => max(0, min(1, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
+const { abs, cos, exp, max, min, sin } = Math, clamp = (v) => max(0, min(1, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
 export const GLOVE = { skin: 0x8a7550, palm: 0x5f4d37, seam: 0x40372b, guard: 0x2e302d, cloth: 0x6a7458, cuff: 0x565f48, stud: 0xb8a878 };
 // So large everything is before his eyes, measured by what it is in his hand in the yard: as large as it would be beside a real hand.
 const near = (k) => (k === "minigun" ? 0.7 : 0.84);
@@ -85,7 +85,7 @@ function createAir(cam, soft) {
   };
 }
 
-const V = () => new T.Vector3(), turn = new T.Quaternion(), e = new T.Euler(0, 0, 0, "YXZ"), base = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(-1, 0, 0), new T.Vector3(0, 0, -1), new T.Vector3(0, -1, 0))), o = V(), off = V(), a = V(), b = V(), la = V(), lb = V(), X = V(), Y = V(), Z = V(), basis = new T.Matrix4(), q1 = new T.Quaternion();
+const V = () => new T.Vector3(), turn = new T.Quaternion(), e = new T.Euler(0, 0, 0, "YXZ"), base = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(-1, 0, 0), new T.Vector3(0, 0, -1), new T.Vector3(0, -1, 0))), o = V(), off = V(), a = V(), b = V(), la = V(), lb = V(), X = V(), Y = V(), Z = V(), basis = new T.Matrix4(), q1 = new T.Quaternion(), V1 = V();
 
 // guns: the looks of all he may take into his hands on this road. steady: nothing shakes.
 export function createEyes(cam, { guns = [], steady = false, soft = null, play = () => {} } = {}) {
@@ -165,7 +165,7 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
       if (!all.visible) { m.heard.length = 0; return; }
       const r = EYES[s.k], h = HOLD[s.k], size = s.mesh.scale.x, { run, aim } = r, up = m.up, w = m.work, kc = m.kicks, long = !!h.butt;
       // ---------- where the gun is ----------
-      const beat = sin(step), fall = abs(cos(step)), go = on * (1 - up * 0.55), busy = m.does && m.wait <= 0 && m.does !== "cycle" ? ease(m.u * 8) * (1 - ease((m.u - 0.88) * 9)) : 0;
+      const beat = sin(step), fall = abs(cos(step)), go = on * (1 - up * 0.55) * (steady ? 0.4 : 1), busy = m.does && m.wait <= 0 && m.does !== "cycle" ? ease(m.u * 8) * (1 - ease((m.u - 0.88) * 9)) : 0;
       let x = mix(run.at[0], aim.at[0], up) * wide + beat * r.step[0] * go + sway * 0.016, y = mix(run.at[1], aim.at[1], up) - (1 - fall) * r.step[1] * go * 1.6 + sin(m.t * 1.7) * 0.0015, z = mix(run.at[2], aim.at[2], up) - (1 - fall) * 0.006 * go;
       let yaw = mix(run.to[0], aim.to[0], up) + beat * 0.03 * go + sway * 0.05 - turned * (1 - busy), pitch = mix(run.to[1], aim.to[1], up) + sin(step * 2 + 0.5) * r.step[2] * 0.3 * go, roll = mix(run.to[2], aim.to[2], up) - beat * r.step[2] * go - sway * 0.06;
       // What his hands do he does where he can see it: a little higher, and nearer to the middle.
@@ -227,5 +227,4 @@ const [dx, dy, dz, nods] = r.work || SEES;
     clear() { fx.clear(); air.clear(); all.removeFromParent(); dispose(all); },
   };
 }
-const V1 = new T.Vector3();
 
