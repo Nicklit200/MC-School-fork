@@ -153,11 +153,11 @@ export function leads(q, a) { const o = q.domes.filter((v) => v.u < 1 && v.u > 0
 export const M = 84, WIDTH = 246, GRAIN = WIDTH / M, SWEET = 113, HONEY = { pours: 3.5, much: 10500, drop: 3, runs: 1.5 };
 export const on2 = (i) => (i + 0.5) * GRAIN - WIDTH / 2;
 export const fill = (q) => (q.honey = { a: new Float32Array(M * M), b: new Float32Array(M * M), left: 1, lost: 0, bare: 1, rest: 0, count: 0 });
-// It falls here, or nowhere. Returns how much is left of it.
+// It falls here, or nowhere. Returns how much is left of it. Honey is in no hurry, for a trained hand hardly more than for any other.
 export function sweetens(q, dt, spot = null) {
   const o = q.honey, { a } = o;
   if (spot && o.left > 0) {
-    const d = min(o.left, (dt * q.pace) / HONEY.pours), [x, z] = spot; o.left -= d;
+    const d = min(o.left, (dt * q.pace ** 0.55) / HONEY.pours), [x, z] = spot; o.left -= d;
     if (hypot(x, z) > SWEET + 2) o.lost += d;
     else { const r2 = 2 * HONEY.drop ** 2, k = (d * HONEY.much) / (Math.PI * r2), i0 = floor((x + WIDTH / 2) / GRAIN), j0 = floor((z + WIDTH / 2) / GRAIN); for (let j = max(1, j0 - 4); j <= min(M - 2, j0 + 4); j++) for (let i = max(1, i0 - 4); i <= min(M - 2, i0 + 4); i++) a[j * M + i] += k * exp(-((on2(i) - x) ** 2 + (on2(j) - z) ** 2) / r2); }
   }
