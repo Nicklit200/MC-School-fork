@@ -2,18 +2,20 @@
 // guns themselves: [along the barrel, down to the grip], so that they belong together in his hand, at his belt, on the wall and at the bench. Which
 // gun has which of them and what they are good for: gunmods.js.
 import { TONE } from "./gunmetal.js";
-import { plate, slots } from "./gunforge.js";
+import { girdle, plate, slots } from "./gunforge.js";
 import { bentMag, loaded } from "./gunsmg.js";
 import { MEASURES, Y as PY, Z as PZ, mm, rounds, slant, sole, straight } from "./gunpistol.js";
+import { APART, LONG, M as SM, MOUTH, Y as SY, Z as SZ, hand } from "./gunshotgun.js";
+import { LONG as FAR, M as RM, MOUTH as NUT, Y as RY, Z as RZ, clip, hand as held } from "./gunrifle.js";
 
 // muzzle: the end of its barrel, [along, down, how thick, across], two of them for two barrels. rail: where something hangs under it, beside
 // for the crossbow: nobody would see it below the bow. big: so much larger on the big ones. over: so far back over its mouth goes what is screwed on
 // there: a brake disappears in it. eye: where the red light comes out, if it is not where it is on the others.
 export const SEATS = {
   pistol: { muzzle: [[PY(187.6), PZ(11.5), 0.0171, 0]], rail: [PY(133), PZ(37.8), 0], eye: [PY(184), PZ(49.5), 0] },
-  shotgun: { muzzle: [[0.892, -0.014, 0.027, -0.026], [0.892, -0.014, 0.027, 0.026]], rail: [0.42, 0.062, 0] },
-  rifle: { muzzle: [[1, -0.014, 0.0245, 0]], over: 0.05, rail: [0.41, 0.072, 0] },
-  crossbow: { rail: [0.2, 0.052, 0] },
+  shotgun: { muzzle: [-1, 1].map((s) => [SY(LONG), SZ(0), (MOUTH + 0.4) * SM, s * APART * SM]), rail: [SY(134), SZ(41.6) + 0.0117, 0], around: hand },
+  rifle: { muzzle: [[RY(FAR), RZ(0), NUT * RM, 0]], over: 44 * RM, rail: [RY(301), RZ(43.6) + 0.0117, 0], around: (y, grow) => held(y, grow + 2.2 * RM) },
+  crossbow: { rail: [0.2045, 0.063, 0] },
   smg: { muzzle: [[0.812, -0.022, 0.0205, 0]], over: 0.079, rail: [0.4245, 0.0512, 0] },
   carbine: { rail: [0.46, 0.06, 0] },
   minigun: { rail: [0.15, 0.108, 0], big: 1.5 },
@@ -49,7 +51,21 @@ function longbarrel(o, k) {
     o.lathe("bare", 0x5d6264, [[r * 0.5, b - 0.001], [r * 0.5, b + 0.0015], [r * 0.66, b + 0.0015], [r * 0.66, b - 0.001]], z, { x, seg: 16, soot: [b - 0.01, b, 0.4] }).bore(b + 0.0008, z, r * 0.5, x);
   }
   // Two barrels are held together by a band.
-  if (SEATS[k].muzzle.length > 1) { const [y, z] = SEATS[k].muzzle[0]; o.slab("steel", TONE.graphite, plate(y + 0.09, z - 0.026, y + 0.108, z + 0.026, 0.008), 0.1, { bevel: 0.006 }); }
+  if (SEATS[k].muzzle.length > 1) {
+    const [y, z, r] = SEATS[k].muzzle[0], both = (d, grow) => girdle(SEATS[k].muzzle.map(([, , , x]) => Array.from({ length: 12 }, (_, i) => [x + Math.cos((i / 6) * Math.PI) * r * 0.74, y + d, z + Math.sin((i / 6) * Math.PI) * r * 0.74])), grow);
+    o.hull("steel", TONE.graphite, [[0.088, 0.001], [0.0895, 0.0032], [0.1065, 0.0032], [0.108, 0.001]].map(([d, g]) => both(d, g)), { wrap: true, bevel: 0.0006, crease: 0.5 });
+  }
+}
+// A gun that has no rail of its own gets one: a short piece of steel, and two bands that hold it to wood and barrel, each with a screw at its side.
+function mount(o, k) {
+  const { rail: [y, z], around } = SEATS[k];
+  if (!around) return;
+  o.rail("steel", TONE.black, y + 0.003, y + 0.112, z - 0.0117, { under: true, wide: 0.0285, high: 0.0117, pitch: 0.0182 });
+  for (const a of [y + 0.0065, y + 0.0965]) {
+    o.hull("steel", TONE.graphite, [[0, 0.0004], [0.001, 0.0022], [0.011, 0.0022], [0.012, 0.0004]].map(([d, g]) => around(a + d, g)), { wrap: true, bevel: 0.0005, crease: 0.5 });
+    const ring = around(a + 0.006, 0.002), [x, , low] = ring.reduce((p, q) => (q[0] < p[0] ? q : p));
+    o.slab("steel", TONE.black, plate(a - 0.0006, low - 0.009, a + 0.0126, low + 0.007, 0.002), 0.0062, { x: x - 0.0016, bevel: 0.0014 }).bolt(a + 0.006, low - 0.001, 0.0044, 0.0062, { x: x - 0.0016, side: -1, turn: a * 90, high: 0.0012 });
+  }
 }
 // On the pistol: a short square box that fills the place before the guard, a dark glass in front, a screw across it, and a button where his finger reaches it.
 function lamp(o) {
@@ -68,6 +84,7 @@ function lamp(o) {
 // A slim case on a jaw that bites into the rail, a rubber button behind, a screw at its side, and in front a dark glass with a red point in it.
 function laser(o, k) {
   if (k === "pistol") return lamp(o);
+  mount(o, k);
   const [y, z, x] = SEATS[k].rail, n = SEATS[k].big || 1, Y = (v) => y + v * n, Z = (v) => z + v * n, at = (l) => l.map(([a, b, ...more]) => [Y(a), Z(b), ...more.map((v) => v * n)]);
   o.slab("steel", TONE.graphite, at([[0.021, -0.0125, 0.003], [0.083, -0.0125, 0.003], [0.083, 0.006, 0.002], [0.021, 0.006, 0.002]]), 0.042 * n, { x, bevel: 0.0035 * n });
   o.slab("poly", TONE.poly, at([[0.002, 0.0035, 0.003], [0.1045, 0.0035, 0.003], [0.112, 0.01, 0.005], [0.112, 0.031, 0.006], [0.103, 0.0395, 0.006], [0.0215, 0.0395, 0.008], [0.002, 0.0265, 0.006]]), 0.0375 * n, { x, bevel: 0.0052 * n, pocket: [
@@ -82,6 +99,7 @@ function laser(o, k) {
 }
 // Dark wood with places for his fingers, two rings of steel and a foot of rubber, held on the rail by a jaw with a screw.
 function foregrip(o, k) {
+  mount(o, k);
   const [y, z, x] = SEATS[k].rail, at = (l) => l.map(([a, b, ...more]) => [y + a, z + b, ...more]);
   o.slab("steel", TONE.graphite, at([[0.0195, -0.0125, 0.003], [0.0925, -0.0125, 0.003], [0.0955, 0.0085, 0.004], [0.0165, 0.0085, 0.004]]), 0.0445, { x, bevel: 0.0038 }).slab("steel", TONE.graphite, at([[0.0285, 0.0055, 0.002], [0.0835, 0.0055, 0.002], [0.0815, 0.0185, 0.003], [0.0305, 0.0185, 0.003]]), 0.0395, { x, bevel: 0.0042 });
   o.slab("oiled", TONE.smoked, at([[0.0325, 0.0155, 0.003], [0.0795, 0.0155, 0.003], [0.0835, 0.036, 0.018], [0.0765, 0.0555, 0.016], [0.0825, 0.0765, 0.016], [0.0755, 0.0965, 0.016], [0.0795, 0.1335, 0.006], [0.0305, 0.1335, 0.006], [0.0335, 0.085, 0.05], [0.0285, 0.0405, 0.03]]), 0.0425, { x, bevel: 0.0155, steps: 3, down: true });
@@ -96,13 +114,7 @@ const BIG = {
     o.slab("tape", 0x35372a, mm([[...slant(-18, 150)], [...slant(17, 139)], [...slant(17, 145)], [...slant(-18, 156)]]), 23 * MEASURES.M, { bevel: 0.0066, steps: 2, down: true });
   },
   smg(o) { loaded(o); bentMag(o, 0.395); },
-  rifle(o) {
-    for (const z of [0.052, 0.067]) o.rod("brass", TONE.brass, 0.186, 0.242, z, 0.009, { seg: 12 }).lathe("brass", TONE.copper, [[0.0085, 0.241], [0.007, 0.257], [0.0025, 0.272], [0, 0.273]], z, { seg: 12 });
-    const body = [[0.17, 0.072, 0.004], [0.284, 0.066, 0.004], [0.296, 0.136, 0.06], [0.324, 0.24, 0.1], [0.376, 0.342], [0.268, 0.386], [0.212, 0.27, 0.12], [0.182, 0.146, 0.06]];
-    o.slab("steel", TONE.graphite, body, 0.044, { bevel: 0.006, pocket: [[0.2, 0.216, 0.25], [0.244, 0.262, 0.298]].map(([a, b, c]) => ({ pts: [[a - 0.004, 0.096], [a + 0.004, 0.096], [b + 0.004, 0.19], [c + 0.004, 0.262], [c - 0.004, 0.264], [b - 0.004, 0.191]], deep: 0.0026, rim: 0.0014, plain: true })) });
-    o.slab("tape", TONE.tape, [[0.2385, 0.3245, 0.004], [0.3485, 0.2855, 0.004], [0.3645, 0.3195, 0.004], [0.2545, 0.3605, 0.004]], 0.048, { bevel: 0.0085, steps: 2 });
-    o.slab("poly", TONE.poly, [[0.256, 0.382, 0.004], [0.38, 0.332, 0.004], [0.39, 0.353, 0.006], [0.266, 0.404, 0.006]], 0.053, { bevel: 0.006 });
-  },
+  rifle(o) { clip(o, 84); },
 };
 const DRAW = { silencer, longbarrel, laser, foregrip, bigmag: (o, k) => BIG[k](o) };
 export const extra = (o, k, id) => DRAW[id](o, k);

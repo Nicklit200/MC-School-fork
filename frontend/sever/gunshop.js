@@ -290,11 +290,11 @@ export function createGunshop(g) {
         const e = (q.el = fieldsEl.querySelector('[data-at="' + q.at + '"]')), id = inPlace(o, q.at), can = (q.can = !id && fitsAt(q.at).some((k) => count(s, k) > 0)), pic = e.firstChild, want = id || "plus";
         e.className = "field" + (id ? " r" + rareOf(id) + " full" : can ? " ready" : "") + (q.at === place ? " open" : place ? " aside" : "");
         e.setAttribute("aria-label", PLACES[q.at] + ": " + (id ? low(id) : "пусто"));
-        if (pic.dataset.id !== want) { pic.dataset.id = want; pic.innerHTML = id ? g.art(id) : "<b></b>"; }
+        if (pic.dataset.id !== want) { pic.dataset.id = want; pic.innerHTML = id ? g.art(id + "@" + o.k) : "<b></b>"; }
       }
       // So do the cards: on a phone a finger that has taken something from one of them is lost with it.
       const parts = $(".parts"), key2 = place && o.k + ":" + place;
-      if (place && parts.dataset.k !== key2) { parts.dataset.k = key2; parts.innerHTML = fitsAt(place).map((id) => '<button data-id="' + id + '">' + g.art(id) + "<b></b><u></u></button>").join(""); }
+      if (place && parts.dataset.k !== key2) { parts.dataset.k = key2; parts.innerHTML = fitsAt(place).map((id) => '<button data-id="' + id + '">' + g.art(id + "@" + o.k) + "<b></b><u></u></button>").join(""); }
       for (const b of place ? parts.children : []) {
         const { id } = b.dataset, how = stateOf(id), n = count(s, id), mark = how === "on" ? "check" : how === "none" ? "craft" : "", sign = b.lastElementChild;
         b.className = "part r" + rareOf(id) + " " + how + (picked === id ? " pick" : "") + (hand?.id === id || work?.q.id === id ? " away" : "");

@@ -7,7 +7,7 @@ import { apart, rand } from "./dice.js";
 import { ITEMS, WEARS } from "./data.js";
 import { isTool, tool } from "./heldtools.js";
 import { drawsOf, isArm } from "./gunparts.js";
-import { gunwords } from "./gunforge.js";
+import { fewer, gunwords } from "./gunforge.js";
 import { aged, isStuff } from "./gunmetal.js";
 import { read } from "./gunmods.js";
 import { CURIOS, DECOR } from "./curios.js";
@@ -117,6 +117,15 @@ function coarse(s, to = (v) => v, lost = false) {
       if (rows.at(-1)[0] - rows[0][0] < 0.03 || (b - a) + (d - c) < 0.03) return o;
       hex = hue(kind, hex);
       rows.slice(1).forEach((r, i) => { const A = at(rows[i]), B = at(r), mid = [x + (a + b) / 2, (rows[i][0] + r[0]) / 2, (c + d) / 2]; A.forEach((_, j) => { const n = (j + 1) % A.length; face([A[j], A[n], B[n], B[j]], mid, hex, k); }); if (!i) face(A, mid, hex, k); if (i === rows.length - 2) face(B, mid, hex, k); });
+      return o;
+    },
+    // What is carved or sewn: few rings with six points.
+    hull(kind, hex, rings, { x = 0, loop } = {}) {
+      const all = fewer(rings, 6, 0.012, loop).map((l) => l.map(([a, b, c]) => [a + x, b, c])), flat = all.flat(), wide = [0, 1, 2].map((c) => { const v = flat.map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a), k = code(kind), mid = (l) => [0, 1, 2].map((c) => l.reduce((m, p) => m + p[c], 0) / l.length);
+      if (wide[0] < 0.05 || wide[0] * wide[1] < 0.0012) return o;
+      hex = hue(kind, hex);
+      for (let r = 1; r < all.length + (loop ? 1 : 0); r++) { const A = all[r - 1], B = all[r % all.length], m = mid([...A, ...B]); A.forEach((_, i) => { const j = (i + 1) % A.length; face([A[i], A[j], B[j], B[i]], m, hex, k); }); }
+      if (!loop) { const m = mid(flat); face(all[0], m, hex, k); face(all.at(-1), m, hex, k); }
       return o;
     },
     rod(kind, hex, from, end, z, r, { x = 0, r2 = r } = {}) { if (r > 0.006 || abs(end - from) > 0.1) tube(kind, hex, [x, from, z], [x, end, z], max(r, 0.01), max(r2, 0.01), r > 0.03 ? 7 : 5); return o; },

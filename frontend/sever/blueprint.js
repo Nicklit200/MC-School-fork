@@ -37,6 +37,8 @@ function pen(out, belly, own) {
     coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => add(R - x, Array.from({ length: turns * 2 + 1 }, (_, i) => [from + ((to - from) * i) / (turns * 2), z + (i % 2 ? R : -R)]), { open: true }),
     wire: (kind, hex, pts) => (kind === "glow" ? t : add(0.02, pts.map(([x, y, z]) => (belly ? [y, -x] : [y, z])), { open: true })),
     ball: (kind, hex, y, z, r, { x = 0 } = {}) => add(r - x, ring(y, z, r)),
+    // A skin over rings: the line around all of it.
+    hull: (kind, hex, list, { x = 0 } = {}) => { const all = list.map((r) => r.pts || r), flat = []; let top = -1e9; for (const r of all) for (const p of r) top = Math.max(top, -p[0] - x); for (let r = 1; r < all.length; r++) for (let i = 0; i < all[r].length; i++) { const j = (i + 1) % all[r].length, [a, b, c, d] = [all[r - 1][i], all[r - 1][j], all[r][j], all[r][i]]; for (const q of [a, b, c, a, c, d]) flat.push(q[1], q[2]); } if (out) for (const path of rings(mask(flat, 0.004))) add(top, path); return t; },
     // A piece of his clothes: only the line around it.
     garb(pos) { const flat = []; let top = -1e9; for (let i = 0; i < pos.length; i += 3) { flat.push(pos[i + 1], pos[i + 2]); top = Math.max(top, -pos[i]); } for (const path of rings(mask(flat, 0.007))) add(top, path); return t; },
     own, top: () => (belly ? pen(belly, belly, own) : t),
