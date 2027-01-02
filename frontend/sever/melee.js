@@ -4,12 +4,12 @@
 // see pose() in models.js and stand() in people3d.js, and is laid over it softly.
 import * as T from "three";
 import { clasp } from "./people3d.js";
-import { AT, LEAD, LINE, N, STRIKE, WAYS, kindOf, oneHanded, readyFor, seriesOf } from "./strokes.js";
+import { ACROSS, AT, LEAD, LINE, N, SHAPE, STRIKE, WAYS, kindOf, oneHanded, readyFor, seriesOf } from "./strokes.js";
 
 const { abs, acos, atan2, cos, exp, hypot, max, min, PI: P, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, turned = (a) => atan2(sin(a), cos(a));
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
-const a1 = V(), b1 = V(), spot = V(), line = V(), q1 = Q(), q2 = Q(), hipsQ = Q(), trunkQ = Q(), headQ = Q(), e1 = new T.Euler(), basis = new T.Matrix4(), side = V(), pole = V(), down = V();
+const a1 = V(), b1 = V(), spot = V(), line = V(), q1 = Q(), q2 = Q(), q4 = Q(), q5 = Q(), hipsQ = Q(), trunkQ = Q(), headQ = Q(), e1 = new T.Euler(), basis = new T.Matrix4(), side = V(), pole = V(), down = V();
 
 // ---------- from one posture to the next ----------
 // A posture is a row of numbers, see AT in strokes.js. His hands go around the middle of his chest and not straight through it. u: so far on the way,
@@ -22,7 +22,16 @@ function reach(out, a, b, o, u, straight) {
   else { const s = sin(w), l = la + (lb - la) * u; a1.multiplyScalar(sin(w * (1 - u)) / s / la).addScaledVector(b1, sin(w * u) / s / lb).multiplyScalar(l); }
   out[o] = a1.x; out[o + 1] = a1.y + MID; out[o + 2] = a1.z;
 }
-const spin = (out, a, b, o, u) => { q1.fromArray(a, o).slerp(q2.fromArray(b, o), u).toArray(out, o); };
+// What he holds takes the shortest way from where it points to where it will point, and turns around itself meanwhile.
+function spin(out, a, b, o, u) {
+  q1.fromArray(a, o); q2.fromArray(b, o);
+  a1.copy(Y).applyQuaternion(q1); b1.copy(Y).applyQuaternion(q2);
+  if (a1.dot(b1) < -0.98) return void q1.slerp(q2, u).toArray(out, o);
+  q4.setFromUnitVectors(a1, b1);
+  q5.copy(q4).multiply(q1).invert().multiply(q2);
+  const twist = turned(2 * atan2(q5.y, q5.w));
+  q5.identity().slerp(q4, u).multiply(q1).multiply(q4.setFromAxisAngle(Y, twist * u)).toArray(out, o);
+}
 const plain = (out, a, b, from, to, u) => { for (let i = from; i < to; i++) out[i] = a[i] + (b[i] - a[i]) * u; };
 const arms = (out, a, b, u, straight) => { reach(out, a, b, AT.hand, u, straight); spin(out, a, b, AT.lie, u); reach(out, a, b, AT.other, u, straight); spin(out, a, b, AT.otherLie, u); plain(out, a, b, AT.join, AT.hips, u); };
 // The same for his other side: what is in the one hand is in the other one then. Only for blows with one hand.
@@ -104,6 +113,9 @@ export function landed(r, k) { if (r.bout) r.bout.stop = stopOf(k); }
 // The blow he is at, or nothing: { way: where it goes, as he sees it: to the side of his tool, up, ahead; heavy }.
 export const blowOf = (r) => (r.bout?.blow ? r.bout.now ?? null : null);
 
+// Does the way from here to there lead through his head?
+const crosses = (st, goal) => { const o = st.left ? AT.otherLie : AT.lie; spin3(st.at, o, line); spin3(goal, o, side); st.side = +((side.z < 0 && line.z >= 0 ? side.x : line.x) * (st.left ? -1 : 1) > 0); return (line.dot(side) < 0.5 || line.x * side.x < 0) && min(line.z, side.z) < 0.2; };
+
 // Where the feet are to stand, as he sees it: [[x, z, turn], the other one].
 const REST = [[-0.128 - sin(0.3) * BALL, 0.05 + cos(0.3) * BALL, -0.3], [0.112 + sin(0.2) * BALL, -0.012 + cos(0.2) * BALL, 0.2]];
 function steps(st, dt, o, feet, quick) {
@@ -150,6 +162,56 @@ function lay(r, i, lie, k) {
   return m;
 }
 
+// Nothing he holds goes through himself: it is pushed out of his trunk (an oval column), his head (a ball) and the largest backpack (a box), as his
+// trunk sees them. And both his arms are only so long.
+const ARM = 0.562, OTHER = 0.57, NEAR = 0.17, WIDE = 0.205, DEEP = 0.172, SKULL = 0.158, PACK = [-0.28, 0.23, 0.02, 0.7, -0.47, -0.13], out3 = V(), n3 = V(), p3 = V(), up3 = V();
+// How deep a point is in there, and the way out of it.
+function depth(p, head, out) {
+  let d = 0;
+  if (p.y > -0.12 && p.y < 0.52) {
+    const e = hypot(p.x / WIDE, p.z / DEEP);
+    if (e < 1) { const n = hypot(p.x / WIDE / WIDE, p.z / DEEP / DEEP) || 1, x = p.x / WIDE / WIDE / n, z = p.z / DEEP / DEEP / n, far = (1 - e) * hypot(p.x, p.z) / max(e, 0.05); d = min(far, DEEP); out.set(e > 0.05 ? x : 0, 0, e > 0.05 ? z : 1); }
+  }
+  const h = SKULL - p3.copy(p).sub(head).length();
+  if (h > d) { d = h; out.copy(p3).normalize(); }
+  if (p.x > PACK[0] && p.x < PACK[1] && p.y > PACK[2] && p.y < PACK[3] && p.z > PACK[4] && p.z < PACK[5]) {
+    const l = [p.x - PACK[0], PACK[1] - p.x, 9, PACK[3] - p.y, p.z - PACK[4], 9], i = l.indexOf(min(...l));
+    if (l[i] > d) { d = l[i]; out.set(i === 0 ? -1 : i === 1 ? 1 : 0, i === 3 ? 1 : 0, i === 4 ? -1 : 0); }
+  }
+  return d;
+}
+// hand, line: where it is and which way it points, edge: where its edge looks. far: how far along it his other hand lies, 0 for with one. Returns that, as far as he can reach.
+function fit(r, i, k, hand, line, edge, far, slide, high, up) {
+  const shape = SHAPE[k];
+  if (!shape) return far;
+  const low = shape[0] - slide, top = shape[1] - slide, own = r.arms[i].up.position, other = r.arms[1 - i].up.position, head = b1.set(0, 0.145, 0.01).applyQuaternion(r.head.quaternion).add(r.head.position);
+  let on = far;
+  for (let turn = 0; turn < 5; turn++) {
+    let worst = 0;
+    // Nothing goes into the ground.
+    const end = high + up.dot(p3.copy(hand).addScaledVector(line, top)) - 0.05;
+    if (end < 0) line.addScaledVector(up, (-1.1 * end) / top).normalize();
+    const test = (y, z) => { a1.copy(hand).addScaledVector(line, y); if (z) a1.addScaledVector(edge, z); const d = depth(a1, head, n3); if (d > worst) { worst = d; out3.copy(n3); } };
+    // The closer to his hand the closer together: there it is near him.
+    for (const y of [low, low * 0.7, low * 0.4, 0.06, 0.14, 0.24, 0.36, 0.5, 0.66, top]) if (y <= top) test(y, 0);
+    for (let n = 2; n < shape.length; n++) test(shape[n][0] - slide, shape[n][1]);
+    if (worst > 0) hand.addScaledVector(out3, worst);
+    if (far) {
+      // His other hand slides along it to where his arm ends.
+      a1.copy(hand).sub(other);
+      const b = a1.dot(line), c = b * b - a1.lengthSq() + OTHER * OTHER;
+      on = c > 0 ? min(far, max(0.07, sqrt(c) - b)) : clamp(-b, 0.07, far);
+      const l = a1.addScaledVector(line, on).length(), d = l > OTHER ? l - OTHER : l < NEAR ? l - NEAR : 0;
+      if (d) { hand.addScaledVector(a1, -d / l); worst = 1; }
+    }
+    // Nor does an arm fold up completely.
+    const l = a1.copy(hand).sub(own).length(), d = l > ARM ? l - ARM : l < NEAR ? l - NEAR : 0;
+    if (d) hand.addScaledVector(a1, -d / l);
+    if (!worst) break;
+  }
+  return on;
+}
+
 // ---------- all of it ----------
 // r: his rig, after his usual pose. dt: seconds since the last time. tool, other: what is in the one hand and in the other one, as names. swing, long: so many
 // seconds of so many are left of the blow, left: he strikes with the other hand. lands: at this part of it it hits. work: "tree" or "ore", dark: nobody has noticed
@@ -162,7 +224,7 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   st.t += dt; st.since += dt;
   const one = oneHanded(tool, other) || left, mine = !off && (kindOf(tool).own || (!tool && (strikes || ready))), too = !off && !!other && kindOf(other).own;
   // ---------- which blow ----------
-  if (!strikes) { if (st.swing > 0 || st.blow) st.since = 0; st.blow = null; st.swing = 0; st.late = 0; st.stop = 0; }
+  if (!strikes) { if (st.swing > 0 || st.blow) st.since = 0; if (st.blow) st.via = crosses(st, readyFor(tool, other, one, ready).s) ? 0.16 : 0; st.blow = null; st.swing = 0; st.late = 0; st.stop = 0; }
   else if (swing > st.swing || !st.blow) {
     const key = [tool, other, left, work, dark].join(), list = seriesOf(left ? other : tool, { one, work, dark, other: left ? tool : other });
     st.n = key === st.last && (st.blow || st.since < AGAIN) ? (st.n + 1) % list.length : 0;
@@ -201,6 +263,8 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
     st.fast = false;
     const k = 1 - exp(-dt * (ready ? 13 : 10));
     // He breathes, and what is heavy moves a little.
+    // From one shoulder to the other what he holds goes before his chest and not through his head.
+    if (st.via > 0) { st.via -= dt; const way = ACROSS[one ? "one" : "two"][st.side]; (st.left ? mirror(st.flip, way) : way).forEach((v, i) => { if (st.left ? i >= AT.other && i < AT.join : i < AT.other) goal[i] = v; }); }
     const { sway = [0, 0] } = stance, s1 = sin(st.t * sway[1]), s2 = sin(st.t * sway[1] * 0.5 + 1);
     goal[AT.hand + 1] += s1 * 0.012 * sway[0]; goal[AT.sink] += (s1 * 0.5 + 0.5) * 0.012 * sway[0]; goal[AT.trunk] += s2 * 0.03 * sway[0]; goal[AT.bend] += s1 * 0.012;
     if (!stance.two) goal[AT.other + 1] += s1 * 0.012 * sway[0];
@@ -244,38 +308,42 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
   // ---------- hands ----------
   const fist = !tool && !other, two = s[AT.join] > 0.5;
   r.fists?.(!!tool || fist || strikes, two || !!other || (fist && fights));
-  const k1 = st.w, k2 = max(st.w2, s[AT.join] * st.w), way = spin3(s, AT.lie, line);
+  const k1 = st.w, k2 = max(st.w2, s[AT.join] * st.w), j = s[AT.join];
+  up3.copy(Y).applyQuaternion(q1.copy(r.hips.quaternion).multiply(r.torso.quaternion).invert());
+  let far = s[AT.far];
   if (k1 > 0.001) {
-    clasp(r, 1, spot.fromArray(s, AT.hand), way, k1, s[AT.high]);
-    const m1 = lay(r, 1, q2.fromArray(s, AT.lie), k1);
+    const way = spin3(s, AT.lie, line), edge = side.copy(Z).applyQuaternion(q2.fromArray(s, AT.lie));
+    spot.fromArray(s, AT.hand);
+    if (tool) {
+      far = fit(r, 1, tool, spot, way, edge, j > 0.5 ? far : 0, s[AT.slide] * k1, r.hips.position.y, up3) || far;
+      // What has been moved out of his way is where it is, also for the light behind it.
+      q2.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(q2), way));
+    }
+    hand3.copy(spot); lie3.copy(q2); way3.copy(way);
+    clasp(r, 1, spot, way, k1, s[AT.high]);
+    const m1 = lay(r, 1, q3.copy(lie3), k1);
     // He has gone up along the shaft with his hand, nearer to what is heavy.
     if (m1 && s[AT.slide] > 0.004) { m1.position.set(0, -s[AT.slide] * k1, 0).applyQuaternion(m1.quaternion); r.slid = m1; }
   }
   if (k2 > 0.001) {
-    const j = s[AT.join];
-    spot.fromArray(s, AT.other);
-    if (j > 0) {
-      // On the shaft, so far in front as his arm goes.
-      a1.fromArray(s, AT.hand); b1.copy(a1).sub(r.arms[0].up.position);
-      const b = b1.dot(way), c = b1.lengthSq() - 0.572 ** 2, far = min(s[AT.far], max(0.07, sqrt(max(0, b * b - c)) - b));
-      spot.lerp(a1.addScaledVector(way, far), j);
-    }
-    spin3(s, AT.otherLie, side); side.lerp(way, j).normalize();
-    clasp(r, 0, spot, side, k2, s[AT.high2]);
-    if (other && !two) lay(r, 0, q2.fromArray(s, AT.otherLie), k2);
+    spin3(s, AT.otherLie, line); q2.fromArray(s, AT.otherLie); spot.fromArray(s, AT.other);
+    if (other && !two) { fit(r, 0, other, spot, line, side.copy(Z).applyQuaternion(q2), 0, 0, r.hips.position.y, up3); q2.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(q2), line)); }
+    if (left) { hand3.copy(spot); lie3.copy(q2); }
+    q3.copy(q2);
+    if (j > 0) { spot.lerp(a1.copy(hand3).addScaledVector(way3, far), j); line.lerp(way3, j).normalize(); }
+    clasp(r, 0, spot, line, k2, s[AT.high2]);
+    if (other && !two) lay(r, 0, q3, k2);
   }
   // Where the end of it is in the world, for the light that follows it.
   const [from, to, aside = 0] = LINE[left ? other : tool] || [0, 0];
   st.hot = to > 0 && st.fast ? 1 : 0;
-  if (st.hot) for (const [v, d, e] of [[st.root, from, 0], [st.tip, to, aside]]) ends(r, s, st.left, v, d, e, o, st.dir);
+  if (st.hot) { ends(r, st.root, from, 0, o, st.dir); ends(r, st.tip, to, aside, o, st.dir); }
   return true;
 }
-const spin3 = (s, o, v) => v.set(0, 1, 0).applyQuaternion(q1.fromArray(s, o));
-// A point of what he strikes with, so far along it and so far to its edge, in the world. high: over the ground he stands on.
-function ends(r, s, left, v, far, edge, o, dir) {
-  const h = left ? AT.other : AT.hand, l = left ? AT.otherLie : AT.lie;
-  v.set(0, far, edge).applyQuaternion(q1.fromArray(s, l)); v.x += s[h]; v.y += s[h + 1]; v.z += s[h + 2];
-  v.applyQuaternion(r.torso.quaternion).applyQuaternion(r.hips.quaternion).add(r.hips.position);
+const hand3 = V(), way3 = V(), lie3 = Q(), q3 = Q(), spin3 = (s, o, v) => v.set(0, 1, 0).applyQuaternion(q1.fromArray(s, o));
+// A point of what he strikes with, so far along it and so far to its edge, in the world: above the ground he stands on.
+function ends(r, v, far, edge, o, dir) {
+  v.set(0, far, edge).applyQuaternion(lie3).add(hand3).applyQuaternion(r.torso.quaternion).applyQuaternion(r.hips.quaternion).add(r.hips.position);
   const c = cos(dir), n = sin(dir), { x, z } = v;
   v.x = o.x + x * c + z * n; v.z = o.z + z * c - x * n;
 }
