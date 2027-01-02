@@ -10,6 +10,12 @@ import { BUILDS, ITEMS, RECIPES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { KITS } from '../../sever/kits.js'
 // @ts-ignore: plain JS game module
+import { brush, drawsOf } from '../../sever/gunparts.js'
+// @ts-ignore: plain JS game module
+import { FITS } from '../../sever/gunmods.js'
+// @ts-ignore: plain JS game module
+import { Kit } from '../../sever/models.js'
+// @ts-ignore: plain JS game module
 import { covers, mask } from '../../sever/chalk.js'
 // @ts-ignore: plain JS game module
 import { RARITY, longOf, rareOf } from '../../sever/rarity.js'
@@ -75,6 +81,28 @@ describe('Sever kits, what is written down', () => {
     // What is left over is something the recipe asks for.
     if (q.left) expect(Object.keys(r.cost)).toContain(q.left)
     expect(Object.keys(r.cost)).toContain(rules.leftOf(k))
+  })
+  // A name that is drawn twice makes two pieces, and only the last of them moves or goes away: rust that stays however long he files. And where the
+  // broken edge is wider than the frame around an opening, the opening closes, and what he puts in there is never seen.
+  it('draws every piece that moves only once, and what is cut out of something is open', () => {
+    const size = (l: number[][]) => Math.abs(l.reduce((a, [x, y], i) => a + x * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * y, 0)) / 2
+    const face = (pts: number[][], thick: number, more: object) => {
+      const k = new Kit()
+      brush(k).slab('shiny', 0xffffff, pts, thick, { ...more, x: 0 })
+      let a = 0
+      for (const geo of Object.values(k.parts).flat() as any[]) { const p = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < p.count; i += 3) if (n.getX(i) < -0.99 && n.getX(i + 1) < -0.99) a += size([0, 1, 2].map((j) => [p.getY(i + j), p.getZ(i + j)])) }
+      return a
+    }
+    const look = (what: string, draw: (o: any) => void) => {
+      const names: string[] = [], open: any[][] = []
+      const spy = (o: any): any => new Proxy(o, { get: (q, m) => typeof q[m] !== 'function' ? q[m] : (...a: any[]) => { if (m === 'own') names.push(a[0]); if (m === 'slab' && a[4]?.hole?.length) open.push(a); const r = q[m](...a); return r && typeof r === 'object' && r.slab ? spy(r) : r } })
+      draw(spy(brush(new Kit())))
+      expect(names.filter((n, i) => names.indexOf(n) !== i), what + ': twice').toEqual([])
+      for (const [, , pts, thick, more] of open) { const gap = face(pts, thick, { ...more, hole: [] }) - face(pts, thick, more), all = more.hole.reduce((a: number, h: number[][]) => a + size(h), 0); expect(gap / all, what + ': how much of its opening is open').toBeGreaterThan(0.6) }
+    }
+    for (const k of Object.keys(KITS)) for (const p of KITS[k].parts) look(k + ' ' + p.id, p.draw)
+    for (const k of Object.keys(FITS)) drawsOf(k).forEach((p: any, i: number) => look(k + ' ' + (p.id || i), p.draw))
+    for (const k of Object.keys(FITS)) for (const id of FITS[k]) look(k + ' with ' + id, drawsOf(k + '+' + id).at(-1).draw)
   })
   it('knows how rare every single thing is', () => {
     expect(Object.keys(ITEMS).filter((k) => !RARITY[k])).toEqual([])
