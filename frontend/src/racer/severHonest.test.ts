@@ -92,7 +92,11 @@ describe('Sever: a save from somebody else', () => {
     expect(look({ name: 'я'.repeat(80) }).name.length).toBe(24)
     // Of a thing: what it is, how many, and how much is left of it.
     const s = inv.restore(text({ ...inv.fresh(), chest: [{ k: 'axe', n: MARK, w: MARK }, { k: '__proto__', n: 1 }, { k: 'log', n: '5' }, 'log', 7, { k: 'log', n: 4 }] }), null)
-    expect(s.chest.filter(Boolean).sort((a: any, b: any) => (a.k < b.k ? -1 : 1))).toEqual([{ k: 'axe', n: 1, w: expect.any(Number) }, { k: 'log', n: 5 }])
+    // A number may be a text, as it always could. How many it is when that is nonsense nobody knows: then there are none.
+    expect(s.chest.filter(Boolean)).toEqual([{ k: 'log', n: 9 }])
+    expect(inv.restore(text({ ...inv.fresh(), chest: [{ k: 'axe', n: 1, w: MARK }, { k: 'pick', w: '12' }] }), null).chest.filter(Boolean)).toEqual([{ k: 'axe', n: 1, w: expect.any(Number) }, { k: 'pick', n: 1, w: 12 }])
+    // Where something stands is nonsense: what lies in it is still there.
+    expect(inv.restore(text({ ...inv.fresh(), built: [{ t: 'castle', x: MARK, store: [{ k: 'steel', n: 2 }] }, { t: MARK, x: 1, z: 1, store: [{ k: 'steel', n: 9 }] }] }), null).chest.find((o: any) => o?.k === 'steel')).toEqual({ k: 'steel', n: 2 })
     expect(text(s)).not.toMatch(/pwn|proto/)
     expect(inv.restore(text({ ...inv.fresh(), buff: { k: 'toString', until: 9 } }), null).buff).toBeNull()
     expect(inv.restore(text({ ...inv.fresh(), folk: { carpenter: MARK, robber: { x: 1, z: 1, t: 1 } }, follow: { k: 'robber' }, cast: { cell: MARK } }), null)).toMatchObject({ folk: {}, follow: null, cast: {} })

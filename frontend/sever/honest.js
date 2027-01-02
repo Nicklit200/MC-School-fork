@@ -17,6 +17,8 @@ const isName = (k) => k.length <= 80 && !NEVER.includes(k) && k.search(SIGNS) < 
 
 // Each of these takes a value and gives back what may stay of it. undefined: nothing.
 const num = (lo = -1e13, hi = 1e13) => (v) => (typeof v === "number" ? Math.min(hi, Math.max(lo, v)) : undefined);
+// Of things a number that was written down as a text has always counted as well.
+const amount = (hi) => (v) => num(0, hi)(typeof v === "string" && /^\s*-?\d{1,15}(\.\d+)?\s*$/.test(v) ? +v : v);
 const whole = (lo, hi) => (v) => (typeof v === "number" ? Math.floor(Math.min(hi, Math.max(lo, v))) : undefined);
 const flag = (v) => (typeof v === "boolean" ? v : undefined);
 const words = (most) => (v) => (typeof v === "string" ? v.replace(SIGNS, "").slice(0, most) : undefined);
@@ -68,17 +70,19 @@ function plain(v, depth = 0) {
 const count = each(num()), spot = num(-500, 500), state = num(0, 99);
 // A thing, and how much of it is left. What it is and how many there can be is looked at where things are put right, see rearm.js. All of
 // them together have to find room somewhere, and putting away a million of them would take a phone an hour: room, so many cells.
-const ROOM = 6000, SHARE = 2000, kind = shaped({ k: id, n: num(0, 1e6), w: num(0, 1e6), m: num(0, 1e6) });
+const ROOM = 6000, SHARE = 2000, kind = shaped({ k: id, n: amount(1e6), w: amount(1e6), m: amount(1e6) });
 let room = 0;
 function thing(v) {
-  const o = kind(v), most = (own(ITEMS, o?.k ?? "") && ITEMS[o.k].max) || 1, cells = Math.ceil((o?.n ?? 1) / most), free = Math.min(room, SHARE);
-  if (!o) return undefined;
+  const counted = isObject(v) && v.n !== undefined, o = kind(v), most = (own(ITEMS, o?.k ?? "") && ITEMS[o.k].max) || 1, cells = Math.ceil((o?.n ?? 1) / most), free = Math.min(room, SHARE);
+  // How many of them there are is nonsense: then there are none.
+  if (!o || (counted && !own(o, "n"))) return undefined;
   // One of them alone never takes the room of all others.
   if (cells > free) o.n = free * most;
   room -= Math.max(0, Math.min(cells, free));
   return o;
 }
 const things = list(or(nothing, thing), { hole: null });
+const somewhere = (shape) => { const f = shaped(shape, { must: ["t"] }); return (v) => { const o = f(v); if (o) { o.x ??= 0; o.z ??= 0; } return o; }; };
 // What somebody makes at a station, see labor.js and works.js.
 const work = shaped({ k: id, n: num(0, 1e6), done: num(0, 1e6), t: num(), all: num(), full: num(), own: num(), took: count, worn: count, more: count });
 const SHAPE = {
@@ -90,10 +94,11 @@ const SHAPE = {
   skills: count, risen: flag, won: flag, steady: flag, wave: whole(0, 9), hordes: whole(0, 1e6), raid: or(nothing, one({ horde: 1, signal: 1 })),
   buff: or(nothing, shaped({ k: one(BUFFS), from: id, until: num() }, { must: ["k", "until"] })),
   bag: things, chest: things, truck: things, gift: things, closet: things, gear: each(or(nothing, thing)),
-  built: list(shaped({
+  // Where it stands may be nonsense, what lies in it is not lost with that.
+  built: list(somewhere({
     t: id, x: spot, z: spot, rot: num(-100, 100), hp: num(0, 1e6), grade: whole(0, 9), i: num(0, 999), k: or(nothing, id), crop: id, mod: id, at: num(), grown: num(), feed: num(), egg: num(), eggs: num(), wait: num(), left: num(), car: num(), loose: flag,
     store: things, in: things, out: things, line: things, ready: things, jobs: list(work), made: count, mine: work, from: list(num()),
-  }, { must: ["t", "x", "z"] }), { most: 1000 }),
+  }), { most: 1000 }),
   taken: count, rests: each(things), dead: list(or(id, num(), nothing)), count, base: count, hands: count, keep: count, estate: count, took: count, stays: each(count),
   folk: each(shaped({ x: spot, z: spot, rot: num(), t: num(), raw: num() }, { must: ["x", "z"] }), FOLK), cast: each(one(FOLK)),
   follow: or(nothing, shaped({ k: one(FOLK), x: spot, z: spot, l: whole(-9, 99), t: num(), hp: or(nothing, num()) }, { must: ["k"] })),
