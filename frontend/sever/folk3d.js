@@ -81,7 +81,7 @@ export function living(o, { lit = 0 } = {}) {
   // left: the one with the tool in it, as with the hero, see hands() in people3d.js.
   r.fists = (left, right) => {
     const k = (left ? "yes" : "no") + (right ? "yes" : "no");
-    if (!kept[k]) { const q = figure(key + k, () => of(o, lit, left ? "yes" : "no", right ? "yes" : "no")); kept[k] = q.crowd.geometry; q.crowd.skeleton.dispose(); }
+    if (!kept[k]) { const q = r.like(() => figure(key + k, () => of(o, lit, left ? "yes" : "no", right ? "yes" : "no"))); kept[k] = q.crowd.geometry; q.crowd.skeleton.dispose(); }
     mesh.geometry = kept[k];
   };
   // First around the arm, then the wrist, as his.

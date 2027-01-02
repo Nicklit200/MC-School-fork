@@ -16,7 +16,8 @@ import { CHAINSAW, CUTTER } from "./bladesaw.js";
 
 export const BLADES = { axe: AXE, knife: KNIFE, armyknife: ARMYKNIFE, machete: MACHETE, bat: BAT, nailbat: NAILBAT, crowbar: CROWBAR, wrench: WRENCH, sledge: SLEDGE, pick: PICK, titanpick: TITANPICK, spear: SPEAR, sabre: SABRE, fork: FORK, chainsaw: CHAINSAW, cutter: CUTTER };
 export const isBlade = (k) => Object.hasOwn(BLADES, k);
-const FAR = 11;
+// In the yard the camera stands seventeen metres away from him, and where it comes nearest, in a moment with his companion, still ten: see moment.js. So nobody has to wait there for the fine one.
+const FAR = 9.5;
 // A few lists of pieces and nothing else: what the brush needs of a Kit.
 const sheet = () => ({ parts: {} });
 function drawn(k, ids, far) {

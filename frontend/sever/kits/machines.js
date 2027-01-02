@@ -4,7 +4,7 @@
 import { beat, clay, die, ends, gone, hard, knead, mix, on, out, rings, smooth, span } from "./shapes.js";
 
 const P = Math.PI, { sin, cos, min, max, abs, hypot, floor, exp, sqrt, random } = Math, soft = (u) => u * u * (3 - 2 * u);
-const RED = 0xc4301f, LIVE = 0xe2321f, YELLOW = 0xeaa82c, BLACK = 0x272b2f, IRON = 0x5a6870, STEEL = 0xb4bfc5, PALE = 0xdbe3e6, BRASS = 0xdcb45c, CREAM = 0xf3e6c8, PITCH = 0x15191c;
+const RED = 0xc4301f, LIVE = 0xe2321f, BLACK = 0x272b2f, IRON = 0x5a6870, STEEL = 0xb4bfc5, PALE = 0xdbe3e6, BRASS = 0xdcb45c, CREAM = 0xf3e6c8, PITCH = 0x15191c;
 // A colour in the numbers the renderer counts with.
 const lin = (hex) => [16, 8, 0].map((s) => { const v = ((hex >> s) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }), blend = (a, b, u) => a.map((v, i) => mix(v, b[i], u)), times = (c, k) => c.map((v) => v * k);
 const circle = (a, b, r, n = 24, from = 0) => Array.from({ length: n }, (_, i) => [a + cos(from + (i / n) * 2 * P) * r, b + sin(from + (i / n) * 2 * P) * r]), box = (a, b, c, d, r = 0) => [[a, b, r], [c, b, r], [c, d, r], [a, d, r]];
@@ -112,6 +112,8 @@ function stand(c, u) {
 const drive = (c, v) => v.forEach((q, i) => c.slide(c.own("+iron" + i), 0, 0, -0.045 * (1 - q)));
 
 // ---------- the disc saw ----------
+// Its paint and that of the chainsaw: the same as on what he holds afterwards, see bladesaw.js.
+const OCHRE = 0x84601a, ORANGE = 0x8a3510;
 const DISC = [0.585, 0], FAR = 0.203, OVER = 0.1, POLE = [0.118, 0.042], CLIP = [0.372, -0.052], KNOB = [0.03, 0], HILT = [0.345, -0.08];
 const SHELL = [[0.058, -0.046, 0.02], [0.095, -0.084, 0.03], [0.3, -0.09, 0.03], [0.4, -0.077, 0.03], [0.428, -0.046], [0.428, 0.046], [0.4, 0.077, 0.03], [0.3, 0.09, 0.03], [0.095, 0.084, 0.03], [0.058, 0.046, 0.02]], HOLLOW = [[0.078, -0.04], [0.102, -0.07, 0.02], [0.3, -0.076], [0.394, -0.064, 0.02], [0.412, -0.04], [0.412, 0.04], [0.394, 0.064, 0.02], [0.3, 0.076], [0.102, 0.07, 0.02], [0.078, 0.04]];
 // Its face is turned on a lathe: light lies on it like a fan, and stays where it is while the disc runs. hot: how much of it glows.
@@ -140,7 +142,7 @@ function race(c, d, v, w, press) {
 }
 
 // ---------- the chainsaw ----------
-const ORANGE = 0xf26a20, COPPER = 0xe08a4c, HUB = [0.232, 0.014], CORD = 0.24, BAR = { a0: 0.4, a1: 0.782, b: 0.034, r: 0.053 }, CORE = [0.23, 0.022, -0.032], COIL = [0.146, 0.314], RUN = 2.65, ALL = ["frame", "engine", "hood", "bar", "chain"];
+const COPPER = 0xe08a4c, HUB = [0.232, 0.014], CORD = 0.24, BAR = { a0: 0.4, a1: 0.782, b: 0.034, r: 0.053 }, CORE = [0.23, 0.022, -0.032], COIL = [0.146, 0.314], RUN = 2.65, ALL = ["frame", "engine", "hood", "bar", "chain"];
 const HOOD = [[0.098, -0.07, 0.05], [0.15, -0.118, 0.05], [0.33, -0.118, 0.06], [0.4, -0.075, 0.05], [0.42, 0.03, 0.05], [0.408, 0.1, 0.04], [0.36, 0.13, 0.04], [0.12, 0.13, 0.05], [0.085, 0.08, 0.05]];
 // The line of its bar, so far away from it.
 const nose = (r) => arc(BAR.a1, BAR.b, r, -P / 2, P / 2, 12), around = (r0, r1, a) => [[a, BAR.b - r1], ...nose(r1), [a, BAR.b + r1], [a, BAR.b + r0], ...nose(r0).reverse(), [a, BAR.b - r0]];
@@ -502,7 +504,7 @@ export const KIT = {
           o.dish("shiny", PALE, [[0.028, 0.03], [0.028, 0.0415], [0.0255, 0.0445], [0.021, 0.0445]], ...KNOB, { seg: 20 });
           paint(o.own("knob", [...KNOB, -0.04]).dish("shiny", LIVE, [[0.0205, 0.036], [0.0205, 0.051], [0.017, 0.056], [0, 0.0575]], ...KNOB, { seg: 20, fade: 0 }), 0xffd8c8, circle(...KNOB, 0.0055, 10), 0.058);
           // The lower half of the shell: ribs in its bed, a wall between battery and motor.
-          o.slab("shiny", YELLOW, SHELL, 0.072, { x: 0.038, hole: [HOLLOW], bevel: 0.006 }).slab("shiny", 0xd09020, SHELL, 0.012, { x: 0.07, bevel: 0.004, steps: 1 });
+          o.slab("paint", OCHRE, SHELL, 0.072, { x: 0.038, hole: [HOLLOW], bevel: 0.006 }).slab("paint", 0x6a4c12, SHELL, 0.012, { x: 0.07, bevel: 0.004, steps: 1 });
           paint(o, 0x2c3236, HOLLOW, -0.063);
           for (const a of [0.24, 0.3, 0.36]) o.slab("plain", 0x495157, box(a - 0.005, -0.074, a + 0.005, 0.074), 0.02, { x: 0.05, bevel: 0.002, steps: 1 });
           o.slab("plain", 0x626b71, box(0.196, -0.073, 0.204, 0.073), 0.05, { x: 0.035, bevel: 0.002, steps: 1 });
@@ -559,7 +561,7 @@ export const KIT = {
       {
         id: "cover", name: "Крышка", at: [250, 98, 0], from: [0, -0.02, -0.14], sound: "lid",
         draw(o) {
-          o.slab("shiny", YELLOW, SHELL, 0.066, { x: -0.036, bevel: 0.024, steps: 3, fine: 0.03, worn: 0.5, ink: (c, a, b) => c.multiplyScalar(1 + 0.07 * sin(a * 40 + b * 30)) });
+          o.slab("paint", OCHRE, SHELL, 0.066, { x: -0.036, bevel: 0.024, steps: 3, fine: 0.03, worn: 0.5, ink: (c, a, b) => c.multiplyScalar(1 + 0.07 * sin(a * 40 + b * 30)) });
           // A dark band, slits for the air, a bolt of lightning, a light from inside, four screws.
           o.slab("plain", BLACK, [[0.292, -0.0905], [0.318, -0.0892], [0.318, 0.0892], [0.292, 0.0905]], 0.0675, { x: -0.036, bevel: 0.024, steps: 3 });
           for (let i = 0; i < 5; i++) paint(o, PITCH, moved(box(-0.032, -0.0042, 0.032, 0.0042, 0.004), 0.244, -0.036 + i * 0.018, -0.32), 0.0694);
@@ -592,7 +594,7 @@ export const KIT = {
             t.slab("metal", 0xdfe6e9, moved(bow(0, 0, FAR - 0.03, FAR + 0.012, 0.03, 0.319, 3), ...a, (i / 18) * 2 * P), 0.017, { x: -X, bevel: 0.003, steps: 1, fine: 0.016, worn: 0.5, ink: grain });
           }
           for (let i = 0; i < 9; i++) paint(t, 0x14181b, circle(a[0] + cos(i * P / 4.5) * 0.15, a[1] + sin(i * P / 4.5) * 0.15, 0.0068, 8), X + 0.0078);
-          l.dish("shiny", 0xf08a1e, [[0.1, X + 0.006], [0.099, X + 0.0105], [0.09, X + 0.0115], [0.04, X + 0.0115]], ...a, { seg: 32 }).dish("shiny", 0xc9d2d7, [[0.043, X + 0.01], [0.043, X + 0.015], [0.039, X + 0.0175], [0, X + 0.0175]], ...a, { seg: 24 });
+          l.dish("shiny", 0xb32c1e, [[0.1, X + 0.006], [0.099, X + 0.0105], [0.09, X + 0.0115], [0.04, X + 0.0115]], ...a, { seg: 32 }).dish("shiny", 0xc9d2d7, [[0.043, X + 0.01], [0.043, X + 0.015], [0.039, X + 0.0175], [0, X + 0.0175]], ...a, { seg: 24 });
           // It runs to the left: two arrows say so.
           for (const s of [0, 1]) paint(l, 0x17130f, moved([...arc(0, 0, 0.0785, 0.35, 2.2, 12), [0.09 * cos(2.2), 0.09 * sin(2.2)], [0.0725 * cos(2.64), 0.0725 * sin(2.64)], [0.055 * cos(2.2), 0.055 * sin(2.2)], ...arc(0, 0, 0.0665, 2.2, 0.35, 12)].map(([p, q]) => [p, -q]).reverse(), ...a, s * P), X + 0.0124);
           o.own("nut", [...a, -X]).slab("shiny", 0xdde4e7, circle(...a, 0.0285, 6, 0.2), 0.022, { x: -X - 0.0275, bevel: 0.005, worn: 1 }).dish("shiny", PALE, [[0.0115, X + 0.036], [0.0115, X + 0.0405], [0, X + 0.042]], ...a, { seg: 12 });
@@ -664,7 +666,7 @@ export const KIT = {
         draw(o) {
           for (let i = 0; i < 4; i++) { const e = i % 3 ? 0.006 : 0; o.slab("shiny", i % 3 ? 0xb9c5cb : 0xd6dee2, box(0.118 + e, -0.064 + i * 0.011, 0.342 - e, -0.0575 + i * 0.011), 0.09, { x: -0.012, bevel: 0.0025, steps: 1 }); }
           o.slab("shiny", 0x3b454b, box(0.14, -0.05, 0.32, 0.08), 0.05, { x: 0.006, bevel: 0.004, steps: 1 }).slab("plain", BLACK, box(0.126, 0.12, 0.334, 0.137), 0.07, { x: 0, bevel: 0.005 });
-          o.slab("shiny", ORANGE, [[0.128, 0.066], [0.332, 0.066], [0.338, 0.11, 0.03], [0.296, 0.128, 0.03], [0.164, 0.128, 0.03], [0.122, 0.11, 0.03]], 0.08, { x: -0.006, bevel: 0.012 }).dish("plain", 0x1d2124, [[0.0245, 0.045], [0.0245, 0.049], [0.021, 0.051], [0, 0.051]], 0.23, 0.097, { seg: 18 }).dish("shiny", 0xc9d2d7, [[0.0085, 0.05], [0.0085, 0.055], [0, 0.056]], 0.23, 0.097, { seg: 12 });
+          o.slab("paint", ORANGE, [[0.128, 0.066], [0.332, 0.066], [0.338, 0.11, 0.03], [0.296, 0.128, 0.03], [0.164, 0.128, 0.03], [0.122, 0.11, 0.03]], 0.08, { x: -0.006, bevel: 0.012 }).dish("plain", 0x1d2124, [[0.0245, 0.045], [0.0245, 0.049], [0.021, 0.051], [0, 0.051]], 0.23, 0.097, { seg: 18 }).dish("shiny", 0xc9d2d7, [[0.0085, 0.05], [0.0085, 0.055], [0, 0.056]], 0.23, 0.097, { seg: 12 });
           for (let i = 0; i < 6; i++) paint(o, 0xb9501a, moved([[0.0105, -0.0018], [0.0195, -0.0034], [0.0195, 0.0034], [0.0105, 0.0018]], 0.23, 0.097, i * P / 3), 0.0515);
 
           // Between two cheeks of steel a bare iron core: there the copper goes around. Its end is waiting for him.
@@ -693,7 +695,7 @@ export const KIT = {
       {
         id: "hood", name: "Кожух", at: [250, -80, 0], from: [0, -0.02, -0.14], sound: "lid",
         draw(o) {
-          o.slab("shiny", ORANGE, HOOD, 0.07, { x: -0.07, bevel: 0.03, steps: 4, fine: 0.032, worn: 0.45, fade: 0.35, ink: (c, a, b) => c.multiplyScalar(1 + 0.16 * span(-b, -0.02, 0.1) + 0.05 * sin(a * 33 + b * 21)) });
+          o.slab("paint", ORANGE, HOOD, 0.07, { x: -0.07, bevel: 0.03, steps: 4, fine: 0.032, worn: 0.45, fade: 0.35, ink: (c, a, b) => c.multiplyScalar(1 + 0.16 * span(-b, -0.02, 0.1) + 0.05 * sin(a * 33 + b * 21)) });
           // A pale stripe that follows the front of it, slits above, and the cap of the tank.
           paint(o, CREAM, [[0.318, -0.0875], [0.342, -0.0875], [0.3775, 0.0995], [0.353, 0.0995]], 0.1058);
           for (let i = 0; i < 4; i++) paint(o, 0x6e2a08, box(0.15 + i * 0.03, -0.083, 0.17 + i * 0.03, -0.074, 0.004), 0.1058);
@@ -712,8 +714,7 @@ export const KIT = {
         draw(o) {
           const { a1, b } = BAR, r = 0.043, top = 0.0634;
           o.slab("shiny", 0xdbe3e7, [[0.355, b - r], ...nose(r), [0.355, b + r]], 0.016, { x: -0.055, bevel: 0.003, steps: 1, fine: 0.03, worn: 0.6, ink: steel(8, { way: 0.2, many: 12, deep: 0.24 }) });
-          paint(o, 0x96a3a9, around(0.031, 0.0345, 0.362), top);
-          paint(paint(paint(o, 0x30373c, box(0.52, b - 0.0155, 0.67, b + 0.0155, 0.01), top), ORANGE, box(0.682, b - 0.0155, 0.712, b + 0.0155, 0.008), top), CREAM, moved([[-0.05, -0.0035], [0.03, -0.0035], [0.03, -0.009], [0.05, 0], [0.03, 0.009], [0.03, 0.0035], [-0.05, 0.0035]], 0.595, b), top + 0.0004);
+          o.stamp("СЕВЕР 50", 0.5, b - 0.0145, 0.029, 0.016, { x: -0.055, kind: "paint", hex: PITCH, fat: 0.2 });
           paint(o, 0x1d2124, box(0.385, b - 0.007, 0.47, b + 0.007, 0.007), top);
           for (let i = 0; i < 5; i++) stud(o, 0x7f8b92, a1 + cos(i * 1.2566) * 0.018, b + sin(i * 1.2566) * 0.018, 0.0046, top - 0.0004, 0.002, 6);
           stud(o, 0x626e76, a1, b, 0.0092, top - 0.0004, 0.003, 10);

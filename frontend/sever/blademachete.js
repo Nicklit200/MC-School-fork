@@ -18,7 +18,7 @@ const RIVETS = [[0.072, 0.002], [0.006, 0.001], [-0.07, 0.003]], EYE = [-0.1235,
 // The blade when it is cold and ground. Every blow of the hammer is seen in it.
 export function steel(o) {
   const dent = dents(0.027, 0.0011, 9);
-  o.ground({ back: along(MBACK), edge: along(MBELLY), thick: (u) => mix(0.0042, 0.003, u) * (1 - 0.6 * span(u, 0.86, 1)), grind: (u) => mix(0.0006, 0.0205, span(u, 0.055, 0.11)) * (1 - 0.1 * u), keen: (u) => 0.0058 * span(u, 0.07, 0.12), grooves: [{ from: 0.03, to: 0.7, in: [0.0098, 0.0105], deep: 0.0019 }], n: 64, bevel: 0.0014, dent, hue: { flat: 0x2a2c2d, slope: 0x6d7b85, keen: 0xbccedb }, stuff: { slope: "bare" }, stops: [0.055, 0.07, 0.09, 0.11, 0.79, 0.8, 0.81], flats: { rub: 1.15, dirt: 0.06 }, slopes: { rub: 0.6, dirt: 0.05 }, nick: (u) => 0.0017 * max(0, 1 - abs(u - 0.47) / 0.006) + 0.0012 * max(0, 1 - abs(u - 0.62) / 0.005) });
+  o.ground({ back: along(MBACK), edge: along(MBELLY), thick: (u) => mix(0.0042, 0.003, u) * (1 - 0.6 * span(u, 0.86, 1)), grind: (u) => mix(0.0006, 0.0205, span(u, 0.055, 0.11)) * (1 - 0.1 * u), keen: (u) => 0.0058 * span(u, 0.07, 0.12), grooves: [{ from: 0.03, to: 0.7, in: [0.0098, 0.0105], deep: 0.0019 }], n: 64, bevel: 0.0014, dent, hue: { flat: 0x252b2f, slope: 0x6d7b85, keen: 0xbccedb }, stuff: { slope: "bare" }, stops: [0.055, 0.07, 0.09, 0.11, 0.79, 0.8, 0.81], flats: { rub: 1.15, dirt: 0.06 }, slopes: { rub: 0.6, dirt: 0.05 }, nick: (u) => 0.0017 * max(0, 1 - abs(u - 0.47) / 0.006) + 0.0012 * max(0, 1 - abs(u - 0.62) / 0.005) });
 }
 export const tang = (o) => o.slab("steel", TONE.slate, within(HILT, -0.0008), 0.0068, { bevel: 0.0011, steps: 1, band: 0.004 });
 export const MACHETE = {

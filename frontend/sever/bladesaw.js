@@ -51,11 +51,14 @@ export const CUTTER = {
     o.slab("bare", STEEL, o.far ? disc(Y1, Z1, 0.268, 11) : rim, 0.0065, { x: 0.087, bevel: 0.001, steps: 1, band: 0 });
     if (!o.far) o.slab("paint", RED, disc(Y1, Z1, 0.108, 18), 0.0085, { x: 0.087, bevel: 0.001, steps: 1, band: 0 });
     const n = o.far ? 4 : 11;
-    o.web("paint", RED, Array.from({ length: n + 1 }, (_, i) => { const a = P * (0.56 + (0.88 * i) / n); return [[0.057, 0.19], [0.057, 0.298], [0.12, 0.298], [0.12, 0.29], [0.064, 0.29], [0.064, 0.19]].map(([x, r]) => [x, Y1 + r * cos(a), Z1 + r * sin(a)]); }), { round: true, crease: 0.5, rub: 0.9, dirt: 0.06 });
+    o.web("paint", RED, Array.from({ length: n + 1 }, (_, i) => { const a = P * (0.56 + (0.88 * i) / n); return [[0.057, 0.19], [0.057, 0.298], [0.12, 0.298], [0.12, 0.29], [0.064, 0.29], [0.064, 0.19]].map(([x, r]) => [x, Y1 + r * cos(a), Z1 + r * sin(a)]); }), { round: true, crease: 0.5, wear: 0.34, dirt: 0.06 });
     if (o.far) return;
     o.slab("poly", BLACK, [[0.325, -0.0865], [0.362, -0.0805], [0.362, 0.0805], [0.325, 0.0865]], 0.1685, { bevel: 0.027, steps: 2, band: 0 });
     o.bolt(Y1, Z1, 0.034, 0.012, { x: 0.096, kind: "bare", hex: 0x8a959c, high: 0.006 });
-    for (const s of [-1, 1]) o.stamp("СЕВЕР", s < 0 ? 0.17 : 0.285, -0.0125, 0.0255, 0.166, { side: s, kind: "paint", hex: TONE.black, fat: 0.18 });
+    // On one side its name, on the other what he knows from the table: a bolt of lightning on black, and slits for the air.
+    o.stamp("СЕВЕР", 0.285, -0.0125, 0.0255, 0.166, { side: 1, kind: "paint", hex: TONE.black, fat: 0.18 });
+    o.slab("poly", BLACK, disc(0.176, 0, 0.043, 16), 0.003, { x: -0.0837, side: -1, bevel: 0.0008, steps: 1, band: 0 }).slab("paint", 0xb9862a, [[0.008, -0.03], [-0.017, 0.005], [-0.002, 0.005], [-0.008, 0.03], [0.017, -0.006], [0.002, -0.006]].map(([a, b]) => [a + 0.176, b]), 0.0016, { x: -0.0856, side: -1, bevel: 0.0003, steps: 1, band: 0 });
+    for (let i = 0; i < 4; i++) o.slab("poly", BLACK, [[-0.032, -0.0042], [0.032, -0.0042], [0.032, 0.0042], [-0.032, 0.0042]].map(([a, b]) => [0.268 + a * 0.95 + b * 0.33, -0.027 + i * 0.018 + b * 0.95 - a * 0.33]), 0.0016, { x: -0.0834, side: -1, bevel: 0.0003, steps: 1, band: 0 });
     o.slab("paint", RED, [[0.09, 0.034], [0.03, 0.03], [0.034, 0.044, 0.008], [0.084, 0.052, 0.008]], 0.018, { bevel: 0.003, steps: 1, band: 0 });
   },
 };

@@ -42,7 +42,9 @@ export function fence(W, x1, z1, x2, z2, type = "ranch", o = {}) {
     draw(b, l / n, !i, i, o);
     b.mark("shade", 0x000000, 0, 0.05, l / n + 0.3, 0.55, 0, 0.35, 0.007);
   }
-  W.solids.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, hw: l / 2, hd: type === "sand" || type === "jersey" || type === "brick" ? 0.24 : 0.1, turn, tall: high > 1.3 && type !== "mesh" && type !== "iron" });
+  // thin: a bullet goes through it, see cover.js. Boards hide whoever is behind them, so they stop it as well.
+  const thick = type === "sand" || type === "jersey" || type === "brick";
+  W.solids.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, hw: l / 2, hd: thick ? 0.24 : 0.1, turn, h: high, tall: high > 1.3 && type !== "mesh" && type !== "iron", thin: !thick && type !== "board", ...(thick && { stuff: type === "sand" ? "sand" : "stone" }) });
 }
 
 // ---------- cars ----------

@@ -11,6 +11,7 @@ import { box } from "./models.js";
 import { sketch } from "./places.js";
 import { part } from "./site.js";
 import { nookOf } from "./bay.js";
+import { sparely } from "./spare.js";
 
 const P = Math.PI, H = 2.6, Z = new T.Vector3(0, 0, 1), WOOD = [0xd8a870, 0xcb9a60, 0xe4bc8c], BRICK = [0xb0634a, 0xa85a44, 0xbc7054], ROCK = [0x9a948c, 0x8c877f, 0xa8a29a], IRON = [0x59646b, 0x6a767e];
 const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (k) => k * k * (3 - 2 * k);
@@ -172,7 +173,7 @@ export function createScaffold(g) {
     sacks: (W, n) => n && W.put("sacks", 0, 0, 0, { n: n + 1, solid: 0 }),
   };
   const KIND = { log: "log", stone: "stone", ingot: "ingot", iron: "ingot", steel: "ingot", plate: "ingot", copperbar: "ingot", plank: "plank", birchplank: "plank", oakplank: "plank", mapleplank: "plank", beam: "plank" };
-  const draw = (make, n) => { const { root } = sketch(0, s, (W) => make(W, n)); return root; };
+  const draw = (make, n) => { const { root } = sparely(() => sketch(0, s, (W) => make(W, n))); return root; };
   // A trestle with a board on it, a saw and nails: here he takes a hand in it.
   const trestle = (W) => {
     const b = W.batch;

@@ -1,5 +1,5 @@
 // What makes Галина of somebody: a headscarf full of flowers, a plait over her shoulder, a checked shirt, a quilted waistcoat
-// and rubber boots up to the knee. And her pitchfork.
+// and rubber boots up to the knee. Her pitchfork is in bladespear.js.
 import * as T from "three";
 import { ball, box, cone, cyl } from "./models.js";
 
@@ -45,11 +45,3 @@ export function countrywoman(k, part, w = 1) {
   }
 }
 export const FACE = { who: "farmer", female: true, skin: 0xe2a98a, hairColor: HAIR, hair: 5, top: 0x3f63a2, bare: true, pants: 0x4a4038, boots: BOOT, wide: 1.13, more: countrywoman };
-
-// Four tines on a long handle. The hand takes it at a third of its length: g: the pieces, all along y.
-export function fork(g) {
-  g.add("wood", cyl, 0xe8c896, [0, 0.4, 0], [0.05, 1.5, 0.05]).add("wood", cyl, 0xc09a68, [0, -0.36, 0], [0.062, 0.05, 0.062]);
-  g.add("shiny", cyl, 0x7a868c, [0, 1.12, 0], [0.06, 0.2, 0.06]).add("shiny", box, 0x8a969c, [0, 1.225, 0], [0.31, 0.034, 0.034]);
-  for (const x of [-0.145, -0.049, 0.049, 0.145]) g.add("shiny", box, 0xaab6bc, [x, 1.38, -0.012], [0.02, 0.3, 0.022], [-0.05, 0, 0]).add("shiny", cone, 0xd6dee2, [x, 1.57, -0.012], [0.024, 0.12, 0.024], [0.06, 0, 0]);
-  return g;
-}

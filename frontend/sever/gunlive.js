@@ -6,6 +6,7 @@ import { BEND, CORD, NOCK, ROOT, TIP, added, bodyOf, brush, isArm, partsOf, piec
 import { INSTEAD, SEATS } from "./gunextras.js";
 import { HOLD } from "./gunmoves.js";
 import { read } from "./gunmods.js";
+import { finely } from "./spare.js";
 
 const { PI: P, atan2, hypot, max } = Math;
 // What of it moves, and what goes along with the barrels when they break open.
@@ -33,7 +34,8 @@ function pinch() { const kit = new Kit(); brush(kit).rod("shiny", 0x59636a, -0.0
 
 // look: what it is and what is on it, see gunmods.js. Returns the gun as a group in the axes of the drawings. Its userData.live: what can be asked and moved.
 // far: as he is seen in the yard, from above and small: the same gun with few corners. All its corners are only for the table, for the bench and for his own eyes.
-export function live(look, far = false) {
+export const live = (look, far) => finely(() => made(look, far));
+function made(look, far = false) {
   const { k, mods } = read(look), g = new T.Group(), body = new Kit(), gone = mods.map((id) => INSTEAD[id]), drawn = isArm(k), own = drawn ? partsOf(k) : [], moving = (MOVING[k] || []).filter((id) => own.includes(id)), part = {}, h = HOLD[k] || {};
   const put = (kit, on, shade = true) => { if (!filled(kit)) return null; const m = kit.mesh(on); if (!shade) m.traverse((o) => { o.castShadow = false; }); return m; };
   // What he has put on it sits on the barrels when these move.

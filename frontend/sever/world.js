@@ -27,6 +27,9 @@ import { mist } from "./mist.js";
 import { solidsOf } from "./storeplan.js";
 import { createMannequin } from "./mannequin.js";
 import { createStoreroom } from "./storeroom.js";
+import { blade as leaf, nearby } from "./lawn.js";
+import { sparely } from "./spare.js";
+import { createHerd } from "./herd.js";
 import { seatsOf } from "./seats.js";
 import { SEATS as BENCHES, SIT } from "./pot.js";
 import { villager } from "./homes.js";
@@ -192,9 +195,7 @@ function ground(root, zone, mood, patches, wind, edge) {
   root.add(floor);
 
   // Short grass, one draw call.
-  const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
-  for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
-  const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
+  const blade = leaf(), grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
   // Every blade leans its own way and stays like that: the air is calm.
   grassMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .16 * sin(instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);"); };
   const total = [5200, 6500, 2600, 2200][zone], turf = new T.InstancedMesh(blade, grassMat, total), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color();
@@ -212,7 +213,7 @@ function ground(root, zone, mood, patches, wind, edge) {
   turf.count = used;
   turf.receiveShadow = true;
   turf.frustumCulled = false;
-  root.add(turf);
+  root.add(nearby(turf));
 
   // The green rim leads to the world map.
   const rim = new T.MeshBasicMaterial({ color: 0x3fd44a, transparent: true, opacity: 0.2, depthWrite: false });
@@ -235,7 +236,9 @@ function cast(t, i, make) {
   return twin;
 }
 const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade], [M.metal, metalFade]];
-export function createWorld(scene, s, arrive) {
+// Everything that stands out there is drawn with as few corners as the camera above it needs, also what is put there later: see spare.js.
+export const createWorld = (...a) => sparely(() => laid(...a));
+function laid(scene, s, arrive) {
   // Whoever comes into a wood that nobody has drawn yet starts where one comes in.
   if (wake(s)) arrive = true;
   const zone = s.zone, wild = isWild(zone), mood = wild ? moodOf(s) : MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
@@ -248,7 +251,8 @@ export function createWorld(scene, s, arrive) {
   // lie beside the old pickup. So nothing grows there.
   const scraps = [...(zone === 3 ? [[8.3, 4.4]] : []), ...HEAPS.filter((q) => q.zone === zone && !wild).map((q) => q.at)];
   const free = (x, z, d) => !(wild && place.hits(x, z, d)) && !scraps.some((q) => Math.hypot(q[0] - x, q[1] - z) < d + 1.2) && !(d > 1.25 && [glade, ring].some((q) => q && Math.hypot(q[0] - x, q[1] - z) < q[2] + d * 0.3)) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.wide || o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
-  function add(t, x, z, rot = 0, extra = {}) {
+  const add = (...a) => sparely(() => stand(...a));
+  function stand(t, x, z, rot = 0, extra = {}) {
     const g = extra.rig ? extra.rig.g : extra.mould !== undefined ? cast(t, extra.mould, () => place.model(t) || (isTree(t) ? tree(extra.mould, t) : scenery(t, 0, extra.seed))) : extra.body || place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || (extra.built?.kit ? extra.built : extra.built?.grade), extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
@@ -617,7 +621,11 @@ export function createWorld(scene, s, arrive) {
     if (c.solid) place.shift(c.solid, x, z, rot);
     if (c.thing) sized(Object.assign(c.thing, { x, z, rot }));
   }
+  // What stands still is drawn together. Whoever walks about, and a gate, are never still for long.
+  const herd = scene.isScene ? createHerd(scene, objects) : null;
+  if (herd) scene.onBeforeRender = (r, q, cam) => herd.step(cam);
   return {
+    herd,
     cars, roll, set dread(f) { dread = f; },
     // The ways around a car are looked at again, where it was and where it is.
     parked(...at) { grids = {}; solid = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
@@ -655,7 +663,7 @@ export function createWorld(scene, s, arrive) {
     restyle(o) {
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = (o.leans && resting(o.built?.grade || 0, o.x - o.leans.face)) || place?.model(o.t, o.empty) || (DRAWN.includes(o.t) && new T.Group()) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || (o.built?.kit ? o.built : o.built?.grade), o.seed);
+      const g = (o.leans && sparely(() => resting(o.built?.grade || 0, o.x - o.leans.face))) || place?.model(o.t, o.empty) || (DRAWN.includes(o.t) && new T.Group()) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || (o.built?.kit ? o.built : o.built?.grade), o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);
@@ -683,6 +691,7 @@ export function createWorld(scene, s, arrive) {
       });
     },
     clear() {
+      if (herd) { herd.clear(); scene.onBeforeRender = () => {}; }
       scene.remove(root);
       root.traverse((m) => { if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
       land?.dispose();

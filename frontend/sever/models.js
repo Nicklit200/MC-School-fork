@@ -11,10 +11,9 @@ import { boothOf } from "./booth.js";
 import { cage } from "./cage.js";
 import { shop } from "./shop.js";
 import { combine, signpost as ear } from "./cab.js";
-import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
 import { garage, overall } from "./garage.js";
-import { FACE, fork } from "./galina.js";
+import { FACE } from "./galina.js";
 import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { arm, isArm } from "./gunparts.js";
@@ -41,7 +40,7 @@ import * as crowd from "./crowd3d.js";
 import { KINDS } from "./crowdkinds.js";
 import { BEASTS } from "./beasts3d.js";
 import { isTool, tool } from "./heldtools.js";
-import { isBlade } from "./blades.js";
+import { facesOf, slim, spare, sparely } from "./spare.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -176,9 +175,9 @@ for (let i = 0, p = blade.attributes.position; i < p.count; i++) {
   p.setX(i, p.getX(i) * (1 - y * 0.96));
   p.setZ(i, y * y * 0.42);
 }
-function stoneGeo(n) {
+function stoneGeo(n, fine = 1) {
   reseed(n);
-  const g = new T.IcosahedronGeometry(0.5, 1), p = g.attributes.position, seen = {};
+  const g = new T.IcosahedronGeometry(0.5, fine), p = g.attributes.position, seen = {};
   for (let i = 0; i < p.count; i++) {
     const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join();
     const f = (seen[key] ??= 0.8 + rand() * 0.38);
@@ -189,19 +188,37 @@ function stoneGeo(n) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, Math.min(1, Math.max(0, uv.getX(i))), Math.min(1, Math.max(0, uv.getY(i))));
   return g;
 }
-const stones = [3, 41, 95, 377].map(stoneGeo);
+const STONES = [3, 41, 95, 377], stones = STONES.map((n) => stoneGeo(n));
 export { stones };
 const caps = {};
 // Bodies of a crowd are built from coarser pieces: there may be twenty of them in the picture.
 let rough = false;
 const capsule = (r, l) => (caps[r + "/" + l + rough] ??= rough ? new T.CapsuleGeometry(r, l, 2, 7) : new T.CapsuleGeometry(r, l, 4, 10));
 
+// A box that stands on the ground shows nobody its underside, a bar no ends, and a sheet has two sides and no rim: see spare.js. A stone as large as a fist needs fewer planes than a rock,
+// and a blade of grass is one plane.
+const boxes = new Map();
+function walls(size, standing) {
+  const own = facesOf(size, standing), key = own.join("");
+  if (!boxes.has(key)) { const g = new T.BoxGeometry(), all = [...g.index.array]; boxes.set(key, g.setIndex(own.flatMap((f) => all.slice(f * 6, f * 6 + 6)))); }
+  return boxes.get(key);
+}
+const straw = new T.BufferGeometry();
+for (const [name, l, n] of [["position", [-0.5, 0, 0, 0.5, 0, 0, -0.21, 0.6, 0.15, 0.21, 0.6, 0.15, 0, 1, 0.42], 3], ["normal", [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3], ["uv", [0, 0, 1, 0, 0.3, 0.6, 0.7, 0.6, 0.5, 1], 2]]) straw.setAttribute(name, new T.Float32BufferAttribute(l, n));
+straw.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
+const pebbles = apart(0, () => new Map(stones.map((g, i) => [g, stoneGeo(STONES[i], 0)])));
+const LIGHT = [1.7, 1.7, 1.7];
+// Of what shines one sees nothing but its outline: that gets a few corners more.
+const thrifty = (geo, at, size, turn, kind) => (geo === box ? walls(size, !turn[0] && !turn[2] && at[1] - size[1] / 2 < 0.03) : geo === blade ? straw : pebbles.has(geo) ? (Math.max(...size) < 0.6 ? pebbles.get(geo) : geo) : slim(geo, kind === "glow" ? size.map((v, i) => v * LIGHT[i]) : size));
+
 const color = new T.Color(), mat4 = new T.Matrix4(), quat = new T.Quaternion(), euler = new T.Euler();
 export class Kit {
   parts = {};
   add(kind, geo, hex, at = [0, 0, 0], size = [1, 1, 1], turn = [0, 0, 0], uv = 1) {
     if (rough) geo = coarse.get(geo) || geo;
-    const a = geo.index && !rough ? geo.toNonIndexed() : geo.clone(), quad = QUAD[kind];
+    else if (spare()) geo = thrifty(geo, at, size, turn, kind);
+    const a = geo.index && !rough && !spare() ? geo.toNonIndexed() : geo.clone(), quad = QUAD[kind];
+    if (!a.index && spare()) a.setIndex(Array.from({ length: a.attributes.position.count }, (_, i) => i));
     a.applyMatrix4(mat4.compose(new T.Vector3(...at), quat.setFromEuler(euler.set(...turn, "YXZ")), new T.Vector3(...size)));
     color.setHex(hex);
     if (quad) color.multiplyScalar(quad[2]);
@@ -519,7 +536,7 @@ function dead(kind, v) {
   if (kind === "brute") return human({ ...base, wide: 1.46, hair: 5, eyes: 0xffc04a, top: [0x7a3a32, 0x54606a, 0x6a5a3a, 0x5a3a44, 0x4a5a4a][v], apron: 0xd0c4b0, pants: 0x34363a });
   if (kind === "patient") return human({ ...base, female: lady, hair: lady ? 4 : [0, 5, 1][v % 3], top: 0x9cc6c2, coat: 0x9cc6c2, shorts: true, pants: 0x9cc6c2, boots: skin, bare: true, eyes: 0xe8f05a });
   if (kind === "medic") return human({ ...base, female: lady, hair: lady ? 3 : 0, top: 0xe4e8e4, coat: 0xe4e8e4, pants: 0x3f7f7c, mask: 0x8ac0c4, boots: 0xe0e0da, eyes: 0xffd04a });
-  if (kind === "soldier") return human({ ...base, torn: false, eyes: 0xff7a3a, top: 0x5c6a48, armor: 0x3c4836, pouch: 0x55603f, helmet: 0x4a5a3c, pants: 0x545e42, boots: 0x1c1c18, mask: v % 2 ? 0x2a2e2a : 0 });
+  if (kind === "soldier" || kind === "sentry") return human({ ...base, torn: false, eyes: 0xff7a3a, top: 0x5c6a48, armor: 0x3c4836, pouch: 0x55603f, helmet: 0x4a5a3c, pants: 0x545e42, boots: 0x1c1c18, mask: v % 2 ? 0x2a2e2a : 0 });
   if (kind === "zero") return human({ ...base, skin: 0xb4bca8, wide: 1.5, hair: 5, top: 0xb4bca8, coat: 0x9ab4b0, shorts: true, pants: 0xa0aa98, boots: 0xb4bca8, hivis: true, eyes: 0x7aff5a });
   if (kind === "boss") return human({ ...base, top: 0xb8642a, wide: 1.34, hivis: true, helmet: 0xd99a2c, torn: true, eyes: 0xff3b22, pants: 0x3a3d3c });
   return human({ ...base, top: pick([0x6a4a44, 0x4f5a4c, 0x5a5548, 0x475566, 0x74624c]) });
@@ -617,13 +634,13 @@ const ICONS = { ...RIDES, ...UPRIGHT, ...CURIOS, ...SMALLPARTS };
 export const MORE = {};
 // A thing as one sees it from above in the yard, a gun with few corners: for his back, for a boot, for the hands of others.
 export const small = (look, at) => { const { k } = read(look), q = item(look); return isArm(k) && q.small ? q.small(at) : q.mesh(at); };
-// picture: for the windows. Tools and weapons are other models there than those in his hand and in the world, see heldtools.js.
+// picture: for the windows, see heldtools.js.
 // look: what it is, and for a gun what he has put on it: "smg+silencer", see gunmods.js.
 export function item(look, picture = false) {
   const { k, mods } = read(look);
   if (mods.length) return isArm(k) ? arm(look) : { mesh: (at) => { const g = item(k, picture).mesh(at); arm(look).mesh(g.children[0]); return g; } };
   if (MORE[k]) return MORE[k]();
-  if ((!picture || isBlade(k)) && isTool(k)) return tool(k, picture);
+  if (isTool(k)) return tool(k, picture);
   // What can be hung on the car, for its window.
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
@@ -631,22 +648,9 @@ export function item(look, picture = false) {
   if (isArm(k)) return arm(k);
   if (isTitan(k)) return thing(k);
   if (isFruit(k)) return fruit(k);
-  // Stand-ins until these have a picture of their own.
-  const like = { titanpick: "pick", sledge: "pick", titan: "lead" }[k];
-  if (like) return item(like);
   // The home of one of the people: "hut:carpenter".
   if (k.includes(":")) return { mesh: (at) => { const m = home(...k.split(":")); at?.add(m); return m; } };
   const g = new Kit(), P = Math.PI;
-  if (k === "chainsaw") return chainsaw(g, { box, cyl, ball, torus, capsule });
-  const handle = (l, r = 0.045) => g.add("wood", cyl, 0xffffff, [0, l / 2 - 0.12, 0], [r * 1.6, l, r * 1.6]);
-  if (k === "bat") g.add("wood", lathe([[0.001, -0.12], [0.05, -0.115], [0.05, -0.085], [0.028, -0.07], [0.03, 0.15], [0.058, 0.5], [0.062, 0.72], [0.04, 0.78], [0.001, 0.79]]), 0xffd9a4).add("plain", cyl, 0x40251a, [0, 0.03, 0], [0.066, 0.2, 0.066]);
-  if (k === "axe") handle(0.85).add("shiny", box, 0x8f9aa0, [0, 0.64, 0.09], [0.05, 0.15, 0.17]).add("shiny", box, 0xc5ced0, [0, 0.64, 0.2], [0.025, 0.26, 0.09]);
-  if (k === "pick") { handle(0.9); for (let i = -3; i <= 3; i++) g.add("shiny", box, 0x7f8a90, [0, 0.72 - i * i * 0.016, i * 0.1], [0.06 - Math.abs(i) * 0.008, 0.08 - Math.abs(i) * 0.012, 0.115], [i * 0.2, 0, 0]); }
-  if (k === "knife") g.add("wood", box, 0xd8b48a, [0, 0.02, 0], [0.055, 0.24, 0.075]).add("plain", torus, 0xb39a68, [0, 0.12, 0], [0.075, 0.095, 0.12], [P / 2, 0, 0]).add("shiny", box, 0x9aa6aa, [0, 0.32, 0.005], [0.024, 0.36, 0.09]).add("shiny", box, 0xd4dcde, [0, 0.31, 0.052], [0.012, 0.34, 0.03]).add("shiny", box, 0x9aa6aa, [0, 0.51, 0.02], [0.022, 0.1, 0.07], [0.55, 0, 0]);
-  if (k === "armyknife") return tool(k);
-  if (k === "spear") { handle(1.7, 0.03); g.add("shiny", cone, 0xc4cbca, [0, 1.68, 0], [0.11, 0.3, 0.05]).add("plain", cyl, 0xb39a68, [0, 1.5, 0], [0.075, 0.12, 0.075]); }
-  if (k === "fork") fork(g);
-  if (k === "machete") g.add("plain", box, 0x33241b, [0, 0, 0], [0.045, 0.2, 0.06]).add("shiny", box, 0xc2ccd0, [0, 0.36, 0.015], [0.018, 0.54, 0.1]).add("shiny", box, 0xc2ccd0, [0, 0.63, 0.03], [0.018, 0.13, 0.1], [0.5, 0, 0]);
   if (k === "fiber") for (let i = 0; i < 16; i++) g.add("plain", blade, [0xb79a4e, 0x9d8a3f, 0xcdb465][i % 3], [Math.sin(i * 2) * 0.03, 0, Math.cos(i * 2) * 0.03], [0.05, 0.7 + (i % 4) * 0.09, 0.55], [-0.08, i * 2.4, 0]).add("plain", torus, 0x7a6330, [0, 0.12, 0], [0.13, 0.13, 0.18], [P / 2, 0, 0]);
   if (k === "rope") { for (let i = 0; i < 5; i++) g.add("plain", torus, i % 2 ? 0xcaa768 : 0xb08c50, [Math.sin(i * 2) * 0.03, i * 0.06, Math.cos(i * 2) * 0.03], [0.62, 0.62, 0.5], [P / 2, 0, 0]); g.add("plain", cyl, 0xcaa768, [0.32, 0.03, 0.15], [0.07, 0.4, 0.07], [P / 2, 0.6, 0]); }
   if (k === "cloth") for (let i = 0; i < 4; i++) g.add("canvas", box, [0xe9e0c0, 0xffffff, 0xd8d0b0, 0xf4efd8][i], [0, i * 0.08, 0], [0.62 - i * 0.02, 0.07, 0.5], [0, i * 0.09 - 0.1, 0]);
@@ -699,7 +703,6 @@ export function item(look, picture = false) {
     for (const i of [-1, 1]) g.add("shiny", box, 0x8cc3e2, [i * 0.27, 0.5, 0], [0.22, 0.06, 0.28], [0, 0, i * -0.4]).add("shiny", box, 0x5b93b8, [i * 0.33, 0.41, 0], [0.18, 0.06, 0.26], [0, 0, i * -0.75]).add("shiny", box, 0xbfe4f8, [i * 0.2, 0.545, 0], [0.05, 0.05, 0.29], [0, 0, i * -0.4]);
   }
   if (k === "powder") g.add("canvas", ball, 0xb99f70, [0, 0.2, 0], [0.5, 0.46, 0.46]).add("canvas", cone, 0xa88c5e, [0, 0.48, 0], [0.26, 0.24, 0.26], [P, 0, 0]).add("plain", torus, 0x4a3020, [0, 0.41, 0], [0.2, 0.2, 0.3], [P / 2, 0, 0]).add("plain", cone, 0x25262a, [0.38, 0.05, 0.12], [0.34, 0.12, 0.3]);
-  if (k === "nailbat") { g.add("wood", lathe([[0.001, -0.12], [0.05, -0.115], [0.028, -0.07], [0.03, 0.15], [0.06, 0.5], [0.064, 0.72], [0.001, 0.79]]), 0xe0b27c).add("plain", cyl, 0x40251a, [0, 0.03, 0], [0.066, 0.2, 0.066]); for (let i = 0; i < 12; i++) { const a = i * 2.4; g.add("shiny", cone, 0xd3dade, [Math.cos(a) * 0.085, 0.42 + i * 0.028, Math.sin(a) * 0.085], [0.025, 0.13, 0.025], [Math.sin(a) * P / 2, 0, -Math.cos(a) * P / 2]); } }
   // What the farm, the town and the hospital have to offer.
   const jar = (hex, top) => g.add("shiny", cyl, hex, [0, 0.27, 0], [0.42, 0.5, 0.42]).add("shiny", cyl, top, [0, 0.56, 0], [0.44, 0.1, 0.44]).add("plain", box, 0xf4ead0, [0, 0.27, 0.2], [0.26, 0.24, 0.04]);
   if (k === "stew") g.add("shiny", cyl, 0xb9c0c2, [0, 0.24, 0], [0.56, 0.48, 0.56]).add("plain", cyl, 0x4a6a3f, [0, 0.24, 0], [0.57, 0.36, 0.57]).add("plain", cyl, 0xe8d8a8, [0, 0.24, 0], [0.575, 0.13, 0.575]).add("shiny", torus, 0xd6dbdc, [0, 0.48, 0], [0.5, 0.5, 0.2], [P / 2, 0, 0]);
@@ -727,8 +730,6 @@ export function item(look, picture = false) {
   if (k === "battery") { g.add("plain", box, 0x23272b, [0, 0.24, 0], [0.76, 0.46, 0.42]).add("plain", box, 0xc8342a, [0, 0.24, 0.212], [0.6, 0.16, 0.01]).add("plain", box, 0x33393e, [0, 0.49, 0], [0.8, 0.05, 0.46]); for (const [x, c] of [[-0.24, 0xc8342a], [0.24, 0x7a8a94]]) g.add("shiny", cyl, c, [x, 0.55, 0.06], [0.11, 0.09, 0.11]); }
   if (k === "disc") { g.add("shiny", new T.CylinderGeometry(0.44, 0.44, 0.05, 26), 0xaeb8bd, [0, 0.42, 0], [1, 1, 1], [P / 2, 0, 0]).add("plain", new T.CylinderGeometry(0.17, 0.17, 0.06, 18), 0xc8342a, [0, 0.42, 0], [1, 1, 1], [P / 2, 0, 0]).add("plain", cyl, 0x15181a, [0, 0.42, 0.005], [0.09, 0.065, 0.09], [P / 2, 0, 0]); for (let i = 0; i < 14; i++) g.add("shiny", box, 0xd8e0e4, [Math.cos(i * 0.449) * 0.44, 0.42 + Math.sin(i * 0.449) * 0.44, 0], [0.08, 0.06, 0.045], [0, 0, i * 0.449]); }
   if (k === "wheel" || k === "chain") part(g, k, { cyl, box });
-  if (k === "crowbar") g.add("shiny", cyl, 0xb83a2c, [0, 0.3, 0], [0.055, 0.84, 0.055]).add("shiny", cyl, 0xb83a2c, [0, 0.75, 0.04], [0.055, 0.14, 0.055], [0.6, 0, 0]).add("shiny", box, 0xc8d0d4, [0, 0.79, 0.12], [0.07, 0.04, 0.13], [0.5, 0, 0]).add("shiny", box, 0xc8d0d4, [0, -0.16, 0.02], [0.075, 0.12, 0.025], [0.25, 0, 0]);
-  if (k === "cutter") g.add("shiny", box, 0xe0a030, [0, 0.2, 0.02], [0.24, 0.42, 0.3]).add("plain", box, 0x24282c, [0, -0.06, 0.1], [0.12, 0.26, 0.12], [0.3, 0, 0]).add("plain", torus, 0x24282c, [0, 0.36, -0.2], [0.3, 0.34, 0.3], [0, P / 2, 0]).add("shiny", box, 0x3c464c, [0, 0.5, 0.02], [0.12, 0.24, 0.12]).add("shiny", new T.CylinderGeometry(0.27, 0.27, 0.03, 24), 0xc2ccd2, [0.09, 0.72, 0.04], [1, 1, 1], [0, 0, P / 2]).add("shiny", new T.CylinderGeometry(0.29, 0.29, 0.07, 24, 1, false, 0, P), 0xb83a2c, [0.09, 0.72, 0.04], [1, 1, 1], [0, 0, P / 2]).add("plain", cyl, 0x24282c, [0.11, 0.72, 0.04], [0.12, 0.05, 0.12], [0, 0, P / 2]);
   if (k === "helmet") g.add("plain", new T.SphereGeometry(0.44, 20, 10, 0, P * 2, 0, P * 0.56), 0x55654c, [0, 0.16, 0], [1, 0.94, 1.12]).add("plain", torus, 0x3c4836, [0, 0.1, 0], [0.86, 0.96, 0.3], [P / 2, 0, 0]).add("plain", box, 0x2a2e2a, [0.3, -0.06, 0.1], [0.03, 0.34, 0.05], [0, 0, 0.25]).add("plain", box, 0x2a2e2a, [-0.3, -0.06, 0.1], [0.03, 0.34, 0.05], [0, 0, -0.25]);
   if (k === "armor") { g.add("plain", chestGeo, 0x34403a, [0, 0, 0], [1.6, 1.15, 1]).add("plain", box, 0x4a5648, [0, 0.36, 0.17], [0.36, 0.2, 0.05]); for (const x of [-0.17, 0, 0.17]) g.add("plain", box, 0x55624c, [x, 0.14, 0.18], [0.14, 0.18, 0.08]); for (const x of [-1, 1]) g.add("plain", ball, 0x3c4a42, [x * 0.29, 0.5, 0], [0.24, 0.18, 0.28]); }
   if (k === "pads") { g.add("plain", box, 0x55604a, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x2a2a24, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x55604a, [i * 0.115, 0.28, 0]).add("shiny", ball, 0x1f2326, [i * 0.115, 0.26, 0.09], [0.18, 0.22, 0.12]); }
@@ -736,16 +737,16 @@ export function item(look, picture = false) {
   if (k === "armypack") g.add("camo", box, 0xffffff, [0, 0.46, 0], [0.82, 1.06, 0.44]).add("camo", ball, 0xffffff, [0, 0.98, 0], [0.84, 0.36, 0.5]).add("camo", box, 0xffffff, [0, 0.3, 0.29], [0.56, 0.46, 0.18]).add("camo", box, 0xffffff, [0, 0.76, 0.27], [0.5, 0.24, 0.12]).add("plain", cyl, 0x5a6b5c, [0, -0.06, 0.06], [0.26, 0.9, 0.26], [0, 0, P / 2]).add("camo", box, 0xffffff, [0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("camo", box, 0xffffff, [-0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("shiny", box, 0x20241f, [0, 0.5, 0.39], [0.12, 0.07, 0.03]).add("plain", box, 0x23281f, [-0.2, 0.62, 0.34], [0.05, 0.62, 0.03]).add("plain", box, 0x23281f, [0.2, 0.62, 0.34], [0.05, 0.62, 0.03]);
   if (k === "bigpack") g.add("plain", ball, 0xc6b98c, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("plain", ball, 0x74774a, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0xa03c2e, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x64402a, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("plain", box, 0x64402a, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
-  if (["furnace", "saw", "gunbench", "loop", "gate", "bike", "moto", "sofa", "table", "chair", "stove", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  if (["furnace", "saw", "gunbench", "loop", "gate", "bike", "moto", "sofa", "table", "chair", "stove", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = standing(k); at?.add(m); return m; } };
   if (DESKS[k]) return { mesh: (at) => { const m = exhibit(k); m.rotation.set(0.34, -0.62, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   if (isBig(k)) return { mesh: (at) => { const m = machine(k, 0, 3); m.rotation.set(0.3, k === "barn" ? -0.62 : -0.5, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "steelfence") return { mesh: (at) => { const m = railing(); at?.add(m); return m; } };
-  if (k === "trunk") return { mesh: (at) => { const m = scenery("bike", 1); at?.add(m); return m; } };
-  if (k === "garage" || k === "grom" || k === "carbay") return { mesh: (at) => { const m = k === "grom" ? scenery("truck") : k === "garage" ? garage(0) : carhall(true); m.rotation.set(k === "grom" ? 0.44 : 0.34, k === "grom" ? -0.72 : k === "carbay" ? -0.9 : -1.12, 0, "XYZ"); at?.add(m); return m; } };
+  if (k === "trunk") return { mesh: (at) => { const m = standing("bike", 1); at?.add(m); return m; } };
+  if (k === "garage" || k === "grom" || k === "carbay") return { mesh: (at) => { const m = k === "grom" ? standing("truck") : k === "garage" ? garage(0) : carhall(true); m.rotation.set(k === "grom" ? 0.44 : 0.34, k === "grom" ? -0.72 : k === "carbay" ? -0.9 : -1.12, 0, "XYZ"); at?.add(m); return m; } };
   // A shelf half full: so one sees at once what it is for.
-  if (SHELVES[k]) return { mesh: (at) => { const m = scenery(k, 2, 5); at?.add(m); return m; } };
+  if (SHELVES[k]) return { mesh: (at) => { const m = standing(k, 2, 5); at?.add(m); return m; } };
   return g;
 }
 
@@ -774,7 +775,8 @@ function broadleaf(kind, v) {
   return g.mesh();
 }
 const card = new T.PlaneGeometry(1, 1);
-export function tree(i, kind = "tree") {
+export const tree = (i, kind) => sparely(() => grown(i, kind));
+function grown(i, kind = "tree") {
   if (kind !== "tree") {
     const key = kind + (i % 3);
     if (!treeCache[key]) {
@@ -845,7 +847,9 @@ export function railing(g = new Kit()) {
   return g.mesh();
 }
 // seed: which of the many shelves of its kind it is.
-export function scenery(t, grade = 0, seed) {
+// It stands in the world: drawn for the camera there. Its picture for a window is taken from the same drawing with all its corners, see item().
+export const scenery = (...a) => sparely(() => standing(...a));
+function standing(t, grade = 0, seed) {
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
   if (t === "pot") return pot(grade);

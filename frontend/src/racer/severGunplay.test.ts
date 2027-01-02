@@ -192,12 +192,14 @@ describe('Sever guns: every one of them has a mind of its own', () => {
   })
   it('builds the guns he carries one after the other while nobody is near, and none of them in the middle of a fight', () => {
     const r = survivor({ look: LOOK, gear: {} }), g = createGunplay({ scene: new T.Scene(), s: {}, hero: () => r, play() {}, puff() {}, floor: () => 0, fits: fitted }) as any, go = (sec: number, near: boolean) => { for (let i = 0; i < sec / DT; i++) g.step(DT, { near }) }
-    g.tidy({ gun: { k: 'rifle', n: 1 }, quick: { k: 'shotgun', n: 1, mods: ['laser'] }, weapon: { k: 'bat', n: 1 } }); expect(g.stock).toEqual([0, 2])
+    // The thing itself counts: two of a kind are two.
+    const rifle = { k: 'rifle', n: 1 }
+    g.tidy({ gun: rifle, quick: { k: 'shotgun', n: 1, mods: ['laser'] }, weapon: { k: 'bat', n: 1 } }); expect(g.stock).toEqual([0, 2])
     go(3, true); expect(g.stock).toEqual([0, 2])
     // One at a time, so that no picture has to wait for all of them.
     go(0.5, false); expect(g.stock).toEqual([1, 1]); go(0.5, false); expect(g.stock).toEqual([2, 0])
     // What he has put away is not kept, and what is already there is not built again.
-    g.tidy({ gun: { k: 'rifle', n: 1 } }); expect(g.stock).toEqual([1, 0])
+    g.tidy({ gun: rifle }); expect(g.stock).toEqual([1, 0])
   })
   it('carries what hangs on him with few corners: from above nobody sees more of it, and his phone draws it twice', () => {
     const many = (g: any) => { let n = 0; g?.traverse((m: any) => { if (m.isMesh) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; expect(m.isLOD).not.toBe(true) }); return n }

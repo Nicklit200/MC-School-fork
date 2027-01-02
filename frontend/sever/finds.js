@@ -13,6 +13,7 @@ import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
 import { make } from "./inventory.js";
 import { fromRow, looks, rowOf, withOwn } from "./gunmods.js";
+import { isBlade } from "./blades.js";
 import { lay, stand } from "./gunrough.js";
 import { GOODS12, furniture } from "./stores12.js";
 
@@ -67,7 +68,6 @@ const LOOSE = {
   motor: (b) => { b.cyl("*metal", 0x4a7a94, 0, 0.02, 0, 0.11, 0.26, 14, 0.11, 0, 0, E).box("*metal", 0x3a4246, 0, 0, 0, 0.24, 0.03, 0.2).cyl("*metal", 0xc8ced0, 0.17, 0.115, 0, 0.022, 0.1, 8, 0.022, 0, 0, E); for (let i = 0; i < 4; i++) b.ring("*metal", 0x3a5a6a, -0.09 + i * 0.05, 0.13, 0, 0.113, 0.008, 0, 0, E, 14, 4); },
   disc: (b, m) => { for (let i = 0; i < Math.min(3, m + 1); i++) b.cyl("*metal", i % 2 ? 0x8a9298 : 0xb8c2c6, wob(0.03), i * 0.014, wob(0.03), 0.13, 0.012, 18).cyl("plain", 0xc8342a, 0, i * 0.014 + 0.013, 0, 0.04, 0.002, 10); },
   wheel: (b) => b.ring("plain", 0x1d1e20, 0, 0.09, 0, 0.22, 0.085, 0, 0, 0, 18, 7).cyl("*metal", 0xaab2b4, 0, 0.05, 0, 0.14, 0.05, 14),
-  crowbar: (b) => b.rod("*metal", 0xa8342a, -0.3, 0.02, 0, 0.26, 0.02, 0, 0.018, 7).rod("*metal", 0xa8342a, 0.26, 0.02, 0, 0.32, 0.07, 0.03, 0.016, 6),
   helmet: (b) => b.ball("*plain", 0x4a5a44, 0, 0.02, 0, 0.14, 0.15, 0.16, 12, 7).box("plain", 0x2a2e2a, 0, 0.02, 0.13, 0.2, 0.025, 0.06),
   cap: (b) => b.ball("fabric", 0xb24331, 0, 0.02, 0, 0.11, 0.11, 0.12, 10, 6).soft("fabric", 0x30415f, 0, 0.015, 0.13, 0.18, 0.02, 0.15, 0.05),
   armor: (b) => b.soft("fabric", 0x3a4640, 0, 0, 0, 0.42, 0.46, 0.16, 0.05).box("fabric", 0x2a322e, 0, 0.1, 0.085, 0.3, 0.12, 0.02).box("fabric", 0x2a322e, 0, 0.26, 0.085, 0.3, 0.1, 0.02),
@@ -104,8 +104,9 @@ const LOOSE = {
   receiver: (b) => b.box("*metal", 0x6b7880, 0, 0, 0, 0.26, 0.08, 0.07).box("*metal", 0x2a3236, 0.03, 0.08, 0, 0.12, 0.03, 0.05),
   spring: (b, m) => some(b, m, (x, z) => b.cyl("*metal", 0x9aa6ac, x, 0, z, 0.03, 0.12, 8)),
 };
-// Everything he can shoot with lies there as it is, only with few corners, see gunrough.js.
-for (const k of Object.keys(ITEMS)) if (ITEMS[k].slot === "gun") LOOSE[k] = (b) => lay(b, k);
+// Everything he can shoot or strike with lies there as it is, only with few corners, see gunrough.js.
+const ASIS = (k) => ITEMS[k].slot === "gun" || isBlade(k);
+for (const k of Object.keys(ITEMS)) if (ASIS(k)) LOOSE[k] = (b) => lay(b, k);
 Object.assign(LOOSE, small, PAPERS, GOODS12, PILES);
 // One of them for whoever wants to lay it somewhere else, see storegoods.js.
 export const loose = (k) => LOOSE[k];
@@ -120,8 +121,8 @@ function carton(b, o, x, y, z, w, h, d) {
 // how: 1 a carton, 2 a gun that stands upright in its rack, bar: where the bar is that holds it there, see stand() in gunrough.js.
 function pile(b, o, [x, y, z, w, h, d, turn = 0, how = 0, bar], loose) {
   if (how === 1) return carton(b, o, x, y, z, w, h, d);
-  // A gun is always as large as in his hand, with everything that is on it.
-  if (ITEMS[o.k].slot === "gun") return void (how === 2 ? b.frame(x, y, z, 0, 0, 0, () => stand(b, looks(o), bar)) : b.frame(0, 0, 0, 0, turn, 0, () => b.frame(x, y, z - d / 2, 0, wob(0.2), 0, () => lay(b, looks(o)))));
+  // It is always as large as in his hand, and a gun has everything that is on it.
+  if (ASIS(o.k)) return void (how === 2 && ITEMS[o.k].slot === "gun" ? b.frame(x, y, z, 0, 0, 0, () => stand(b, looks(o), bar)) : b.frame(0, 0, 0, 0, turn, 0, () => b.frame(x, y, z - d / 2, 0, wob(0.2), 0, () => lay(b, looks(o)))));
   const max = ITEMS[o.k].max || 1, q = max === 1 ? 1 : Math.min(1, 0.3 + (o.n / max) * 0.9), strip = !loose && STRIP[o.k];
   b.frame(turn ? 0 : x, turn ? 0 : y, turn ? 0 : z, 0, turn, 0, () => {
     const at = turn ? [x, y, z] : [0, 0, 0];
@@ -217,6 +218,8 @@ const KINDS = {
   jerry: { name: "Канистра", pool: "petrol", open: true, loose: true, cells: () => [[0, 0, 0.12, 0.4, 0.42, 0.24]] },
   // What somebody carried on his back, see eventprops.js.
   bag: { name: "Рюкзак", pool: "suitcase", cells: () => [[-0.13, 0.52, 0.1, 0.24, 0.2, 0.22], [0.13, 0.52, 0.1, 0.24, 0.2, 0.22], [-0.2, 0, 0.42, 0.26, 0.2, 0.22], [0.16, 0, 0.46, 0.26, 0.2, 0.22]], lid: () => {} },
+  // A long green box of the army, see outpost.js.
+  armybox: { name: "Армейский ящик", pool: "army", cells: () => [[-0.42, 0.57, 0.16, 0.27, 0.3, 0.3], [-0.14, 0.57, 0.16, 0.27, 0.3, 0.3], [0.14, 0.57, 0.16, 0.27, 0.3, 0.3], [0.42, 0.57, 0.16, 0.27, 0.3, 0.3], [-0.28, 0.57, -0.1, 0.27, 0.3, 0.3], [0.28, 0.57, -0.1, 0.27, 0.3, 0.3]], lid(b) { b.box("plain", 0x14130e, 0, 0.55, 0, 1.16, 0.025, 0.48); b.frame(0, 0.5, -0.33, -1.15, 0, 0, () => b.box("wood", 0x5c6844, 0, 0, 0.3, 1.3, 0.05, 0.62).box("wood", 0x4c5638, -0.4, 0.05, 0.3, 0.08, 0.02, 0.62).box("wood", 0x4c5638, 0.4, 0.05, 0.3, 0.08, 0.02, 0.62)); } },
   hive: { name: "Улей", pool: "honey", cells: () => [[0, 1.0, 0.14, 0.3, 0.3, 0.26]], lid: () => {} },
 };
 // What stands on the old airfield only, see stores12.js.

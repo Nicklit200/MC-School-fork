@@ -5,6 +5,7 @@ import { infected } from "./models.js";
 import { HUES, stance } from "./brood.js";
 import { LINE, WAVE, createOmens } from "./omens.js";
 import { WILD } from "./crowd.js";
+import { finely, spare, sparely } from "./spare.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2 } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
 // A sign over somebody nobody runs down: a red triangle that can be read from very far away.
@@ -26,8 +27,9 @@ function alarm() {
 export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false, own = null, need = null, grasp = null, seen = 0, board = null }) {
   const free = new Map(), all = [], red = new Map(), alert = brute && marked ? alarm() : null;
   const tint = (m) => { if (!red.has(m)) { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.color?.setRGB(1.75, 0.62, 0.46); red.set(m, q); } return red.get(m); };
+  const like = spare() ? sparely : finely;
   function grow(look) {
-    const r = infected(look), b = { r, look, f: null, idle: Math.random() * 20, phase: Math.random() * 6, fly: 0, up: 0, yaw: 0, lean: 0, fall: 0, push: 0, slip: 0, x: 0, limp: 0.7 + Math.random() * 0.6, seen: false, swing: 0, mid: new T.Vector3(), v: new T.Vector3(), tip: 0, spin: 0, twist: 0 };
+    const r = like(() => infected(look)), b = { r, look, f: null, idle: Math.random() * 20, phase: Math.random() * 6, fly: 0, up: 0, yaw: 0, lean: 0, fall: 0, push: 0, slip: 0, x: 0, limp: 0.7 + Math.random() * 0.6, seen: false, swing: 0, mid: new T.Vector3(), v: new T.Vector3(), tip: 0, spin: 0, twist: 0 };
     r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
     if (brute && look === "heavy") {
       r.g.scale.setScalar(brute);

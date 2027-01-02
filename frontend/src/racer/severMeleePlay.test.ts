@@ -117,6 +117,26 @@ describe('Sever blows in the game', () => {
     expect([b.w < 0.01, b.planted, g.hero().hips.rotation.y + 0]).toEqual([true, 0, 0])
   })
 
+  // Where the middle of what hits is in the picture in which it hits, above his feet and ahead of him.
+  const lands = (f: any, n = 1) => { const out: { y: number; z: number }[] = []; let hp = f.hp; for (let i = 0; i < 400 && out.length < n; i++) { if (g.blowAt() === null) g.attack(); tick(1); if (f.hp < hp) { hp = f.hp; const b = g.hero().bout, m = Math.max(0, b.many - 1); out.push({ y: (b.roots[m].y + b.tips[m].y) / 2, z: b.tips[m].z - s.z }) } } tick(70, () => g.blowAt() === null); return out }
+
+  it('a dog is hit where it is, and not above it: with everything he has', () => {
+    for (const k of ['axe', 'bat', 'machete', 'sledge', 'crowbar', 'pick']) {
+      field(k); for (const f of g.foes.splice(0)) f.g.removeFromParent()
+      const dog = g.spawn('hound', 0, 1.1, { guard: true }); Object.assign(dog, { dir: Math.PI, hp: 1e6, alert: true, wait: 1e6, stun: 1e6 }); dog.spec = { ...dog.spec, speed: 0, armor: 0 }; tick(20)
+      for (const { y } of lands(dog, 2)) expect(Math.abs(y - 0.7), k + ' at ' + y.toFixed(2)).toBeLessThan(0.22)
+      // And whoever stands upright is hit in his chest as ever.
+      for (const { y } of lands(field(k), 2)) expect(y, k).toBeGreaterThan(0.85)
+    }
+  })
+
+  it('the nearer somebody is the further up he takes a long spear: it does not stand out of his back by a metre', () => {
+    for (const k of ['spear', 'fork']) for (const d of [1.05, 1.5, 2.1]) for (const { z } of lands(field(k, d), 2)) expect(z - d, k + ' at ' + d).toBeLessThan(0.62)
+    // And as long as nobody is that near he holds it by its end.
+    lands(field('spear', 2.3)); tick(60)
+    expect(Math.abs(g.hero().bout.at[16])).toBeLessThan(0.05)
+  })
+
   it('what lies in his other hand strikes by its own button, with the other arm', () => {
     const f = field('axe', 1.25, 'machete'), hp = f.hp
     g.attack(s.gear.gun)

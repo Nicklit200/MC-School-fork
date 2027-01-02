@@ -2,6 +2,7 @@
 // and it may cost next to nothing there. How it is drawn for his hands: gunforge.js. How it hangs in the storehouse: storegoods.js. Where it lies in a strange house: finds.js.
 import * as T from "three";
 import { tileOf } from "./batch.js";
+import { isBlade, shapeOf } from "./blades.js";
 import { fewer, gunwords } from "./gunforge.js";
 import { STUFF, aged, isStuff } from "./gunmetal.js";
 import { drawsOf } from "./gunparts.js";
@@ -38,12 +39,12 @@ export function pour(b, s, seen = null) {
     for (let i = t; i < t + 3; i++) { const j = i * 3; q.idx[q.i++] = b.vert(q, s.p[j], s.p[j + 1], s.p[j + 2], s.n[j], s.n[j + 1], s.n[j + 2], s.p[j + 2] / size + 0.3, s.p[j + 1] / size, [s.c[j], s.c[j + 1], s.c[j + 2]], s.k[i], 1); }
   }
 }
-// What he strikes with says at every corner what it is made of, see gunmetal.js and blades.js: the same colours as the guns beside it, and a pale line where an edge is rubbed.
+// What he strikes with says at every corner what it is made of, see gunmetal.js and blades.js: the same colours as the guns beside it, and a little paler where it is rubbed. Under the warm lamps dark steel would be brown like wood, so it is a little bluer there.
 export function ironOf(g) {
   const s = new Soup(), { position: p, normal: n, color: c, skin } = g.attributes, names = Object.keys(STUFF);
   for (const v of g.index.array) {
-    const what = names[Math.round(skin.getX(v) * 255)], bright = BRIGHT.includes(what), much = PALER[what] || 1.15, rub = bright || ["steel", "paint"].includes(what) ? 0.45 * skin.getZ(v) : 0;
-    s.p.push(p.getX(v), p.getY(v), p.getZ(v)); s.n.push(n.getX(v), n.getY(v), n.getZ(v)); s.c.push(...[c.getX(v), c.getY(v), c.getZ(v)].map((h) => min(1, h * much + (0.26 - h * much) * rub))); s.k.push(bright ? SHINY : what === "oiled" ? CODE("grain") : PLAIN);
+    const what = names[Math.round(skin.getX(v) * 255)], bright = BRIGHT.includes(what), much = PALER[what] || 1.15, rub = bright || ["steel", "paint"].includes(what) ? 0.07 * skin.getZ(v) : 0;
+    s.p.push(p.getX(v), p.getY(v), p.getZ(v)); s.n.push(n.getX(v), n.getY(v), n.getZ(v)); s.c.push(...[c.getX(v), c.getY(v), c.getZ(v)].map((h, i) => min(1, h * (what === "steel" ? COOL[i] : 1) * much + (0.26 - h * much) * rub))); s.k.push(bright ? SHINY : what === "oiled" ? CODE("grain") : PLAIN);
   }
   return s;
 }
@@ -53,7 +54,7 @@ export function ironOf(g) {
 // of what is smaller than a finger.
 // What they are made of is another word there, see gunmetal.js. Beside the one in his hand they must not look as if they were of another kind: dark steel stays dark, only what is rubbed
 // bare shines.
-const BRIGHT = ["bare", "brass", "lens"], PALER = { oiled: 1.5, steel: 1.25, bare: 0.8, lens: 1.2 }, paper = new T.Color();
+const COOL = [0.84, 1, 1.16], BRIGHT = ["bare", "brass", "lens"], PALER = { oiled: 1.5, steel: 1.25, bare: 0.8, lens: 1.2 }, paper = new T.Color();
 function coarse(s, to = (v) => v, lost = false) {
   const code = (kind) => (kind === "glow" ? PLAIN + 64 : BRIGHT.includes(stuffOf(kind, 0x444444)[0]) ? SHINY : stuffOf(kind, 0x444444)[0] === "oiled" ? CODE("grain") : PLAIN);
   const stuffOf = (kind, hex) => (isStuff(kind) || kind === "glow" ? [kind, hex] : aged(kind, hex)), hue = (kind, hex) => { const [what, c] = stuffOf(kind, hex); return what === "glow" ? c : paper.setHex(c).multiplyScalar(PALER[what] || 1.15).getHex(); };
@@ -93,8 +94,8 @@ function coarse(s, to = (v) => v, lost = false) {
       return o;
     },
     // What is carved or sewn: few rings with six points.
-    hull(kind, hex, rings, { x = 0, loop } = {}) {
-      const all = fewer(rings, 0.008, { most: 6, loop }).map((l) => l.map(([a, b, c]) => [a + x, b, c])), flat = all.flat(), wide = [0, 1, 2].map((c) => { const v = flat.map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a), k = code(kind), mid = (l) => [0, 1, 2].map((c) => l.reduce((m, p) => m + p[c], 0) / l.length);
+    hull(kind, hex, rings, { x = 0, loop, over } = {}) {
+      const all = fewer(rings, over ? 0.004 : 0.008, { most: over ? 8 : 6, loop, over, even: over }).map((l) => l.map(([a, b, c]) => [a + x, b, c])), flat = all.flat(), wide = [0, 1, 2].map((c) => { const v = flat.map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a), k = code(kind), mid = (l) => [0, 1, 2].map((c) => l.reduce((m, p) => m + p[c], 0) / l.length);
       if (wide[0] < 0.05 || wide[0] * wide[1] < 0.0012) return o;
       hex = hue(kind, hex);
       for (let r = 1; r < all.length + (loop ? 1 : 0); r++) { const A = all[r - 1], B = all[r % all.length], m = mid([...A, ...B]); A.forEach((_, i) => { const j = (i + 1) % A.length; face([A[i], A[j], B[j], B[i]], m, hex, k); }); }
@@ -126,12 +127,16 @@ function coarse(s, to = (v) => v, lost = false) {
     top: () => coarse(s, ([x, y, z]) => to([-z, y, x]), lost),
   };
   // A rail is a bar from there, and nobody reads what is stamped on it or sees its screws.
-  return Object.assign(o, gunwords(() => o, true), { bolt: () => o, seam: () => o, stamp: () => o });
+  return Object.assign(o, gunwords(() => o, true), {
+    // Of what is wound around it one sees only where it is.
+    winding: (kind, hex, turns, more) => o.hull(kind, hex, [turns[0][0], turns[0][1], turns.at(-1)[2], turns.at(-1)[3]], { ...more, over: true }),
+    bolt: () => o, seam: () => o, stamp: () => o });
 }
 const ROUGH = new Map(), SPAN = new Map();
-// look: what it is, and what is on it if he has worked on it.
+// look: what it is, and what is on it if he has worked on it. What he strikes with has a drawing for far away of its own.
 export function rough(look) {
   let s = ROUGH.get(look);
+  if (!s && isBlade(look)) ROUGH.set(look, (s = ironOf(shapeOf(look, true))));
   if (!s) { s = new Soup(); const brush = coarse(s); for (const p of drawsOf(look)) if (!p.inside) p.draw(brush, true); ROUGH.set(look, s); }
   return s;
 }

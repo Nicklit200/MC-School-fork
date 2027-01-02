@@ -15,6 +15,7 @@ import { settleWild } from "./wild.js";
 import { errand as below } from "./vault.js";
 import { errand as shopping } from "./mall.js";
 import { errand as flight } from "./flight.js";
+import { errand as posts } from "./posts.js";
 import { errand as works } from "./works.js";
 import { handy } from "./table.js";
 import { MENDS, effort, heals, life, rank, reaches, rollPrice, roomy, solid, spares } from "./skills.js";
@@ -415,7 +416,7 @@ export const alone = (s) => [["log", ["log", "birchlog"]], ["stone", ["stone"]],
 const HERE = { 7: "bunker", 8: "city", 12: "air" };
 const about = (s, list) => (HERE[s.zone] && list.find((e) => String(e.goal || "").startsWith(HERE[s.zone] + ":"))) || null;
 export const hereOf = (s) => about(s, errands(s));
-export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s), flight(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar", "order"].includes(e.id)))); // Far out his mind is with the place he is in: its own line comes first, then the others from the last to the first.
+export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s), flight(s), posts(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar", "order"].includes(e.id)))); // Far out his mind is with the place he is in: its own line comes first, then the others from the last to the first.
   const mine = about(s, list), last = !list.length && !current(s) && manor(s);
   return last ? [last] : mine ? [mine, ...list.filter((e) => e !== mine).reverse()] : s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.

@@ -11,6 +11,8 @@ export function passes(f, dt) {
   f.owes -= more;
   return dt + more;
 }
+// Whoever goes on all fours: whatever hits him hits him lower. bleeds: so high above the ground that is.
+export const onFours = (f) => !!(f.spec.animal || f.spec.low), bleeds = (f) => (f.spec.timid ? 1 : onFours(f) ? 0.68 : 1.15) * f.spec.size;
 // After everything else that moves him.
 export function reel(f, dt) {
   const q = f.reel, r = f.rig;

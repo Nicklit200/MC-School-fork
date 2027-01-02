@@ -1,6 +1,7 @@
 // A road through the fog. On foot he sees it through his own eyes, on the bicycle and on the motorcycle he sees himself, see behind.js. The rules are in
 // roads.js, this is the picture.
 import * as T from "three";
+import { finely, sparely } from "./spare.js";
 import { Batch, U, tileOf } from "./batch.js";
 import { item, rand, reseed, dispose, soil, survivor } from "./models.js";
 import { bare, specOf } from "./gunmods.js";
@@ -137,7 +138,7 @@ function hand(knife = "") {
   b.soft(...k, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
   const g = b.mesh(), all = new T.Group();
   all.add(g);
-  if (knife) { const i = item(knife).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.7 * sizeOf(knife)); a.position.set(0, 0.052, -0.05); all.add(a); }
+  if (knife) { const i = item(knife).mesh(), a = new T.Group(); i.fine?.(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(0.7 * sizeOf(knife)); a.position.set(0, 0.052, -0.05); all.add(a); }
   all.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.renderOrder = 6; } });
   return all;
 }
@@ -151,7 +152,9 @@ const GLANCE = [1.45, 2];
 const SEEN = VIEW.grom.back + FRONT;
 // by: what he rides, see feelOf(). hung: what hangs on his motorcycle. car: how «Гром» looks and what hangs on it, { look, kit }, when it is that. play: for what can be
 // heard inside of it. steel: which knife he has. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
-export function createFog({ road, by = "", back = false, gun = null, guns = gun ? [gun] : [], quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", figure = () => survivor({ gear: {} }), grade = 0, play = () => {} }) {
+// On wheels the camera hangs behind him as far away as in the yard, so all of it gets as few corners as there, see spare.js. On his feet he looks out of his own eyes.
+export const createFog = (o) => (["bike", "moto", "grom"].includes(o.by) ? sparely : finely)(() => foggy(o));
+function foggy({ road, by = "", back = false, gun = null, guns = gun ? [gun] : [], quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", figure = () => survivor({ gear: {} }), grade = 0, play = () => {} }) {
   if (ridden) road = { ...road, side: ridden.side + 1.5 };
   let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.car ? feel.appear * 1.42 - SEEN : feel.appear * (ridden ? 1.5 : 2.1) - (feel !== RUN ? 6 : 0), dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;

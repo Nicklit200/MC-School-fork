@@ -18,6 +18,8 @@ import { plan as wild } from "./grounds.js";
 import { isWild } from "./atlas.js";
 import { weather } from "./weather.js";
 import { createGrid } from "./grid.js";
+import { sparely } from "./spare.js";
+import { blade as leaf, nearby } from "./lawn.js";
 import { ROOMS, boxOf, doorAt } from "./rooms.js";
 import { SEATS, TOPS, pair, seatsOf, turnAway } from "./seats.js";
 
@@ -49,12 +51,16 @@ const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, va
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
 // draw: only this is drawn, without ground and light: a picture of one part of the house, or the pale shape of what will stand
 // there. Nothing of it sinks or fades.
-export const sketch = (zone, state, draw) => createPlace(zone, { root: new T.Group(), walls: [], openings: [], mood: {}, state, draw });
-export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive, draw, knocks = () => [] }) {
+// In a window one looks at it from near by: then it is drawn with all its corners.
+export const sketch = (zone, state, draw) => laid(zone, { root: new T.Group(), walls: [], openings: [], mood: {}, state, draw });
+// All of it is seen from above and from far away: with as few corners as that needs, see spare.js.
+export const createPlace = (...a) => sparely(() => laid(...a));
+function laid(zone, { root: scene, walls, openings, mood, state, arrive, draw, knocks = () => [] }) {
   const plan = isWild(zone) ? wild(zone, state, mood) : PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
   reseed(plan.seed ?? 4000 + zone * 77);
   // Where little stands bigger squares do: fewer of them have to be drawn.
   if (plan.square) batch.square = plan.square;
+  batch.shy = !draw;
   if (!draw) { U.cuts.value.forEach((v) => v.set(99, 99, 99, 99)); U.air.value.setHex(mood.sky).multiplyScalar(mood.air ?? 0.8); }
   // Cellars hang under a node of their own: down there the yard is out of sight.
   // What moves down there is kept apart as well.
@@ -118,7 +124,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     draw: (name, b, o = {}) => ALL[name][3](b, o, W),
     // Somebody can sit here, on something that is drawn elsewhere.
     seat(name, x, z, turn = 0, o = {}) { W.seats.push(...seatsOf(name, x, z, turn, o, W.l)); },
-    rock(x, z, s, hex = kit.pick([0xc0b8b0, 0xa8a29a, 0xd0c8bc])) { batch.at(x, z, rand() * 6).shade(s * 1.3, s * 1.1, 0.5).geo("rock", hex, stone(), 0, s * 0.18, 0, [s, s * 0.62, s * 0.85], 0, 0, 0, 1.4); if (s > 0.5) W.solids.push({ x, z, hw: s * 0.75, hd: s * 0.65, turn: 0 }); },
+    rock(x, z, s, hex = kit.pick([0xc0b8b0, 0xa8a29a, 0xd0c8bc])) { batch.at(x, z, rand() * 6).shade(s * 1.3, s * 1.1, 0.5).geo("rock", hex, stone(), 0, s * 0.18, 0, [s, s * 0.62, s * 0.85], 0, 0, 0, 1.4); if (s > 0.5) W.solids.push({ x, z, hw: s * 0.75, hd: s * 0.65, turn: 0, h: s * 0.6 }); },
     // A rail beside or across a flight of stairs: `u` to the right, `v` up the stairs.
     post2(f, u, v, hu, hv) { W.solids.push({ x: f.x0 - f.dz * u + f.dx * v, z: f.z0 + f.dx * u + f.dz * v, hw: f.dz ? hu : hv, hd: f.dz ? hv : hu, turn: 0 }); },
     // A thin post inside the current frame.
@@ -182,8 +188,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       for (const R of [d.a, d.b]) if (R) W.openRoom(R, now);
       W.changed?.(d.x, d.z, d.l);
     },
-    bush: (x, z, o = {}) => { bush(batch, x, z, o); if (o.solid) W.solids.push({ x, z, hw: 0.3, hd: 0.3, turn: 0 }); },
-    hedge: (x1, z1, x2, z2, o = {}) => { hedge(batch, x1, z1, x2, z2, o); W.solids.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, hw: Math.hypot(x2 - x1, z2 - z1) / 2, hd: (o.w || 0.6) / 2, turn: Math.atan2(z1 - z2, x2 - x1), tall: (o.h || 0.9) > 1.3 }); },
+    bush: (x, z, o = {}) => { bush(batch, x, z, o); if (o.solid) W.solids.push({ x, z, hw: 0.3, hd: 0.3, turn: 0, thin: true }); },
+    hedge: (x1, z1, x2, z2, o = {}) => { hedge(batch, x1, z1, x2, z2, o); W.solids.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, hw: Math.hypot(x2 - x1, z2 - z1) / 2, hd: (o.w || 0.6) / 2, turn: Math.atan2(z1 - z2, x2 - x1), tall: (o.h || 0.9) > 1.3, h: o.h || 0.9, thin: !((o.h || 0.9) > 1.3) }); },
     fence: (...a) => fence(W, ...a),
     house: (o) => house(W, o),
     water: (x, z, shape, y, hex) => water(W, x, z, shape, y, hex),
@@ -282,7 +288,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       const f = W.floors.findLast((q) => q.l === l && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3]);
       return f ? (f.wood ? 1 : 2) : l || (plan.hard || [0, 1]).some((ch) => paint.at(x, z, ch) > 110) ? 2 : 0;
     },
-    thing: free.thing, parted: free.parted,
+    thing: free.thing, stops: free.stops, parted: free.parted,
     stairAt: (x, z, l = 0) => W.stairs.find((f) => (l === f.a || l === f.b) && f.along(x, z) !== null) || null,
     // Whoever is half way up the stairs belongs to the next storey.
     step(o) {
@@ -296,7 +302,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     },
     bike: plan.bike, carry: (f, body) => carry(W, f, body), fill: (f) => fill(W, f), redraw: (f) => redraw(W, f), remember: (f, mine) => remember(W, f, mine),
     // Things that grow here look like the rest of the place.
-    model(t, bare) {
+    model: (t, bare) => sparely(() => {
       const b = new Batch();
       b.name = "thing";
       if (t === "tree") tree(b, 0, 0, { kind: "pine", k: 0.86 });
@@ -314,10 +320,10 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       }
       else return null;
       return b.mesh();
-    },
+    }),
     openDoor: W.openDoor,
     // The cars that stand here, see cars.js. take: one of them leaves the big drawing, shift: what stops others goes along.
-    cars: W.cars, take(c) { for (const [k, a, b] of c.trace) { const i = sheets.get(k)?.geometry.index; if (!i) continue; i.array.fill(0, a, b); i.addUpdateRange?.(a, b - a); i.needsUpdate = true; } c.trace = []; }, shift: free.shift,
+    cars: W.cars, take(c) { for (const [k, a, b] of c.trace) { const { index: i, userData: { where } } = sheets.get(k)?.geometry || { userData: {} }; if (!i) continue; for (const [p, q] of where ? where(a, b) : [[a, b]]) { i.array.fill(0, p, q); i.addUpdateRange?.(p, q - p); } i.needsUpdate = true; } c.trace = []; }, shift: free.shift,
     onchange(fn) { W.changed = fn; },
     // Returns the doors that start to open.
     // by: everybody for whom a door opens by itself, at home.
@@ -365,6 +371,8 @@ function grid(W) {
   const doors = W.doors.map((d) => { const along = Math.abs(Math.cos(d.turn)) > 0.5; return { x: d.x, z: d.z, hw: along ? d.w / 2 : 0.09, hd: along ? 0.09 : d.w / 2, l: d.l, door: d }; });
   const lay = (o) => {
     o.l ??= 0;
+    // A post and a rail stop whoever walks, and no bullet.
+    if (!o.wall && !o.door && !o.tall) o.thin ??= Math.min(o.hw, o.hd) < 0.12;
     o.c = Math.cos(o.turn || 0);
     o.s = Math.sin(o.turn || 0);
     const X = Math.abs(o.hw * o.c) + Math.abs(o.hd * o.s) + 0.66, Z = Math.abs(o.hw * o.s) + Math.abs(o.hd * o.c) + 0.66;
@@ -379,6 +387,9 @@ function grid(W) {
   const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && o !== who && !(o.pass && who === "hero") && !(o.door && (who === "dead" ? !o.door.barred : o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
   // What stands between two points and blocks the view. A wall that is only being built is no cover before it is high enough.
   hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? (!o.door.free || o.door.barred) && !(shot && o.door.see) : o.wall ? !(shot && (o.see || o.wall.line.top < 1.2)) : o.tall && !o.manned) && inside(o, x, z, 0)) return o; return null; };
+  // What a bullet meets at this point and how high that is, see cover.js. Not what is thin: wire, cloth, a hedge, a post. Through a glass door and through bars it goes, and a window counts up to its sill.
+  const met = { of: null, high: 0 };
+  const stops = (x, z, l = 0) => { met.of = null; met.high = 0; for (const o of cells.get(key(x, z)) || []) { if (o.l !== l || o.thin || o.manned || (o.door && (o.door.free || o.door.see)) || !inside(o, x, z, 0)) continue; const high = o.door ? 2.1 : o.wall ? (o.see ? +o.see : o.wall.line.top) : o.h ?? (o.tall ? 1.8 : 0.9); if (high > met.high) { met.of = o; met.high = high; } } return met.of && met; };
   // What a finger points at, with its present height, and whether two points lie on different sides of a wall.
   const thing = (x, z, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && !(o.door && o.door.free) && inside(o, x, z, 0)) return { x: o.x, z: o.z, high: o.wall ? o.wall.line.now - o.wall.house.y : o.door ? 2.1 : o.h ?? (o.tall ? 1.8 : 0.9) }; return null; };
   function parted(a, b, l = 0) {
@@ -386,7 +397,7 @@ function grid(W) {
     for (let i = 0; i <= n; i++) { const x = a.x + ((b.x - a.x) * i) / (n || 1), z = a.z + ((b.z - a.z) * i) / (n || 1); for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.wall || (o.door && !o.door.free && o.door.lock)) && inside(o, x, z, 0)) return true; }
     return false;
   }
-  return Object.assign(hits, { hits, near: hits.near, thing, parted, shift });
+  return Object.assign(hits, { hits, near: hits.near, thing, stops, parted, shift });
 }
 
 // Paint for the ground: red, green and blue are three surfaces on top of the soil.
@@ -471,9 +482,7 @@ function land(W, plan, paint, mood, hits) {
   const open = (x, z, r = 0.1) => !(paint.cuts.length && paint.at(x, z, 3) < 200) && paint.at(x, z, 0) < 70 && paint.at(x, z, 1) < 70 && paint.at(x, z, 2) < 95 && !hits(x, z, r) && !W.pits.some((q) => x > q[0] - 0.05 && x < q[2] + 0.05 && z > q[1] - 0.05 && z < q[3] + 0.05) && !W.floors.some((f) => x > f.box[0] - 0.1 && x < f.box[2] + 0.1 && z > f.box[1] - 0.1 && z < f.box[3] + 0.1) && !plan.bare?.(x, z);
   // Where people have sat and lain nothing grows, see tread() in layout.js. All the rest stands where it always stood.
   const trod = (x, z) => W.trod.some((q) => Math.hypot(x - q.x, z - q.z) < q.r), none = new T.Matrix4().makeScale(0, 0, 0);
-  const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
-  for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
-  const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
+  const blade = leaf(), grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
   // Every blade leans its own way and stays like that: the air is calm.
   grassMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .16 * sin(instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);"); };
   const total = plan.turf, turf = new T.InstancedMesh(blade, grassMat, total), high = [], m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color(), R = W.edge + 5;
@@ -492,7 +501,7 @@ function land(W, plan, paint, mood, hits) {
   turf.count = used;
   turf.receiveShadow = true;
   turf.frustumCulled = false;
-  W.root.add(turf);
+  W.root.add(nearby(turf));
   if (high.length) {
     const lawn = (W.lawn = new T.InstancedMesh(blade, grassMat, high.length));
     high.forEach(([m, c], i) => { lawn.setMatrixAt(i, m); lawn.setColorAt(i, c); });

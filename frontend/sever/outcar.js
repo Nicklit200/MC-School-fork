@@ -18,6 +18,7 @@ import { fitted } from "./inhand.js";
 import { grip } from "./people3d.js";
 import { createPlume } from "./plume.js";
 import { break8 } from "./ramming.js";
+import { sparely } from "./spare.js";
 
 const { sin, cos, min, max, abs, atan, exp, random, sign, PI: P } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wob = (n) => (random() - 0.5) * 2 * n;
 // Both sides of it, and both of his hands: written down once, because nothing new is made for a picture.
@@ -183,7 +184,7 @@ const SOIL = [0xb4aea0, 0x9c8c62], SPRAY = { lift: -5.5, drag: 1.1 }, RUBBER = 0
 // figure: makes the hero in his own clothes. gun: what he shoots with, guns: all he may take for that on this ride. look: how the car looks, see shape() in grom.js, kit: what hangs on it. edge: where the
 // lane ends, tar: it is one of tarmac, wet(x, m): how much water stands at that spot of it. mild: a weak device.
 export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look = {}, kit = {}, steady = false, mild = false, play = () => {}, edge = 3.4, tar = false, wet = () => 0 }) {
-  const all = new T.Group(), root = car({ ...look, flat: false, crack: false, dent: false, drop: false, gone: false, door: 0, ride: true }), u = root.userData, { body } = u, eye = createFollow("grom", steady), junk = [], own = (t) => (junk.push(t), t), calm = steady ? 0.35 : 1;
+  const all = new T.Group(), root = sparely(() => car({ ...look, flat: false, crack: false, dent: false, drop: false, gone: false, door: 0, ride: true })), u = root.userData, { body } = u, eye = createFollow("grom", steady), junk = [], own = (t) => (junk.push(t), t), calm = steady ? 0.35 : 1;
   const plume = createPlume({ most: mild ? 90 : 150 }), pieces = createPieces(mild ? 40 : 64), ground = createGround(!!kit.rack, own), tracks = createTracks(), lid = u.lids[0].j, hood = u.hood.j, door = u.door.j;
   all.add(root, ground.all, tracks.mesh, pieces.mesh, plume.mesh);
   weld(body, [hood, lid, door, u.front]); for (const j of [hood, lid, door]) weld(j);

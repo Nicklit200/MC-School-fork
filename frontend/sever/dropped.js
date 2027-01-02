@@ -7,6 +7,7 @@ import { laid } from "./finds.js";
 import { leaves, make } from "./inventory.js";
 import { ownOf, withOwn } from "./gunmods.js";
 import { unpack } from "./models.js";
+import { sparely } from "./spare.js";
 
 const NAME = /^(\d+):fell:(-?[\d.]+),(-?[\d.]+),(-?\d+):/;
 // g: what it needs of the game, see game.js.
@@ -14,7 +15,7 @@ export function createDropped(g) {
   const { s } = g;
   // Each thing in the form it has in a boot, a little larger, so that one sees it in the grass.
   function put(id, list) {
-    const [, , x, z, l] = NAME.exec(id).map(Number), body = unpack(laid(list.map((o, i) => [o || { k: "bolts", n: 0 }, (i % 3) * 0.3 - (Math.min(3, list.length) - 1) * 0.15, 0, Math.floor(i / 3) * 0.3])), [Infinity]);
+    const [, , x, z, l] = NAME.exec(id).map(Number), body = sparely(() => unpack(laid(list.map((o, i) => [o || { k: "bolts", n: 0 }, (i % 3) * 0.3 - (Math.min(3, list.length) - 1) * 0.15, 0, Math.floor(i / 3) * 0.3])), [Infinity]));
     const o = g.world.add("pouch", x, z, 0.4, { body, lift: g.world.floor(x, z, l), l, id, fell: true, skip: Infinity, name: list.length > 1 ? "Вещи" : ITEMS[list[0].k].name, loot: list });
     body.scale.setScalar(1.3);
     return o;

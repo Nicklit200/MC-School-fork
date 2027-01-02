@@ -5,7 +5,6 @@ import * as T from "three";
 import { Batch, tileOf } from "./batch.js";
 import { apart, rand } from "./dice.js";
 import { ITEMS, WEARS } from "./data.js";
-import { isTool, tool } from "./heldtools.js";
 import { isBlade, shapeOf } from "./blades.js";
 import { running } from "./saw.js";
 import { isArm } from "./gunparts.js";
@@ -59,7 +58,15 @@ function soupOf(m, bright = 1) {
   return s;
 }
 
-const SOUPS = new Map();
+// A chain is seen from both sides in his hand. In the paper of the houses a triangle looks only one way: where its corners say, or nobody sees it.
+function faced(s) {
+  for (let t = 0; t < s.p.length; t += 9) {
+    const [a, b, c] = [0, 3, 6].map((i) => abc[i / 3].fromArray(s.p, t + i));
+    if (b.sub(a).cross(c.sub(a)).dot(a.fromArray(s.n, t)) < 0) for (const q of [s.p, s.n]) for (let i = t + 3; i < t + 6; i++) [q[i], q[i + 3]] = [q[i + 3], q[i]];
+  }
+  return s;
+}
+const abc = [0, 1, 2].map(() => new T.Vector3()), SOUPS = new Map();
 // look: what it is, and what is on it if it is a gun he has worked on.
 function ready(look) {
   let s = SOUPS.get(look);
@@ -68,9 +75,8 @@ function ready(look) {
     if (isBlade(k)) {
       s = ironOf(shapeOf(k, true));
       // Around the bar of the chainsaw lies its chain, a thing of its own.
-      if (k === "chainsaw") { const m = running(), c = soupOf(m, 0.12); for (const q of ["p", "n", "c", "k"]) s[q].push(...c[q]); m.geometry.dispose(); }
+      if (k === "chainsaw") { const m = running(), c = faced(soupOf(m, 0.045)); for (const q of ["p", "n", "c"]) s[q].push(...c[q]); s.k.push(...c.k.map(() => PLAIN)); m.geometry.dispose(); }
     }
-    else if (isTool(k)) { const m = tool(k).mesh(); s = soupOf(m); m.traverse((o) => o.isMesh && o.geometry.dispose()); }
     else if (isArm(k)) s = rough(look);
     else { const m = item(k).mesh(); s = soupOf(m, 0.6); }
     SOUPS.set(look, s);

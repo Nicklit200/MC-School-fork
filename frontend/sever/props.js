@@ -2,6 +2,7 @@
 import * as T from "three";
 import { apart, rand } from "./dice.js";
 import { STANDS } from "./moto.js";
+import { spare } from "./spare.js";
 
 const P = Math.PI, sheet = new T.PlaneGeometry(1, 1), pick = (a) => a[Math.floor(rand() * a.length)], wob = (v) => (rand() - 0.5) * v;
 const legs = (b, m, hex, w, d, h, t = 0.06) => { for (const x of [-1, 1]) for (const z of [-1, 1]) b.box(m, hex, x * (w / 2 - t / 2), 0, z * (d / 2 - t / 2), t, h, t); return b; };
@@ -26,7 +27,8 @@ const bottle = (b, x, y, z, hex, k = 1) => b.lathe("*plain", hex, [[0.036 * k, 0
 const pot = (b, x, y, z, hex = 0x8c9498, r = 0.12) => b.lathe("*metal", hex, [[r, 0], [r, r * 1.1], [r * 1.06, r * 1.16], [r * 0.3, r * 1.3], [0, r * 1.3]], x, y, z, 10).ball("plain", 0x2a2826, x, y + r * 1.4, z, 0.022, 0.022, 0.022, 5, 3).bar("plain", 0x2a2826, x + r, y + r * 0.9, z, x + r + 0.13, y + r * 0.95, z, 0.025);
 const book = (b, x, y, z, turn = 0, hex = pick([0x7a2c26, 0x2c4660, 0x46603e, 0xb08a48])) => b.box("fabric", hex, x, y, z, 0.18, 0.035, 0.25, 0, turn).box("plain", 0xeae4d2, x + 0.008, y + 0.006, z, 0.175, 0.023, 0.235, 0, turn);
 const vase = (b, x, y, z, hex, flowers) => { b.lathe("*plain", hex, [[0.05, 0], [0.085, 0.07], [0.07, 0.15], [0.035, 0.2], [0.05, 0.23], [0, 0.2]], x, y, z, 9); for (let i = 0; i < 3; i++) b.plant("bloom", flowers, x + wob(0.05), z + wob(0.05), 0.3, 0.3, rand() * 3, 2, 0, y + 0.17); };
-const wheel = (b, x, y, z, r, w, rim = 0x9aa0a2, turn = P / 2) => b.lathe("plain", 0x1d1e20, [[r * 0.55, -w / 2], [r * 0.92, -w / 2], [r, -w * 0.32], [r, w * 0.32], [r * 0.92, w / 2], [r * 0.55, w / 2]], x, y, z, 14, 0, turn, P / 2).lathe("*metal", rim, [[0, -w * 0.4], [r * 0.58, -w * 0.4], [r * 0.58, w * 0.4], [0, w * 0.42]], x, y, z, 12, 0, turn, P / 2);
+// The edge of a tyre is narrower than a finger: from far away it is not there.
+const wheel = (b, x, y, z, r, w, rim = 0x9aa0a2, turn = P / 2) => b.lathe("plain", 0x1d1e20, spare() ? [[r * 0.55, -w * 0.46], [r * 0.99, -w * 0.46], [r * 0.99, w * 0.46], [r * 0.55, w * 0.46]] : [[r * 0.55, -w / 2], [r * 0.92, -w / 2], [r, -w * 0.32], [r, w * 0.32], [r * 0.92, w / 2], [r * 0.55, w / 2]], x, y, z, 14, 0, turn, P / 2).lathe("*metal", rim, [[0, -w * 0.4], [r * 0.58, -w * 0.4], [r * 0.58, w * 0.4], [0, w * 0.42]], x, y, z, 12, 0, turn, P / 2);
 const cloth = (b, m, hex, w, d, y, drop = 0.2) => { b.box(m, hex, 0, y, 0, w, 0.012, d); for (const s of [-1, 1]) b.box(m, hex, 0, y - drop, (s * d) / 2, w, drop + 0.01, 0.012).box(m, hex, (s * w) / 2, y - drop, 0, 0.012, drop + 0.01, d); };
 const cushion = (b, m, hex, x, y, z, rx = 0, ry = 0, s = 0.36) => b.soft(m, hex, x, y, z, s, s, 0.13, 0.06, rx, ry);
 const leafy = (b, x, y, z, r, n, hexes, name = "clump", sway = 0.15) => { for (let i = 0; i < n; i++) { const a = i * 2.4, q = r * Math.sqrt((i + 0.5) / n); b.tuft(name, pick(hexes), x + Math.cos(a) * q, y + wob(r * 0.8), z + Math.sin(a) * q, r * 1.25, r * 1.25, 1, sway); } };
