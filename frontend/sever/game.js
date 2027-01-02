@@ -62,6 +62,7 @@ import { roomy } from "./estate.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten, quick, windOf } from "./blows.js";
 import * as quiet from "./stealth.js";
 import { createWary } from "./wary.js";
+import { createFerry } from "./ferry.js";
 import { createPower, powered, handOver } from "./power.js";
 import { EAR, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
@@ -547,6 +548,7 @@ function load(arrive, keep) {
   if (!keep) { corpses.forEach((c) => removeCorpse(c)); corpses = []; }
   foes = [];
   job = way = swingAt = null;
+  ferry.end();
   swing = 0;
   power.stop();
   moment.stop();
@@ -556,6 +558,7 @@ function load(arrive, keep) {
   getUp();
   workshop.rest();
   world = createWorld(scene, s, arrive);
+  world.dread = (x, z, r, l) => circuit.mined({ x, z, l }, r + 0.7);
   cars.enter(world);
   saddle.enter();
   racks.sync();
@@ -1689,7 +1692,7 @@ const actionable = (o) => !o.empty && !o.hid && (o.deed ? circuit.on(o) : o.t ==
 const torn = (o) => !!o.ruin || (isFort(o.built) && o.built.hp < fortHp(o.built, s) * siege.worn(o) - 0.5);
 // In the garage his hand means the workbench, or he could not get at anything that stands in there.
 const reachOf = (o) => o.desk ? reachOf(o.desk) : (o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot && !o.sill ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
-const gap = (o) => o.t === "saddle" ? o.gap : o.desk ? gap(o.desk) : (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
+const gap = (o, at = s) => o.t === "saddle" ? o.gap : o.desk ? gap(o.desk, at) : (o.sill ? dist(o.sill, at) + Math.max(o.hw, o.hd) + 0.15 : apart(o, at)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(at.x - o.x) - o.hw), Math.max(0, Math.abs(at.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o, at));
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
 // Shelves and locks around the hero, but none behind a wall.
 function around(far = 4.5) {
@@ -1932,7 +1935,7 @@ function openFind(f) {
     const old = list.map((v) => v && { ...v }), all = pour(list, list.length, s.bag, inv());
     for (const [k, n] of Object.entries(tally(old))) { const got = n - (tally(list)[k] || 0); if (got) { gain(k, got); note(s, "get:" + k, got); } }
     play("pick");
-    if (!all) { fail("Ваш инвентарь полон"); setAuto(false); }
+    if (!all) stuffed();
     return close();
   }
   panel.open("store", { name: f.name, list, loot: true, find: true, onClose: close });
@@ -1978,6 +1981,8 @@ function onwards(had) {
 }
 function openStore(o) {
   const had = tally(s.bag), list = o.loot || (o.built ? o.built.store : typeof o.store === "string" ? s[o.store] : o.store.list), key = o.node ? "open:" + o.t : o.t === "corpse" ? null : "open:" + o.t;
+  // Now he knows what is in the pockets of this one.
+  if (o.t === "corpse") o.seen = true;
   if (o.loot && !o.seen) {
     o.seen = true;
     // One he had looked into before a run that was broken off, or before a new start, is no new chance.
@@ -1992,7 +1997,7 @@ function openStore(o) {
     before.forEach((v, i) => { const n = v ? v.n - (list[i]?.n || 0) : 0; if (n) { gain(v.k, n); note(s, "get:" + v.k, n); } });
     play("pick");
     onwards(had);
-    if (!all) { fail("Ваш инвентарь полон"); setAuto(false); }
+    if (!all) stuffed();
     else finish(o);
     if (key) event(key);
     changed();
@@ -2080,11 +2085,17 @@ function reap({ node }) {
   // more: one on top, because he knows how to do it.
   const [k] = node.gives, more = skill.lucky(s) ? 1 : 0, n = yieldOf(node) + more, had = sumOf(s.bag, k), got = n - pluck(s, k, n);
   if (got) return { n: got, home: sumOf(s.bag, k) === had, more: more && got === n };
-  setAuto(false);
-  fail(nowhere());
+  stuffed(nowhere());
   return null;
 }
 const nowhere = () => (knows(s) ? "Склад и рюкзак полны. " + wider(s) : "Ваш инвентарь полон");
+// No room for all of it. When he works by himself that is the end, unless what he has come on stands here with its box: then he sees to that, see
+// advanceAuto().
+function stuffed(text = "Ваш инвентарь полон") {
+  if (auto && ferry.box()) return;
+  setAuto(false);
+  fail(text);
+}
 function chop(o) {
   const n = o.node, tool = findTool(s, n.tool);
   if (!tool || !world.objects.includes(o)) return;
@@ -2319,7 +2330,7 @@ function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = o
 // What he had no room for out there lies on the ground, see dropped.js.
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
 // The backpack he has lost, see backpack.js.
-const backpack = createBackpack({ s, play, changed, unstick: (p) => unstick(p), finish: (o) => finish(o), had: () => tally(s.bag), onwards: (had) => onwards(had), full() { fail("Ваш инвентарь полон"); setAuto(false); }, smoke: (pack) => setTimeout(() => { if (backpack.mark() && !paused && combat <= 0 && dist(backpack.mark()) > 3) speak(pack ? "Красный дым. Там мой рюкзак." : "Красный дым. Там мои вещи."); }, 3000), get panel() { return panel; }, get world() { return world; } });
+const backpack = createBackpack({ s, play, changed, unstick: (p) => unstick(p), finish: (o) => finish(o), had: () => tally(s.bag), onwards: (had) => onwards(had), full() { stuffed(); }, smoke: (pack) => setTimeout(() => { if (backpack.mark() && !paused && combat <= 0 && dist(backpack.mark()) > 3) speak(pack ? "Красный дым. Там мой рюкзак." : "Красный дым. Там мои вещи."); }, 3000), get panel() { return panel; }, get world() { return world; } });
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
 const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text, cls, k) => float(s, text, cls, k), gain, marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
 // The window of the base, and how a part of the house grows, see basewin.js and growth.js.
@@ -2707,6 +2718,7 @@ function setAuto(on) {
   if (!on && sneaking && way?.hunt) setSneak(false);
   auto = on;
   job = way = null;
+  ferry.end();
   $("auto").classList.toggle("on", on);
   $("auto").setAttribute("aria-pressed", on);
 }
@@ -2800,14 +2812,17 @@ function unjam() {
   const { o, to, then, tries = 0 } = way, c = world.centre(s);
   if (tries > 3) { if (o && !o.spec) passBy(o); way = null; return; }
   walkTo(to, o);
+  if (!way) return;
   Object.assign(way, { tries: tries + 1, then });
   if (!world.blocked(c.x, c.z, girth(), "hero", s.l || 0)) way.list.unshift(c);
 }
+// The way he takes by himself: out there never further over the border than he may go, and around the mines, see circuit.js.
+const wayTo = (p) => world.path(s, p, undefined, s.zone && !s.l ? "wary" : "hero") || [];
 function walkTo(p, o = null) {
   p = p.sill || p;
-  const list = world.path(s, p);
+  const list = wayTo(p);
   // In automatic mode he does not walk over mines, not even for somebody who stands behind them.
-  if (circuit.crosses(s, list || [])) { passBy(o, 20); return void (way = null); }
+  if (circuit.crosses(s, list)) { passBy(o, 20); return void (way = null); }
   way = { list, o, to: { x: p.x, z: p.z, l: p.l || 0 }, age: 0 };
 }
 
@@ -2822,6 +2837,23 @@ const wary = createWary({
   blow: () => weapon(striker("weapon")).dmg * skill.force(s), beat: () => (powered(s.gear.weapon?.k) ? 0.2 : weapon(striker("weapon")).rate / skill.tempo(s)), reach: () => weapon(striker("weapon")).reach,
   get foes() { return foes; }, get world() { return world; }, get mate() { return !!mate && !mate.down; }, get way() { return way; }, set way(v) { way = v; }, get sneaking() { return sneaking; }, get swings() { return swing > 0; }, get busy() { return !!job || swing > 0; }, get time() { return clock; },
 });
+// With a full backpack he goes to what he has come on and puts there what he has.
+const ferry = createFerry({
+  s, saddle, cars, play, say, changed, walkTo, wayTo, shuns: (o) => wary.shuns(o), stop(text) { setAuto(false); fail(text); },
+  get world() { return world; }, get way() { return way; }, set job(j) { job = j; }, set facing(a) { facing = a; },
+});
+// Is there room in such a backpack for what this gives him? more: for all of it, or what finds no place is lost. What lies in something he has not
+// looked into he does not know: for that it takes a free place.
+const kindOf = (o) => o.node?.gives?.[0] || o.piece || (o.t === "wreck" && o.fill.wait && o.fill.got) || "", fitsIn = (list, k, n = 1) => list.reduce((a, v) => a + (!v ? 99 : v.k === k ? (ITEMS[k].max || 1) - v.n : 0), 0) >= n;
+function holds(bag, o, more) {
+  const k = kindOf(o), list = (o.seen || s.rests[o.id]) && (o.loot || o.store?.list || o.list), [, n = 1, lucky] = o.node?.gives || [];
+  return o.who || (k || !list ? fitsIn(bag, k, more ? n + !!lucky : 1) : list.some((v) => v && fitsIn(bag, v.k)));
+}
+// Would he get to it? A way of his own ends beside it.
+function gets(o) {
+  const list = wayTo(o);
+  return !circuit.crosses(s, list) && gap(o, { ...(list.at(-1) || s), l: s.l }) <= reachOf(o) - 0.12;
+}
 // He could not get there. The second time he gives it up for good, or he would walk to and fro between two such things for ever.
 const passBy = (o, sec = 25) => { if (o) { o.skip = clock + sec; o.vain = (o.vain || 0) + 1; } };
 function advanceAuto() {
@@ -2835,19 +2867,34 @@ function advanceAuto() {
   }
   if (job || swing > 0 || way) return;
   if (s.hp < maxHp(s) * 0.35) { setAuto(false); return fail("Мало здоровья"); }
-  const wanted = current(s)?.tasks.filter((t) => progress(s, t) < t.n).map((t) => t.goal.split(":")[0]) || [];
-  const free = (list, k) => list.some((o) => !o || (o.k === k && o.n < ITEMS[k].max)), fits = (k) => free(s.bag.slice(0, inv()), k) || (knows(s) && free(s.chest, k));
+  // Under way with a full backpack, or on his way back from there.
+  if (ferry.step()) return;
+  const wanted = current(s)?.tasks.filter((t) => progress(s, t) < t.n).map((t) => t.goal.split(":")[0]) || [], bag = s.bag.slice(0, inv()), store = knows(s) ? s.chest : [];
+  // trunk: what he has come on waits here with its box, light: his backpack as it would be when he comes back from there. So what has no room now
+  // may have room then. For a single free place he does not go all the way and back to a box with all sorts of things, for what there is a lot of he
+  // does. Without a trunk he opens whatever he finds and takes what fits.
+  const trunk = ferry.box(), light = trunk && ferry.light(), now = (o) => holds(bag, o, light), later = (o) => (trunk ? !!light && holds(light, o, true) && (!!kindOf(o) || light.filter((v) => !v).length > 1) : !kindOf(o));
+  // For many places he goes there at once. For two or three the way there and back counts as well: then he first fetches what still fits, or with a box
+  // that is nearly full he would run to and fro.
+  const won = light ? Math.max(1, light.filter((v) => !v).length - bag.filter((v) => !v).length) : 9, round = (o) => (won < 5 ? (dist(trunk) + dist(o, trunk) - dist(o)) / won : 0);
   // The nearest first, but on the whole map: he goes on as long as there is a tool for something and room for it.
-  let best = null, bd = 1e9;
+  let best = null, bd = 1e9, left = false;
   for (const o of everywhere()) {
-    if (o.skip > clock || o.vain > 1 || o.empty || circuit.mined(o) || wary.shuns(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0])) || (o.t === "wreck" && o.fill.wait && !fits(o.fill.got))) continue;
+    if (o.skip > clock || o.vain > 1 || o.empty || circuit.mined(o) || wary.shuns(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool))) continue;
     if (Math.max(Math.abs(o.x), Math.abs(o.z)) > world.edge - 0.6) continue;
-    const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
+    const fits = now(o);
+    if (!fits && !(kindOf(o) && fitsIn(store, kindOf(o))) && !later(o)) { left = true; continue; }
+    const d = dist(o) + (fits ? 0 : round(o)) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // Upstairs at home there is nothing for him to do: first down into the yard.
   if (!best && !s.zone && s.l) return walkTo({ x: ARRIVE[0], z: ARRIVE[1], l: 0 });
-  if (!best) { setAuto(false); return say(free(s.bag.slice(0, inv()), "") || (knows(s) && free(s.chest, "")) ? "На карте больше нечего собирать" : nowhere()); }
+  if (!best) {
+    setAuto(false);
+    return say(trunk ? (left ? ferry.why() : "На карте больше нечего собирать") : fitsIn(bag, "") || fitsIn(store, "") ? "На карте больше нечего собирать" : nowhere());
+  }
+  // What he cannot get to from here is no reason to go to the box. From another house he may get to it.
+  if (trunk && !now(best)) { if (gets(best)) ferry.go(); else best.skip = clock + 60; return; }
   walkTo(best, best);
 }
 // Where joystick and keys pull, as he sees it on the screen.
@@ -3048,10 +3095,11 @@ function rim() {
   // "wait": something holds him back. As soon as nothing does the map opens by itself, he need not step back and come again.
   if (out && stuck) { if (!atEdge) say(stuck); if (atEdge !== true) atEdge = "wait"; }
   // One step back too far in a fight does not lay the map over it, nor does one behind what he has come on, to get at its box, unless he brings
-  // somebody home. Who goes on running over the border wants to get away.
+  // somebody home. Who goes on running over the border wants to get away, but out there nobody does who works by himself: he only carries something to that
+  // box.
   const pushes = (Math.abs(at.x) > world.edge + 0.6 ? going[0] * Math.sign(at.x) : 0) + (Math.abs(at.z) > world.edge + 0.6 ? going[1] * Math.sign(at.z) : 0) > 0.5;
   if (!out || !pushes) fleeAt = clock;
-  if (out && !stuck && atEdge !== true && !s.wave && ((!hunted(7) && (mate || !atWheels())) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
+  if (out && !stuck && atEdge !== true && !s.wave && (mate || !auto || !s.zone) && ((!hunted(7) && (mate || !atWheels())) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
   if (!out && Math.max(Math.abs(at.x), Math.abs(at.z)) < world.edge) atEdge = false;
 }
 // lean: to which side the hero got past the last thing that stood at an angle.
