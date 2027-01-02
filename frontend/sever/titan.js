@@ -70,7 +70,8 @@ const THINGS = {
     for (const [x, y] of [[-0.17, 0.08], [0.17, 0.08], [0, 0.23]]) k.add("titan", bar, y > 0.2 ? SILVER : 0x8cc3e2, [x, y, 0], [0.2, 0.15, 0.62]).add("titan", box, WHITE, [x, y + 0.077, 0], [0.1, 0.006, 0.42]).add("titan", box, BLUE, [x, y + 0.081, 0], [0.05, 0.006, 0.1]);
   },
 };
-export const isTitan = (k) => k in THINGS;
+// His pick is made of it as well, and drawn in bladesledge.js.
+export const isTitan = (k) => k in THINGS || k === "titanpick";
 export function thing(k) { metal(); const g = new Kit(); THINGS[k](g); return g; }
 
 // ---------- the furnace of the second level ----------

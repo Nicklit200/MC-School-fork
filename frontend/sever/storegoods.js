@@ -75,7 +75,7 @@ function ready(look) {
     if (isBlade(k)) {
       s = ironOf(shapeOf(k, true));
       // Around the bar of the chainsaw lies its chain, a thing of its own.
-      if (k === "chainsaw") { const m = running(), c = faced(soupOf(m, 0.12)); for (const q of ["p", "n", "c"]) s[q].push(...c[q]); s.k.push(...c.k.map(() => PLAIN)); m.geometry.dispose(); }
+      if (k === "chainsaw") { const m = running(), c = faced(soupOf(m, 0.045)); for (const q of ["p", "n", "c"]) s[q].push(...c[q]); s.k.push(...c.k.map(() => PLAIN)); m.geometry.dispose(); }
     }
     else if (isArm(k)) s = rough(look);
     else { const m = item(k).mesh(); s = soupOf(m, 0.6); }
