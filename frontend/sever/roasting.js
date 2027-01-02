@@ -355,7 +355,7 @@ export function roasting(k, o) {
     const blade = (u) => { const deep2 = clamp(u * 1.12 - 0.06), p = V().copy(line).addScaledVector(F.u, 0.2 + 0.16 * u); p.y = top + 0.034 - (top - low + 0.01) * deep2; carve(p, 0.1 * (1 - deep2)); };
     k.rest(9); blade(0);
     say("Разрежьте поперёк");
-    yield* pull(k, { at: V().copy(line).addScaledVector(F.u, -0.13), dir: [1, 0], pulls: 1, long: 150, sound: "roast-saw", grab: "hand-none", notch: 5, step(u) { blade(u); if (u - cut > 0.12) { cut = u; spit(V().copy(line).addScaledVector(F.u, -0.1 + 0.2 * u).setY(top), 1, 0.5); } uni.fry.value = 0.2; } });
+    yield* pull(k, { at: V().copy(line).addScaledVector(F.u, -0.13), dir: [1, 0], pulls: 1, long: 150, sound: "roast-saw", grab: "hand-none", notch: 5, step(u) { blade(u); if (u > 0.25) meat.open(0.17 * span(u, 0.25, 1) ** 1.4, L.over > 0.5); if (u - cut > 0.12) { cut = u; spit(V().copy(line).addScaledVector(F.u, -0.1 + 0.2 * u).setY(top), 1, 0.5); } uni.fry.value = 0.2; } });
     yield* over(0.1, (u) => blade(1 + 0.1 * u));
   }
   // What has become of it, and of the rest of his order: that lies on the iron behind it, done as well as this one.
@@ -363,7 +363,7 @@ export function roasting(k, o) {
     const kind = inside(q), other = L.over > 0.5;
     k.play(kind === "juicy" ? "roast-open" : kind === "raw" ? "hand-slap" : "roast-dry"); k.rest(7); k.stand(view.end.p, view.end.at, 3.4); k.line(r.line);
     juice.m.position.copy(F.at(0, BOARD[1] + 0.0022, BOARD[2] + 0.095)); juice.m.quaternion.copy(F.q);
-    yield* over(0.62, (u) => { const e = u < 0.72 ? ease(u / 0.72) : 1 + 0.05 * sin(((u - 0.72) / 0.28) * P); meat.open(e, other); if (kind !== "dry") juice.set((kind === "juicy" ? 0.182 : 0.165) * ease(u)); uni.open.value = ease(u); S.calm = 1.4 + 1.8 * sin(min(1, u * 1.4) * P); });
+    yield* over(0.62, (u) => { const e = u < 0.72 ? 0.17 + 0.83 * ease(u / 0.72) : 1 + 0.05 * sin(((u - 0.72) / 0.28) * P); meat.open(e, other); if (kind !== "dry") juice.set((kind === "juicy" ? 0.182 : 0.165) * ease(u)); uni.open.value = ease(u); S.calm = 1.4 + 1.8 * sin(min(1, u * 1.4) * P); });
     const n = min(13, max(0, r.good + r.more - 1)), bad = min(3, r.bad), geo = piece(), black = mix(0.2), rest = [];
     k.drops.push(() => { geo.dispose(); wipe(black); });
     { const u = black.userData.uni; u.done.value.set(COAL * 0.9, COAL * 0.86); u.bars.value.copy(uni.bars.value); u.shrink.value = 1; u.glowing.value = 0.6; }

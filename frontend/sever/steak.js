@@ -63,9 +63,9 @@ const HEAD = `uniform sampler2D hills, slopes, veins; uniform mat3 normalMatrix;
   vec4 beads(vec2 p, float cell, float full, float live) {
     vec2 g = p / cell, i = floor(g); vec4 o = vec4(0.); vec2 k = h2(i + 3.1), r = h2(i + 9.7); float born = k.x * .8, grown = smoothstep(born, born + .32, full), age = mix(1., fract(t * (.55 + .8 * r.y) + r.x), live); grown *= mix(1., smoothstep(0., .55, age) * step(age, .93), live);
     float R = mix(.19, .38, r.x * r.x) * grown; vec2 d = g - i - mix(vec2(R + .06), vec2(.94 - R), k), px = fwidth(g); float l = length(d) / max(R, .001), w = min(.9, max(px.x, px.y) / max(R, .001));
-    o.w = smoothstep(1. + w * .5, 1. - w, l) * step(.02, grown); o.xy = d / max(R, .001); o.z = sqrt(max(0., 1. - l * l)); return o;
+    o.w = smoothstep(1. + w * .5, 1. - w, l) * step(.02, grown) * smoothstep(.62, .36, w); o.xy = d / max(R, .001); o.z = sqrt(max(0., 1. - l * l)); return o;
   }
-  ${ramp("crust", [[0.1, 0xa8695f], [0.34, 0xac7558], [0.58, 0xb0743f], [0.84, 0x995628], [1.1, 0x783c17], [1.36, 0x4b230f], [1.64, 0x29140c], [1.95, 0x120d0c]])}
+  ${ramp("crust", [[0.1, 0xa8695f], [0.34, 0xae7858], [0.58, 0xb97e44], [0.84, 0xad6a30], [1.1, 0x8c4d1f], [1.36, 0x522711], [1.64, 0x29140c], [1.95, 0x120d0c]])}
   ${ramp("tallow", [[0.1, 0xefdccb], [0.34, 0xefd3a8], [0.62, 0xe2ad5e], [0.95, 0xc07a30], [1.28, 0x8a481a], [1.6, 0x3a1c10], [1.9, 0x140d0c]])}
   ${ramp("flesh", [[RARE * 0.5, 0x6a121e], [RARE, 0x8c1a26], [0.68, 0xb22c34], [0.8, 0xc4484a], [0.91, 0xc26a5a], [GREY - 0.02, 0xa46e58], [1.14, 0x80553f], [1.3, 0x65432f], [1.7, 0x3e291e]])}`;
 const MEAT = `
@@ -113,12 +113,12 @@ const MEAT = `
     lie += vec3(cos(an), 0., sin(an)) * sign(x) * -.34 * smoothstep(.05, .2, abs(x)) * smoothstep(.34, .22, abs(x)) * bar;
     float oil = smoothstep(.3, .75, v) * (1. - smoothstep(1.35, 1.75, v)), wet = (1. - cooked) * (.55 + .45 * smoothstep(.2, 1., far)); gloss = mix(.72, .3 + .16 * strand, wet); gloss = mix(gloss, mix(.56, .24, smoothstep(.42, .68, soft * .6 + tiny * .4)), oil); gloss = mix(gloss, .96, burnt);
     // Juice stands on the raw side when the other one is nearly right, and on the brown one fat boils in small bubbles.
-    vec4 o = beads(p.xz + seed, .027, smoothstep(.5, 1.3, far) * (1. - cooked) * face * (1. - hard), 0.), o2 = beads(p.xz + seed + .01, .0125, .85 * fry * smoothstep(.45, .9, own) * (1. - burnt) * face * (.35 + .65 * max(edge, 1. - line)), 1.);
+    vec4 o = beads(p.xz + seed, .027, smoothstep(.5, 1.3, far) * (1. - cooked) * face * (1. - hard), 0.), o2 = beads(p.xz + seed + .01, .0165, .8 * fry * smoothstep(.45, .9, own) * (1. - burnt) * face * (.35 + .65 * max(edge, 1. - line)), 1.);
     if (o.w > 0.) { float u = dot(o.xy, vec2(.5, .8)); c = mix(c, c * (.5 + .62 * smoothstep(-.9, .9, u)) + ${lin(0xc8604a)} * .22 * smoothstep(.1, .95, u), o.w * .9); lie = mix(lie, -vec3(o.x, 0., o.y) * .95, o.w); gloss = mix(gloss, .07, o.w); dew = o.w * smoothstep(.36, .2, length(o.xy - vec2(-.34, -.42))); }
     if (o2.w > 0.) { c = mix(c, c * 1.16 + ${lin(0xd89048)} * .08, o2.w); lie = mix(lie, -vec3(o2.x, 0., o2.y) * .9, o2.w); gloss = mix(gloss, .1, o2.w); dew = max(dew, .55 * o2.w * smoothstep(.4, .2, length(o2.xy - vec2(-.3, -.4)))); }
     // Where it has gone to coal there are cracks in it with a little ash between them, and deep in them it still glows.
     float crack = smoothstep(.16, .02, mix(C.a, D.a, .35)); c = mix(c, mix(${lin(0x17110f)}, ${lin(0x4a4442)}, smoothstep(.5, .95, soft * .5 + tiny * .5) * .55) * (1. - .7 * crack), burnt);
-    heat = crack * smoothstep(1.62, 2.1, v) * (.55 + .45 * sin(t * 2.3 + soft * 26.)) * smoothstep(.34, .7, A.r + .25 * (1. - face)) * glowing;
+    heat = crack * smoothstep(1.3, 1.6, own + k.w) * smoothstep(1.62, 2.1, v) * (.55 + .45 * sin(t * 2.3 + soft * 26.)) * smoothstep(.34, .7, A.r + .25 * (1. - face)) * glowing;
     // Its lower edge bends away from him into the glow.
     c *= 1. - .22 * (1. - face) * cooked * (1. - burnt);
   } else {
@@ -126,7 +126,7 @@ const MEAT = `
     vec2 w = q * mat2(.84, -.54, .54, .84), m = vec2(q.x * .8, q.y * 1.1) + (A.rg - .5) * .2; float strand = texture2D(hills, w * vec2(1.25, 1.)).b, thread = texture2D(hills, w * vec2(3.1, 2.2) + .4).b, near = min(y, 1. - y) * ${num(HIGH)}, z = mix(done.x, done.y, up), skin = min(near, rim);
     if (rim < near) z = max(.3, .8 * max(done.x * smoothstep(.62, .3, y), done.y * smoothstep(.38, .7, y)));
     float v = done.x * deep(y) + done.y * deep(1. - y) + (soft - .5) * .15 + (strand - .5) * .05, dry = smoothstep(${num(GREY - 0.08)}, ${num(GREY + 0.16)}, v), pink = smoothstep(.36, .62, v) * (1. - dry), raw = smoothstep(.56, .36, v);
-    vec4 C = texture2D(hills, vec2(q.x * .62 + q.y * .3, q.y * .74) + (texture2D(hills, q * .5).r - .5) * vec2(.16, -.1)), D = texture2D(hills, w * vec2(.8, .42) + .31); float lines = vein(q * mat2(.96, -.28, .28, .96) * .56 + vec2(.13, .47), .66) * .72, rind = smoothstep(width * 1.05, width * .8 - .0004, rim + (soft - .5) * min(.008, width));
+    vec4 C = texture2D(hills, vec2(q.x * .62 + q.y * .3, q.y * .74) + (texture2D(hills, q * .5).r - .5) * vec2(.16, -.1)), D = texture2D(hills, w * vec2(.8, .42) + .31); float lines = vein(q * mat2(.96, -.28, .28, .96) * .56 + vec2(.13, .47), .77) * .55, rind = smoothstep(width * 1.05, width * .8 - .0004, rim + (soft - .5) * min(.008, width));
     c = flesh(v) * (.86 + .26 * strand) * (.94 + .12 * thread) * (1. - .2 * smoothstep(.16, .0, D.a) * (1. - lines)); c = mix(c, mix(${lin(0xf0d6c4)}, ${lin(0xdcae76)}, smoothstep(.55, 1.05, v)), max(lines * .72 * (1. - .5 * dry), rind * .92));
     // A dry one is all threads, and they come apart.
     c = mix(c, c * mix(.72, 1.1, smoothstep(.2, .7, strand * .5 + thread * .5)), dry * (1. - rind)); float split = smoothstep(.12, .0, D.a + (thread - .5) * .1) * dry; c *= 1. - .55 * split;
