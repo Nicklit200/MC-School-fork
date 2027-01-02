@@ -722,7 +722,7 @@ export const CHAPTERS = [
     { say: "Он где-то там: на ферме или в городке.", tasks: [t("with:mechanic", 1, "Найти механика: ферма или городок", "mechanic")] },
   ] },
   // The last one for now. The dead come to his house by themselves, see siege.js.
-  { title: "Крепость", part: "Рубеж", story: "Мертвецы стоят под окнами. Забор решит всё.", steps: [
+  { title: "Крепость", part: "Рубеж", story: "Мертвецы под окнами. Забор решит всё.", steps: [
     { say: "Двор открыт со всех сторон. Нужен забор.", tasks: [t("build:fort", 1, "Поставить забор вокруг дома", "build:wall")] },
     { say: "Дерево долго не простоит.", tasks: [t("up", 1, "Укрепить забор кирпичом и сталью", "fort")] },
   ] },

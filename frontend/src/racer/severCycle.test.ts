@@ -303,11 +303,11 @@ describe('Sever chapter about the bicycle', () => {
     expect([inv.advance(old), inv.advance(old), key(old.step)]).toEqual([true, true, 'craft:crowbar'])
   })
 
-  it('takes no task away from a game that has begun, wherever it stands', () => {
+  it('takes no task away from a game that has begun, wherever it stands: only behind the fence there is none any more', () => {
     for (const [i, k] of BEFORE.entries()) {
-      const { rides: _r, cycle: _c, parts: _p, ...old } = game({ step: i }), s = again(old)
+      const { rides: _r, cycle: _c, parts: _p, ...old } = game({ step: i, wave: 0 }), s = again(old)
       // Nobody lives with him: then the voice from the depot comes before its boss.
-      expect(key(s.step), i + ' ' + k).toBe(k === 'kill:boss' ? 'craft:crowbar' : k)
+      expect(key(s.step), i + ' ' + k).toBe(k === 'kill:boss' ? 'craft:crowbar' : i > BEFORE.indexOf('up') ? 'end' : k)
       // Only once.
       expect(again(s).step).toBe(s.step)
     }

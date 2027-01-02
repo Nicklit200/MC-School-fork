@@ -49,7 +49,7 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 type Goods = Record<string, number>
-const SIREN = { ingot: 2, copperbar: 1, tape: 1 }, RADIO = { chip: 3, ingot: 4, bolts: 4, tape: 2 }, BOTH = { ingot: 6, copperbar: 1, tape: 3, chip: 3, bolts: 4 }, KINDS = Object.keys(BOTH)
+const SIREN = { ingot: 2, copperbar: 1, tape: 1 }, BOTH = { ingot: 6, copperbar: 1, tape: 3, chip: 3, bolts: 4 }, KINDS = Object.keys(BOTH)
 const again = (s: object) => inv.restore(JSON.stringify(s), null) as any
 const stock = (s: any) => Object.fromEntries(KINDS.map((k) => [k, inv.sumOf(s.chest, k)]).filter(([, n]) => n)) as Goods
 const full = (o: Goods) => Object.fromEntries(KINDS.filter((k) => o[k]).map((k) => [k, o[k]]))
@@ -60,7 +60,7 @@ const GONE = ['wave', 'raid', 'hordes', 'won']
 
 describe('Sever: the end of the story', () => {
   it('comes with the fence and with what makes it stronger: nobody is called to it', () => {
-    expect(CHAPTERS.at(-1)).toMatchObject({ title: 'Крепость', part: 'Рубеж', story: 'Мертвецы стоят под окнами. Забор решит всё.' })
+    expect(CHAPTERS.at(-1)).toMatchObject({ title: 'Крепость', part: 'Рубеж', story: 'Мертвецы под окнами. Забор решит всё.' })
     expect(CHAPTERS.at(-1).steps.map((v: any) => [v.say, v.tasks.map((t: any) => [t.key, t.text])])).toEqual([['Двор открыт со всех сторон. Нужен забор.', [['build:fort', 'Поставить забор вокруг дома']]], ['Дерево долго не простоит.', [['up', 'Укрепить забор кирпичом и сталью']]]])
     expect(STEPS.flatMap((v: any) => v.tasks.map((t: any) => t.key)).filter((k: string) => /siren|horde|radio|signal|wave/.test(k))).toEqual([])
     expect(CHAPTERS.map((c: any) => c.part).filter(Boolean)).toEqual(['Один', 'Люди', 'Рубеж'])
