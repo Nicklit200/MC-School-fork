@@ -39,18 +39,18 @@ export const SCRIPTS = {
       { say: "Обстругайте доску", do: [["plane", { item: "workbench", on: [-6.9, -8.1, 0], at: [-0.1, 0.99, 0.12] }]] },
       { say: "Повесьте фонарь", do: [["fit", { what: "lantern", on: [-5.55, -8.64, 0, 0], thick: 0, at: [0, 1.5, 0.15], hold: "one", glow: { power: 15, far: 9 }, then: { swing: 0.3 }, view: { eye: 1.6, far: 0.95 } }]] },
     ] },
-    // The room of the gunsmith: boards on the wall, his bench, the vice, weapons on hooks, light.
+    // The room of the gunsmith: boards on the wall, his bench, the vice, tools on their hooks, light.
     { sun: [8, 13, -14, 7], end: { at: [-6.9, -6.4] }, rounds: [
       { say: "Прибейте доску", do: [["boards", { on: [-9.12, -8.4, 0], w: 1.6, rows: 14, done: 6, own: 2, pile: [1.2, 1.5, 1.2] }]] },
       { say: "Поставьте верстак", do: [["place", { item: "gunbench", from: [-0.3, 0.8], wall: [1.1, -0.36] }]] },
       { say: "Затяните тиски", do: [["vise", { item: "gunbench" }]] },
-      { say: "Развесьте оружие", do: [["hooks", { on: [-7, -9.55, E], list: ["pistol", "rifle", "shotgun"], own: 2 }]] },
+      { say: "Развесьте инструменты", do: [["hooks", { on: [-7, -9.55, E], list: ["hammer", "saw", "wrench"], own: 2, tools: true }]] },
       { say: "Зажгите лампу", do: [["cord", { lamp: [-7.4, -6.2] }]] },
     ] },
-    // Slabs under his feet, the rack for the weapons, the dummy with its armour, a second lamp.
+    // Slabs under his feet, the case for the small parts, the dummy with its armour, a second lamp.
     { sun: [14, 15, -10, 7], end: { at: [-6.8, -6.3] }, rounds: [
       { say: "Уложите плиту", do: [["series", { what: "slab", on: [-7.4, -5.9, 0], tilt: -90, grid: [4, 4, 0.5, 0.5], at: [0, -0.7], done: 5, own: 2, fix: { by: "knock", at: [[0.05, 0]], say: "Подбейте плиту" } }]] },
-      { say: "Поставьте стойку", do: [["place", { item: "gunrack", from: [0.3, 0.8], high: 0.72 }]] },
+      { say: "Поставьте шкаф для деталей", do: [["place", { item: "partscase", from: [0.3, 0.8], high: 0.72 }]] },
       { say: "Поставьте манекен", do: [["place", { item: "dummy", yaw: W, from: [0.35, 0.7], half: 0.24, high: 1.1 }]] },
       { say: "Зажгите лампу", do: [["cord", { lamp: [-5.5, -9.6] }]] },
     ] },

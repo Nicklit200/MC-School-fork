@@ -611,10 +611,8 @@ describe('Sever motorcycle in the game', () => {
     g.travel(4)
     await until(() => g.runner?.run.state === 'run')
     expect([g.runner.run.by, of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out]).toEqual(['moto', 1, 1, 'moto'])
-    // Who gets out of nobody's way needs more than health: a knife for everybody who pulls him down.
-    Object.assign(g.runner.run, { hp: 1e4, max: 1e4, knife: 99 })
-    const strike = () => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'KeyE' })) }
-    for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) { if (g.runner.run.held) strike(); g.runner.frame(1 / 30) }
+    // He gets out of nobody's way and out of nothing's either: this time neither teeth nor trees can stop him.
+    for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) { g.runner.run.mercy = 9; g.runner.frame(1 / 30) }
     expect([g.runner.run.state, text('#run .slip')]).toEqual(['done', expect.stringMatching(/Трасса зачищена на \d+%/)])
     s.hp = 100
     ;(document.querySelector('[data-run=next]') as HTMLElement).click()

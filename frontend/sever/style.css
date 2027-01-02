@@ -287,6 +287,14 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .figure.wide { overflow: visible; }
 .figure.wide canvas { left: -25%; width: 150%; pointer-events: none; }
 .doll .gears { position: relative; z-index: 1; }
+/* Over the finger that rests on a thing: what it is, and a few words about it. */
+.about { position: fixed; z-index: 60; width: max-content; max-width: min(18.5em, 46vw); pointer-events: none; box-shadow: 0 5px 16px #000b; animation: chatter 0.12s ease-out; }
+.about h4, .about p { margin: 0; }
+.cell.held { border-color: var(--teal); background: #1d5a58; }
+.about h4 { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.3em 0.65em 0.35em; font-size: 1.16em; font-weight: 500; line-height: 1.15; text-transform: uppercase; color: #fff; background: #3f8083; }
+.about h4 .rare { flex: none; padding: 0.1em 0.5em 0.15em; border-radius: 3px; font-size: 0.68em; text-transform: none; background: #0c1513b0; }
+.about p { padding: 0.45em 0.75em 0.55em; line-height: 1.26; color: #d3ecea; background: #2a4c50f2; }
+.about p b { font-weight: 500; color: #fff; }
 .drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 40; }
 .drag .art { width: calc(var(--u) * 7.6); height: calc(var(--u) * 7.6); filter: drop-shadow(0 8px 8px #000a); }
 #close { position: absolute; right: max(calc(var(--side) * 0.7), calc(var(--sr) - 14px)); top: calc(var(--u) * 1.8); flex-direction: column; gap: 0.9em; min-width: 44px; text-transform: uppercase; color: #dfe8e2; }
@@ -671,10 +679,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .window .stock .classes { order: 1; }
 .stock header small { color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stock header span, .shelves { white-space: nowrap; }
-.tight, .window header > .tight { color: #ffc04a; }
-.full, .window header > .full { color: #ff8b6e; }
 .shelves { display: inline-flex; align-items: center; gap: 0.4em; }
 .window .shelves svg { width: 1.25em; height: 1.25em; }
+.tight, .window header > .tight { color: #ffc04a; }
+.full, .window header > .full { color: #ff8b6e; }
 /* A line in four parts, as the shelves in the yard fill up. */
 .fill { position: relative; flex: none; height: 5px; margin: 0 0 6px; }
 .fill i { background: var(--teal); }
@@ -876,8 +884,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* What he has brought and not put away yet: it glows softly, and one button sends all of it to the shelves. */
 .cell.goes { outline: 1.5px solid #ffd36acc; outline-offset: -1.5px; }
 .stock footer .gold svg { width: 1.3em; height: 1.3em; }
-.mine header .put { display: inline-flex; align-items: center; gap: 0.35em; height: 30px; padding: 0 0.7em; }
-.mine header .put svg { width: 1.2em; height: 1.2em; }
 /* With the places that are still shut it is six rows or seven: what finds no room is rolled. */
 @media (max-height: 520px) {
   .window .mine .shelf + .shelf { margin-top: 5px; padding-top: 5px; }
