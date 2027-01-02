@@ -64,21 +64,23 @@ export function net(n) {
 
 // ---------- a material of the house that is painted anew ----------
 // name: under it the phone keeps what it has compiled. head: what stands before main, place: what happens to a corner, paint: sets diffuseColor and the float gloss, and the vec3 lie: how the
-// surface leans, beside its own axes, or nothing. light: adds to totalEmissiveRadiance, eye and normal are there. The materials are kept: another one would have to be compiled every time he comes.
+// surface leans, beside its own axes, or nothing. light: adds to totalEmissiveRadiance, eye and normal are there. flat: another way to lean, for a thing that is stretched. uni: its numbers, they
+// are changed in m.userData.uni, t is the clock. Everything else is for the material itself. The materials are kept: another one would have to be compiled every time he comes.
 const shelf = {};
 export function dye(name, { head = "", vertex = "", place = "", paint, light = "", uni = {}, flat = "", ...more }) {
-  const pile = (shelf[name] ??= []), old = pile.find((m) => !m.userData.used);
-  if (old) { old.userData.used = true; return old; }
-  const [hills, slopes] = grains(), m = new T.MeshStandardMaterial(more), all = { hills: { value: hills }, slopes: { value: slopes }, t: { value: 0 }, ...Object.fromEntries(Object.entries(uni).map(([k, v]) => [k, { value: v?.clone ? v.clone() : v }])) };
+  // Another text is another program, also where somebody else has given it the same name.
+  let sum = 0; for (const c of head + vertex + place + paint + light + flat) sum = (sum * 31 + c.charCodeAt(0)) | 0;
+  const key = name + sum, pile = (shelf[key] ??= []), old = pile.find((m) => !m.userData.used);
+  const fresh = (v) => (v?.clone ? v.clone() : v);
+  // What the last one has left in it is forgotten.
+  if (old) { old.userData.used = true; for (const [k, v] of Object.entries(uni)) old.userData.uni[k].value = fresh(v); return old; }
+  const [hills, slopes] = grains(), m = new T.MeshStandardMaterial(more), all = { hills: { value: hills }, slopes: { value: slopes }, t: { value: 0 }, ...Object.fromEntries(Object.entries(uni).map(([k, v]) => [k, { value: fresh(v) }])) };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, all);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + vertex).replace("#include <begin_vertex>", "#include <begin_vertex>\n" + place);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WET + head).replace("#include <map_fragment>", "float gloss = .5; vec3 lie = vec3(0.);\n" + paint + "\n#ifdef USE_INSTANCING_COLOR\n diffuseColor.rgb *= vColor;\n#endif").replace("#include <roughnessmap_fragment>", "float roughnessFactor = gloss;")
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + (flat || "normal = normalize(normal - normalMatrix * lie);")).replace("#include <emissivemap_fragment>", "vec3 eye = normalize(vViewPosition);\n" + light);
   };
-  // Another text is another program, also where it has the same length.
-  let sum = 0; for (const c of head + place + paint + light + flat) sum = (sum * 31 + c.charCodeAt(0)) | 0;
-  const key = name + sum;
   m.customProgramCacheKey = () => key;
   m.userData = { used: true, uni: all };
   pile.push(m);

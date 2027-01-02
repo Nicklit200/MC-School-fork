@@ -21,7 +21,7 @@ const NET = `uniform sampler2D sheet; ${SPLINE} vec4 lies(vec2 p) { return splin
 // The broth: dull and grey at first, later clear and golden, with eyes of fat on it, and foam where the net says so: how thick, how far it has drifted since it came up, and how high the broth
 // stands. clear: from 0 to 1, dull: how much foam has sunk into it, froth: how white it rises, hot: how hard it boils. wide: as wide as the vessel is there.
 const broth = (name, lies) => dye(name, {
-  transparent: true, depthWrite: false, uni: { sheet: null, clear: 0, dull: 0, froth: 0, hot: 0, wide: SEEN, stir: new T.Vector3(0, 0, 0) }, vertex: "varying vec2 vG; " + lies, place: "vG = position.xz; transformed.y += lies(position.xz).a * .001;",
+  transparent: true, uni: { sheet: null, clear: 0, dull: 0, froth: 0, hot: 0, wide: SEEN, stir: new T.Vector3(0, 0, 0) }, vertex: "varying vec2 vG; " + lies, place: "vG = position.xz; transformed.y += lies(position.xz).a * .001;",
   head: "uniform float clear, dull, froth, hot, wide; uniform vec3 stir; varying vec2 vG; float scum = 0., shine = 1.; " + lies,
   paint: `
     // Where the foam lies is bent a little: no heap of it is round.
@@ -39,7 +39,7 @@ const broth = (name, lies) => dye(name, {
     c = mix(c, c * 1.25 + .02, max(b.w, b2.w) * .5); gloss = .07;
     // ---------- the foam ----------
     // Creamy on its hills, thin and grey where it ends, fine as snow, with a bubble here and there; only what rises all at once is made of large ones.
-    float h = A.r + froth * (4. + 5. * F0.r), rag = (F0.r - .5) * 1.5 + (F0.g - .5) * .8, thin = smoothstep(.1, .9, h) * smoothstep(3., .6, h); scum = smoothstep(.34, 1.25, h + rag * smoothstep(0., .7, h) * smoothstep(5., 1., h)); vec4 w = beads(g + .02, .021, .9 * froth, 1.3), tiny = beads(g + .07, .0046, .8 * thin, 0.); float rd = length(w.xy), much = .3 + .7 * clamp(froth * 4., 0., 1.);
+    float h = A.r + froth * (4. + 5. * F0.r), rag = ((F0.r - .5) * 1.5 + (F0.g - .5) * .8) * max(clamp(A.r, 0., 1.), smoothstep(.05, .4, froth)), thin = smoothstep(.1, .9, h) * smoothstep(3., .6, h); scum = smoothstep(.34, 1.25, h + rag * smoothstep(0., .7, h) * smoothstep(5., 1., h)); vec4 w = beads(g + .02, .021, .9 * froth, 1.3), tiny = beads(g + .07, .0046, .8 * thin, 0.); float rd = length(w.xy), much = .3 + .7 * clamp(froth * 4., 0., 1.);
     vec2 snow = texture2D(slopes, g / .17 * 2.6 + .6).rg - .5; vec3 f = mix(${lin(0xa4916f)}, ${lin(0xe9dcc0)}, smoothstep(.5, 3.2, h + rag)); f = mix(f, ${lin(0xf5e9cf)}, clamp(froth * 1.15, 0., .9)); f *= mix(1., F.z, much) * (.9 + .2 * F0.g); f = mix(f, f * 1.08 + .02, w.w * (1. - smoothstep(.6, 1., rd))); f *= 1. - .16 * w.w * smoothstep(.7, .98, rd);
     c = mix(c * (1. - .22 * smoothstep(.0, .5, h)), f, scum); c = mix(c, ${lin(0xd9cbb0)} * (.7 + .5 * tiny.z), tiny.w * (1. - scum) * .7); a = mix(a, 1., scum); gloss = mix(gloss, .46, scum); shine = mix(1., .22, scum);
     vec2 fq = clamp(vec2(A.r - X.r, A.r - Z.r) / (e * 1000.), -1.2, 1.2); lie = mix(lie - vec3(tiny.x, 0., tiny.y) * tiny.w * .4, vec3(-fq.x * .8 - q.x * .2 - F.x * .5 * much - w.x * w.w * .6, 0., -fq.y * .8 - q.y * .2 - F.y * .5 * much - w.y * w.w * .6) + vec3(snow.x, 0., snow.y) * .16 * (1. - froth), scum);
@@ -115,7 +115,7 @@ export function cook(K, o) {
 
   // ---------- what goes on by itself ----------
   // lx, lz: where his ladle is over the broth, in millimetres, lift: how high over it. clear: how golden it is by now.
-  const L = { x: 70, z: 40, lift: 0.07, yaw: -0.7, lean: 1.12, tip: 0, tipx: 0, free: false, clear: 0, empty: 0, off: 0, ran: 0, serve: 0 }, at = V(), bub = Array.from({ length: 9 }, () => ({ t: 9, x: 0, z: 0, r: 0, s: 1 })), up2 = V(); let puff = 0, blub = 0, steady = true;
+  const L = { x: 70, z: 40, lift: 0.07, yaw: -0.7, lean: 1.12, tip: 0, tipx: 0, room: "pot", clear: 0, empty: 0, off: 0, ran: 0, serve: 0 }, at = V(), bub = Array.from({ length: 9 }, () => ({ t: 9, x: 0, z: 0, r: 0, s: 1 })), up2 = V(); let puff = 0, blub = 0, steady = true;
   const point = (x, z, y = 0, to = V()) => to.set(x * M, deep + y, z * M).applyQuaternion(K.F.q).add(g.position);
   // The broth as it is just now: every clot is a soft hill, and the net is laid over all of them.
   const H = new Float32Array(N * N), U = new Float32Array(N * N), W2 = new Float32Array(N * N), Y = new Float32Array(N * N);
@@ -149,8 +149,8 @@ export function cook(K, o) {
     lay(t);
     if ((puff -= dt) < 0) { puff = 0.1; const a = rnd(0, 7), r = sqrt(Math.random()) * 105; K.steam.add(point(cos(a) * r, sin(a) * r, 0.02 + q.level * 0.05), rnd(0.1, 0.17), (0.2 + 0.4 * boil) * S.fog, 0, rnd(0.8, 1.3)); }
     voice("boil", (0.2 + 0.62 * boil + 0.3 * q.level) * (L.serve ? 0.5 : 1), clamp(0.15 + 0.5 * boil * boil + 0.6 * q.level), 1);
-    // Where the pot leaves the hole free, they are low as long as it slides.
-    if (L.off > 0.03 !== L.free) { L.free = !L.free; K.crown(MAIN, L.free ? "none" : "pot"); } S.low[MAIN] = L.free && L.off < 0.8 ? 0.2 : 1;
+    // As long as it slides there is no room for the flames; once it stands beside the hole they come up in the middle, and when it is back they lick around it again.
+    const room = L.off > 0.8 ? "none" : L.off < 0.03 ? "pot" : ""; if (room && room !== L.room) K.crown(MAIN, (L.room = room)); S.low[MAIN] = room ? 1 : 0.05;
     heap.visible = q.taken > 0 || L.heap > 0; L.heap = (L.heap || 0) + (clamp(q.taken / 34) - (L.heap || 0)) * (1 - exp(-dt * 6)); heap.scale.set(0.037 + 0.017 * L.heap, 0.006 + 0.03 * L.heap, 0.037 + 0.017 * L.heap); heap.position.copy(BIN).addScaledVector(UP, 0.011 + 0.018 * L.heap);
     if (steady) wield();
   });
