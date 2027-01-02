@@ -4081,9 +4081,9 @@ function update(dt) {
   const toil = job && !way && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
   // As long as something is near his gun stays in his hands, and ready.
-  const wary = combat > 0 || gunAt > 0 || hunted(9);
-  if ((calmed = wary ? 0 : calmed + dt) > 0.8 || job || swing > 0) out = false;
-  guns.step(dt, { aim: gunAt > 1.5 || (due && lifting > 0), near: wary, move: hero.move, phase, crouch, spin: gun()?.spin ? spun / gun().spin : 0, dead: isGun(held?.k) && jammed(s.gear[held.p]), empty: isGun(held?.k) && shotsIn(s.gear[held.p]) < 1 && magOf(s.gear[held.p]) > 0 });
+  const wary = gunAt > 0 || hunted(9);
+  if ((calmed = wary ? 0 : calmed + dt) > 0.5 || job || swing > 0) out = false;
+  guns.step(dt, { aim: gunAt > 1.5 || (due && lifting > 0), near: wary || combat > 0, move: hero.move, phase, crouch, spin: gun()?.spin ? spun / gun().spin : 0, dead: isGun(held?.k) && jammed(s.gear[held.p]), empty: isGun(held?.k) && shotsIn(s.gear[held.p]) < 1 && magOf(s.gear[held.p]) > 0 });
   const left = swing > 0 && strikes.left && !roll;
   pose(hero, { phase, move: hero.move, left: left ? 1 - swing / swingLen : 0, crouch: job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: left ? 0 : swing > 0 ? 1 - swing / swingLen : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job && !hero.fine ? 1 + recoil : 0, chop: hero.fine ? twoHanded(held?.k) && !full() : !!held?.m || !!swingAt?.node });
   if (hero.move < 0.02) { hero.veer = 0; hero.back = false; }

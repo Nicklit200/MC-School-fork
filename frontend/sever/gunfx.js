@@ -12,31 +12,36 @@ function flames() {
   if (sheet) return sheet;
   const c = document.createElement("canvas"), x = c.getContext("2d"), n = 128;
   c.width = n * 4; c.height = n;
-  const hot = (g) => { for (const [at, hue] of [[0, "rgba(255,255,246,1)"], [0.22, "rgba(255,240,190,1)"], [0.5, "rgba(255,186,84,.85)"], [0.78, "rgba(255,116,36,.35)"], [1, "rgba(255,80,20,0)"]]) g.addColorStop(at, hue); return g; };
-  const shape = (pts) => { x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); };
+  // Fire is soft at its edge and nearly white inside: every tongue is laid down several times, each time a little narrower and hotter.
+  const HEAT = [[1, "255,70,16", 0.2], [0.84, "255,104,28", 0.26], [0.68, "255,150,52", 0.34], [0.5, "255,204,112", 0.5], [0.32, "255,244,206", 0.85]];
   x.globalCompositeOperation = "lighter";
-  // The star: long and short rays in turn, none like the other.
-  x.save(); x.translate(n / 2, n / 2); x.fillStyle = hot(x.createRadialGradient(0, 0, 0, 0, 0, n * 0.47));
-  const rays = [1, 0.5, 0.86, 0.42, 0.95, 0.55, 0.78, 0.46, 0.9, 0.4, 0.7, 0.52];
-  shape(rays.flatMap((l, i) => { const a = (i / rays.length) * 2 * P, b = a + P / rays.length; return [[sin(a) * n * 0.47 * l, cos(a) * n * 0.47 * l], [sin(b) * n * 0.11, cos(b) * n * 0.11]]; }));
-  x.restore();
-  // The tongues begin at the left edge: that is the muzzle.
-  const tongue = (i, long, wide, cuts) => {
-    x.save(); x.beginPath(); x.rect(n * i, 0, n, n); x.clip(); x.translate(n * i, n / 2); x.fillStyle = hot(x.createRadialGradient(n * 0.12, 0, 0, n * 0.16, 0, n * long)); x.scale(1, 1);
-    for (const k of [1, 0.55]) { const up = [], low = []; for (let j = 0; j <= 8; j++) { const u = j / 8, w = sin(min(1, u * 1.5 + 0.12) * P * 0.9) ** 0.7 * wide * k * (cuts ? 0.7 + 0.5 * (j % 2) : 1); up.push([u * n * long * (k === 1 ? 1 : 0.7), -w * n]); low.unshift([u * n * long * (k === 1 ? 1 : 0.7), w * n * (0.8 + 0.3 * (j % 3 === 0))]); } shape([...up, ...low]); }
+  // One tongue: thin where it leaves the barrel, widest after a third, then to a point. a: where it looks, long, wide: in parts of the picture.
+  const tongue = (a, long, wide, bent = 0) => {
+    x.save(); x.rotate(a);
+    for (const [k, hue, much] of HEAT) { const l = n * long * (0.55 + 0.45 * k), w = n * wide * k, y = n * bent * k; x.fillStyle = "rgba(" + hue + "," + much + ")"; x.beginPath(); x.moveTo(0, -w * 0.28); x.bezierCurveTo(l * 0.12, -w * 1.05, l * 0.42, -w * 1.1 + y * 0.4, l, y); x.bezierCurveTo(l * 0.46, w * 1.05 + y * 0.4, l * 0.1, w * 1.1, 0, w * 0.28); x.closePath(); x.fill(); }
     x.restore();
   };
-  tongue(1, 0.72, 0.17, false); tongue(2, 0.98, 0.1, true); tongue(3, 0.9, 0.34, true);
-  x.fillStyle = "rgba(255,220,150,.9)";
-  for (let i = 0; i < 26; i++) { const a = wob(1.3), r = n * (0.3 + random() * 0.66); x.fillRect(n * 3 + cos(a) * r, n / 2 + sin(a) * r * 0.8, 1.5 + random() * 2.5, 1.5); }
+  const cell = (i, draw) => { x.save(); x.beginPath(); x.rect(n * i, 0, n, n); x.clip(); x.translate(n * i + (i ? 1 : n / 2), n / 2); draw(); x.restore(); };
+  // The star: long and short rays in turn, none like the other, and a hot middle.
+  cell(0, () => {
+    [1, 0.56, 0.84, 0.46, 0.94, 0.6, 0.76, 0.5, 0.9, 0.44].forEach((l, i) => tongue((i / 10) * 2 * P + 0.2, 0.47 * l, 0.05));
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, n * 0.24); g.addColorStop(0, "rgba(255,240,200,.9)"); g.addColorStop(0.4, "rgba(255,170,70,.4)"); g.addColorStop(1, "rgba(255,90,20,0)"); x.fillStyle = g; x.fillRect(-n / 2, -n / 2, n, n);
+  });
+  cell(1, () => { tongue(0, 0.8, 0.19); tongue(0.42, 0.42, 0.07, 0.04); tongue(-0.36, 0.46, 0.07, -0.05); });
+  cell(2, () => { tongue(0, 0.98, 0.11, 0.02); tongue(0.03, 0.62, 0.15); tongue(0.66, 0.34, 0.05); tongue(-0.7, 0.36, 0.05); });
+  cell(3, () => {
+    for (const [a, l, w] of [[0, 0.94, 0.13], [0.22, 0.8, 0.1], [-0.25, 0.84, 0.1], [0.46, 0.6, 0.08], [-0.5, 0.56, 0.08], [0.08, 0.5, 0.2]]) tongue(a, l, w, a * 0.08);
+    x.fillStyle = "rgba(255,206,120,.95)";
+    for (let i = 0; i < 30; i++) { const a = wob(1.25), r = n * (0.35 + random() * 0.6); x.fillRect(cos(a) * r, sin(a) * r * 0.8, 1 + random() * 2, 1.2); }
+  });
   sheet = new T.CanvasTexture(c);
   sheet.colorSpace = T.SRGBColorSpace;
   return sheet;
 }
 // kind: which tongue, long, wide: metres, star: how large it is from the front, more: for two barrels side by side.
 const FLASH = {
-  pistol: { kind: 1, long: 0.34, wide: 0.3, star: 0.3 }, smg: { kind: 2, long: 0.5, wide: 0.3, star: 0.32 }, minigun: { kind: 2, long: 0.62, wide: 0.44, star: 0.5 },
-  rifle: { kind: 2, long: 0.78, wide: 0.36, star: 0.34 }, shotgun: { kind: 3, long: 0.95, wide: 0.9, star: 0.55 }, zipgun: { kind: 3, long: 0.5, wide: 0.6, star: 0.4 },
+  pistol: { kind: 1, long: 0.36, wide: 0.34, star: 0.28 }, smg: { kind: 2, long: 0.52, wide: 0.4, star: 0.3 }, minigun: { kind: 2, long: 0.62, wide: 0.5, star: 0.42 },
+  rifle: { kind: 2, long: 0.82, wide: 0.5, star: 0.3 }, shotgun: { kind: 3, long: 0.9, wide: 0.86, star: 0.36 }, zipgun: { kind: 3, long: 0.52, wide: 0.6, star: 0.34 },
 };
 // Two leaves along the barrel, across each other, and the star before the muzzle: one piece. The muzzle is at nought, the barrel looks along y.
 const leaves = new Map();
