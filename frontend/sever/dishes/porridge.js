@@ -96,7 +96,7 @@ function stands(q, dt, on) {
   }
   // All of it together is as much as before.
   for (const n of IN) mean += h[n]; mean /= IN.length; q.wave = 0; for (const n of IN) { h[n] -= mean; if (R[n] > WIDE - 11) q.wave = max(q.wave, h[n]); }
-  if (lost > 0) { q.slopped += min(lost * 0.0022, dt * 0.36) * (q.soft ? 0.6 : 1); q.slops = (q.slops || 0) - dt; if (q.slops <= 0) { q.slops = 0.22; on.push("slops"); } } else q.slops = 0;
+  if (lost > 0) { q.slopped += min(lost * 0.0022, dt * 0.5) * (q.soft ? 0.6 : 1); q.slops = (q.slops || 0) - dt; if (q.slops <= 0) { q.slops = 0.22; on.push("slops"); } } else q.slops = 0;
 }
 
 // ---------- one picture ----------
