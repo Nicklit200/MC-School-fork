@@ -2,7 +2,7 @@
 // there can be. Whatever a station needs comes from there. How long it takes: labor.js and works.js.
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
-import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
+import { KIN, STORE, count, give, hasOne, make, missing, note, pour, put, slotCount, staffed, take, tidy } from "./inventory.js";
 import { runs } from "./grom.js";
 import { atHome } from "./fallen.js";
 import { knows as drawn } from "./prints.js";
@@ -145,6 +145,34 @@ export function unload(s, all = false) {
   return { moved: Object.entries(moved), lack: [...lack] };
 }
 export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в сумках мотоцикла" : lack[0] === "grom" ? "в багажнике «Грома»" : "в рюкзаке");
+
+// ---------- the box of what he rides, out there ----------
+// What he carries goes into this box: one button, see panel.js, and by himself when he has no room left, see ferry.js. stays: what he keeps, and
+// if nothing else is said all he strikes and shoots with. True when everything else has found a place.
+export const putAll = (s, list, stays = (o) => ["weapon", "gun"].includes(ITEMS[o.k].slot)) => pour(s.bag, slotCount(s), list, list.length, stays);
+// What he keeps when he does it by himself: all his tools, what opens a door, and of everything he had taken along for himself as much as that was.
+// Of the weapons he has found the best of each kind stays as well, if it is better than his own, and he always has something that heals, something to
+// eat and something to drink. Everything else goes.
+export function keeps(s) {
+  const left = { ...s.took }, own = new Set(), bag = s.bag.slice(0, slotCount(s)).filter(Boolean), keep = (o) => { own.add(o); left[o.k] = (left[o.k] || 0) - o.n; };
+  for (const o of held(s)) left[o.k] = (left[o.k] || 0) - o.n;
+  for (const o of bag) if (Object.values(KIN).flat().includes(o.k) || ITEMS[o.k].carry || (!isLoot(o.k) && left[o.k] > 0)) keep(o);
+  const most = (worth, more) => {
+    const good = (o) => (o && worth(ITEMS[o.k])) || 0, has = Math.max(...[...Object.values(s.gear), ...own].map(good), 0), best = bag.reduce((a, o) => (good(o) > good(a) ? o : a), null);
+    if (good(best) > has && (more || !has)) keep(best);
+  };
+  for (const slot of ARMS) most((it) => (it.slot === slot ? it.dmg || it.wear || 1 : 0), true);
+  most((it) => (it.quick ? it.hp : 0));
+  most((it) => (it.hp < 0 ? 0 : it.food));
+  most((it) => it.water);
+  return (o) => own.has(o);
+}
+// His backpack as it would be then, or nothing if that would not change it. Nothing is moved by this.
+export function lighter(s, list) {
+  const copy = (l) => l.map((o) => o && { ...o }), t = { ...s, bag: copy(s.bag) }, was = JSON.stringify(t.bag);
+  putAll(t, copy(list), keeps(t));
+  return JSON.stringify(t.bag) === was ? null : t.bag.slice(0, slotCount(s));
+}
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.

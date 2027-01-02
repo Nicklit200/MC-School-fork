@@ -98,7 +98,7 @@ export function createBase(g) {
     const ready = many(s);
     if (!root.firstChild) {
       root.innerHTML = '<div class="view"></div><h1>База</h1><div class="flags"></div><aside></aside><nav></nav><button data-op="shut" class="x" aria-label="Закрыть">' + glyph("close") + "</button>";
-      root.querySelector("nav").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" aria-label="' + PARTS[i].name + '"><i class="pic"></i><span>' + (PARTS[i].short || PARTS[i].name) + "</span></button>").join("");
+      root.querySelector("nav").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" aria-label="' + PARTS[i].name + '"><i class="pic"></i><span style="--n:' + (PARTS[i].short || PARTS[i].name).length + '">' + (PARTS[i].short || PARTS[i].name) + "</span></button>").join("");
       root.querySelector(".flags").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" data-flag="' + i + '" aria-label="' + PARTS[i].name + '" hidden>' + glyph("craft") + "</button>").join("");
     }
     const html = text();
