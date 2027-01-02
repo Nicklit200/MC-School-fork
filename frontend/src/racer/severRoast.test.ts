@@ -53,7 +53,7 @@ describe('Sever: he roasts it himself, in the game', () => {
   let g: any, s: any, W = 852, H = 393
   const now = () => g.crafts.now, fire = () => now()?.k.roast
   const size = ([w, h]: At) => { [W, H] = [w, h]; Object.assign(window, { innerWidth: w, innerHeight: h }) }
-  const { at, finger, good, clumsy, fresh } = thumbs(() => now(), () => [W, H])
+  const { at, good, clumsy, fresh } = thumbs(() => now(), () => [W, H])
   // Places to touch lie free on the glass, away from the cross.
   const free = (p: any, what: string) => { const [x, y] = at(p), said = what + ' at ' + [x, y].map(Math.round); for (const [v, max] of [[x, W], [y, H]]) { expect(v, said).toBeGreaterThan(18); expect(v, said).toBeLessThan(max - 14) } expect(x > W - 56 && y < 56, said + ' under the cross').toBe(false) }
   const seen = () => { const w = now()?.want; if (w) for (const p of w.how === 'swipe' ? w.path : w.how === 'drag' ? [w.from, w.to] : [w.at]) free(p, w.how + ' ' + (w.kind || '')) }
@@ -97,7 +97,7 @@ describe('Sever: he roasts it himself, in the game', () => {
     }
     return t
   }
-  const idle = () => {}, pass = (sec: number) => play(idle, sec), quit = () => { for (let i = 0; i < 40 && g.crafts.on; i++) g.crafts.frame(1 / 30) }
+  const idle = () => {}, quit = () => { for (let i = 0; i < 40 && g.crafts.on; i++) g.crafts.frame(1 / 30) }
   let shouts: string[] = []
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -203,8 +203,8 @@ describe('Sever: he roasts it himself, in the game', () => {
     camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); play(good, 6)
     s.chest = s.chest.filter((o: any) => o?.k !== 'meat'); lay({ meat: 4 })
     play(good); expect(has()).toEqual([0, 7, 2, 5])
-    camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); play(good, 6); s.chest = s.chest.filter((o: any) => o?.k !== 'meat'); const line = play(good) && [...read]
-    expect([g.crafts.on, has(), line.filter((t) => /кус/.test(t)), shouts]).toEqual([false, [0, 9, 0, 0], [], []])
+    camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); play(good, 6); s.chest = s.chest.filter((o: any) => o?.k !== 'meat'); play(good)
+    expect([g.crafts.on, has(), [...read].filter((t) => /кус/.test(t)), shouts]).toEqual([false, [0, 9, 0, 0], [], []])
   })
   it('works out there as well, with what he carries, and he sits where he stood', () => {
     camp({ meat: 9, log: 9 }, 2)

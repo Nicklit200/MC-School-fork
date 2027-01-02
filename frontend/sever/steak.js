@@ -251,12 +251,13 @@ export function steak(seed) {
     g, ...parts, mat, uni,
     // q: as in sear.js. What has to be seen of it follows from there.
     show(q, t) { uni.done.value.set(...q.a); uni.t.value = t % 64; uni.shrink.value = clamp((q.a[0] + q.a[1]) * 0.55); },
-    // It comes apart: the slice before him rolls over its lower edge on to its flank and shows its cut to the sky, the rest lifts its own a little. over: it lies on its other side.
-    open(u, over) {
+    // It comes apart. slit: so far the slice before him has moved away from the rest. u: then it rolls over its lower edge on to its flank and shows its cut to the sky, and the rest
+    // lifts its own a little. over: it lies on its other side.
+    open(u, over, slit = 0) {
       for (const m of [parts.back, parts.mid, parts.front]) m.geometry.setDrawRange(0, Infinity);
       const s = over ? -1 : 1, y = over ? HIGH : 0, move = (m, a, z, off) => { m.rotation.x = a; m.position.set(0, y - (y * cos(a) - z * sin(a)), z - (y * sin(a) + z * cos(a)) + off); };
-      move(over ? parts.back : parts.front, 1.86 * u, s * (over ? BACK : FRONT), s * 0.012 * u);
-      for (const m of [parts.mid, over ? parts.front : parts.back]) move(m, -0.13 * u, -s * (over ? FRONT : BACK), 0);
+      move(over ? parts.back : parts.front, 1.86 * u, s * (over ? BACK : FRONT), s * (slit + 0.004 * u));
+      for (const m of [parts.mid, over ? parts.front : parts.back]) move(m, -0.13 * u, -s * (over ? FRONT : BACK), -s * slit * 0.25);
     },
     dispose() { wipe(mat); for (const m of [parts.back, parts.mid, parts.front]) { m.geometry.dispose(); m.removeFromParent(); } },
   };
