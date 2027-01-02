@@ -6,18 +6,19 @@ import { grains } from "../steak.js";
 const { sin, cos, max, abs, hypot, PI: P } = Math;
 
 // ---------- shapes ----------
-// A solid that swells around its middle: f(x, y, z) is 1 on its skin, less inside of it and more outside. It is a cube that is blown up to that: n squares along every edge, finer where it bends.
+// A solid that swells around its middle: f(x, y, z) is 1 on its skin, less inside of it and more outside. It is a cube that is blown up to that: n squares along every edge, or so many along each of
+// its three, finer where it bends.
 export function hull(f, n = 8) {
-  const pos = [], nor = [], idx = [], e = 2e-3, at = (i) => sin(((i / n) * 2 - 1) * P * 0.5) * 0.35 + ((i / n) * 2 - 1) * 0.65;
+  const pos = [], nor = [], idx = [], e = 2e-3, many = Array.isArray(n) ? n : [n, n, n], at = (i, m) => sin(((i / m) * 2 - 1) * P * 0.5) * 0.35 + ((i / m) * 2 - 1) * 0.65;
   for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
-    const from = pos.length / 3, b = (a + 1) % 3, c = (a + 2) % 3;
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-      const d = [0, 0, 0]; d[a] = s; d[b] = at(i); d[c] = at(j); const l = hypot(...d); let lo = 0, hi = 3;
+    const from = pos.length / 3, b = (a + 1) % 3, c = (a + 2) % 3, nb = many[b], nc = many[c];
+    for (let j = 0; j <= nc; j++) for (let i = 0; i <= nb; i++) {
+      const d = [0, 0, 0]; d[a] = s; d[b] = at(i, nb); d[c] = at(j, nc); const l = hypot(...d); let lo = 0, hi = 3;
       for (let k = 0; k < 20; k++) { const r = (lo + hi) / 2 / l; if (f(d[0] * r, d[1] * r, d[2] * r) < 1) lo = r * l; else hi = r * l; }
       const r = lo / l, x = d[0] * r, y = d[1] * r, z = d[2] * r, g = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)], m = hypot(...g) || 1;
       pos.push(x, y, z); nor.push(g[0] / m, g[1] / m, g[2] / m);
     }
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = from + j * (n + 1) + i, q = p + n + 1; idx.push(...(s > 0 ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, p + 1, q, q + 1])); }
+    for (let j = 0; j < nc; j++) for (let i = 0; i < nb; i++) { const p = from + j * (nb + 1) + i, q = p + nb + 1; idx.push(...(s > 0 ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, p + 1, q, q + 1])); }
   }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingSphere();
@@ -27,6 +28,22 @@ export function hull(f, n = 8) {
 export const block = (x, y, z, e = 4) => (abs(x) ** e + abs(y) ** e + abs(z) ** e) ** (1 / e);
 // A piece of meat as a knife leaves it: no side of it is quite flat, none quite straight. s: which one.
 export const morsel = (s = 0, n = 8) => hull((x, y, z) => { const a = x + 0.16 * y * cos(s) + 0.1 * z, c = z - 0.14 * x * sin(s + 1), b = y + 0.1 * x * sin(s * 2); return block(a, b, c, 3.7) * (1 + 0.055 * sin(3.1 * x + s) * cos(2.3 * z - s) + 0.045 * sin(4.3 * y + 2 * s) * cos(2.9 * x + 1) + 0.025 * sin(6.1 * z + 4.7 * y + s)); }, n);
+
+// ---------- what a knife goes through ----------
+// Pumpkin and meat lie along x, the knife cuts across. Of both there is a long piece and a slice of it, each from -1 to 1 along every axis, and the long one gets thinner to its ends: so much at a place.
+export const taper = (x, by) => Math.sqrt(max(0, 1 - by * x * x)), THIN = { pumpkin: 0.44, meat: 0.3 };
+// Pumpkin: flat below and on his side, where its seeds were, round at the back where its rind is. Meat: a strip with round edges, never quite even.
+const squash = (x, y, z) => { const d = hypot(z - 1, y + 1) / 2, rib = 1 + 0.022 * cos(Math.atan2(y + 1, 1 - z) * 11), e = 9; return (abs(x) ** e + max(0, -y) ** e + max(0, z) ** e + (d * rib) ** (e * 1.5)) ** (1 / e); };
+const loin = (x, y, z, s = 0) => block(x, y * (1 + 0.1 * sin(2.1 * z + s)) + 0.06 * sin(3.3 * z + 2 * s), z * (1 + 0.08 * sin(2.3 * y + s)) + 0.05 * sin(3.1 * y + s), 5.5);
+export const KINDS = {
+  pumpkin: { slice: (n = [3, 8, 8]) => hull(squash, n), long: (n = [26, 8, 8]) => hull((x, y, z) => { const s = taper(x, THIN.pumpkin); return squash(x, (y + 1) / s - 1, (z - 1) / s + 1); }, n) },
+  meat: { slice: (n = [3, 8, 8]) => hull((x, y, z) => loin(x, y, z), n), long: (n = [26, 8, 8]) => hull((x, y, z) => { const s = taper(x, THIN.meat); return loin(x, (y + 1) / s - 1, (z - 1) / s + 1); }, n) },
+};
+// What is left of a long piece, cut off at a place from -1 to 1. kind: pumpkin or meat.
+export function rest(geo, kind) {
+  const a = geo.attributes.position, was = a.array.slice(), by = THIN[kind]; a.setUsage(T.DynamicDrawUsage);
+  return (at) => { const k0 = taper(at, by); for (let i = 0; i < a.count; i++) { const x = was[i * 3], k = x > at ? Math.min(1, k0 / max(0.05, taper(x, by))) : 1; a.array[i * 3] = Math.min(x, at); a.array[i * 3 + 1] = (was[i * 3 + 1] + 1) * k - 1; a.array[i * 3 + 2] = (was[i * 3 + 2] - 1) * k + 1; } a.needsUpdate = true; };
+}
 
 // ---------- many of a kind, whichever way they lie ----------
 // In one drawing, each turned as it likes: then its paint has to know its own axes. vL: where on it, from -1 to 1, vM: the same in metres, vO: where its own skin looks, vY: how high that lies
@@ -98,6 +115,24 @@ export const seared = (name = "seared") => { const m = turned(name, {
     gloss = mix(gloss, .1, coated); lie *= 1. - .4 * coated; oily = max(oily, coated); diffuseColor = vec4(c3, 1.);`.replace("float sd", "vec3 c3; float sd"),
   light: "totalEmissiveRadiance += mirror(normal, eye, mix(.34, .07, coated)) * sheen(normal, eye, mix(.04, .05, coated)) * mix(.5, 1., oily) * (1. - .8 * charred) + diffuseColor.rgb * .08;",
 }); m.userData.uni.veins.value = grains()[2]; return m; };
+
+// ---------- pumpkin ----------
+// kind: which one it is, how soft it has become, from 0 to 1, how much sauce has run over it, and 1 for the long piece. level, hue, thick: as above.
+export const squashed = (name = "squashed") => turned(name, {
+  own: [["kind", 4]], uni: { level: 0, hue: new T.Color(0x4a2410), thick: 0.6, glow: 0 },
+  head: "uniform float level, thick, glow; uniform vec3 hue; float coated = 0., skin = 0.; ",
+  paint: `
+    float sd = vkind.x; vec4 A = grain3(1.5, sd * 3.7), B = grain3(4.4, sd * 5.1); float s = mix(1., sqrt(max(.1, 1. - ${THIN.pumpkin} * vL.x * vL.x)), vkind.w); vec2 w = vec2(1. - vL.z, vL.y + 1.) / s; float d = length(w) * .5, a = atan(w.y, w.x);
+    skin = smoothstep(.925, .955, d + (A.r - .5) * .03); float seeds = smoothstep(.62, .2, d), line = smoothstep(.84, .925, d) * (1. - skin), fibre = mix(A.b, B.b, .5);
+    vec3 flesh = mix(${lin(0xe8730c)}, ${lin(0xfba63a)}, fibre * .8 + (A.r - .5) * .5); flesh = mix(flesh, ${lin(0xcf5a08)}, seeds * (.35 + .4 * smoothstep(.45, .7, B.b))); flesh = mix(flesh, ${lin(0xf3cf6a)}, line * .55);
+    // It gets darker, softer and lets the light through.
+    flesh = mix(flesh, mix(${lin(0xc65306)}, ${lin(0xf0921e)}, fibre * .7 + B.r * .3), vkind.y * .8);
+    vec3 rind = mix(${lin(0xa83c0a)}, ${lin(0xe07c24)}, smoothstep(.2, .8, .5 + .5 * cos(a * 11.) + (A.r - .5) * .8)); rind = mix(rind, ${lin(0x6f7a2e)}, .5 * smoothstep(.62, .8, A.g)); vec3 c3 = mix(flesh, rind, skin);
+    gloss = mix(mix(.4, .2, vkind.y), .34, skin); lie = slope3(1.5, sd * 3.7) * mix(.24, .12, skin) + slope3(4.4, sd * 5.1) * mix(.3, .1, skin);
+    coated = max(vkind.z * mix(.3, 1., smoothstep(.66, .36, A.g * .55 + B.r * .45)), smoothstep(level + .004 + .004 * (A.r - .5), level - .001, vY) * step(.0004, level));
+    vec3 through = c3 * mix(vec3(1.), normalize(hue + .02) * 1.1, .55) + hue * .4, film = hue * (.8 + .8 * A.r); c3 = mix(c3, mix(through, film, thick * (.35 + .4 * smoothstep(.55, .3, A.g))), coated); gloss = mix(gloss, .11, coated); lie *= 1. - .45 * coated; diffuseColor = vec4(c3, 1.);`,
+  light: "totalEmissiveRadiance += mirror(normal, eye, mix(.3, .08, coated)) * sheen(normal, eye, mix(.035, .05, coated)) * mix(.6, 1., max(coated, vkind.y)) + diffuseColor.rgb * mix(.1, .22, vkind.y * (1. - coated)) * (1. - .6 * skin) * (1. + glow);",
+});
 
 // ---------- berries ----------
 // Red and tight, with a little crown where the blossom was. kind: which one it is, and 1 when nothing is left of it but its skin, 2 when that is burnt.
