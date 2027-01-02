@@ -58,8 +58,8 @@ const fruit = () => dye("slice", {
 // What one sees where it is cut: slices upon slices, clear and moist, and around them the crumb of the crust. cut2: how far from the middle, how high, and 1 where it is crust.
 const pulp = () => dye("pulp", {
   side: T.DoubleSide, vertex: "attribute vec3 cut2; varying vec3 vC;", place: "vC = cut2;", head: "varying vec3 vC;",
-  paint: `vec2 p = vC.xy / .17; vec4 G = texture2D(hills, p * 2.3), H = texture2D(hills, p * 6.1 + .3); float y = vC.y + .0016 * (G.r - .5) + .1 * sin(vC.x * 90.) * .012, l = abs(fract(y / .0047) - .5) * 2., gap = smoothstep(.72, .95, l);
-    vec3 fill = mix(${lin(0xffd777)}, ${lin(0xeba63a)}, clamp(.15 + .7 * G.r + .3 * (H.g - .5), 0., 1.)); fill = mix(fill, ${lin(0xa85a18)}, gap * .55); fill *= mix(.72, 1., smoothstep(.004, .014, vC.y)); vec3 crumb = mix(${lin(0xf2d194)}, ${lin(0xd99a4a)}, smoothstep(.35, .7, H.r * .6 + G.g * .4)); crumb = mix(crumb, ${lin(0x9a5420)}, smoothstep(.0016, .0, vC.y) * .7);
+  paint: `vec2 p = vC.xy / .17; vec4 G = texture2D(hills, p * 2.3), H = texture2D(hills, p * 6.1 + .3); float y = vC.y + .0016 * (G.r - .5) + .1 * sin(vC.x * 90.) * .012, l = abs(fract(y / .0047) - .5) * 2., seam = smoothstep(.7, .98, l) * smoothstep(.25, .6, H.g);
+    vec3 fill = mix(${lin(0xffc94e)}, ${lin(0xe38a22)}, clamp(.1 + .7 * G.r + .5 * (H.g - .4), 0., 1.)); fill = mix(fill, ${lin(0xb5651c)}, seam * .5); fill *= mix(.7, 1., smoothstep(.004, .013, vC.y)); vec3 crumb = mix(${lin(0xf2d194)}, ${lin(0xd99a4a)}, smoothstep(.35, .7, H.r * .6 + G.g * .4)); crumb = mix(crumb, ${lin(0x9a5420)}, smoothstep(.0016, .0, vC.y) * .7);
     vec3 c = mix(fill, crumb, vC.z); vec2 s = (texture2D(slopes, p * 6.1 + .3).rg - .5) * .5; lie = vec3(s.x, s.y, 0.) * (.4 + .6 * vC.z); gloss = mix(.14, .6, vC.z); diffuseColor = vec4(c, 1.);`,
   light: "totalEmissiveRadiance += mirror(normal, eye, .1) * sheen(normal, eye, .05) * (1. - vC.z) + diffuseColor.rgb * mix(vec3(.5, .31, .08), vec3(.2, .14, .06), vC.z);",
 });
@@ -149,7 +149,7 @@ export function cook(K, o) {
   const NONE = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MANY; i++) slices.setMatrixAt(i, NONE);
   // ---------- the pieces ----------
   // One of them is taken out of the pie in the end, the others lie on plates around it: one drawing of a piece for all of them. Made now, filled when it is baked.
-  const STEP = TAU / 6, COLS = 19, slab = new T.BufferGeometry(), faces = new T.BufferGeometry(), wedge = new T.Group(), HIGH = 46, part = { from: 0 }, SMALL = 0.86, holder = new T.Object3D(), few = Array.from({ length: 8 }, () => new T.Object3D()), bits = new T.InstancedMesh(cut, apple3, few.length), dish = plate({ n: 30 });
+  const STEP = TAU / 6, COLS = 19, slab = new T.BufferGeometry(), faces = new T.BufferGeometry(), wedge = new T.Group(), HIGH = 62, part = { from: 0 }, SMALL = 0.86, holder = new T.Object3D(), few = Array.from({ length: 8 }, () => new T.Object3D()), bits = new T.InstancedMesh(cut, apple3, few.length), dish = plate({ n: 30 });
   { const nv = ROW.length * COLS, idx = []; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) slab.setAttribute(name, new T.BufferAttribute(new Float32Array(nv * k2), k2)); for (let r = 0; r < ROW.length - 1; r++) for (let j = 0; j < COLS - 1; j++) { const a = r * COLS + j, b = a + COLS; idx.push(a, b, a + 1, a + 1, b, b + 1); } slab.setIndex(idx); for (const [name, k2] of [["position", 3], ["normal", 3], ["cut2", 3]]) faces.setAttribute(name, new T.BufferAttribute(new Float32Array(HIGH * 12 * k2), k2)); faces.setDrawRange(0, 0); }
   const gap = new T.Mesh(faces, inner), side2 = new T.Mesh(faces, inner), slice1 = new T.Mesh(skin.m.geometry, dough2), slice2 = new T.InstancedMesh(cut, apple2, MANY); slice2.instanceMatrix = slices.instanceMatrix;
   for (const m of [gap, side2, slice1, slice2]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.position.y = IRONED; } gap.visible = false; wedge.visible = false; wedge.add(side2, slice1, slice2); pie.add(gap, wedge);
@@ -334,11 +334,12 @@ export function cook(K, o) {
     // Its crust: so many columns of the whole one, a little more than it needs: the paint cuts them off.
     const j0 = floor(from) - 2; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) { const a = slab.attributes[name].array, b = src[name].array; for (let r = 0; r < ROW.length; r++) for (let j = 0; j < COLS; j++) { const u = (r * COLS + j) * k2, v = (r * ROUND + ((j0 + j + ROUND) % ROUND)) * k2; for (let c = 0; c < k2; c++) a[u + c] = b[v + c]; } slab.attributes[name].needsUpdate = true; }
     // Both of its sides: a band of crust, and what it holds.
-    let n = 0; const A = faces.attributes, add = (w, [x, y, c], sg) => { const i = n++ * 3; A.position.array.set([sin(w) * x * M, y * M, cos(w) * x * M], i); A.normal.array.set([cos(w) * sg, 0, -sin(w) * sg], i); A.cut2.array.set([x * M, y * M, c], i); };
+    // What it holds is as high as the slices that lie there, and between their rings there is only dough.
+    const hump = (x, a, l, h) => h * clamp((x - a + 1) / 5) ** 0.5 * clamp((a + l - x) / 5) ** 0.5; let n = 0; const A = faces.attributes, add = (w, [x, y, c], sg) => { const i = n++ * 3; A.position.array.set([sin(w) * x * M, y * M, cos(w) * x * M], i); A.normal.array.set([cos(w) * sg, 0, -sin(w) * sg], i); A.cut2.array.set([x * M, y * M, c], i); };
     for (const [w, sg] of [[w0, -1], [w0 + STEP, 1]]) {
       const top2 = [], low = []; R1.forEach((r, i) => { bends(w, r, H1[i], 1, 0); top2.push([px, py, 0]); bends(w, r, H1[i], -1, 0); low.push([px, py, 1]); });
       for (let i = 0; i < RINGS; i++) for (const v of [low[i], low[i + 1], [...top2[i].slice(0, 2), 1], [...top2[i].slice(0, 2), 1], low[i + 1], [...top2[i + 1].slice(0, 2), 1]]) add(w, v, sg);
-      const end = top2[RINGS], line = [...top2.filter((_, i) => i % 2 === 0 || i > RINGS - 12), ...Array.from({ length: 9 }, (_, i) => { const x = (end[0] - 2) * (1 - i / 8); return [x, 14.5 + 1.1 * sin(x * 0.21) + 6 * exp(-((x / 17) ** 2)), 0]; })];
+      const end = top2[RINGS], line = [...top2.filter((_, i) => i % 2 === 0 || i > RINGS - 12), ...Array.from({ length: 27 }, (_, i) => { const x = (end[0] - 1.5) * (1 - i / 26); return [x, top2[0][1] + 0.4 + hump(x, FAN.far[0], 33, 9.5) + hump(x, FAN.far[1], 31, 9) + hump(x, -30, 62, 11.5), 0]; })];
       for (const t of T.ShapeUtils.triangulateShape(line.map(([x, y]) => new T.Vector2(x, y)), [])) for (const i of t) if (n < HIGH * 12) add(w, line[i], sg);
     }
     faces.setDrawRange(0, n); for (const a of Object.values(A)) a.needsUpdate = true;
