@@ -55,7 +55,7 @@ function embers(list) {
   for (const [k, a, n] of [["position", pos, 3], ["normal", nor, 3], ["lump", lump, 4]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n));
   return { m: new T.Mesh(g, mat), u: mat.uniforms };
 }
-// Steam and smoke: soft clouds that rise, spread and thin out. add(where, how wide, how thick, how dark).
+// Steam and smoke: soft clouds that rise, spread and thin out. add(where, how wide, how thick, how dark, how fast, which way).
 function clouds(count) {
   const mat = paint("clouds", {
     transparent: true, depthWrite: false, depthTest: false, uniforms: { t: { value: 0 }, thin: { value: 1 }, hills: { value: grains()[0] } },
@@ -73,12 +73,12 @@ function clouds(count) {
   for (let i = 0; i < count; i++) { m.setMatrixAt(i, none); m.setColorAt(i, C.setRGB(0, 0, 0)); }
   return {
     m, u: mat.uniforms,
-    add(p, size, thick, dark, speed = 1) { Object.assign(all[next++ % count], { life: 1, sec: rnd(1, 1.7) / speed, x: p.x, y: p.y, z: p.z, vx: rnd(-0.03, 0.03), vy: rnd(0.16, 0.27) * speed, vz: rnd(-0.03, 0.03), size, thick, dark, seed: Math.random(), sway: rnd(0, 7) }); },
+    add(p, size, thick, dark, speed = 1, way = null) { Object.assign(all[next++ % count], { life: 1, sec: rnd(1, 1.7) / speed, x: p.x, y: p.y, z: p.z, vx: rnd(-0.03, 0.03) + (way?.x || 0), vy: rnd(0.16, 0.27) * speed, vz: rnd(-0.03, 0.03) + (way?.z || 0), size, thick, dark, seed: Math.random(), sway: rnd(0, 7) }); },
     step(dt) {
       all.forEach((v, i) => {
         if (v.life <= 0) return;
         v.life -= dt / v.sec; if (v.life <= 0) { m.setMatrixAt(i, none); return; }
-        const u = 1 - v.life; v.vy *= 1 + dt * 0.35; v.x += (v.vx + 0.05 * sin(v.sway + u * 5)) * dt; v.y += v.vy * dt; v.z += v.vz * dt;
+        const u = 1 - v.life; v.vy *= 1 + dt * 0.35; v.vx *= 1 - dt * 1.6; v.vz *= 1 - dt * 1.6; v.x += (v.vx + 0.05 * sin(v.sway + u * 5)) * dt; v.y += v.vy * dt; v.z += v.vz * dt;
         const s = v.size * (0.5 + 1.7 * out(u)); m.setMatrixAt(i, M.makeScale(s, s, 1).setPosition(v.x, v.y, v.z)); m.setColorAt(i, C.setRGB(v.thick * min(1, u * 7) * v.life ** 1.15, v.dark, v.seed));
       });
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
@@ -166,7 +166,7 @@ export function roasting(k, o) {
   for (const q of fat.all) q.life = 0;
   put(fat.m); k.drops.push(() => { fat.m.geometry.dispose(); fat.m.removeFromParent(); });
   place(ironwork(), 0, G, 0);
-  place(block(), ...BOARD); const cutter = knife(), tool = tongs(), steam = clouds(22);
+  place(block(), ...BOARD); const cutter = knife(), tool = tongs(), steam = clouds(30);
   put(steam.m); k.drops.push(() => steam.m.dispose());
   for (const g of [cutter, tool.g]) { k.tools.set(g.userData.name, put(g)); }
 
@@ -212,7 +212,7 @@ export function roasting(k, o) {
       const thick = lies ? max(0.62 * (1 - span(v, 0.35, 1)), 0.1, 1.15 * span(v, GOLD[1] - 0.05, 1.75)) : 0.16 * S.calm, dark = max(span(v, GOLD[1] - 0.08, 1.7), 0.7 * clamp(q.soot[q.down]));
       sizzle += (thick - sizzle) * (1 - exp(-dt * 3)); smoke += (dark - smoke) * (1 - exp(-dt * 2));
       // It comes out from under its edge, and the thicker it is the faster.
-      if ((puff -= dt * (1 + 2.2 * S.flash)) < 0 && sizzle > 0.02) { puff = 0.07; const [a, c] = RIM[floor(Math.random() * 8)]; steam.add(at.copy(on(a, 0, 0)).addScaledVector(F.h, min(c, 0.03) * K * 0.9).addScaledVector(UP, lies ? 0.02 : 0.04), 0.13 + 0.06 * smoke + 0.06 * S.flash, min(1.3, sizzle * (1.5 + 0.7 * smoke) + 0.5 * S.flash), smoke, 1 + 0.5 * S.flash + 0.25 * smoke); }
+      if ((puff -= dt * (1 + 2.2 * S.flash)) < 0 && sizzle > 0.02) { puff = 0.07; const [a, c] = RIM[floor(Math.random() * 8)]; steam.add(at.copy(on(a, 0, 0)).addScaledVector(F.h, min(c, 0.03) * K * 0.9).addScaledVector(UP, lies ? 0.02 : 0.04), 0.13 + 0.06 * smoke + 0.06 * S.flash, min(0.8 + 0.5 * smoke, sizzle * (1.5 + 0.7 * smoke)), smoke, 1 + 0.5 * S.flash + 0.25 * smoke); }
       if (lies && Math.random() < dt * (10 + 26 * fry)) { const [a, c] = RIM[floor(Math.random() * 8)]; spit(on(a * 1.1, -0.026, c * 1.15), 1, 0.7 + 0.5 * fry); }
       voice("fry", fry * (0.5 + 0.35 * wet) + 0.3 * S.flash + 0.2 * S.flare, clamp(0.25 + 0.55 * v), 0);
     }
@@ -272,7 +272,8 @@ export function roasting(k, o) {
   // The raw side meets the iron: it hisses, steam shoots up, fat jumps.
   function lands(f = 1) {
     lies = true; k.play("roast-lay", f); k.jolt(0.35 * f, UP); k.buzz(12); k.halt(0.03); S.gust = max(S.gust, 0.7 * f); S.flash = 1.2 * f; sizzle = max(sizzle, 0.9 * f);
-    for (const [a, c] of RIM) spit(on(a * 1.1, -0.026, c * 1.15), 4, 1.15);
+    // All around it steam shoots out from under it.
+    for (const [a, c] of RIM) { spit(on(a * 1.1, -0.026, c * 1.15), 4, 1.15); for (const s of [0.7, 1.15]) steam.add(on(a * s, -0.02, c * s), rnd(0.06, 0.1), rnd(0.35, 0.6) * f, 0, rnd(1, 1.7), on(a, 0, c).sub(L.p).multiplyScalar(rnd(0.7, 1.7))); }
     for (let i = 0; i < 6; i++) k.ember(F.at(rnd(-0.2, 0.2), G - 0.1, rnd(-0.28, -0.16)), 1.1);
   }
   // As long as it lies on the iron. Everything he knows he sees.
@@ -375,7 +376,7 @@ export function roasting(k, o) {
         const u = clamp((t - (sec * j) / rest.length) / one); if (u <= 0 || v.over) return;
         const to = heap(j); v.m.visible = true;
         v.m.position.copy(to.p).addScaledVector(UP, 0.3 * (1 - u * u)).addScaledVector(F.h, -0.1 * (1 - u)); v.m.quaternion.copy(to.q).multiply(spin.setFromAxisAngle(V(1, 0, 0), P * (1 - ease(u))));
-        if (u >= 1) { v.over = true; k.play(v.bad ? "roast-dry" : "roast-slap", 0.5); S.gust = max(S.gust, 0.25); if (!v.bad) k.play("craft-clean", 0.55, v.gold ? 6 : min(5, j)); for (let i = 0; i < 3; i++) k.ember(v.m.position, 0.9); }
+        if (u >= 1) { v.over = true; k.play(v.bad ? "roast-dry" : "roast-slap", 0.5); S.gust = max(S.gust, 0.25); if (!v.bad) k.play("craft-clean", 0.55, v.gold ? 6 : min(5, j)); for (let i = 0; i < (v.gold ? 12 : 3); i++) k.ember(v.m.position, 0.9); if (v.gold) k.burst(v.m.position, UP, 10, "hot", 0.5); }
       }));
     }
     if (skill > 0) k.play("craft-gold"); else if (skill < 0) k.play("craft-lost");

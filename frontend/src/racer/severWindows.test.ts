@@ -973,6 +973,7 @@ describe('Sever words about the storehouse', () => {
     g.panel.open('help')
     const help = $('.help').textContent!
     expect(help).toMatch(/СкладВсё, что вы приносите домой, лежит у вас в рюкзаке, пока вы его не разгрузите/)
+    expect(help).toMatch(/КостёрМясо вы жарите сами/)
     for (const old of [/маленьк\S+ ящик/i, /ждёт внутри/, /займитесь делами/, /забрать готов/i, /жарится сам/, /Положите сырьё/, /Станки/]) expect(help).not.toMatch(old)
     // No long dashes in anything he reads here.
     expect(help).not.toMatch(/[\u2013\u2014]/)

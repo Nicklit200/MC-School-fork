@@ -227,6 +227,12 @@ describe('Sever: he roasts it himself, in the game', () => {
     const spy = vi.spyOn(document, 'createElement').mockImplementationOnce(() => { throw new Error('no picture') })
     expect([g.crafts.open('fire', 3), g.crafts.on]).toEqual([false, false]); spy.mockRestore(); shouts = []
     expect([g.roast(3), has()]).toEqual([3, [6, 8, 0, 3]])
+    // From the window as well: he is back in it, and there the spit turns.
+    camp({ meat: 9, log: 9 }, 2); const real = document.createElement.bind(document); vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => { if (/handiwork/.test(new Error().stack || '')) throw new Error('no picture'); return real(tag) }) as never)
+    g.panel.open('fire', { times: 7 }); op('roast').click()
+    expect([g.crafts.on, g.panel.mode, has()]).toEqual([false, 'fire', [9, 9, 0, 0]])
+    for (let t = 0; t < 5.3; t += 1 / 30) g.panel.tick(1 / 30)
+    expect(has()).toEqual([2, 6, 2, 7])
   })
   it('goes on with whatever happens to his fingers and to his phone', () => {
     camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); play(good, 20, () => fire()?.lies)
