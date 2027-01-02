@@ -264,7 +264,7 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       const far: string[] = []; let small = 0
       for (const m of all) { if (!m.isInstancedMesh) continue; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); m.boundingSphere = null
         for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); const r = m.geometry.boundingSphere.radius * M.getMaxScaleOnAxis(); if (r < 1e-5 || r > 0.014) continue; small++; const p = m.geometry.boundingSphere.center.clone().applyMatrix4(M).applyMatrix4(m.matrixWorld); ray.set(p, p.clone().set(0, -1, 0)); const under = ray.intersectObjects(all, false).find((h: any) => h.object !== m || h.instanceId !== i); if (!under || under.distance > r + 0.016) far.push([m.geometry.type, i, 'of', m.count, 'hangs', under ? Math.round(under.distance * 1000) : 'over nothing'].join(' ')) } }
-      expect([far, shouts]).toEqual([[], []]); if (k !== 'pie') expect(small).toBeGreaterThan(3)
+      expect(far.join('; ')).toBe(''); expect(shouts).toEqual([]); if (k !== 'pie') expect(small).toBeGreaterThan(3)
     })
     it('can go in the middle of the last picture, by one tap', () => {
       home(for2(9), 2); starts(7); play(good, 90, () => pan()?.phase === 'table'); const all = has(); play(idle, 1.3); expect(g.crafts.on).toBe(true)
