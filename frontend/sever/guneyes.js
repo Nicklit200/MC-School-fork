@@ -4,7 +4,7 @@ import * as T from "three";
 import { Batch } from "./batch.js";
 import { createGunfx } from "./gunfx.js";
 import { live } from "./gunlive.js";
-import { C, HOLD, LEVER, createMoves, smokes } from "./gunmoves.js";
+import { C, HOLD, createMoves, smokes } from "./gunmoves.js";
 import { bare, specOf } from "./gunmods.js";
 import { sizeOf } from "./inhand.js";
 import { dispose } from "./models.js";
@@ -105,12 +105,11 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
   // A place on the gun in the numbers of its drawing. hand: 1 for his left one: what lies at the side of the gun lies at the side of that hand.
   function seat(name, hand) {
     const h = HOLD[s.k], size = s.mesh.scale.x, { parts } = m;
-    if (name === "lever") { const [y, z] = h.grip, t = parts.lever * LEVER, c = cos(t), n = sin(t); return off.set(0, y * c + (z - 0.05) * n, 0.05 - y * n + (z - 0.05) * c); }
-    const q = name === "under" ? h.mag || h.fore : name === "off" ? h.gate || h.side : h[name] || h.fore, flip = hand && name !== "bolt" ? -1 : 1;
+    const q = name === "under" ? h.mag || h.fore : name === "off" ? h.side : h[name] || h.fore, flip = hand && name !== "bolt" ? -1 : 1;
     off.set(q[2] * flip, q[0], q[1]);
     if (name === "under") off.z += 0.12 / size;
     else if (name === "off") off.x += 0.1 / size;
-    else if (name === "bolt") { off.y -= parts.bolt * h.back; if (s.k === "rifle") { const t = parts.lift * 1.05, x = off.x + 0.03, z = off.z + 0.012; off.x = x * cos(t) - z * sin(t) - 0.03; off.z = x * sin(t) + z * cos(t) - 0.012; } }
+    else if (name === "bolt") { off.y -= parts.bolt * h.back; if (s.k === "rifle") { const t = parts.lift * 1.05, { x } = off, z = off.z - h.mouth[1]; off.x = x * cos(t) - z * sin(t); off.z = x * sin(t) + z * cos(t) + h.mouth[1]; } }
     else if (name === "string") off.y -= parts.draw * 0.2;
     else if (h.hinge && (name === "fore" || name === "breech") && parts.hinge) { const t = parts.hinge * h.hinge[2], y = off.y - h.hinge[0], z = off.z - h.hinge[1]; off.y = y * cos(t) - z * sin(t) + h.hinge[0]; off.z = y * sin(t) + z * cos(t) + h.hinge[1]; }
     return off;
@@ -120,7 +119,7 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
     const on = ON[name], h = HOLD[s.k];
     if (on) { to.set(on[0], on[1], -on[2]); line.set(0.25, 0.9, -0.35).normalize(); return to; }
     to.copy(seat(name, hand)).multiplyScalar(s.mesh.scale.x).applyQuaternion(s.mesh.quaternion).add(o);
-    const how = name === "lever" || name === "grip" ? "up" : (h[name] || (name === "under" ? h.mag || h.fore : h.side))[3];
+    const how = name === "grip" ? "up" : (h[name] || (name === "under" ? h.mag || h.fore : h.side))[3];
     if (how === "in") line.set(hand ? 0.5 : -0.35, 0.1, -0.85); else line.set(0, sin(h.rake), -cos(h.rake));
     line.normalize().applyQuaternion(s.mesh.quaternion);
     return to;

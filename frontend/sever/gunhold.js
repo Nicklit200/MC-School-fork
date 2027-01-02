@@ -2,7 +2,7 @@
 // hands go to where they belong on it, so they are always on it, whatever it does. For everybody with the bones of people3d.js.
 import * as T from "three";
 import { HOLD as FIST, clasp } from "./people3d.js";
-import { C, HOLD, KICK, LEVER, createMoves } from "./gunmoves.js";
+import { C, HOLD, KICK, createMoves } from "./gunmoves.js";
 
 const { PI: P, acos, cos, max, min, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
@@ -34,12 +34,11 @@ const ON = { belt: [-0.205, 0.05, 0.1], chest: [-0.115, 0.2, 0.18], quiver: [-0.
 // A place on the gun in the numbers of its drawing, and everything on it that moves takes his hand along.
 function seat(m, name) {
   const h = HOLD[m.k], { parts } = m;
-  if (name === "lever") { const [y, z] = h.grip, t = parts.lever * LEVER, c = cos(t), n = sin(t); return off.set(0, y * c + (z - 0.05) * n, 0.05 - y * n + (z - 0.05) * c); }
   if (name === "under") { const q = h.mag || h.fore; return off.set(q[2], q[0] - (m.k === "pistol" ? 0.035 : 0), q[1] + 0.13 / size); }
-  if (name === "off") { const q = h.gate || h.side; return off.set(q[2] - 0.11 / size, q[0], q[1]); }
+  if (name === "off") { const q = h.side; return off.set(q[2] - 0.11 / size, q[0], q[1]); }
   const q = h[name] || h.fore;
   off.set(q[2], q[0], q[1]);
-  if (name === "bolt") { off.y -= parts.bolt * h.back; if (m.k === "rifle") { const t = parts.lift * 1.05, x = off.x + 0.03, z = off.z + 0.012; off.x = x * cos(t) - z * sin(t) - 0.03; off.z = x * sin(t) + z * cos(t) - 0.012; } }
+  if (name === "bolt") { off.y -= parts.bolt * h.back; if (m.k === "rifle") { const t = parts.lift * 1.05, { x } = off, z = off.z - h.mouth[1]; off.x = x * cos(t) - z * sin(t); off.z = x * sin(t) + z * cos(t) + h.mouth[1]; } }
   else if (name === "string") off.y -= parts.draw * 0.2;
   else if (h.hinge && (name === "fore" || name === "breech") && parts.hinge) { const t = parts.hinge * h.hinge[2], y = off.y - h.hinge[0], z = off.z - h.hinge[1]; off.y = y * cos(t) - z * sin(t) + h.hinge[0]; off.z = y * sin(t) + z * cos(t) + h.hinge[1]; }
   return off;
@@ -49,7 +48,7 @@ function placeOf(r, m, name, to, line) {
   const on = ON[name];
   if (on) { to.fromArray(on).applyQuaternion(r.hips.quaternion).add(r.hips.position); line.set(0.3, 0.35, 0.9).normalize(); return to; }
   to.copy(seat(m, name)).multiplyScalar(size).applyQuaternion(g).add(o);
-  const h = HOLD[m.k], how = (h[name] || (name === "lever" ? h.grip : name === "under" ? h.mag || h.fore : h.side))[3] || "on";
+  const h = HOLD[m.k], how = (h[name] || (name === "under" ? h.mag || h.fore : h.side))[3] || "on";
   if (how === "up") line.set(0, sin(h.rake), -cos(h.rake)); else if (how === "in") line.set(0, 0.35, -0.94); else line.set(0, 1, 0);
   line.applyQuaternion(g);
   return to;
