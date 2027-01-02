@@ -178,6 +178,11 @@ export function createSentries(g) {
     f.face = undefined;
     return { go: [(n.x - f.x) / l, (n.z - f.z) / l], speed: f.spec.speed * k };
   }
+  // A blow has pushed him away from his bags: back to them, one step is enough. When he is farther away he has gone there himself.
+  function homeward(f) {
+    const off = f.keeps && f.home ? far(f, f.home) : 0;
+    return off > 0.12 && off < 1.6 ? { go: [(f.home.x - f.x) / off, (f.home.z - f.z) / off], speed: 0.9 } : STAY;
+  }
   // He hears or sees him for the first time.
   function rouse(f) {
     f.woke = true;
@@ -235,7 +240,7 @@ export function createSentries(g) {
       f.sits = true;
       f.u = min(1, (f.n += dt) / K.load);
       if (f.n >= K.load) { f.do = ""; f.n = f.u = 0; }
-      return STAY;
+      return homeward(f);
     }
     // He has not seen him for too long: one of them goes to where he has seen him last, and the others wait for what he finds.
     if (f.do === "seek") {
@@ -259,9 +264,7 @@ export function createSentries(g) {
     // Down behind his bags, until it is his turn. Only the first one of his life stands there and looks at him until he aims: so one sees who that is.
     f.sits = post.begun || !f.mild;
     face(f, f.spot || prey, dt, 5);
-    // A blow has pushed him away from his bags: back to them, one step is enough.
-    const off = far(f, f.home);
-    return off > 0.12 && off < 1.6 && f.keeps ? { go: [(f.home.x - f.x) / off, (f.home.z - f.z) / off], speed: 0.9 } : STAY;
+    return homeward(f);
   }
 
   // How far somebody looks who has noticed nothing: to the next thing in his way.
