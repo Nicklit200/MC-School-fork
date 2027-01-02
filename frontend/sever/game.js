@@ -124,6 +124,7 @@ import { BEFORE, KEY, LAST, OLD, TRIP } from "./saves.js";
 import { cloud } from "./cloud.js";
 import { createCloudwin } from "./cloudwin.js";
 import { PICTURES } from "./data.js";
+import { isBlade } from "./blades.js";
 
 const $ = (id) => document.getElementById(id);
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
@@ -227,7 +228,7 @@ function dressed(how, k) {
 const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-|moto$)/.test(k)) delete iconCache[k]; };
 // What he makes at the table is shown as it lies there when it is ready, a little tilted: tools across the picture, clothes from
 // the front, whatever something is in from above. icon: another turn for this one, or false: it keeps the picture it has.
-const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && KITS[k].icon !== false && !SHEET.includes(k) ? KITS[k] : null);
+const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && KITS[k].icon !== false && !SHEET.includes(k) && !isBlade(k) ? KITS[k] : null);
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
 // look: what it is, and for a gun what is on it, see gunmods.js.
 function icon(look) {
@@ -281,12 +282,14 @@ function icon(look) {
   if (powered(k)) holder.rotation.set(0.34, -0.5, 0.72);
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   lie(k, holder, m);
+  // What he strikes with lies across the picture, its head above at the right.
+  if (isBlade(k)) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.72); }
   if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...(kit.icon || POSE[kit.show])); }
   // The car in its best light, on a picture of its own shape.
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   // The body of the car belongs to the one in the yard.
-  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own, (isArm(k) || ITEMS[k]?.slot === "gun") && !kit || isMod(k)));
+  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own, (isArm(k) || ITEMS[k]?.slot === "gun" || isBlade(k)) && !kit || isMod(k)));
 }
 // Something as large as its picture allows. deep: how much of its depth lies before the camera. dark: a weapon is nearly black, and so is the cell in which it
 // lies: for its picture the lamps are turned up, and it gets a thin pale edge.
@@ -4515,7 +4518,7 @@ export const ready = textures.then(async () => {
   // He had reached the end of the road when the page went away.
   if (ZONES[s.due]) arrive(s.due, s.dueAt); else load();
   changed(true);
-  for (const k of Object.keys(ITEMS)) if (!SHEET.includes(k) && !PICTURES.includes(k)) icon(k);
+  for (const k of Object.keys(ITEMS)) if (isBlade(k) || (!SHEET.includes(k) && !PICTURES.includes(k))) icon(k);
   hud();
   if (!s.look) panel.open("look");
   else if (s.news) news();

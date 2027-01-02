@@ -13,6 +13,7 @@ import { isMod, read } from "./gunmods.js";
 import { INSTEAD, extra } from "./gunextras.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { smith, weld } from "./gunforge.js";
+import { hewn, isBlade } from "./blades.js";
 import { shape, wire } from "./gunwire.js";
 import { PISTOL } from "./gunpistol.js";
 import { SMG } from "./gunsmg.js";
@@ -438,7 +439,8 @@ function bolted(k, own, top, bent) {
   return t;
 }
 // A weapon has a brush of its own, see gunforge.js, everything else he makes at the table is drawn with the one above.
-export const brushOf = (k) => (!KITS[k] ? smith : isMod(k) ? bolted : tools);
+// What he strikes with is drawn there with the words it has in his hand, see bladeforge.js.
+export const brushOf = (k) => (!KITS[k] ? smith : isMod(k) ? bolted : isBlade(k) ? (...a) => hewn(tools(...a), ...a) : tools);
 // The same tools for whoever wants to draw something that belongs beside them.
 export const brush = (kit, own = () => tools(kit, own)) => tools(kit, own);
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
@@ -502,9 +504,9 @@ export function arm(look) {
     kit.mesh = (parent) => { const g = new T.LOD(); g.addLevel(kitOf(near).mesh(), 0); g.addLevel(kitOf(far).mesh(), FAR); parent?.add(g); return g; };
     return kit;
   }
-  const kit = new Kit(), own = (name) => tools(name[0] === "_" ? new Kit() : kit, own);
-  for (const p of drawsOf(look)) { if (!p.inside) p.draw(tools(kit, own)); remains(tools(kit, own), p.then); }
-  remains(tools(kit, own), KITS[k].last);
+  const kit = new Kit(), of = brushOf(k) === bolted ? tools : brushOf(k), own = (name) => of(name[0] === "_" ? new Kit() : kit, own);
+  for (const p of drawsOf(look)) { if (!p.inside) p.draw(of(kit, own)); remains(of(kit, own), p.then); }
+  remains(of(kit, own), KITS[k].last);
   // A spear is longer than there is room for on the table: in his hand its shaft goes on for so much more between these two places.
   const { from, to, more } = KITS[k]?.held || {};
   if (more) for (const g of Object.values(kit.parts).flat()) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + more * max(0, min(1, (p.getY(i) - from) / (to - from)))); }

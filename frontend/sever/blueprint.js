@@ -4,6 +4,7 @@
 import { ITEMS } from "./data.js";
 import { cord, partOf, partsOf, round } from "./gunparts.js";
 import { gunwords } from "./gunforge.js";
+import { penned } from "./bladeforge.js";
 import { pens, remains } from "./brushes.js";
 import { KITS } from "./kits.js";
 import { mask, rings } from "./chalk.js";
@@ -42,7 +43,7 @@ function pen(out, belly, own) {
     own, top: () => (belly ? pen(belly, belly, own) : t),
   };
   // Screws and rails are drawn with the same lines, and nobody copies every letter.
-  return Object.assign(t, pens({ add, ring, round, self: () => t }), gunwords(() => t), { stamp: () => t });
+  return Object.assign(t, pens({ add, ring, round, self: () => t }), gunwords(() => t), penned({ add, self: () => t }), { stamp: () => t });
 }
 // The lines of one part. loose: as it lies on the table before it is in.
 function lines(k, id, loose) {

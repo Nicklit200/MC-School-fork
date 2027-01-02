@@ -6,9 +6,10 @@ import { Batch, tileOf } from "./batch.js";
 import { apart, rand } from "./dice.js";
 import { ITEMS, WEARS } from "./data.js";
 import { isTool, tool } from "./heldtools.js";
+import { isBlade, shapeOf } from "./blades.js";
 import { drawsOf, isArm } from "./gunparts.js";
 import { gunwords } from "./gunforge.js";
-import { aged, isStuff } from "./gunmetal.js";
+import { STUFF, aged, isStuff } from "./gunmetal.js";
 import { read } from "./gunmods.js";
 import { CURIOS, DECOR } from "./curios.js";
 import { loose } from "./finds.js";
@@ -74,6 +75,16 @@ function soupOf(m, bright = 1) {
       s.p.push(p.x, p.y, p.z); s.n.push(n.x, n.y, n.z); s.c.push(min(1, r), min(1, e), min(1, a)); s.k.push(max(r, e, a) - min(r, e, a) < 0.07 + max(r, e, a) * 0.12 ? SHINY : PLAIN);
     }
   });
+  return s;
+}
+
+// What he strikes with says at every corner what it is made of, see gunmetal.js. Its colours are meant for metal that mirrors: here they are lighter, and where it is rubbed it is bright.
+function ironOf(g) {
+  const s = new Soup(), { position: p, normal: n, color: c, skin } = g.attributes, I = g.index.array, names = Object.keys(STUFF);
+  for (const v of I) {
+    const what = names[skin.getX(v) * 255 + 0.5 | 0], metal = METAL.includes(what), much = what === "oiled" ? 2.1 : metal ? 1.5 : 1.4, rub = metal || what === "paint" ? 0.5 * skin.getZ(v) : 0;
+    s.p.push(p.getX(v), p.getY(v), p.getZ(v)); s.n.push(n.getX(v), n.getY(v), n.getZ(v)); s.c.push(...[c.getX(v), c.getY(v), c.getZ(v)].map((h) => min(1, h * much + (0.28 - h * much) * rub))); s.k.push(metal ? SHINY : what === "oiled" ? CODE("grain") : PLAIN);
+  }
   return s;
 }
 
@@ -150,7 +161,8 @@ function ready(look) {
   let s = SOUPS.get(look);
   const { k } = read(look);
   if (!s) {
-    if (isTool(k)) { const m = tool(k).mesh(); s = soupOf(m); m.traverse((o) => o.isMesh && o.geometry.dispose()); }
+    if (isBlade(k)) s = ironOf(shapeOf(k, true));
+    else if (isTool(k)) { const m = tool(k).mesh(); s = soupOf(m); m.traverse((o) => o.isMesh && o.geometry.dispose()); }
     else if (isArm(k)) { s = new Soup(); const brush = coarse(s); for (const p of drawsOf(look)) if (!p.inside) p.draw(brush); }
     else { const m = item(k).mesh(); s = soupOf(m, 0.6); }
     SOUPS.set(look, s);
