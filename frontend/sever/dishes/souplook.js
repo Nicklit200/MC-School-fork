@@ -240,7 +240,8 @@ export function cook(K, o) {
     // Cream in a spiral, and then the corn.
     *last() {
       const rings = Array.from({ length: 14 }, (_, i) => { const a = rnd(0, 7), r = sqrt(Math.random()) * 0.078; return { x: cos(a) * r, z: sin(a) * r, r: EU(rnd(-0.3, 0.3), rnd(0, 6), rnd(-0.3, 0.3)), s: rnd(0.7, 1.05), t: 0.56 + (i / 14) * 0.24 }; }); herb.m.removeFromParent(); serving.add(herb.m); let corns = false; k.play("soup-cream", 0.9); let drawn = -1;
-      yield* over(0.98, (_, t) => {
+      // It is over when the last ring of green lies there.
+      yield* over(rings.at(-1).t + 0.2, (_, t) => {
         const u = ease(clamp(t / 0.46)); if (u !== drawn) { drawn = u; filled.lay({ color: tint, soot: browns, cream: ribbon(u) }); }
         if (t > 0.44 && !corns) { corns = true; k.play("soup-corn", 1); } lies.forEach((g2, i) => { const w = clamp((t - 0.38 - 0.012 * (i % 17)) / 0.2); if (w > 0) corn.put(i, at.copy(g2.position).addScaledVector(UP, 0.14 * (1 - w * w)), g2.quaternion); });
         rings.forEach((d, i) => { const w = clamp((t - d.t) / 0.2); if (w > 0) herb.put(i, at.set(d.x, LEVEL + 0.0036 + 0.14 * (1 - w * w), d.z), d.r, d.s); });

@@ -264,8 +264,9 @@ export function cook(K, o) {
     },
     // On his table fresh berries fall on it, and a twig of rosemary.
     *last() {
-      k.play("cook-fall", 0.8); green.visible = true; const g0 = V(0.004, PLATE.deep + 0.052, 0.006), tilt = EU(0.05, 0.7, 0.04); let n = 0;
-      yield* over(0.62, (_, t) => { const w = clamp(t / 0.24); green.position.copy(g0).addScaledVector(UP, 0.16 * (1 - w * w)); green.quaternion.copy(tilt); few.forEach(([p, r, s], i) => { const u = clamp((t - 0.14 - i * 0.045) / 0.2); if (u <= 0) return; if (i >= n) { n = i + 1; k.play("skewer-drop", 0.7); } top.put(i, at.copy(p).addScaledVector(UP, 0.15 * (1 - u * u)), r, s.x); }); });
+      k.play("cook-fall", 0.8); green.visible = true; const g0 = V(0.004, PLATE.deep + 0.052, 0.006), tilt = EU(0.05, 0.7, 0.04), starts = (i) => 0.14 + i * 0.045, FALL = 0.2; let n = 0;
+      // It is over when the last berry lies there, or it would hang in the air.
+      yield* over(starts(few.length - 1) + FALL, (_, t) => { const w = clamp(t / 0.24); green.position.copy(g0).addScaledVector(UP, 0.16 * (1 - w * w)); green.quaternion.copy(tilt); few.forEach(([p, r, s], i) => { const u = clamp((t - starts(i)) / FALL); if (u <= 0) return; if (i >= n) { n = i + 1; k.play("skewer-drop", 0.7); } top.put(i, at.copy(p).addScaledVector(UP, 0.15 * (1 - u * u)), r, s.x); }); });
     },
     g: serving, r: PLATE.r * ROUND, high: 0.06,
     // They are as brown as his own one, and lie the same way.

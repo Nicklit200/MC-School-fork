@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Matrix4, Raycaster } from 'three'
 import { thumbs, type At } from './severThumbs'
 
 // Every dish once in the real game and through its real door, crafts.js: only the renderer is made of paper. What holds for all of them is asked here, so a test of a dish needs one line for
@@ -229,7 +230,7 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
     it('shows him again what to do when he has not cooked it for long and does nothing', async () => {
       const shown = () => !!now() && !now().el.querySelector('.finger').hidden
       // The first times the small hand is there as soon as there is something to do. Later he sees for himself, and it only comes when he has forgotten it.
-      for (const [times, least, most] of [[0, 0, 4.2], [2, 2.4, 8]] as const) { home(for2(9), times); starts(5); const t = play(idle, 12, shown); expect([times, shown()]).toEqual([times, true]); expect(t, times + ' goes').toBeGreaterThan(least); expect(t, times + ' goes').toBeLessThan(most); g.crafts.close(); quit(); await breath() }
+      for (const [times, least, most] of [[0, 0, 3.6], [2, 1.2, 5.6]] as const) { home(for2(9), times); starts(5); play(idle, 12, () => !!now()?.want); const t = play(idle, 12, shown); expect([times, shown()]).toEqual([times, true]); expect(t, times + ' goes').toBeGreaterThan(least); expect(t, times + ' goes').toBeLessThan(most); g.crafts.close(); quit(); await breath() }
       // Whoever goes on by himself never sees it.
       home(for2(9), 2); starts(5); let was = false; play(good, 60, () => { was ||= pan()?.phase === 'own' && shown(); return false }); expect([was, shouts]).toEqual([false, []])
     })
@@ -256,6 +257,14 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       expect(own.size).toBeGreaterThan(15); expect(own.size - gone.size, 'drawings that are still there').toBeLessThanOrEqual(2)
       // What the yard has lent is still whole.
       expect(lost).not.toHaveBeenCalled()
+    })
+    it('has nothing hanging in the air when it stands on his table', () => {
+      home(for2(9), 2); starts(7); play(good, 90, () => pan()?.phase === 'table'); play(idle, 1.9); const { dish } = pan(), ray = new Raycaster(), M = new Matrix4(), all: any[] = []; dish.g.updateWorldMatrix(true, true); dish.g.traverseVisible((m: any) => { if (m.isMesh) all.push(m) })
+      // Whatever is small and lies on the food, a berry, a grain, a leaf: right under it there is something.
+      const far: string[] = []; let small = 0
+      for (const m of all) { if (!m.isInstancedMesh) continue; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); m.boundingSphere = null
+        for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); const r = m.geometry.boundingSphere.radius * M.getMaxScaleOnAxis(); if (r < 1e-5 || r > 0.014) continue; small++; const p = m.geometry.boundingSphere.center.clone().applyMatrix4(M).applyMatrix4(m.matrixWorld); ray.set(p, p.clone().set(0, -1, 0)); const under = ray.intersectObjects(all, false).find((h: any) => h.object !== m || h.instanceId !== i); if (!under || under.distance > r + 0.016) far.push([m.geometry.type, i, 'of', m.count, 'hangs', under ? Math.round(under.distance * 1000) : 'over nothing'].join(' ')) } }
+      expect([far, shouts]).toEqual([[], []]); if (k !== 'pie') expect(small).toBeGreaterThan(3)
     })
     it('can go in the middle of the last picture, by one tap', () => {
       home(for2(9), 2); starts(7); play(good, 90, () => pan()?.phase === 'table'); const all = has(); play(idle, 1.3); expect(g.crafts.on).toBe(true)
