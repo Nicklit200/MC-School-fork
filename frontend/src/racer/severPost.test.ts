@@ -79,7 +79,8 @@ describe('Sever: the beat of a shoot-out', () => {
     const r = duel(H, { ...o, watch(_: any, foes: any[], t: number, s: any) {
       foes.forEach((f, i) => { if (was.get(i) !== f.do && f.hp > 0) { was.set(i, f.do); list.push([+t.toFixed(3), i, f.do || 'waits']) } })
       two.turns = Math.max(two.turns, foes.filter((f) => f.hp > 0 && (f.do === 'lift' || f.do === 'burst')).length)
-      if (s.hp < hp) { list.push([+t.toFixed(3), -1, 'hit']); hp = s.hp }
+      // A blow with the butt takes less than a bullet.
+      if (s.hp < hp) { list.push([+t.toFixed(3), -1, hp - s.hp > 15 ? 'hit' : 'butt']); hp = s.hp }
     } })
     return { r, list, two }
   }

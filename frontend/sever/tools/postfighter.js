@@ -9,21 +9,22 @@ export function field(g, blocks = []) {
   g.blocks7 = blocks.map(([x, z, hw, hd, turn = 0, h = 0.86, more = {}]) => { const q = { hw, hd, h, tall: h > 1.3, ...more }; p.shift(q, x, z, turn); return q; });
   for (let x = -20; x <= 20; x += 4) for (let z = -20; z <= 20; z += 4) w.parked({ x, z, l: 0 });
 }
-// A new level would heal him, so he is far from the next one. far, spread: where they stand, in an arc before him, each behind his bags. cover: he has a block before him, towards each of them. Returns what it has cost him.
-export function shootout(g, { n = 1, manner = "pre", react = [0.35, 0.6], cover = false, far = 7.5, spread = 0.55, long = 60, dt = 1 / 30, hp = null, first = false, roll = false, each = null, turn = 0, blade = false } = {}) {
+// A new level would heal him, so he is far from the next one. far, spread: where they stand, in an arc before him, each behind his bags. cover: he has a block before him, towards each of them. away, shoots: see "flees" in
+// postduel.js. Returns what it has cost him.
+export function shootout(g, { n = 1, manner = "pre", react = [0.35, 0.6], cover = false, far = 7.5, spread = 0.55, long = 60, dt = 1 / 30, hp = null, first = false, roll = false, each = null, turn = 0, blade = false, away = 3, shoots = false } = {}) {
   const { s } = g, alive = s.hp, posts = g.kinds.posts, blocks = [], at = (a, r) => [sin(a + turn) * r, cos(a + turn) * r], arc = (i) => (i - (n - 1) / 2) * spread;
   for (const f of g.foes.splice(0)) f.g.removeFromParent();
   for (let i = 0; i < n; i++) { const a = arc(i); blocks.push([...at(a, far - 0.8), 1.1, 0.24, a + turn, 0.8, { stuff: "sand" }]); if (cover) blocks.push([...at(a, 0.75), 0.8, 0.28, a + turn, 0.86]); }
   field(g, blocks);
   g.kinds.clear();
-  Object.assign(s, { x: 0, z: 0, l: 0, hp: 1e4, food: 90, water: 90, xp: 30000, dead: [] });
+  Object.assign(s, { x: manner === "flees" ? cos(turn) * away : 0, z: manner === "flees" ? -sin(turn) * away : 0, l: 0, hp: 1e4, food: 90, water: 90, xp: 30000, dead: [] });
   Object.assign(s.count, { "met:sentry": 1, "once:noroll": 1 });
   if (first) for (const k of ["kill:sentry", "once:fire"]) delete s.count[k]; else Object.assign(s.count, { "kill:sentry": 1, "once:fire": 1, "told:loads": 9 });
   g.firing = false; g.stick(0, 0); g.setSneak(false); g.setAuto(false); g.face(turn);
   const list = Array.from({ length: n }, (_, i) => { const a = arc(i), [x, z] = at(a, far), f = g.spawn("sentry", x, z, { guard: true, id: "post" + i, alert: true, keeps: { dir: a + turn + PI, first: false } }); return f; });
   // His life is without end, and what it costs him is counted: who falls in the real game wakes up at home.
   const life = hp ?? alive, walk = (x, z) => { const l = hypot(x, z) || 1; g.stick((x * C - z * N) / l, (x * N + z * C) / l); };
-  let t = 0, sees = null, delay = 0, thumb = !["pre", "rhythm", "charge", "hides"].includes(manner), side = Math.random() < 0.5 ? 1 : -1, turnAt = U(1.6, 3.2), goal = null, rolled = -9, hits = 0, lost = 0, mostTwo = 0, soon = 9, since = -9;
+  let t = 0, sees = null, delay = 0, thumb = !["pre", "rhythm", "charge", "hides", "flees"].includes(manner) || shoots, side = Math.random() < 0.5 ? 1 : -1, turnAt = U(1.6, 3.2), goal = null, rolled = -9, hits = 0, lost = 0, mostTwo = 0, soon = 9, since = -9;
   for (; t < long && lost < life && !g.paused; t += dt) {
     const live = list.filter((f) => f.hp > 0);
     if (!live.length) break;
@@ -44,6 +45,11 @@ export function shootout(g, { n = 1, manner = "pre", react = [0.35, 0.6], cover 
         thumb = !shut; void a;
         if (blade && q < 1.9) g.attack();
       }
+    } else if (manner === "flees") {
+      // The first bullet falls beside him: he runs for the block, and that is all he does.
+      if (sees === "fire" && delay <= 0) { thumb = false; goal = near; }
+      if (goal && hypot(s.x, s.z) > 0.25) go = [-s.x, -s.z];
+      if (since > 0 && t - since > 2) break;
     } else if (!cover && (manner === "strafe" || (manner === "rhythm" && !thumb))) { go = [-uz * side, ux * side]; if (hypot(s.x, s.z) > 6 && go[0] * s.x + go[1] * s.z > 0) { side = -side; turnAt = U(1.6, 3.2); go = [-go[0], -go[1]]; } }
     if (roll && fire && delay <= 0 && t - rolled > 0.7 && (!cover || goal)) { rolled = t; if (!go) go = [-uz * side, ux * side]; walk(...go); g.duck(1e6 + t * 1000); }
     if (go) walk(...go); else g.stick(0, 0);
@@ -62,5 +68,5 @@ export function shootout(g, { n = 1, manner = "pre", react = [0.35, 0.6], cover 
 export function many(g, times, o, before = () => {}) {
   const all = []; for (let i = 0; i < times; i++) { before(i); all.push(shootout(g, o)); }
   const mean = (k) => all.reduce((a, v) => a + +v[k], 0) / times;
-  return { won: round(mean("won") * 100), lost: round(mean("lost")), sec: +mean("sec").toFixed(1), hits: +mean("hits").toFixed(1), worst: max(...all.map((v) => v.lost)) };
+  return { won: round(mean("won") * 100), lost: round(mean("lost")), sec: +mean("sec").toFixed(1), hits: +mean("hits").toFixed(1), worst: max(...all.map((v) => v.lost)), clean: round((100 * all.filter((v) => !v.hits).length) / times) };
 }

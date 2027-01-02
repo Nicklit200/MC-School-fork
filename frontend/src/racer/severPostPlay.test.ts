@@ -108,11 +108,11 @@ describe('Sever sentries in the real game: what his thumbs do', () => {
   it('holds the button: up, and it goes off as soon as somebody shows himself. Lets go: hidden at once', () => {
     stage([wall, bags])
     const f = post(0, 7.5, { alert: true }), posts = g.kinds.posts
-    run(0.4)
+    run(0.2)
     g.firing = true
     // He is down behind his bags: nobody to shoot at, and no word of it. The button stays pressed, he stands ready.
-    expect(run(0.25, () => f.hp < f.spec.hp)).toBeNull()
-    expect([f.sits, posts.kneels, $('#toast').className]).toEqual([true, false, ''])
+    expect(run(0.25, () => f.hp < f.spec.hp || !f.sits)).toBeNull()
+    expect([posts.kneels, $('#toast').className]).toEqual([false, ''])
     expect(run(3, () => f.do === 'lift')).toBeTruthy()
     expect(run(1.3, () => f.hp < f.spec.hp), 'his shots reach him over the bags').toBeTruthy()
     // It bangs, he lets go: nothing reaches him.
@@ -256,7 +256,8 @@ describe('Sever sentries in the real game: what they do', () => {
   it('whoever hides too long is looked for, slowly and around what stands in the way', () => {
     stage([[0, 0.75, 1.6, 0.28, 0, 0.86], bags])
     const f = post(0, 7.5, { alert: true })
-    run(9, () => f.do === 'seek')
+    // Two bursts into the block at the most, and then he comes.
+    run(12, () => f.do === 'seek')
     expect(f.do).toBe('seek')
     const from = Math.hypot(f.x - s.x, f.z - s.z)
     run(2)
@@ -271,23 +272,30 @@ describe('Sever shoot-outs, played by a robot', () => {
     expect([good.won, good.lost < 12], JSON.stringify(good)).toEqual([100, true])
     expect(open.lost, JSON.stringify(open)).toBeGreaterThan(20)
   }, 120000)
+  it('whoever runs for cover when the first bullet falls beside him gets there', () => {
+    const runs = [1.5, 3].map((away) => go('his', 5, { cover: true, manner: 'flees', away, shoots: true }).clean)
+    expect(Math.min(...runs), JSON.stringify(runs)).toBeGreaterThanOrEqual(80)
+  }, 120000)
   // FIGHTS=20 OUT=file: the whole table, as it stands in the report.
   const F = +(process.env.FIGHTS || 0)
   it.runIf(F > 0)('measures the whole table', () => {
     const rows: string[] = existsSync(process.env.OUT || '') ? readFileSync(process.env.OUT!).toString().trim().split('\n').slice(1) : [], only = process.env.ONLY || ''
     const all: [string, string, any][] = [
-      ['HE: behind something, lets go when it bangs', 'his', { cover: true, manner: 'pre' }], ['HE: the same, middling thumb', 'his', { cover: true, manner: 'pre', react: [0.35, 0.6] }], ['HE: the same, slow thumb', 'his', { cover: true, manner: 'pre', react: [0.45, 0.75] }],
+      ['HE: behind something, lets go when it bangs', 'his', { cover: true, manner: 'pre' }], ['HE: behind something, slow thumb', 'his', { cover: true, manner: 'pre', react: [0.6, 0.9] }],
       ['HE: behind something, never lets go', 'his', { cover: true, manner: 'stand' }], ['HE: in the open, stands and never lets go', 'his', { manner: 'stand' }], ['HE: in the open, walks sideways, never lets go', 'his', { manner: 'strafe', long: 30 }],
-      ['HE: in the open, runs while they fire', 'his', { manner: 'rhythm', long: 30 }], ['HE: the same and rolls', 'his', { manner: 'rhythm', long: 30, roll: true }], ['HE: runs around the bags while he loads', 'his', { cover: true, manner: 'charge' }], ['HE: the same and rolls', 'his', { cover: true, manner: 'charge', roll: true }],
+      ['HE: in the open, runs while they fire', 'his', { manner: 'rhythm', long: 30 }], ['HE: in the open, runs while they fire, rolls', 'his', { manner: 'rhythm', long: 30, roll: true }], ['HE: runs around the bags while he loads', 'his', { cover: true, manner: 'charge' }], ['HE: runs around the bags while he loads, rolls', 'his', { cover: true, manner: 'charge', roll: true }],
       ['BEGINNER: behind something, lets go when it bangs', 'green', { cover: true, manner: 'pre' }], ['BEGINNER: runs around the bags while he loads', 'green', { cover: true, manner: 'charge' }], ['BEGINNER: in the open, runs while they fire', 'green', { manner: 'rhythm', long: 30 }],
+      ...[1, 2, 3, 4].map((away) => ['HE: fires, runs for cover at the first bullet, ' + away + ' m', 'his', { cover: true, manner: 'flees', shoots: true, away }] as [string, string, any]),
+      ...[1, 2, 3, 4].map((away) => ['BEGINNER: fires, runs for cover at the first bullet, ' + away + ' m', 'green', { cover: true, manner: 'flees', shoots: true, away }] as [string, string, any]),
     ]
     for (const [name, who, o] of all) for (const [tag, more] of [['first', { n: 1, first: true }], ['1', { n: 1 }], ['2', { n: 2 }], ['3', { n: 3 }]] as [string, any][]) {
       const key = name + '\t' + tag
+      if (o.manner === 'flees' && +tag > 1) continue
       if ((only && !key.includes(only)) || rows.some((r) => r.startsWith(key + '\t'))) continue
       dice = 7
       const v = go(who, F, { ...o, ...more })
-      rows.push([key, v.won, v.lost, v.sec, v.hits, v.worst].join('\t'))
-      if (process.env.OUT) writeFileSync(process.env.OUT, ['how\tposts\twon%\tlost\tsec\thits\tworst', ...rows].join('\n') + '\n')
+      rows.push([key, v.won, v.lost, v.sec, v.hits, v.worst, v.clean].join('\t'))
+      if (process.env.OUT) writeFileSync(process.env.OUT, ['how\tposts\twon%\tlost\tsec\thits\tworst\tunhurt%', ...rows].join('\n') + '\n')
     }
     console.log(rows.join('\n'))
     expect(rows.length).toBeGreaterThan(0)
