@@ -1,10 +1,12 @@
 // What stands on the ground before one of the six kinds does something, and what is left there afterwards: a ring that fills
-// up, the line of a leap, a puddle that burns, a wave that runs outwards. All of them in one draw call, and what flies through
+// up, the line of a leap, a puddle that burns, a wave that runs outwards, a beam that somebody aims
+// with. All of them in one draw call, and what flies through
 // the air in a second one. When something is about to happen is told by kinds.js.
 import * as T from "three";
 
 const MOST = 40, BALLS = 110;
-export const RING = 0, LINE = 1, PUDDLE = 2, WAVE = 3;
+// BEAM: narrow where it comes from and wide where it goes to, own: how long it is in metres. SPOT: where it ends.
+export const RING = 0, LINE = 1, PUDDLE = 2, WAVE = 3, BEAM = 4, SPOT = 5;
 export function createOmens(scene) {
   const plane = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), tint = new T.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), state = new T.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   const m4 = new T.Matrix4(), q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), at = new T.Vector3(), size = new T.Vector3(), color = new T.Color(), time = { value: 0 };
@@ -34,6 +36,15 @@ export function createOmens(scene) {
           float bubble = smoothstep(.72, .8, foam), rim = smoothstep(edge - .17, edge - .04, r) * in1;
           a = in1 * (.5 + .3 * rim + .35 * bubble);
           c = mix(c * .42, mix(c, vec3(1.), .35), clamp(bubble + rim * .55, 0., 1.));
+        } else if (vState.x > 4.5) {
+          float glow = exp(-r * r * 4.2), core = exp(-r * r * 26.);
+          a = (glow * .62 + core * .5) * (1. - smoothstep(.8, 1., r));
+          c = mix(c, vec3(1.), core * .45);
+        } else if (vState.x > 3.5) {
+          float u = vAt.y * .5 + .5, metres = u * vState.w, half = mix(.16, .86, u), side = abs(vAt.x) / half, dust = .78 + .44 * soft(vec2(vAt.x * 3., metres * 2.3 - time * 1.3));
+          float glow = exp(-side * side * 2.6), core = exp(-side * side * 42.);
+          a = (glow * mix(.5, .4, u) * dust + core * mix(.62, .3, u)) * smoothstep(0., .5, metres) * (1. - smoothstep(.985, 1., u));
+          c = mix(c, vec3(1.), core * .35);
         } else {
           float w = max(.02, (.16 - vState.w) * (1. - fill)); a = smoothstep(fill - w, fill, r) * (1. - smoothstep(fill, fill + e, r)) * (1. - smoothstep(.97, 1., r));
           c = mix(c, vec3(1.), .25);
@@ -72,6 +83,6 @@ export function createOmens(scene) {
       balls.visible = k > 0;
       if (k) balls.instanceMatrix.needsUpdate = balls.instanceColor.needsUpdate = true;
     },
-    get drawn() { return n; },
+    get drawn() { return n; }, BEAM, SPOT,
   };
 }

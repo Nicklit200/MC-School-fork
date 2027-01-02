@@ -39,8 +39,8 @@ export function duel(H, { n = 1, hp = POST.hp, first = false, manner = "pre", re
   for (const c of crowd) foes.push({ kind: c.kind || "walker", spec: { hp: 60, size: 1, speed: 1.4, ...c }, x: c.x, z: c.z, hp: c.hp || 60, dir: PI, alert: true, push: {} });
   const world = yard(boxes), dist = (f) => hypot(f.x - s.x, f.z - s.z), none = () => {};
   const g = {
-    s, foes, world, mate: null, get up() { return thumb && !H.blow && h.fill <= 0 && h.left > 0; }, get safe() { return h.safe > 0; }, gone: false, eyes: () => eyes, glass: () => true, hidden: () => false, straight: () => true, ground: () => 0,
-    takes: (f, k) => k, kill(f) { f.hp = 0; }, hurtMate: none, fight: none, noise(r, at2) { for (const f of foes) if (hypot(f.x - at2.x, f.z - at2.z) < r) f.alert = true; }, cry: none, float: none, burst: none, streak: none, chips: none, dust: none, jolt: none, slow: none, halt: none, cleared(big, more) { at = { big, more }; },
+    s, foes, world, mate: null, get up() { return thumb && !H.blow && h.fill <= 0 && h.left > 0; }, get safe() { return h.safe > 0; }, gone: false, eyes: () => eyes, glass: () => true, hidden: () => false, straight: () => true,
+    takes: (f, k) => k, kill(f) { f.hp = 0; }, hurtMate: none, fight: none, noise(r, at2) { for (const f of foes) if (hypot(f.x - at2.x, f.z - at2.z) < r) f.alert = true; }, cry: none, float: none, burst: none, puff: none, streak: none, shake: none, floor: () => 0, night: 0, slow: none, halt: none, cleared(big, more) { at = { big, more }; },
     reach(k) { if (h.safe > 0) return false; s.hp -= max(1, round(k * (1 - H.guard))); hits++; return true; },
   };
   const S = createSentries(g), track = [];

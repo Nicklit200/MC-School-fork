@@ -9,8 +9,9 @@ import { fitted } from "./inhand.js";
 
 // r: his figure, look: the gun and what is on it. It hangs in his hand from now on. Before step() his figure has been posed, as in every picture.
 // fx: what casings and flashes come from, see gunfx.js, play(name, loud): for his sounds. Without them nothing is to be seen or heard of that.
-export function createGunman(r, look = "smg") {
-  const k = bare(look), { mag = 0, fill = 0 } = specOf(look) || ITEMS[k], mesh = fitted(live(look), look), moves = createMoves();
+// own: other numbers for his magazine than those of the hero, see sentry.js.
+export function createGunman(r, look = "smg", own = {}) {
+  const k = bare(look), { mag = 0, fill = 0 } = { ...(specOf(look) || ITEMS[k]), ...own }, mesh = fitted(live(look), look), moves = createMoves();
   mesh.rotation.x = Math.PI;
   r.hold.add(mesh);
   moves.take(k, mesh.scale.x);
@@ -28,13 +29,13 @@ export function createGunman(r, look = "smg") {
     breaks() { load = null; quiet = 0; },
     // Where its muzzle is, in the world.
     mouth(to) { mesh.updateWorldMatrix(true, false); return mesh.localToWorld(to.copy(mesh.userData.live.mouth)); },
-    // near: somebody is there, aim: he has him before his barrel. move, phase: how he walks. crouch: how low he is, from 0 to 1, kneel: then he goes down on one knee. calm: how much he is at ease.
-    step(dt, { near = true, aim = near, move = 0, phase = 0, crouch = 0, kneel = 0, calm = 0, steady = false, fx = null, play = null } = {}) {
+    // near: somebody is there, aim: he has him before his barrel. move, phase: how he walks. crouch: how low he is, from 0 to 1, kneel: then he goes down on one knee, deep: and lower than that, behind something. calm: how much he is at ease.
+    step(dt, { near = true, aim = near, move = 0, phase = 0, crouch = 0, kneel = 0, deep = 0, calm = 0, steady = false, fx = null, play = null } = {}) {
       quiet += dt;
       if (load === null) { if (left < mag && quiet > (left ? 2.2 : 0.3)) load = 0; } else if ((load += dt) >= fill) { load = null; left = mag; }
       moves.load(g.share);
       moves.step(dt, { aim: aim && load === null, near: near || load !== null, move, phase, crouch, empty: mag > 0 && !left, still: steady });
-      wield(r, moves, mesh, { standing: Math.max(0, 1 - move * 5), crouch, kneel, calm: near || load !== null ? 0 : calm });
+      wield(r, moves, mesh, { standing: Math.max(0, 1 - move * 5), crouch, kneel, deep, calm: near || load !== null ? 0 : calm });
       if (fx) {
         if (fires) fx.flash(mesh, k, !!specOf(look)?.quiet);
         for (const e of moves.heard) if (e === "brass") fx.brass(mesh, k); else if (e === "out") { if (k === "shotgun") fx.shells(mesh); else fx.drop(mesh.userData.live.part.mag); } else play?.(e, 0.4);

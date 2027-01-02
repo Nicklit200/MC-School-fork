@@ -10,8 +10,11 @@ import { TOLD_CHIEF, createCommandant } from "./commandant.js";
 import { TOLD_PORTER, createStorekeeper } from "./storekeeper.js";
 import { TOLD_TUG, createTug } from "./tug.js";
 import { TOLD_BURNER, createBurner } from "./burner.js";
+import { TOLD_SENTRY, createSentries } from "./sentry.js";
+import { ITEMS } from "./data.js";
 import "./airsounds.js";
 import "./howls.js";
+import "./sentrysounds.js";
 
 const { hypot, sin, cos, atan2, min, max, abs, sign, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), turned = (a) => atan2(sin(a), cos(a)), P = Math.PI;
 // Metres and seconds. The health, the pace and what each of them carries is in data.js.
@@ -53,10 +56,11 @@ export const TOLD = {
   storekeeper: TOLD_PORTER,
   tug: TOLD_TUG,
   burner: TOLD_BURNER,
+  sentry: TOLD_SENTRY,
 };
 const STAY = { go: null, speed: 0 };
 // How the hero sees it: to the right on the screen is this way in the world.
-const RIGHT = [cos(0.62), -sin(0.62)];
+const RIGHT = [cos(0.62), -sin(0.62)], EDGE = 14;
 
 // g: what it needs of the game, see game.js.
 // What he feels in whole points: over a head nobody wants to read 13.600000000000001. Nothing stays nothing.
@@ -79,6 +83,8 @@ export function createKinds(g) {
   // Is he in the picture? Nobody spits, leaps or takes his breath where the hero cannot see it. Above and below him the picture
   // ends soon, so whoever is out of it goes around him to one of its sides.
   const shown = (f) => whole((f.x - s.x) * 1.08, (f.z - s.z) * 1.08, innerWidth / innerHeight);
+  // The same in the picture as it is, wherever it leans just now: from his feet to his head, and not right at its edge. Asked by whoever fires from afar.
+  const glass = (f) => { const y = g.foot(f); return !!f.g?.visible && [0.1, 1.75].every((h) => { const [u, v] = g.project2(f.x, y + h, f.z); return u > EDGE && u < innerWidth - EDGE && v > EDGE && v < innerHeight - EDGE; }); };
   const aside = (f) => { const x = f.x - s.x, z = f.z - s.z, u = x * RIGHT[0] + z * RIGHT[1]; return (-z * RIGHT[0] + x * RIGHT[1]) * (sign(u) || 1) > 0 ? 1 : -1; };
 
   // ---------- what reaches whom ----------
@@ -395,8 +401,11 @@ export function createKinds(g) {
   const porter = createStorekeeper(lent);
   // Those of the old airfield, see tug.js and burner.js.
   Object.defineProperty(lent, "hurtAround", { value: hurtAround });
+  // And those who keep their post and fire, see sentry.js.
+  Object.defineProperties(lent, { glass: { value: glass }, takes: { value: (...a) => kinds.takes(...a) } });
+  const posts = createSentries(lent), gunlike = (k) => ITEMS[k]?.slot === "gun";
   const tug = createTug(lent), burner = createBurner(lent), BOSS = { commandant: chief, storekeeper: porter, tug };
-  const DO = { leaper, bloater, spitter, screamer, riot, listener, commandant: chief.act, storekeeper: porter.act, tug: tug.act, burner: burner.act };
+  const DO = { leaper, bloater, spitter, screamer, riot, listener, commandant: chief.act, storekeeper: porter.act, tug: tug.act, burner: burner.act, sentry: posts.act };
   const marks = {
     leaper(f, y) {
       const K = OWN.leaper;
@@ -409,8 +418,10 @@ export function createKinds(g) {
   };
   const aimed = (x, y, z, fill, n) => omens.put(RING, HUES.spitter, x, y, z, OWN.spitter.wide, { fill: min(1, fill), light: min(1, n / 0.1) });
 
-  return {
+  const kinds = {
     hurtAround,
+    // Whoever keeps his post, and what the hero has to know of them.
+    posts,
     // Rings that run out over the ground from a noise, or from what stands in the way. hue: their colour, longs: how long each.
     ring(o, y, r, hue, longs = [0.6, 0.85, 1.1]) { for (const long of longs) waves.push({ hue, x: o.x, z: o.z, y, r, t: 0, long, own: 0.1 }); },
     // What he does now, or nothing: then he does what all of them do. A blow that has begun he finishes.
@@ -419,15 +430,15 @@ export function createKinds(g) {
       return DO[f.kind](f, dt, d, prey);
     },
     // The last touch to how he stands, after the pose of everybody.
-    stand(f) {
+    stand(f, dt) {
       if (!DO[f.kind]) return;
       // Where he looks is not always where he goes.
       if (f.face !== undefined) f.g.rotation.y = f.dir = f.face;
-      stance(f.kind, f.rig, f);
+      stance(f.kind, f.rig, f, dt, lent);
       if (f.high) f.g.position.y += f.high;
     },
     // From so far he hurts somebody without coming near. Whoever sits and cannot step aside has to know it before that.
-    afar: (f) => (OWN[f.kind]?.hurt && OWN[f.kind].far) || 0,
+    afar: (f) => (f.kind === "sentry" ? 10 : (OWN[f.kind]?.hurt && OWN[f.kind].far) || 0),
     // How much faster he is than usual: whoever has heard the scream runs.
     pace(f, dt) { if (!(f.haste > 0)) return 1; f.haste -= dt; return OWN.screamer.haste; },
     // Has he heard the hero now? Nothing for everybody who has eyes.
@@ -441,7 +452,7 @@ export function createKinds(g) {
       return on;
     },
     // Something loud: he hears it from everywhere and knows where it was.
-    heard(r, at) { for (const f of g.foes) if ((f.kind === "listener" || f.kind === "commandant") && far(f, at) < r * 3 && !g.hidden(f) && !(f.kind === "commandant" && chief.waits(f))) { if (!f.alert) cry("clicks", f); f.ear = { x: at.x, z: at.z, l: flat(at) }; f.alert = true; f.calm = 0; f.vain = 0; if (far(at, s) < 1) f.since = 0; } },
+    heard(r, at) { if (far(at, s) < 1) posts.heard(s); for (const f of g.foes) if ((f.kind === "listener" || f.kind === "commandant") && far(f, at) < r * 3 && !g.hidden(f) && !(f.kind === "commandant" && chief.waits(f))) { if (!f.alert) cry("clicks", f); f.ear = { x: at.x, z: at.z, l: flat(at) }; f.alert = true; f.calm = 0; f.vain = 0; if (far(at, s) < 1) f.since = 0; } },
     // How much of a blow or a shot he feels, or nothing at all. k: with what, mighty: with the whole weight, by: who strikes, if
     // that is not the hero.
     takes(f, n, k, mighty = false, by = s) {
@@ -450,6 +461,7 @@ export function createKinds(g) {
       if (f.kind === "storekeeper") return points(porter.takes(f, n, by));
       if (f.kind === "tug") return points(tug.takes(f, n, k, by));
       if (f.kind === "burner") return points(burner.takes(f, n, k, by));
+      if (f.kind === "sentry") return points(posts.takes(f, n, gunlike(k) ? k : "", by));
       if (f.do === "lie") { const q = f.kind === "commandant" ? chief.open : 2; g.float(f, "×" + q, "crit"); return points(n * q); }
       // Whoever is hit has to begin again.
       if (f.do === "coil" || f.do === "spit") { end(f); f.rest = f.kind === "leaper" ? 0.8 : 1.3; }
@@ -499,6 +511,7 @@ export function createKinds(g) {
       if (g.gone) return;
       burner.tick(dt);
       if (g.gone) return;
+      posts.tick(dt);
       if (tip > 0 && (tip -= dt) <= 0) line.hidden = true;
       if (named && (named.t -= dt) <= 0) { named = null; plate.hidden = true; }
       // Of the one who only hears he should know before he is heard.
@@ -513,6 +526,7 @@ export function createKinds(g) {
         if (f.do) marks[f.kind]?.(f, g.foot(f));
         if (f.do && BOSS[f.kind]) BOSS[f.kind].marks(f, g.foot(f), omens);
         if (f.do && f.kind === "burner") burner.marks(f, g.foot(f), omens);
+        if (f.kind === "sentry") posts.marks(f, g.foot(f), omens);
         if (f.haste > 0) omens.put(WAVE, HUES.screamer, f.x, g.foot(f), f.z, 0.8, { fill: (f.haste * 1.6) % 1 ? 1 - ((f.haste * 1.6) % 1) : 0, light: 0.9 * min(1, f.haste) });
       }
       chief.show(omens);
@@ -534,8 +548,8 @@ export function createKinds(g) {
     },
     // Another place, or the same one again.
     // He is dead: his gas goes with him.
-    gone(f) { if (f.kind === "commandant") chief.clear(); if (f.kind === "storekeeper") porter.gone(f); if (f.kind === "tug") tug.gone(f); },
-    clear() { chief.clear(); porter.clear(); tug.clear(); burner.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
+    gone(f) { if (f.kind === "commandant") chief.clear(); if (f.kind === "storekeeper") porter.gone(f); if (f.kind === "tug") tug.gone(f); if (f.kind === "sentry") posts.gone(f); },
+    clear() { chief.clear(); porter.clear(); tug.clear(); burner.clear(); posts.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
     get puddles() { return pools; },
     get clouds() { return chief.clouds; }, get porter() { return porter; }, get tug() { return tug; }, get burner() { return burner; },
     // Noise does not call him out of his room, see commandant.js.
@@ -543,4 +557,5 @@ export function createKinds(g) {
     get balls() { return balls; },
     get omens() { return omens.drawn; },
   };
+  return kinds;
 }
