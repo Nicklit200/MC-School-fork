@@ -98,6 +98,15 @@ export const dents = (size, deep, seed = 1) => (y, z) => {
   return deep * (1 - min(1, d * d * 1.5));
 };
 
+// The same triangles cut in half until none of them has a side longer than that: then they can be bent around something.
+function finer(g, most) {
+  const all = Object.entries(g.attributes), list = [], rows = all.map(([, a]) => Array.from({ length: a.count }, (_, i) => Array.from({ length: a.itemSize }, (_, c) => a.array[i * a.itemSize + c]))), at = all.findIndex(([name]) => name === "position"), corner = (i) => rows.map((r) => r[i]), half = (a, b) => a.map((v, k) => v.map((c, j) => (c + b[k][j]) / 2));
+  const cut = (a, b, c, deep = 0) => { const d = [[a, b], [b, c], [c, a]].map(([p, q]) => hypot(...sub(p[at], q[at]))), k = d.indexOf(max(...d)); if (d[k] <= most || deep > 9) return void list.push(a, b, c); const t = [a, b, c], [p, q, o] = [t[k], t[(k + 1) % 3], t[(k + 2) % 3]], m = half(p, q); cut(p, m, o, deep + 1); cut(m, q, o, deep + 1); };
+  for (let i = 0; i < g.attributes.position.count; i += 3) cut(corner(i), corner(i + 1), corner(i + 2));
+  const out = new T.BufferGeometry();
+  all.forEach(([name, a], k) => { const l = new a.array.constructor(list.length * a.itemSize); list.forEach((v, i) => l.set(v[k], i * a.itemSize)); out.setAttribute(name, new T.BufferAttribute(l, a.itemSize, a.normalized)); });
+  return out;
+}
 const area = (l) => l.reduce((a, [x, y], i) => a + x * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * y, 0) / 2;
 // A place on a line, which is a list of places or knows it itself.
 const way = (l, u) => (typeof l === "function" ? l(u) : place(l, u));
@@ -213,7 +222,7 @@ export function hewer(k, own, top, bent, far = false) {
       if (far) return o;
       const q = { parts: {} };
       draw(smith(q, () => smith(q)));
-      for (const g of q.parts.arms || []) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + bend(p.getY(i)); p.setXYZ(i, sign(p.getX(i)) * (high(p.getY(i), z) + lift), p.getY(i), z); } (k.parts.arms ??= []).push(g); }
+      for (const h of q.parts.arms || []) { const g = finer(h, 0.0055), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + bend(p.getY(i)); p.setXYZ(i, sign(p.getX(i)) * (high(p.getY(i), z) + lift), p.getY(i), z); } (k.parts.arms ??= []).push(g); }
       return o;
     },
   });

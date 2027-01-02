@@ -1,12 +1,13 @@
 // The knife he wears at his belt and the bats he swings, made by hand: see kits.js. The first number goes along the handle, the second
 // down to him, x is depth and minus is towards his eyes. Everything is drawn as it is when it is done, show(0) takes it back. All three
 // are ordinary things: two parts, one movement, and in it one moment for which he comes back.
+import { BAT, LONG, NAILBAT, NAILS, PLACES, nail, thick } from "../bladebat.js";
 import { KNIFE, STONE } from "../bladeknife.js";
 const { PI, sin, cos, sqrt, max, min, hypot, floor } = Math, TURN = 2 * PI;
 const span = (u, a, b) => max(0, min(1, (u - a) / (b - a))), mix = (a, b, u) => a + (b - a) * u, out = (u) => 1 - (1 - u) ** 3;
 // A die that always falls the same way: a thing never changes its face.
 const die = (n) => { const v = sin(n * 91.7 + 3.1) * 43758.5453; return v - floor(v); };
-const CUT = 0xf0cf98, NAIL = 0xd3dade;
+const CUT = 0xf0cf98;
 
 // ---------- shapes ----------
 // A smooth line through some points, every number of them is carried along: n + 1 places on it.
@@ -25,24 +26,6 @@ function cap(o, ring, left, { hex = CUT, n = 2 } = {}) {
 }
 // A light that flashes on something sharp: a star with four points. Until it is wanted it lies inside the thing, as small as a crumb.
 const star = (o, name, a, b, r = 0.062) => o.own(name, [a, b, 0]).mark(0xffffff, Array.from({ length: 8 }, (_, i) => { const q = r * (i % 2 ? 0.11 : i % 4 ? 0.68 : 1), w = (i / 8) * TURN; return [a + cos(w) * q, b + sin(w) * q]; }), 0.02, { kind: "glow", both: false });
-
-// ---------- the bat: drawn once, for the one he turns and for the one he drives nails into ----------
-// How thick it is, from the hand to its round end: [along, down, how thick].
-const BAT = smooth([[-0.07, 0, 0.0315], [-0.03, 0, 0.0305], [0.05, 0, 0.031], [0.13, 0, 0.0325], [0.22, 0, 0.0375], [0.32, 0, 0.047], [0.42, 0, 0.0585], [0.52, 0, 0.069], [0.61, 0, 0.0755], [0.69, 0, 0.0785], [0.745, 0, 0.0765], [0.779, 0, 0.066], [0.794, 0, 0.042], [0.797, 0, 0.001]], 34);
-const KNOB = smooth([[-0.131, 0, 0.001], [-0.13, 0, 0.026], [-0.124, 0, 0.042], [-0.112, 0, 0.051], [-0.097, 0, 0.0525], [-0.083, 0, 0.046], [-0.074, 0, 0.0375], [-0.067, 0, 0.0325]], 12);
-const thick = (a) => { let i = 1; while (i < BAT.length - 1 && BAT[i][0] < a) i++; const p = BAT[i - 1], q = BAT[i]; return mix(p[2], q[2], span(a, p[0], q[0])); };
-// Fresh from the bark, and after a few honest fights.
-const FRESH = [1.95, 1.72, 1.32], WORN = [1.34, 0.98, 0.66], SOOT = [0.36, 0.25, 0.19], times = (l, k) => l.map((c) => c * k);
-const wood = (o, line, tone, seed, more) => o.skin("wood", 0xffffff, rings(line, 20), { grain: [1.15, 4], seed, tone, ...more });
-// hits: where it has met something hard: [along, how far around, how bad], half around is on top.
-const club = (o, hue, hits = []) => wood(o, BAT, (i, j) => times(hue, hits.reduce((k, [a, w, bad]) => k * (1 - bad * max(0, 1 - hypot((BAT[i][0] - a) / 0.05, ((j % 20) / 20 - w) / 0.09))), 0.95 + 0.1 * die(j % 20))), 6);
-const knob = (o, hue) => wood(o, KNOB, () => times(hue, 0.97), 6);
-// Where the hand lies the wood is dark from the heat of the turning, and a thin ring is burnt into it on both sides of that.
-function grip(o) {
-  const ring = (a, b, k) => [[a, 0, thick(a) + 0.0004], [a + 0.0012, 0, thick(a) + k], [b - 0.0012, 0, thick(b) + k], [b, 0, thick(b) + 0.0004]];
-  wood(o, [[-0.055, 0, thick(-0.055)], ...ring(-0.053, -0.03, 0.0022), ...ring(-0.028, 0.004, 0.0014), ...ring(0.006, 0.038, 0.0014), ...ring(0.04, 0.072, 0.0014), ...ring(0.074, 0.106, 0.0014), ...ring(0.108, 0.13, 0.0022), [0.132, 0, thick(0.132)]], (i, j) => times(SOOT, (i % 4 === 1 || i % 4 === 0 ? 0.62 : 1.06) * (0.9 + 0.2 * die(j + (i >> 2) * 7))), 2);
-  for (const a of [0.15, 0.166]) wood(o, ring(a, a + 0.006, 0.0007), () => SOOT, 2);
-}
 
 // ---------- the log it hides in, and what the turning needs ----------
 const LOG = [-0.063, 0.832], TRUNK = 0.0985, rough = (a, w) => 1 + 0.035 * sin(w * 2 + a * 9) + 0.02 * sin(w * 5 - a * 21) + 0.018 * sin(w * 9 + a * 40);
@@ -68,24 +51,8 @@ function curl(o, turns, r, wide) {
 }
 
 // ---------- six long nails, two at every place ----------
-// Every nail from its head: where that is, which way it goes, how far it is pulled out before he strikes, and where it breaks out below.
-// The two of a pair stand close together at the top, so that one blow has them both, and spread below like the teeth of a trap.
-const PLACES = [0.365, 0.535, 0.7], LONG = 0.27, NAILS = PLACES.flatMap((a, i) => [-1, 1].map((s) => {
-  const r = thick(a), w = s * 0.075 + 0.22 * (die(i * 2 + s + 11) - 0.5), t = (i % 2 ? -s : s) * (0.12 + 0.16 * die(i * 3 + s)), l = hypot(sin(w), cos(w), t), way = [sin(w) / l, cos(w) / l, t / l], up = -t * r, from = [a + s * 0.0235, 0.001 - sqrt(r * r - up * up), up], deep = (2 * r) / way[1];
-  return { from, way, out: LONG - deep + 0.012, exit: from.map((c, k) => c + way[k] * deep), tip: from.map((c, k) => c + way[k] * LONG) };
-}));
+// Where they go and how they come out below: bladebat.js.
 const TALL = PLACES.map((a, i) => thick(a) + (NAILS[i * 2].out + NAILS[i * 2 + 1].out) / 2 + 0.006);
-// A nail from its head on, a = [along, down, up], that way.
-function nail(o, a, way, long, big = 1) {
-  const at = (d, r) => [a[0] + way[0] * d, a[1] + way[1] * d, r * big, undefined, a[2] + way[2] * d];
-  o.skin("shiny", 0xdfe6e9, rings([at(0.004, 0.0098), at(long - 0.08, 0.0098), at(long - 0.042, 0.0074), at(long, 0.0005)], 8), { tone: (i, j) => [0.85, 1.12, 1.3, 1.7][i] * (j % 2 ? 1 : 0.93), worn: 0.3, fade: 0.1 });
-  return o.skin("shiny", 0xe9eef0, rings([at(-0.0081, 0.001), at(-0.008, 0.0215), at(-0.005, 0.025), at(0.0015, 0.025), at(0.0035, 0.01)], 14), { tone: (i) => [1.06, 1, 1.2, 0.8, 0.6][i], worn: 0.2, fade: 0.15 });
-}
-// Where it comes out the wood is torn open, pale and sharp.
-function torn(o, { exit, way }, k) {
-  for (let i = 0; i < 5; i++) { const w = (i / 5) * TURN + die(k + i) * 0.9, r = 0.0135 + 0.004 * die(k * 3 + i), l = 0.02 + 0.026 * die(k * 5 + i), b = [exit[0] + cos(w) * r, exit[1] - 0.008, exit[2] + sin(w) * r]; o.skin("plain", 0xf6d49c, rings([[...b.slice(0, 2), 0.0062, undefined, b[2]], [b[0] + way[0] * l + cos(w) * 0.012, b[1] + way[1] * l, 0.0004, undefined, b[2] + way[2] * l + sin(w) * 0.012]], 4), { flat: 0.12, seed: k + i, worn: 0, fade: 0 }); }
-}
-
 // A nail as it stands: w: how far it is in, from 0 to 1, up: so much further out than that.
 function stand(c, i, w, up = 0) { const { way, out: far } = NAILS[i], d = far * (1 - w) + up; c.slide(c.own("+n" + i), -way[0] * d, -way[1] * d, way[2] * d); }
 // One blow, two nails: they go in at once, and below they come out again.
@@ -216,8 +183,8 @@ export const KIT = {
           },
         },
         draw(o) {
-          club(o.own("bat", [0.36, 0, 0]), FRESH);
-          grip(o.own("grip", [0.03, 0, 0]));
+          // The bat he carries afterwards, and the tape around its grip: see bladebat.js.
+          BAT.log(o);
           trunk(o.own("_bark", [0.36, 0, 0]));
           // What the turning needs lies in the log until it is wanted, there it is in nobody's way.
           slope(o.own("_slope", [0.36, 0, 0]), 0.36);
@@ -245,8 +212,8 @@ export const KIT = {
           },
         },
         draw(o) {
-          knob(o, FRESH);
-          for (const s of [-1, 1]) o.own("+nail" + s, [-0.13, s * 0.024, 0]).lathe("shiny", NAIL, [[0, -0.1335], [0.013, -0.133], [0.0145, -0.131], [0.0145, -0.129], [0.005, -0.127], [0.0045, -0.05], [0, -0.04]], s * 0.022, { seg: 12 });
+          BAT.disc(o);
+          for (const s of [-1, 1]) o.own("+nail" + s, [-0.13, s * 0.012, 0]).lathe("bare", 0x737d83, [[0, -0.1352], [0.0062, -0.135], [0.0068, -0.134], [0.0068, -0.1326], [0.0026, -0.131], [0.0024, -0.05], [0, -0.04]], s * 0.012, { seg: 12 });
           // As it lies there: a slice of a thick branch, with the knob still in it.
           const q = o.own("_slice", [-0.096, 0, 0]), n = 24, line = [[-0.134, 0, 0.0745], [-0.1305, 0, 0.0785], [-0.1, 0, 0.0795], [-0.0685, 0, 0.0785], [-0.065, 0, 0.0745]], r = rings(line, n, { lump: (i, j, w) => rough(0.3, w) * (1 + 0.03 * die(j)) });
           q.skin("bark", 0xffffff, r, { grain: [4, 4.2], seed: 7, tone: () => [1.05, 0.95, 0.86] });
@@ -298,7 +265,7 @@ export const KIT = {
         id: "bat", name: "Бита", at: [-106, 148, -2], from: [-0.06, 0], sound: "wood",
         // It rolls to and fro, and lies still.
         act: { sec: 0.34, sound: ["desk-rub", 0.7, 4], show(u, c) { c.spin(c.own("spin"), 0.7 * (1 - u) ** 2 * sin(u * 9), "along"); } },
-        draw(o) { const q = o.own("spin", [0.33, 0, 0]); club(q, WORN, [[0.63, 0.56, 0.5], [0.46, 0.44, 0.36], [0.735, 0.4, 0.42], [0.6, 0.1, 0.5]]); knob(q, WORN); grip(q); },
+        draw: NAILBAT.bat,
       },
       {
         id: "nails", name: "Гвозди", at: [236, 121, 0], from: [0, -0.1], sound: "steel",
@@ -314,11 +281,11 @@ export const KIT = {
           },
         },
         draw(o) {
-          NAILS.forEach((q, i) => { nail(o.own("+n" + i, q.from), q.from, q.way, LONG); torn(o.own("+t" + i, q.exit), q, i * 7); });
+          NAILBAT.nails(o);
           for (const i of [0, 1]) star(o, "_flash" + i, 0.54, 0.05, 0.07);
           // As they lie there: fanned out like a hand of cards.
           const q = o.own("_fan", [0.54, 0.05, 0]);
-          for (let i = 0; i < 6; i++) { const w = (i - 2.5) * 0.17, l = 0.225; nail(q, [0.54 + sin(w) * (l + 0.03), 0.17 - cos(w) * (l + 0.03) + 0.008 * (i % 2), i * 0.005], [-sin(w), cos(w), 0], l, 0.95); }
+          for (let i = 0; i < 6; i++) { const w = (i - 2.5) * 0.19, l = LONG; nail(q, [0.54 + sin(w) * (l + 0.03), 0.17 - cos(w) * (l + 0.03) + 0.008 * (i % 2), i * 0.005], [-sin(w), cos(w), 0], l, 0.95); }
         },
       },
     ],
@@ -327,6 +294,9 @@ export const KIT = {
       show(u, c) {
         const b = (c.body.userData.in ??= [0, 0, 0]), busy = c.body.userData.busy ?? -1;
         if (busy < 0) for (const i of [0, 1]) c.grow(c.own("_flash" + i), 0);
+        // When the last of them is in, the wire runs around it by itself, and holds on to them.
+        const all = b[2] >= 1, wound = (v) => c.come(c.own("+wire"), v, [[0.36, 0], [0.77, 0]]);
+        if (!(c.live && u >= 1 && !all)) wound(u >= 1 ? 1 : 0); else c.wait(0.2, () => { c.play("tool-zip"); c.move(0.5, wound, () => c.play("tool-ring", 0.5)); });
         PLACES.forEach((_, k) => {
           const w = span(u * 3, k, k + 1), was = b[k];
           b[k] = w;

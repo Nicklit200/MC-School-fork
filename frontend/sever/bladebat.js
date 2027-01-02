@@ -4,7 +4,7 @@ import { TONE } from "./gunmetal.js";
 import { around, die, mix, on, smooth, span } from "./bladeforge.js";
 
 const { PI: P, abs, cos, floor, hypot, max, min, sin, sqrt } = Math;
-const ASH = 0x55361d, GREY = 0x3d2a1c, END = 0x7a5734, TAPE = 0x1c1a18, RAG = 0x6e1a12, SPLINTER = 0xa9834f;
+const ASH = 0x55361d, GREY = 0x3d2a1c, END = 0x7a5734, TAPE = 0x1c1a18, RAG = 0x6e1a12, SPLINTER = 0x77623f;
 // From the grip to its round end, and the knob below the hand that is a piece of its own until he has driven its nails in.
 const turned = (pts, n) => smooth(pts.map(([y, r]) => [y, 0, r]), n).map(([y, , r]) => [y, 0, r, r]);
 export const CLUB = turned([[-0.07, 0.0168], [-0.03, 0.0163], [0.05, 0.0163], [0.13, 0.0168], [0.21, 0.0186], [0.3, 0.0224], [0.4, 0.0284], [0.5, 0.0348], [0.6, 0.0396], [0.69, 0.0418], [0.744, 0.0414], [0.774, 0.0375], [0.789, 0.0295], [0.797, 0.017]], 60);
@@ -42,7 +42,7 @@ const world = ([a, b, c]) => [-c, a, b];
 export const nail = (o, at, way, long = LONG, big = 1) => o.spike("bare", 0x737d83, world(at), world(way), [[0, -0.0054], [0.0094, -0.0052], [0.0108, -0.0036], [0.0108, -0.0012], [0.0046, 0.0002], [0.0043, long - 0.026], [0.0026, long - 0.01], [0.0002, long]].map(([r, y]) => [r * big, y]), { seg: 10, cut: 0.0009, dirt: 0.08 });
 // Where it comes out the wood is torn open, pale and sharp.
 export function torn(o, { exit, way }, k) {
-  for (let i = 0; i < 6; i++) { const w = (i / 6) * 2 * P + die(k + i) * 0.9, r = 0.0062 + 0.003 * die(k * 3 + i), l = 0.012 + 0.016 * die(k * 5 + i), at = [exit[0] + cos(w) * r, exit[1] - 0.0035, exit[2] + sin(w) * r]; o.spike("oiled", SPLINTER, world(at), world([way[0] * l + cos(w) * 0.008, way[1] * l, way[2] * l + sin(w) * 0.008]), [[0.0034, 0], [0.0022, l * 0.5], [0.0001, l]], { seg: 4, cut: 0 }); }
+  for (let i = 0; i < 6; i++) { const w = (i / 6) * 2 * P + die(k + i) * 0.9, r = 0.0052 + 0.002 * die(k * 3 + i), l = 0.006 + 0.01 * die(k * 5 + i), at = [exit[0] + cos(w) * r, exit[1] - 0.0035, exit[2] + sin(w) * r]; o.spike("oiled", SPLINTER, world(at), world([way[0] * l + cos(w) * 0.008, way[1] * l, way[2] * l + sin(w) * 0.008]), [[0.0028, 0], [0.0018, l * 0.5], [0.0001, l]], { seg: 4, cut: 0 }); }
   return o;
 }
 // Barbed wire: once around every five centimetres, never quite even, and every few centimetres four points.
@@ -50,11 +50,11 @@ const W0 = 0.372, W1 = 0.752, ROUNDS = 7.4, coil = (t) => { const y = mix(W0, W1
 export function wire(o) {
   if (o.far) return o;
   const n = 190, RUST = 0x54453b;
-  o.cable("steel", RUST, Array.from({ length: n + 1 }, (_, i) => coil(i / n)), 0.0017, { n: 5, dirt: 0.1 });
-  for (let i = 0; i < 27; i++) {
-    const t = (i + 0.5) / 27, p = coil(t), q = coil(t + 0.004), d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], r = hypot(p[0], p[2]), up = [p[0] / r, 0, p[2] / r], side = [0, 1, 0], turn = die(i * 3) * 0.9;
+  o.cable("steel", RUST, Array.from({ length: n + 1 }, (_, i) => coil(i / n)), 0.0021, { n: 5, dirt: 0.1 });
+  for (let i = 0; i < 23; i++) {
+    const t = (i + 0.5) / 23, p = coil(t), q = coil(t + 0.004), d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], r = hypot(p[0], p[2]), up = [p[0] / r, 0, p[2] / r], side = [0, 1, 0], turn = die(i * 3) * 0.9;
     o.spike("steel", RUST, p.map((c, k) => c - d[k]), d, [[0.0032, 0], [0.0035, 0.0028], [0.003, 0.0056], [0.0034, 0.0086]], { seg: 6, cut: 0.0006, dirt: 0.25 });
-    for (const [s, v] of [[1, 0.55], [-1, 0.6], [0.35, 1], [-0.4, 0.95]]) { const long = 0.0125 + 0.004 * die(i * 7 + s), c = s * cos(turn), e = s * sin(turn) * 0.8; o.spike("bare", 0x7f8a90, p, [side[0] * c + up[0] * v + d[0] * e * 90, side[1] * c, side[2] * c + up[2] * v + d[2] * e * 90], [[0.0014, 0], [0.0012, long * 0.55], [0.0001, long]], { seg: 4, cut: 0 }); }
+    for (const [s, v] of [[1, 0.4], [-1, 0.45], [0.45, 1], [-0.5, 0.9]]) { const long = 0.0155 + 0.005 * die(i * 7 + s), c = s * cos(turn), e = s * sin(turn) * 0.8; o.spike("bare", 0x7f8a90, p, [side[0] * c + up[0] * v + d[0] * e * 90, side[1] * c, side[2] * c + up[2] * v + d[2] * e * 90], [[0.0018, 0], [0.0015, long * 0.5], [0.0001, long]], { seg: 4, cut: 0 }); }
   }
   return o;
 }
