@@ -232,8 +232,13 @@ describe('Sever: a gun that is used up', () => {
   })
 
   it('says so in one line, and says something else of the one that is gone', () => {
-    for (const k of LASTING) expect(guns.wanted(k), k).toBe('Заклинило. Почините на верстаке')
-    expect(guns.wanted('zipgun')).toBe('Самопал сломался. Нужен новый')
+    const s = home(), early = inv.fresh()
+    for (const k of LASTING) expect(guns.wanted(s, k), k).toBe('Заклинило. Почините на верстаке')
+    expect(guns.wanted(s, 'zipgun')).toBe('Самопал сломался. Нужен новый')
+    // As long as he has no gun bench nothing sends him to the other one in vain.
+    expect(guns.wanted(early, 'pistol')).toBe('Заклинило. Нужен оружейный верстак')
+    expect(view.told(early, gun('pistol', 0))).toContain('Нужен оружейный верстак')
+    expect(mods.EARLY.length).toBeLessThanOrEqual(48)
     expect([guns.broke('pistol'), guns.broke('rifle'), guns.broke('zipgun')]).toEqual(['Пистолет заклинило', 'Винтовку заклинило', 'Самопал сломался'])
     expect(mods.JAM.length).toBeLessThanOrEqual(48)
   })
@@ -295,13 +300,13 @@ describe('Sever: a gun that is used up', () => {
   it('shows itself wherever its picture is', () => {
     expect(lineOf(gun('pistol', 0))).toContain('jam')
     expect(lineOf(gun('pistol', 400))).not.toContain('jam')
-    expect(view.told(gun('pistol', 0, 'laser'))).toContain('Заклинило. Почините на верстаке')
-    expect(view.told(gun('pistol', 9, 'silencer', 'laser'))).toContain('глушитель, лазер')
-    expect(view.told(gun('pistol', 9))).toBe('')
+    const s = home()
+    expect(view.told(s, gun('pistol', 0, 'laser'))).toContain('Заклинило. Почините на верстаке')
+    expect(view.told(s, gun('pistol', 9, 'silencer', 'laser'))).toContain('глушитель, лазер')
+    expect(view.told(s, gun('pistol', 9))).toBe('')
     // With a silencer on it nobody says any more that everybody hears it.
     expect([view.noteOf(gun('pistol', 9)), view.noteOf(gun('pistol', 9, 'silencer'))]).toEqual([ITEMS.pistol.note, ITEMS.pistol.note.replace(/ [^.]*слышат[^.]*\./, '')])
     for (const k of Object.keys(ITEMS)) expect(view.noteOf({ k, n: 1 }), k).toBe(ITEMS[k].note)
-    const s = home()
     s.gear.gun = gun('pistol', 0)
     expect([mood(s).jam, mood(s).bare]).toEqual([true, false])
   })

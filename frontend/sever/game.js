@@ -77,7 +77,7 @@ import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
 import { createGunshop } from "./gunshop.js";
-import { waiting } from "./gunwork.js";
+import { canCare, gunAt as lying, pick as anyGun, waiting } from "./gunwork.js";
 import { counted, did, has as tabled, knownLine, mastered as knowsHow, readyLine, shotsFor, showOf, wearFor } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
@@ -694,7 +694,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => roadSure(s, look, part) : null, rate: k ? rateOf(s, look, RUN.rate) * (it.lift ? 1.2 : 1) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife, steel: (!trial && s.gear.knife?.k) || "knife",
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), long: skill.tend(s, ITEMS[cure.k].tend || RUN.salve), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: skill.rises(s) && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: by === "bike" ? oiled(s) : by === "foot" ? skill.fleet(s) : 1 }),
-    names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Зачищают выстрелами: возьмите огнестрел" : has.jam ? "Зачищают выстрелами: почините оружие" : "Зачищают выстрелами: соберите самопал" },
+    names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Зачищают выстрелами: возьмите огнестрел" : has.jam && built(s, "gunbench") ? "Зачищают выстрелами: почините оружие" : "Зачищают выстрелами: соберите самопал" },
     // A trained shooter saves some of them: then the gun is as good as before. True: this was such a one.
     onShot() { if (trial) return void loads--; const had = loads; if (spend(s) && !s.gear.gun) salvage(s, k, true); loads = s.gear.gun?.w || 0; note(s, "shot"); save(); return loads === had; },
     onHurt(hp, up) { if (trial) return; if (!up) bitten(s.hp - hp); s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
@@ -1416,7 +1416,7 @@ function snapped(k) {
   const x = s.x + Math.sin(facing) * 0.7, z = s.z + Math.cos(facing) * 0.7;
   if (gone) burst(x, 1.25, z, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08); else for (let i = 0; i < 3; i++) puffs.add(x, 1.3 + i * 0.07, z, 0x8a9094, 0.34, 0.7);
   if (another()) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
-  else { float(s, wanted(k), "warn"); improvise(); if (gone) ruin = { k, at: clock }; }
+  else { float(s, wanted(s, k), "warn"); improvise(); if (gone) ruin = { k, at: clock }; }
   if (part) float(s, "+1 " + ITEMS[part].name, "good", part);
   changed();
 }
@@ -1427,7 +1427,7 @@ function stuck() {
   gunCd = 0.6;
   if (another()) { play("equip"); say(ITEMS[s.gear.gun.k].name + " в руках"); return changed(); }
   play("jam", 0.7);
-  say(wanted(s.gear.gun.k));
+  say(wanted(s, s.gear.gun.k));
 }
 // due: he has pulled, and it goes off as soon as the barrel is up. lifting: so long that still takes. salvo: so many in a row by now, from a
 // magazine that has only so many: then he puts in the next one. REST: after so long a pause he has done that already. feed: so long he still has
@@ -3578,6 +3578,9 @@ function unarmed() {
   // Perhaps a real one lies on his shelves.
   const kept = !!s.count["open:chest"] && bestGun(s, s.chest) >= 0;
   if (kept && !s.zone) return { at: shelves(), tip: "Возьмите со склада оружие" };
+  // One that has jammed is mended sooner than another one is made, if everything for it lies at home.
+  const lame = !kept && built(s, "gunbench") && lying(anyGun(s));
+  if (jammed(lame) && canCare({ ...s, zone: 0 }, lame)) return s.zone ? { zone: 0, tip: "Заклинило. Почините оружие дома" } : { at: standing("gunbench"), tip: "Почините оружие на верстаке" };
   const w = want("zipgun");
   if (w.button) return { ...w, tip: "Сначала соберите самопал" };
   if (kept) return { zone: 0, tip: "Стрелять нечем. Оружие лежит дома на складе" };

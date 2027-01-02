@@ -110,8 +110,8 @@ export function createOrders(g) {
   // What it takes, how many, and the two buttons: his own work, which takes his time, and the order, which takes the master's.
   function plan(t, k, times, { art, btn, facts, have, answer, num, source, tale, pin, seek, own }) {
     const r = RECIPES[k], it = ITEMS[k], hall = works.isHall(t), who = works.masterOf(t), home = works.stateOf(s, t).home, one = single(k), begun = labor.mineOf(s, t), hands = !r.order && works.able(s, k), gun = isGun(k), dark = works.unknown(s, k);
-    // He has never seen how it is built: only its shape, and where the blueprint may be.
-    if (dark) return '<section class="plan make dark"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + [gradeTag(k), facts(k)].filter(Boolean).join(", ") + "</small>" + pin(k) + "</div>" + tale(k) + '<p class="wait">' + glyph("lock") + "<span><b>Нужен чертёж.</b> " + dark.replace("Чертёж: ", "Искать: ") + "</span></p></section>";
+    // He has never seen how it is built: only its shape, and where the blueprint may be. One that he has found he can make better and mend all the same.
+    if (dark) return '<section class="plan make dark"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + [gradeTag(k), facts(k)].filter(Boolean).join(", ") + "</small>" + pin(k) + "</div>" + tale(k) + (own?.(k) || "") + '<p class="wait">' + glyph("lock") + "<span><b>Нужен чертёж.</b> " + dark.replace("Чертёж: ", "Искать: ") + "</span></p></section>";
     const can = hands ? most(s, k) : 0, n = one ? 1 : Math.max(1, Math.min(times, top(k) || 1)), mineN = Math.min(n, Math.max(1, can)), m = Math.min(n, works.MOST), p = works.plan(s, k, m), no = home ? works.refuses(s, k, m) : "", lack = Object.keys(p.lack), cheap = works.price(k, m, t);
     const line = (i) => {
       // What lies in his backpack counts as well: at home the masters take it from there, too.

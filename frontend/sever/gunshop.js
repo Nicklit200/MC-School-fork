@@ -25,6 +25,8 @@ const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, round } = Math, V = (x
 const low = (k) => ITEMS[k].name.toLowerCase(), soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, hard = (u) => u * u, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), span = (v, a, b) => clamp((v - a) / (b - a));
 // On its card a part has one word. TURNS: so often he turns it until it sits, the first times and later. OUT: so far it stands out before that.
 const SHORT = { silencer: "Глушитель", longbarrel: "Ствол", laser: "Лазер", foregrip: "Рукоять", bigmag: "Магазин" }, TURNS = [1.7, 0.6], OUT = { muzzle: 0.055, rail: 0.016, mag: 0.075 };
+// What he wipes, where it is not one barrel.
+const WIPES = { shotgun: "стволы", minigun: "стволы", crossbow: "арбалет" };
 // Before he knows it: what his finger has to do, each of them once in the game.
 const KNOWN = "hint:gunfit";
 const TURN = '<svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="36"/><circle cx="44" cy="44" r="36" stroke-dasharray="0 999"/><path d="M76 22l10 17-19-1Z"/></svg>';
@@ -262,11 +264,11 @@ export function createGunshop(g) {
     }
 
     // ---------- he fastens it ----------
-    // h: the finger that has brought it may go on at once.
+    // h: the finger that has brought it may go on at once. Most people let go as soon as it has clicked in: then any other one begins.
     function fasten(q, h) {
       phase = "fasten";
-      const slam = q.place === "mag";
-      work = { q, slam, pid: h?.pid, last: h && [h.x, h.y], far: 0, a: null, said: 0, turns: TURNS[+knowsFit(s)] };
+      const slam = q.place === "mag", on2 = touches.has(h.pid);
+      work = { q, slam, pid: on2 ? h.pid : undefined, last: on2 ? [h.x, h.y] : null, far: 0, a: null, said: 0, turns: TURNS[+knowsFit(s)] };
       line(slam ? "Вставьте до щелчка" : "Закрутите", 1e9);
       draw();
     }
@@ -350,7 +352,7 @@ export function createGunshop(g) {
       body.scale.setScalar(clamp(370 / S, 0.8, 1.35));
       scene.add(body);
       g.play("desk-cloth");
-      line("Протрите ствол тряпкой", 1e9);
+      line("Протрите " + (WIPES[o.k] || "ствол") + " тряпкой", 1e9);
       draw();
     }
     // Where the rag goes the soot goes. Two times over it, and later once.
@@ -389,6 +391,8 @@ export function createGunshop(g) {
     }
 
     // ---------- fingers and keys ----------
+    // touches: the fingers that are on the glass just now.
+    const touches = new Set();
     let grip = null, told2 = -1e9, glow = null;
     const press = (r) => {
       if (r === "shut") { g.play("click"); shut(); } else if (r === "make") { const p = wants; g.play("click"); if (p) { shut(true); g.workshop(p); } }
@@ -397,14 +401,17 @@ export function createGunshop(g) {
     const touch = {
       pointerdown(e) {
         if (e.button > 0 || over) return;
+        touches.add(e.pointerId);
         idle = 0;
         const c = e.target.closest?.(".part"), b = e.target.closest?.("[data-r]");
         if (b) return;
         e.preventDefault();
-        // A thumb that only rests somewhere on the glass is no hindrance for the other hand.
-        if (c && !hand && (!grip || (!grip.id && !grip.how))) { grip = { pid: e.pointerId, id: c.dataset.id, x0: e.clientX, y0: e.clientY }; try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } return; }
-        if (phase === "fasten" && work.pid === undefined) { work.pid = e.pointerId; work.last = [e.clientX, e.clientY]; work.a = null; }
-        else if (phase === "care" && rag && rag.pid === null) Object.assign(rag, { pid: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse" });
+        // A thumb that only rests somewhere on the glass is no hindrance for the other hand. While something is being fastened the cards are only
+        // glass like everything else: a magazine is pushed in from below, and that is where they lie.
+        if (c && phase === "free" && !hand && (!grip || (!grip.id && !grip.how))) { grip = { pid: e.pointerId, id: c.dataset.id, x0: e.clientX, y0: e.clientY }; try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } return; }
+        // Whichever finger comes last has it, wherever the others are.
+        if (phase === "fasten" && work) { work.pid = e.pointerId; work.last = [e.clientX, e.clientY]; work.a = null; }
+        else if (phase === "care" && rag) Object.assign(rag, { pid: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse" });
         else if (phase === "free" && !grip) { grip = { pid: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), how: "" }; turn.to = null; }
         else return;
         try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ }
@@ -426,6 +433,7 @@ export function createGunshop(g) {
         turn.w = clamp(turn.w * 0.5 + (a / dt) * 0.5, -8, 8); turn.p = clamp(turn.p * 0.5 + (b / dt) * 0.5, -6, 6);
       },
       pointerup(e) {
+        touches.delete(e.pointerId);
         if (hand?.pid === e.pointerId) { hand.x = e.clientX; hand.y = e.clientY; const h = hand, [a, b] = placeOf(h.id); told2 = performance.now(); if (hypot(h.x - a, h.y - b) < 92 * f || hypot(...[0, 1].map((i) => glass(gun.localToWorld(v2.copy(h.q.c).add(h.q.off)))[i] - [a, b][i])) < 80 * f) return seat(h); return drop(); }
         if (work && work.pid === e.pointerId) { work.pid = undefined; work.last = null; if (work.slam && work.far < 0.98) work.far *= 0.5; return; }
         if (rag?.pid === e.pointerId) { rag.pid = null; return; }
@@ -438,7 +446,7 @@ export function createGunshop(g) {
         // A tap on something that is on the gun asks the same as a tap on its card.
         if (!q.how && phase === "free") { const hit = [...fitted.values()].find((p) => aim(e.clientX, e.clientY) && ray.intersectObject(p.root, true).length); if (hit) touched(hit.id); }
       },
-      pointercancel(e) { if (hand?.pid === e.pointerId) drop(); if (work && work.pid === e.pointerId) { work.pid = undefined; work.last = null; } if (rag?.pid === e.pointerId) rag.pid = null; if (grip?.pid === e.pointerId) grip = null; },
+      pointercancel(e) { touches.delete(e.pointerId); if (hand?.pid === e.pointerId) drop(); if (work && work.pid === e.pointerId) { work.pid = undefined; work.last = null; } if (rag?.pid === e.pointerId) rag.pid = null; if (grip?.pid === e.pointerId) grip = null; },
       click(e) { const b = e.target.closest?.("[data-r]"); if (b) return press(b.dataset.r); const c = e.target.closest?.(".part"); if (c && performance.now() - told2 > 700 && phase === "free") touched(c.dataset.id); },
       contextmenu(e) { e.preventDefault(); },
       wheel(e) { turn.to = null; turn.w += clamp(e.deltaY, -60, 60) * 0.02; },
@@ -449,7 +457,7 @@ export function createGunshop(g) {
     addEventListener("keydown", key, true);
     addEventListener("keyup", key, true);
     // A call, another window: whatever hangs on his finger lies where it was.
-    const away = () => { drop(); grip = null; if (work) { work.pid = undefined; work.last = null; } if (rag) rag.pid = null; };
+    const away = () => { drop(); touches.clear(); grip = null; if (work) { work.pid = undefined; work.last = null; } if (rag) rag.pid = null; };
     addEventListener("blur", away);
 
     // ---------- the picture fits the screen ----------

@@ -50,7 +50,8 @@ describe('Sever guns without rounds', () => {
     // What he has made at the bench is his for a long time: a hundred times more than one fight takes, and an automatic longer than a pistol.
     for (const k of GUNS) if (k !== 'zipgun') expect(ITEMS[k].wear * ITEMS[k].rate, k).toBeGreaterThan(150)
     expect(ITEMS.smg.wear).toBeGreaterThan(ITEMS.pistol.wear * 3)
-    expect([guns.wanted('pistol'), guns.wanted('rifle'), guns.wanted('zipgun')]).toEqual(['Заклинило. Почините на верстаке', 'Заклинило. Почините на верстаке', 'Самопал сломался. Нужен новый'])
+    const at = { ...inv.fresh(), built: [{ t: 'gunbench', x: 0, z: 0, rot: 0, grade: 0 }] }
+    expect([guns.wanted(at, 'pistol'), guns.wanted(at, 'rifle'), guns.wanted(at, 'zipgun')]).toEqual(['Заклинило. Почините на верстаке', 'Заклинило. Почините на верстаке', 'Самопал сломался. Нужен новый'])
     expect([1, 2, 5, 11, 21, 34].map(guns.shots)).toEqual(['1 выстрел', '2 выстрела', '5 выстрелов', '11 выстрелов', '21 выстрел', '34 выстрела'])
     // Red below a fifth.
     expect([80, 79].map((w) => guns.low({ k: 'pistol', w }))).toEqual([false, true])

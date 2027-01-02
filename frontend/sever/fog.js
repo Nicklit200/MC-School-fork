@@ -434,7 +434,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   const A = new T.Vector3(), B = new T.Vector3(), END = new T.Vector3(), END2 = new T.Vector3();
   // turned: so far the gun looks aside.
   let lost = null, sight = null, turned = 0;
-  const beam = specOf(gun || "")?.beam ? createBeam(scene, out ? { wide: 1.2, order: 6 } : { wide: 0.9, clear: true, order: 6 }) : null;
+  const beam = specOf(gun || "")?.beam ? createBeam(scene, out ? { wide: 1.2, thick: 1.8, order: 6 } : { wide: 0.9, clear: true, order: 6 }) : null;
   return {
     scene, cam, faces, meet, move, ride,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.

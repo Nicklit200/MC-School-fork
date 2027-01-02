@@ -44,16 +44,17 @@ type At = [number, number]
 const gun = (k: string, w: number, ...list: string[]) => ({ k, n: 1, w, ...(list.length ? { mods: list } : {}) })
 
 describe('Sever: he works on his guns', () => {
-  let g: any, s: any
+  // touch: on a phone every touch has a number of its own, also when it is the same finger.
+  let g: any, s: any, touch = 3
   const $ = (q: string) => document.querySelector(q) as HTMLElement
   const t = () => g.gunshop.now, run = (sec: number) => { for (let i = 0; i < Math.round(sec * 60); i++) t()?.step(1 / 60) }
-  const finger = (type: string, [x, y]: At, id = 3, on: Element = t()?.el) => on?.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: id, pointerType: 'touch' }))
+  const finger = (type: string, [x, y]: At, id = 0, on: Element = t()?.el) => { if (!id && type === 'pointerdown') touch++; return on?.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: id || touch, pointerType: 'touch' })) }
   const card = (id: string) => $('#gunshop .part[data-id="' + id + '"]')
-  const tap = (id: string) => { finger('pointerdown', [50, 50], 3, card(id)); finger('pointerup', [50, 50]); run(0.1) }
+  const tap = (id: string) => { finger('pointerdown', [50, 50], 0, card(id)); finger('pointerup', [50, 50]); run(0.1) }
   // Takes a part out of its card and leads it to its place. far: so far beside it he lets go.
   const lead = (id: string, far = 0) => {
     const a: At = [360, 340], z = t().place(id) as At
-    finger('pointerdown', a, 3, card(id))
+    finger('pointerdown', a, 0, card(id))
     finger('pointermove', [a[0], a[1] - 14])
     for (let i = 1; i <= 20 && t().held; i++) { finger('pointermove', [a[0] + ((z[0] + far - a[0]) * i) / 20, a[1] + ((z[1] + 30 - a[1]) * i) / 20]); t().step(1 / 60) }
   }
@@ -171,6 +172,40 @@ describe('Sever: he works on his guns', () => {
     }
   })
 
+  it('may be turned home with another touch: people let go as soon as it has clicked in, or a little before that', () => {
+    for (const [k, id] of [['pistol', 'silencer'], ['smg', 'laser'], ['rifle', 'bigmag']]) for (const when of ['near', 'while it glides', 'when it sits']) {
+      if (!has(id)) s.chest[21] = { k: id, n: 1 }
+      s.gear.gun = gun(k, 100)
+      g.gunshop.open(k)
+      run(0.2)
+      if (when === 'near') {
+        const a: At = [360, 340], z = t().place(id) as At
+        finger('pointerdown', a, 0, card(id))
+        for (let i = 1; i <= 6; i++) { finger('pointermove', [a[0] + ((z[0] + 40 - a[0]) * i) / 6, a[1] + ((z[1] + 50 - a[1]) * i) / 6]); t().step(1 / 60) }
+        expect(t().held).toBe(id)
+        finger('pointerup', [z[0] + 40, z[1] + 50])
+      } else { lead(id); if (when === 'when it sits') run(1.1); finger('pointerup', t().place(id)) }
+      run(1.1)
+      expect(t().phase, k + ' ' + when).toBe('fasten')
+      fasten(id)
+      expect([t().phase, s.gear.gun.mods], k + ' ' + when).toEqual(['free', [id]])
+      g.gunshop.close()
+    }
+  })
+
+  it('pushes a magazine home from wherever his finger begins, also from the cards below it', () => {
+    g.gunshop.open('pistol')
+    lead('bigmag')
+    finger('pointerup', t().place('bigmag'))
+    run(1.1)
+    expect(t().phase).toBe('fasten')
+    finger('pointerdown', [360, 340], 0, card('laser'))
+    for (let i = 1; i < 20; i++) { finger('pointermove', [360, 340 - i * 8]); t().step(1 / 60) }
+    finger('pointerup', [360, 190])
+    run(0.5)
+    expect([t().phase, s.gear.gun.mods]).toEqual(['free', ['bigmag']])
+  })
+
   it('gives back what was in that place before', () => {
     s.gear.gun = gun('smg', 1500, 'silencer')
     g.gunshop.open('smg')
@@ -191,7 +226,7 @@ describe('Sever: he works on his guns', () => {
     expect([has('silencer'), s.gear.gun]).toEqual([1, gun('pistol', 400)])
     // Another window in the middle of it, as on a phone: it hangs on nothing.
     g.gunshop.open('pistol')
-    finger('pointerdown', [360, 340], 3, card('laser'))
+    finger('pointerdown', [360, 340], 0, card('laser'))
     finger('pointermove', [360, 320])
     expect(t().held).toBe('laser')
     window.dispatchEvent(new Event('blur'))
@@ -233,7 +268,7 @@ describe('Sever: he works on his guns', () => {
     const b = $('#gunshop .line button') as HTMLButtonElement
     expect([t().told, b.hidden, b.textContent]).toEqual(['Попадает чаще, но луч вас выдаёт', false, 'Сделать'])
     // And it cannot be lifted out of its card.
-    finger('pointerdown', [360, 340], 3, card('laser'))
+    finger('pointerdown', [360, 340], 0, card('laser'))
     finger('pointermove', [360, 300])
     expect(t().held).toBe('')
     finger('pointerup', [360, 300])
@@ -298,12 +333,12 @@ describe('Sever: he works on his guns', () => {
 
   it('gives the part to the hand that wants it while the thumb of the other one rests on the glass', () => {
     g.gunshop.open('pistol')
-    finger('pointerdown', [90, 300], 8)
+    finger('pointerdown', [90, 300], 900)
     lead('silencer')
     expect(['fasten', 'seat', 'free']).toContain(t().phase)
     run(1)
     expect(t().phase).toBe('fasten')
-    finger('pointerup', [90, 300], 8)
+    finger('pointerup', [90, 300], 900)
     expect(t().phase).toBe('fasten')
   })
 
@@ -319,6 +354,42 @@ describe('Sever: he works on his guns', () => {
     expect([t().gun.k, $('#gunshop h1').textContent, document.querySelectorAll('#gunshop .part').length]).toEqual(['smg', 'Автомат', 5])
   })
 
+  it('changes nothing when he goes while one part comes off for another one, or while it flies home', () => {
+    s.gear.gun = gun('smg', 1500, 'silencer', 'laser')
+    g.gunshop.open('smg')
+    const was = [has('silencer'), has('longbarrel')]
+    lead('longbarrel')
+    run(0.1)
+    expect(t().phase).toBe('seat')
+    g.gunshop.close()
+    expect([s.gear.gun, has('silencer'), has('longbarrel')]).toEqual([gun('smg', 1500, 'silencer', 'laser'), ...was])
+    g.gunshop.open('smg')
+    lead('longbarrel')
+    run(1.1)
+    expect(t().phase).toBe('fasten')
+    // The page is gone, and comes again: what was written down is what he had.
+    const again = inv.restore(JSON.stringify(s), null)
+    g.gunshop.close()
+    expect([again.gear.gun, again.chest.filter((o: any) => o?.k === 'longbarrel').length]).toEqual([gun('smg', 1500, 'silencer', 'laser'), was[1]])
+    // What he takes off is his at once, also when he does not wait until it lies there.
+    g.gunshop.open('smg')
+    tap('laser'); tap('laser')
+    g.gunshop.close()
+    expect([s.gear.gun, has('laser')]).toEqual([gun('smg', 1500, 'silencer'), 2])
+  })
+
+  it('works on a gun he has found as well, without its blueprint', () => {
+    const plans = s.plans
+    s.plans = {}
+    s.gear.gun = gun('rifle', 0, 'laser')
+    g.panel.open('craft', { tab: 'gunbench', recipe: 'rifle' })
+    expect([!!$('.plan.dark'), $('.plan .yours')?.textContent]).toEqual([true, 'Винтовка: заклинилоПочинить'])
+    ;($('.plan .yours button') as HTMLButtonElement).click()
+    expect([g.gunshop.on, t().gun.k]).toEqual([true, 'rifle'])
+    g.gunshop.close()
+    s.plans = plans
+  })
+
   it('leads with a jammed gun straight to its page, and that says what to do', () => {
     s.gear.gun = gun('pistol', 0)
     g.panel.open('craft', { tab: 'gunbench', recipe: 'pistol' })
@@ -326,6 +397,21 @@ describe('Sever: he works on his guns', () => {
     // In his inventory it says so as well.
     g.panel.open('bag')
     expect(document.querySelector('#overlay .cell i.jam')).toBeTruthy()
+  })
+
+  it('sends him to the bench with a jammed gun before it sends him after a home made one', () => {
+    Object.assign(s, { step: g.STEPS.findIndex((v: any) => v.tasks.some((q: any) => q.key === 'clear:bor')), base: {}, track: 'main' })
+    s.gear.gun = gun('pistol', 0, 'laser')
+    expect(g.goal().tip).toBe('Почините оружие на верстаке')
+    s.zone = 1
+    expect([g.goal().zone, g.goal().tip]).toEqual([0, 'Заклинило. Почините оружие дома'])
+    // Without what it takes, or without a gun bench, it is the home made one as ever.
+    s.chest = s.chest.map((o: any) => (o?.k === 'spring' ? null : o))
+    expect(g.goal().tip).toMatch(/самопал/)
+    s.chest[25] = { k: 'spring', n: 1 }
+    s.built = []
+    expect(g.goal().tip).toMatch(/самопал/)
+    Object.assign(s, { zone: 0, step: 99 })
   })
 
   // In the yard, with somebody before him.
