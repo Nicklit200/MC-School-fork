@@ -48,7 +48,8 @@ const round = (r, n) => { const g = new T.PlaneGeometry(r * 2, r * 2, n, n).rota
 const MORE = 1.14, ROUND = 0.86, HEAP = [...Array.from({ length: 6 }, (_, i) => { const a = i * 1.047 + 0.3; return [cos(a) * 57, 0, sin(a) * 52, -a + 0.5 * sin(i * 2.7), 0.06 * sin(i * 3.1)]; }), [6, 33, -23, 0.6, 0.14], [-23, 32, 15, 2.2, -0.12], [26, 32.5, 17, -0.8, 0.1]];
 // And what has splashed beside the puddle under them: [x, z, how wide].
 const SPLASH = [[104, 46, 15], [121, 58, 9], [-98, -40, 13], [-44, 104, 11]];
-const FRESH = [[2, 60, 4, 0], [-42, 30, -33, 1], [46, 30, -28, 2], [-66, 9.5, 46, 3], [74, 9.5, 33, 4], [10, 9.5, 82, 5], [-12, 9.5, -84, 6], [-84, 9.5, -8, 7], [58, 9.5, 66, 8]];
+// The fresh berries: three lie on the meat, where it holds them, six beside it. [x, y, z, which one]. TWIG: so high over the plate lies the rosemary: on top of all of it.
+const TWIG = 0.076, FRESH = [[-10, 82, -2, 0], [-42, 52, -33, 1], [57, 54, -40, 2], [-66, 9.5, 46, 3], [74, 9.5, 33, 4], [10, 9.5, 82, 5], [-12, 9.5, -84, 6], [-84, 9.5, -8, 7], [58, 9.5, 66, 8]];
 
 // ---------- what can be heard ----------
 more(({ tone, hiss, rnd: r, sfx, echo }) => ({
@@ -84,7 +85,7 @@ export function cook(K, o) {
   // The others of his order are like his own one: what they know of themselves is told when he is through.
   const place = (list) => list.map(([p, r, s]) => { const g = new T.Object3D(); g.position.copy(p); g.quaternion.copy(r); g.scale.copy(s); return g; }), heap = HEAP.map(([x, y, z, yaw, lean], i) => [V(x * M, PLATE.deep + (HALF[1] * MORE * (i < 6 ? 1 : 1.04) + y) * M, z * M), EU(lean, yaw, lean * 0.7), V().copy(shape[i].s).multiplyScalar(MORE)]), few = FRESH.map(([x, y, z, i]) => [V(x * M, PLATE.deep + y * M, z * M), EU(0.5 * sin(i * 2), i * 1.3, 0.6 * cos(i)), V(1, 1, 1).multiplyScalar(0.0104)]);
   const mine = place(heap), geoM = morsel(0, 4), geoB = berry(4); for (const [name, n] of SIDES) geoM.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(MANY * n), n)); geoB.setAttribute("kind", new T.InstancedBufferAttribute(new Float32Array(FRESH.flatMap((_, i) => [(i * 0.618 + 0.4) % 1, 0])), 2));
-  const many = K.crowd([{ geo: K.solid(small), mat: K.solid(dish, true) }, { geo: round(EDGE * M * 0.985, 22), mat: pool, y: PLATE.deep + 0.0006, order: 2 }, { geo: geoM, mat: flesh, each: mine }, { geo: geoB, mat: skin, each: place(few) }, { geo: K.solid(green), mat: K.solid(green, true), y: PLATE.deep + 0.052 }]);
+  const many = K.crowd([{ geo: K.solid(small), mat: K.solid(dish, true) }, { geo: round(EDGE * M * 0.985, 22), mat: pool, y: PLATE.deep + 0.0006, order: 2 }, { geo: geoM, mat: flesh, each: mine }, { geo: geoB, mat: skin, each: place(few) }, { geo: K.solid(green), mat: K.solid(green, true), y: PLATE.deep + TWIG }]);
   k.drops.push(() => { for (const m of paints) back(m); map.tex.dispose(); puddle.tex.dispose(); });
 
   // ---------- where everything is ----------
@@ -264,7 +265,7 @@ export function cook(K, o) {
     },
     // On his table fresh berries fall on it, and a twig of rosemary.
     *last() {
-      k.play("cook-fall", 0.8); green.visible = true; const g0 = V(0.004, PLATE.deep + 0.052, 0.006), tilt = EU(0.05, 0.7, 0.04), starts = (i) => 0.14 + i * 0.045, FALL = 0.2; let n = 0;
+      k.play("cook-fall", 0.8); green.visible = true; const g0 = V(0.004, PLATE.deep + TWIG, 0.006), tilt = EU(0.05, 0.7, 0.04), starts = (i) => 0.14 + i * 0.045, FALL = 0.2; let n = 0;
       // It is over when the last berry lies there, or it would hang in the air.
       yield* over(starts(few.length - 1) + FALL, (_, t) => { const w = clamp(t / 0.24); green.position.copy(g0).addScaledVector(UP, 0.16 * (1 - w * w)); green.quaternion.copy(tilt); few.forEach(([p, r, s], i) => { const u = clamp((t - starts(i)) / FALL); if (u <= 0) return; if (i >= n) { n = i + 1; k.play("skewer-drop", 0.7); } top.put(i, at.copy(p).addScaledVector(UP, 0.15 * (1 - u * u)), r, s.x); }); });
     },
