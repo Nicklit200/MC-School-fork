@@ -63,7 +63,7 @@ export const all = (s) => [...s.built, ...(s.stove ? [s.stove] : [])].filter((b)
 // Seconds he needs for so many of them, and until all of it is ready: a trained hand is quicker than the clock of the station.
 export const takes = (s, k, n = 1) => ownOf(k) * n * (1 - brisk(s));
 export const rest = (q, s) => takes(s, q.k, q.n - q.done - q.t / ownOf(q.k));
-export const batch = (k) => RECIPES[k].n || 1;
+export const batch = (k) => RECIPES[k]?.n || 1;
 
 // What is his is never lost: without a free place it lies on top of the full shelves.
 export function shelve(s, k, n, w) {
