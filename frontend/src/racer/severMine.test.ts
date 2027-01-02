@@ -13,6 +13,10 @@ import * as inv from '../../sever/inventory.js'
 import { boxAt, haul, mine } from '../../sever/mine.js'
 // @ts-ignore: plain JS game module
 import { item, scenery } from '../../sever/models.js'
+// @ts-ignore
+import { shapeOf } from '../../sever/blades.js'
+// @ts-ignore
+import { STUFF } from '../../sever/gunmetal.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
@@ -247,8 +251,13 @@ describe('Sever mine: the picture', () => {
 describe('Sever titanium', () => {
   const used = (g: any) => { const all = new Set<string>(); g.traverse((m: any) => m.isMesh && all.add(m.material.emissiveIntensity === 0.6 ? 'titan' : 'other')); return all }
   it('has a picture of its own everywhere, and nothing else looks like it', () => {
-    for (const k of ['titan', 'titanbar', 'titanpick']) { expect([!!ITEMS[k], titan.isTitan(k)], k).toEqual([true, true]); expect(used(item(k).mesh()).has('titan'), k).toBe(true) }
-    for (const k of ['lead', 'steel', 'pick', 'machete', 'sledge']) expect(used(item(k).mesh()).has('titan'), k).toBe(false)
+    for (const k of ['titan', 'titanbar', 'titanpick']) expect([!!ITEMS[k], titan.isTitan(k)], k).toEqual([true, true])
+    for (const k of ['titan', 'titanbar']) expect(used(item(k).mesh()).has('titan'), k).toBe(true)
+    for (const k of ['lead', 'steel']) expect(used(item(k).mesh()).has('titan'), k).toBe(false)
+    // The pick is drawn like everything he strikes with, see blades.js. Its arc was in the fire: deep blue at the collar, straw further out. Nothing else has both.
+    const fire = (k: string) => { const { color: c, skin } = shapeOf(k, true).attributes, shines = [...Array(c.count).keys()].filter((i) => Object.keys(STUFF)[Math.round(skin.getX(i) * 255)] === 'bare'); return [shines.some((i) => c.getZ(i) > 2 * c.getX(i)), shines.some((i) => c.getX(i) > c.getZ(i))] }
+    expect(fire('titanpick')).toEqual([true, true])
+    for (const k of ['pick', 'machete', 'sledge', 'axe', 'crowbar']) expect(fire(k), k).toEqual([false, false])
     expect([used(scenery('titan')).has('titan'), used(scenery('lead')).has('titan')]).toEqual([true, false])
     // Everything that is made of it is really in the game.
     for (const k of ['titanbar', 'titanarmor']) expect(Object.keys(RECIPES[k].cost).some(titan.isTitan), k).toBe(true)
