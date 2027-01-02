@@ -23,7 +23,7 @@ export function begin({ soft = false, brief = 1, dice = Math.random } = {}) {
   for (const [n, x, z] of SQUARES) { f[n] = 0.82 + 0.2 * Math.sin(x * 0.05 + a) * Math.sin(z * 0.061 - a) + 0.16 * dice(); age[n] = -1.2 * dice(); }
   // What a trained hand has cut before he looks: before.
   for (let x = LONG; x > long;) { const far = x - long, thick = far < 21 ? far : 12 + 3 * dice(); slices.push({ i: slices.length, x: x - thick / 2, thick, before: true }); x -= thick; }
-  return { soft, dice, brief, pace: 1 / brief ** 0.5, t: 0, phase: "cut", long, rest: long, ahead: LEAST, slices, lumps: 0, swept: 0, fallen: 0, pool: pot(), f, age, b: new Float32Array(N * N), c: new Float32Array(N * N), s: new Float32Array(N * N), all: f.reduce((s, v) => s + v, 0), left: 1, brown: 0, burnt: 0, swims: [], on: true };
+  return { soft, dice, brief, pace: 1 / brief ** 0.5, t: 0, phase: "cut", long, rest: long, ahead: LEAST, slices, lumps: 0, swept: 0, pool: pot(), f, age, b: new Float32Array(N * N), c: new Float32Array(N * N), s: new Float32Array(N * N), all: f.reduce((s, v) => s + v, 0), left: 1, brown: 0, burnt: 0, swims: [], on: true };
 }
 
 // ---------- the knife ----------

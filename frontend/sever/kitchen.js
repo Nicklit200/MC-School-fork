@@ -21,7 +21,7 @@ const P = Math.PI, E = P / 2, { sin, cos, max, min, exp, hypot, atan2 } = Math, 
 export function* over(sec, fn, done) { let t = 0; while (t < sec && !done?.()) { t += (yield) * tempo.of; fn(min(1, t / sec), t); } }
 // A new step begins with a touch of its own: a thumb that still lies there from the step before does nothing by itself. But whoever simply goes on with it has begun as well: after a breath, as soon as it
 // moves on. Ask it in every picture: has he begun?
-export function anew(thumb, rest = 0.4, far = 24) {
+export function anew(thumb, rest = 0.4, far = 10) {
   let t = 0, x = thumb.x, y = thumb.y, on = false;
   return (dt) => { t += dt; if (thumb.hit) on = true; else if (!on && thumb.down) { if (t < rest) { x = thumb.x; y = thumb.y; } else on = hypot(thumb.x - x, thumb.y - y) > far; } return on; };
 }
