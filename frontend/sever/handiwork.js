@@ -589,9 +589,12 @@ function borrow(world) {
 const glade = ({ at: [x, y, z] }) => ({ root: new T.Group(), W: { houses: [], floorAt: () => y }, items: [], lamps: [], holes: [], gaps: [], roofs: [], fires: [], area: [x - 2, z - 2, x + 2, z + 2], st: {} });
 // What stands there in the game just now, as far as he sees it from his place: walls and roofs, trees, benches. Whoever walks about is left out. turn: so he sits there, with his
 // back to it. not: what is drawn anew. far: what is farther away he does not miss, a single thing a little more. It is lent, so nothing of it is thrown away.
-const FAR = 14, MORE = 1.5, BLADES = 1600;
+const FAR = 14, MORE = 1.5, BLADES = 1600, ELBOW = 0.6;
 function scenery(world, { at: [x, , z], turn = 0, not = [], far = FAR }) {
   const out = new T.Group(), root = world?.root, things = new Map((world?.objects || []).filter((o) => o.g).map((o) => [o.g, o])), c = V();
+  // What he has ridden or pushed up to it himself may stand where his eyes are now: then it is left out. From the thing before him to behind his back, half a metre at a time.
+  const rides = new Set([...[...things].filter(([, o]) => o.t === "bike" || o.t === "moto").map(([g]) => g), ...(world?.cars || []).map((q) => q.model)]), box = new T.Box3();
+  const blocks = (o) => rides.has(o) && !!box.setFromObject(o) && [0, 0.5, 1, 1.5].some((k) => box.distanceToPoint(c.set(x + sin(turn) * k, clamp(0.5, box.min.y, box.max.y), z + cos(turn) * k)) < ELBOW);
   const lend = (m) => {
     const q = m.material, g = m.geometry;
     // A leaf on its way down would hang still in the air.
@@ -608,7 +611,7 @@ function scenery(world, { at: [x, , z], turn = 0, not = [], far = FAR }) {
     Object.assign(o, { receiveShadow: m.receiveShadow, renderOrder: m.renderOrder, frustumCulled: !many && m.frustumCulled });
     out.add(o);
   };
-  const walk = (o) => { const q = things.get(o); if (!o.visible || (q && (q.rig || not.includes(q.t) || hypot(q.x - x, q.z - z) > far + MORE))) return; if (o.isMesh) lend(o); for (const v of o.children) walk(v); };
+  const walk = (o) => { const q = things.get(o); if (!o.visible || (q && (q.rig || not.includes(q.t) || hypot(q.x - x, q.z - z) > far + MORE)) || blocks(o)) return; if (o.isMesh) lend(o); for (const v of o.children) walk(v); };
   if (root) { root.updateWorldMatrix(true, true); walk(root); }
   return out;
 }

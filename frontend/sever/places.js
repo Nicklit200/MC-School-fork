@@ -68,7 +68,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     return y ?? W.houses.find((h) => h.l === l)?.y ?? 0;
   };
   const W = {
-    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], beds: [], seats: [], tops: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
+    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], beds: [], seats: [], tops: [], trod: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
     part() { if (draw) return 0; if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
     roomAt: (x, z, l = W.l) => W.rooms.find((R) => R.l === l && x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) || null,
     // Places a thing: turn 0 looks south, a quarter turn looks east.
@@ -469,6 +469,8 @@ function land(W, plan, paint, mood, hits) {
 
   // Blades of grass in one draw call, tufts and flowers between them.
   const open = (x, z, r = 0.1) => !(paint.cuts.length && paint.at(x, z, 3) < 200) && paint.at(x, z, 0) < 70 && paint.at(x, z, 1) < 70 && paint.at(x, z, 2) < 95 && !hits(x, z, r) && !W.pits.some((q) => x > q[0] - 0.05 && x < q[2] + 0.05 && z > q[1] - 0.05 && z < q[3] + 0.05) && !W.floors.some((f) => x > f.box[0] - 0.1 && x < f.box[2] + 0.1 && z > f.box[1] - 0.1 && z < f.box[3] + 0.1) && !plan.bare?.(x, z);
+  // Where people have sat and lain nothing grows, see tread() in layout.js. All the rest stands where it always stood.
+  const trod = (x, z) => W.trod.some((q) => Math.hypot(x - q.x, z - q.z) < q.r), none = new T.Matrix4().makeScale(0, 0, 0);
   const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
   for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
   const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
@@ -484,7 +486,7 @@ function land(W, plan, paint, mood, hits) {
     m4.compose(new T.Vector3(x, Math.max(0, up), z), q.setFromEuler(e.set(-rand() * 0.3, rand() * 6.3, 0, "YXZ")), new T.Vector3(1, 0.16 + rand() * 0.3, 1));
     col.setHex(mood.grass).multiply(new T.Color((plan.blades || [0x8a9452, 0x6f7f42, 0xa89a58, 0x5d7340])[i % 4])).multiplyScalar(1.15);
     if (up > 0.02) { high.push([m4.clone(), col.clone()]); continue; }
-    turf.setMatrixAt(used, m4);
+    turf.setMatrixAt(used, trod(x, z) ? none : m4);
     turf.setColorAt(used++, col);
   }
   turf.count = used;
@@ -503,7 +505,8 @@ function land(W, plan, paint, mood, hits) {
   for (let i = 0; i < plan.tufts; i++) {
     const x = rand() * R * 2 - R, z = rand() * R * 2 - R, [name, hex, w, h] = plan.herbs[Math.floor(rand() ** 1.5 * plan.herbs.length)];
     if (!open(x, z, 0.12)) continue;
-    b.at(x, z).on({ vary: 0.2 }, () => b.plant(name, hex, 0, 0, w * (0.8 + rand() * 0.5), h * (0.8 + rand() * 0.5), rand() * 3, 2, 0.4));
+    const tuft = () => b.at(x, z).on({ vary: 0.2 }, () => b.plant(name, hex, 0, 0, w * (0.8 + rand() * 0.5), h * (0.8 + rand() * 0.5), rand() * 3, 2, 0.4));
+    if (trod(x, z)) b.unseen(tuft); else tuft();
   }
   for (let i = 0; i < (plan.litter || 0); i++) { const x = rand() * W.edge * 2 - W.edge, z = rand() * W.edge * 2 - W.edge, w = 1.3 + rand() * 1.2; if (!hits(x, z, 0.4)) b.at(x, z, 0, W.floors.find((f) => !f.inside && x > f.box[0] + 0.5 && x < f.box[2] - 0.5 && z > f.box[1] + 0.5 && z < f.box[3] - 0.5)?.y || 0).mark(rand() < 0.5 ? "leavesA" : "leavesB", 0xffffff, 0, 0, w, w, rand() * 6, 0.95); }
   return { ground, turf };

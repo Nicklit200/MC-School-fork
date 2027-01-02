@@ -88,7 +88,7 @@ import * as works from "./works.js";
 import { ARRIVE, DOOR, RECOVER } from "./plot.js";
 import * as labor from "./labor.js";
 import { HIGH, createToil } from "./toil.js";
-import { createKinds, recruits } from "./kinds.js";
+import { afar, createKinds, recruits } from "./kinds.js";
 import { createSiege } from "./siegers.js";
 import { createCars, spot as beside2 } from "./cars.js";
 import { createStrip } from "./stripview.js";
@@ -458,6 +458,8 @@ function project(el, x, y, z) {
   el.style.transform = "translate(" + ((v3.x + 1) * innerWidth) / 2 + "px," + ((1 - v3.y) * innerHeight) / 2 + "px) translate(-50%,-50%)";
 }
 const live = [];
+// Each of them is there for a moment.
+function dwindle(dt) { for (let i = live.length - 1; i >= 0; i--) if ((live[i].t += dt) > 1.35) { live[i].el.remove(); live.splice(i, 1); } }
 // k: the thing it is about, its small picture stands before the words.
 function float(at, text, cls = "", k = "") {
   const el = document.createElement("span");
@@ -2303,9 +2305,9 @@ function upwards() {
 }
 const chased = (far = 7) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
 const hunted = (far) => siege.near(far) || chased(far);
-// How near they are to him while he sits at a fire out there: 2 he has to get up, the fast ones are with him sooner than the slow ones, 1 one of them is after him and on his way, and there is
-// still time. Whoever has not seen him may come nearer.
-const peril = () => foes.reduce((a, f) => { const d = f.sleep || hidden(f) || f.spec.timid || f.hp <= 0 ? 99 : dist(f); return Math.max(a, d < (f.alert ? Math.max(5, 1.3 + f.spec.speed * 1.9) : 4.5) ? 2 : f.alert && d < 15 ? 1 : 0); }, 0);
+// How near they are to him while he sits at a fire out there: 2 he has to get up, the fast ones are with him sooner than the slow ones, and some need not come at all, 1 one of them is after
+// him and on his way, and there is still time. Whoever has not seen him may come nearer.
+const peril = () => foes.reduce((a, f) => { const d = f.sleep || hidden(f) || f.spec.timid || f.hp <= 0 ? 99 : dist(f); return Math.max(a, d < (f.alert ? Math.max(5, 1.3 + f.spec.speed * 1.9, 0.6 + afar(f.kind)) : 4.5) ? 2 : f.alert && d < 15 ? 1 : 0); }, 0);
 function place(t) {
   if (paused || away) return;
   if (s.zone) return fail("Строить можно только дома");
@@ -2623,12 +2625,21 @@ const rigs = createRig({
 });
 const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0 });
 // He smelts, saws, cooks and roasts himself, see crafts.js. An old fire and the masters go on afterwards for as long as he was busy.
-let spilt = false, sore = 0;
+let spilt = false, sore = 0, lame = false;
 const crafts = createCrafts({
   R, scene, s, play, resize, resume() { paused = away || !!grave; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0, fail, say, nowhere, keep: () => save(),
-  // In a camp he sits among the trees, and everything around him goes on: he only stands where he stood. Hurt, dead, or called away: then he is there again at once.
-  rest() { sore = hurt; if (s.zone) helpers.still(); else rest(); }, peril, lay(k, n) { dropped.lay([[k, n]]); spilt = true; },
-  live(dt) { update(Math.min(dt, 0.05)); const hit = hurt > sore; sore = hurt; return !hit && !paused && !moment.on && !panel.mode; },
+  // In a camp he sits among the trees, and everything around him goes on: he only stands where he stood. Hurt, dead, or called away, or his companion goes down: then he is there again at once.
+  rest() { sore = hurt; lame = !!mate?.down; if (s.zone) helpers.still(); else rest(); }, peril, lay(k, n) { dropped.lay([[k, n]]); spilt = true; },
+  live(dt) {
+    dt = Math.min(dt, 0.05);
+    update(dt);
+    // What is in the air comes down meanwhile, or all of it would be there at once when he gets up.
+    puffs.move(dt); moveBits(dt); dwindle(dt);
+    for (const c of corpses) c.fall = Math.min(1, c.fall + dt * 1.7);
+    const hit = hurt > sore || (!!mate?.down && !lame);
+    sore = hurt; lame = !!mate?.down;
+    return !hit && !paused && !moment.on && !panel.mode;
+  },
   // Meat over the campfire counts as it did before there was a game for it, the story asks for it.
   made(k, n) { if (k === "roast") { gainXp(3 * n); note(s, k, n); } else { gainXp(taught(k, n)); note(s, "craft:" + k, n); } },
   // Whatever goes wrong with the picture: metal melts and a dish cooks by itself, at the saw he stands as before, and the meat turns on the spit.
@@ -4182,10 +4193,8 @@ function animate(dt) {
   puffs.move(dt);
   life.show(dt, placing && !base.on && !growth.on, clock);
   toils.show(dt, !placing && !moment.on, job?.craft ? job : null);
-  for (let i = live.length - 1; i >= 0; i--) {
-    const l = live[i];
-    l.t += dt;
-    if (l.t > 1.35) { l.el.remove(); live.splice(i, 1); continue; }
+  dwindle(dt);
+  for (const l of live) {
     project(l.el, l.at === s ? s.x : l.x, l.y + l.t * 0.75 + (l.at === s ? floorY : 0), l.at === s ? s.z : l.z);
     l.el.style.opacity = Math.min(1, (1.35 - l.t) * 2.4);
   }

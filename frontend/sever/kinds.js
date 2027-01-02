@@ -41,6 +41,8 @@ export const OWN = {
   // run, walk: how far he hears whom, wall: how much of that is left behind one. keen: so long he still knows where he is.
   listener: { run: 11, walk: 5, wall: 0.6, keen: 0.4, search: 0.85 },
 };
+// From so far somebody of this kind hurts him without coming near. Whoever sits and cannot step aside has to know it before that.
+export const afar = (kind) => (OWN[kind]?.hurt && OWN[kind].far) || 0;
 // What he is told once about each of them, when he has one before him for the first time.
 export const TOLD = {
   leaper: ["Прыгун", "Прыгает по прямой. Шаг вбок, потом бейте"],

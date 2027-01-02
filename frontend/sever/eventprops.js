@@ -58,6 +58,8 @@ function hearth(L, x, z, over) {
   const flame = W.flame(X, y, Z); flame.position.set(0, 0.06, 0); flame.visible = false; g.add(flame);
   W.hearth = { x: X, y, z: Z, rot, g, flame, sits: L.turn(over) + P, lamp: L.glow(x, 0.5 + y, z, 0xff7a30, 9, 6, 0.4) };
   L.round(x, z, 0.5, { h: 0.3 });
+  // As far as the logs around it: what he sees there is right before his eyes.
+  L.tread(x, z, 2.2);
 }
 const cartridges = (L, x, z, n = 14, q = 1.4) => times(n, () => L.at(x + wob(q * 2), z + wob(q * 2), rand() * 3).rod("*metal", 0xd0a848, 0, 0.02, 0, 0.07, 0.02, 0, 0.012, 5));
 
@@ -133,7 +135,7 @@ export const STAGES = {
     const B = at(2.26, 4.8); L.at(...B, L.front).shade(1.3, 0.3, 0.4); both((s) => b.box("wood", WOOD, s * 0.55, 0, 0, 0.08, 1.55, 0.08)); b.box("wood", 0xd8b890, 0, 0.72, 0, 1.4, 0.86, 0.05).sign("tagAlive", 0, 1.16, 0.03, 1.2, 0.36, 0, { hex: 0xd8483a }).sign("note2", -0.4, 0.78, 0.032, 0.34, 0.34, 0, { roll: 0.06 }).sign("missing", 0.36, 0.76, 0.032, 0.3, 0.38, 0, { roll: -0.05 }); L.box(...B, 0.7, 0.08, L.front);
     const C = at(-2.3, 4.7); L.put("laundry", ...C, t + 0.7, { l: 3.4, solid: 0 });
     const M = at(0.72, 2.9); L.at(...M).rod("bark", BARK, 0, 0, 0, 0.05, 1.5, 0, 0.045, 6).bar("*metal", IRON, 0.04, 1.46, 0, 0.3, 1.46, 0, 0.02).frame(0.3, 1.18, 0, 0, 0, 0, () => L.W.draw("lantern", b)); L.glow(M[0] + 0.3, 1.4, M[1] + 0.2, 0xffb868, 11, 7.5, 0.3);
-    times(3, (i) => { const p = at(-0.55 - i * 0.22, 2.5 + i * 0.3); L.at(...p, wob(3)); if (i < 2) b.lathe("*metal", [0x8a9294, 0xb8483a][i], [[0.05, 0], [0.05, 0.12], [0, 0.12]], 0, 0, 0, 8); else b.soft("fabric", 0x9a4a3a, 0, 0, 0, 0.7, 0.1, 1.5, 0.04); });
+    times(3, (i) => { const p = at(-0.55 - i * 0.22, 2.5 + i * 0.3); L.at(...p, wob(3)); if (i < 2) b.lathe("*metal", [0x8a9294, 0xb8483a][i], [[0.05, 0], [0.05, 0.12], [0, 0.12]], 0, 0, 0, 8); else { b.soft("fabric", 0x9a4a3a, 0, 0, 0, 0.7, 0.1, 1.5, 0.04); L.tread(...p, 0.9); } });
     L.at(...at(1, 1.9), 1).mark("blood", 0xffffff, 0, 0, 1.7, 1.5, 0, 0.8, 0.014); L.at(...at(-0.9, 2.4), 2).mark("smear", 0xffffff, 0, 0, 0.8, 2.2, 0, 0.8, 0.014);
     // What they had.
     chest(L, "crates", ...at(0.62, 4.6), face(0.62), "Припасы лагеря", k > 1 ? "aid" : "box", { can: k > 1 ? 3 : 2, crackers: 4, bandage: 2, ...(k > 1 ? { med: 1 } : { bulb: 2 }) }, { print: 1 });
