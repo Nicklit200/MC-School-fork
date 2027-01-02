@@ -159,13 +159,15 @@ export function cook(K, o) {
   const carried = () => { tray.updateMatrixWorld(true); K.grab(k.left, tray.localToWorld(at.set(-BOARD.w / 2 - 0.045, ON * 0.5, 0)), at2.copy(F.u).multiplyScalar(0.94).addScaledVector(UP, 0.1).addScaledVector(F.h, -0.3).normalize(), 40); };
   const scrapes = (x, high = 0, stiff = 50) => { blade.position.copy(tray.localToWorld(at.set(x * M - 0.2, ON + 0.0262 + high, 0.1))); blade.quaternion.copy(tray.quaternion).multiply(EU(0, 0.03, 0.1)); grips(stiff); };
   function* pushes() {
-    const { thumb } = k, p0 = tray.position.clone(), r0 = tray.quaternion.clone(), least = min(...falls.map((v) => v.x + v.slide)) * 1000 + 200; let blade2 = max(30, least - 40), goal = blade2, x0 = 0, base = 0, made = 0, hint = null; q.swept = blade2;
+    const { thumb } = k, p0 = tray.position.clone(), r0 = tray.quaternion.clone(), least = min(...falls.map((v) => v.x + v.slide)) * 1000 + 200; let blade2 = max(30, least - 40), goal = blade2, x0 = 0, base = 0, made = 0, hint = null, since = -1; q.swept = blade2;
     for (const v of falls) v.s.lies = (v.x + v.slide) * 1000 + 200; cutting = false; sweeping = true; k.rest(10); k.play("hand-lift", 0.6); k.stand(wide.p, wide.at, 4.5);
     yield* over(0.5, (u) => { const w = ease(u); tray.position.lerpVectors(p0, over2, w).addScaledVector(UP, 0.1 * sin(w * P)); tray.quaternion.slerpQuaternions(r0, tipped, w); carried(); scrapes(blade2, 0.05 * (1 - w), 30); });
     k.play("hand-board", 0.5); K.say("Сдвиньте всё в кастрюлю");
     const gain = 330 / (k.W * 0.38);
     for (let t = 0; ; ) {
-      const dt = yield; t += dt; if (thumb.hit) { x0 = thumb.x; base = goal; } if (thumb.down) goal = clamp(max(goal, base + (thumb.x - x0) * gain), blade2, 404);
+      const dt = yield; t += dt; if (thumb.hit) { x0 = thumb.x; base = goal; since = t; } if (thumb.down) goal = clamp(max(goal, base + (thumb.x - x0) * gain), blade2, 404);
+      // A short tap pushes it a good piece on as well.
+      else if (since >= 0) { if (t - since < 0.25 && goal - base < 14) goal = min(404, goal + 120); since = -1; }
       const was = blade2; blade2 += (goal - blade2) * (1 - exp(-dt * 20)); const on = sweeps(q, blade2), far = blade2 - was; made += far; if (made > 26) { made = 0; k.play("ragout-sweep", 0.8); }
       for (const v of falls) { if (v.s.gone || v.s.lies < blade2 + 9) continue; const near = clamp(1 - (v.s.lies - blade2) / 120); if (far > 0.05 && v.s.lies > (v.had ?? v.s.lies) + 0.02) { v.yaw += far * 0.006 * sin(v.s.i * 3.1); v.lean += (1.2 + 0.25 * sin(v.s.i * 1.9) - v.lean) * min(1, far * 0.03); v.up += ((0.004 + 0.012 * ((v.s.i * 0.618) % 1)) * near - v.up) * min(1, far * 0.05); } v.had = v.s.lies; }
       on.forEach((s) => { drops(falls[s.i]); k.buzz(5); }); carried(); scrapes(blade2, 0.0015 * sin(t * 3));

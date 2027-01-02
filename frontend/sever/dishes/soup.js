@@ -6,8 +6,9 @@ export const ready = true;
 const { max, min, hypot, exp, round, PI } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), TAU = PI * 2;
 
 // ---------- the numbers ----------
-// DEEP: points his thumb has to go down until the knife is through, BITE: so far it goes in at once. BLOW: whoever is that quick, in points a second, needs only the half of it.
-export const DEEP = 150, BITE = 0.24, BLOW = 900;
+// DEEP: points his thumb has to go down until the knife is through, BITE: so far it goes in at once. BLOW: whoever is that quick, in points a second, needs only the half of it. TAP: so far it goes in with a
+// short tap.
+export const DEEP = 150, BITE = 0.24, BLOW = 900, TAP = 0.34;
 // many: so many cubes, and so many of them are left for a trained hand. half: half as wide as one is, spoon: as the spoon is.
 export const CUBE = { many: 13, least: 0.55, half: 17, spoon: 23 };
 // first, last: after so many seconds the first and the last of them is soft. holds: so long it stays as it has to be, and after that it falls apart.
@@ -19,18 +20,21 @@ export const PRESS = { gives: 0.13, hard: 0.16, slips: 0.32, bursts: 0.62, chain
 export const LOST = [0.08, 0.24];
 
 // ---------- the pumpkin ----------
-// u: how far the knife is in it, from 0 over it to 1 through it. high: where his thumb began this pull. It stays in there when he lets go.
-export const wedge = () => ({ u: 0, high: null, base: 0, in: false, split: false, way: [], t: 0 });
+// u: how far the knife is in it, from 0 over it to 1 through it. high: where his thumb began this pull. since, far: when he put it down, and how far it has gone. more: where a tap drives the knife. It stays in
+// there when he lets go.
+export const wedge = () => ({ u: 0, high: null, base: 0, in: false, split: false, way: [], t: 0, since: 0, far: 0, more: 0 });
 // Returns what has happened: "bites", "splits".
 export function splits(h, dt, thumb) {
-  const on = []; h.t += dt; if (h.split) return on;
-  if (!thumb.down) { h.high = null; h.way.length = 0; return on; }
-  if (thumb.hit || h.high === null) { h.high = thumb.y; h.base = h.u; h.way.length = 0; }
-  // Up again is only a new beginning.
-  if (thumb.y < h.high) { h.high = thumb.y; h.base = h.u; }
-  h.way.push([h.t, thumb.y]); while (h.way.length > 2 && h.t - h.way[0][0] > 0.12) h.way.shift();
-  const [t0, y0] = h.way[0], fast = (thumb.y - y0) / max(0.02, h.t - t0), goal = clamp(h.base + ((thumb.y - h.high) / DEEP) * (fast > BLOW ? 2 : 1)), was = h.u;
-  h.u = max(h.u, min(goal, h.u + dt * 9)); if (!h.in && h.u > BITE) { h.in = true; on.push("bites"); }
+  const on = [], was = h.u; h.t += dt; if (h.split) return on; let goal = 0;
+  if (!thumb.down) { if (h.high !== null && h.t - h.since < 0.25 && h.far < 12) h.more = clamp(max(h.more, h.u) + TAP); h.high = null; h.way.length = 0; }
+  else {
+    if (thumb.hit || h.high === null) { h.high = h.from = thumb.y; h.base = h.u; h.way.length = 0; h.since = h.t; h.far = 0; }
+    // Up again is only a new beginning.
+    if (thumb.y < h.high) { h.high = thumb.y; h.base = h.u; }
+    h.far = max(h.far, Math.abs(thumb.y - h.from)); h.way.push([h.t, thumb.y]); while (h.way.length > 2 && h.t - h.way[0][0] > 0.12) h.way.shift();
+    const [t0, y0] = h.way[0], fast = (thumb.y - y0) / max(0.02, h.t - t0); goal = clamp(h.base + ((thumb.y - h.high) / DEEP) * (fast > BLOW ? 2 : 1));
+  }
+  h.u = max(h.u, min(max(goal, h.more), h.u + dt * 9)); if (!h.in && h.u > BITE) { h.in = true; on.push("bites"); }
   if (h.u >= 0.999 && was < 0.999) { h.split = true; on.push("splits"); }
   return on;
 }
