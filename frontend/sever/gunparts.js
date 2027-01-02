@@ -11,6 +11,9 @@ import { brushes, remains } from "./brushes.js";
 import { FABRIC } from "./fabric.js";
 import { read } from "./gunmods.js";
 import { INSTEAD, extra } from "./gunextras.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { smith } from "./gunforge.js";
+import { PISTOL } from "./gunpistol.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, sign } = Math;
 const STEEL = 0x434e55, PALE = 0x7e8d95, BRIGHT = 0xb9c5ca, DARK = 0x161b1e, BLACK = 0x2a2f33, BRASS = 0xcf9a45, RED = 0xb83a2c, WALNUT = 0x7d5a3c, OAK = 0x8a6240, BEECH = 0xa27850, RAW = 0xb58a5a, TAPE = 0x2f6fb0, GREEN = 0x4f6339, ROPE = 0xeadfc4;
@@ -192,56 +195,7 @@ const GUNS = {
     },
   },
   // ---------------------------------------------------------------- small and quick
-  pistol: {
-    grip: {
-      sound: "wood", from: [0, 0.05],
-      // The rail on which everything sits, the ring for the finger, the wood under it.
-      draw(o) {
-        o.slab("shiny", STEEL, [[-0.045, 0.012, 0.008], [0.385, 0.012, 0.006], [0.407, 0.026, 0.012], [0.407, 0.052, 0.012], [0.225, 0.064, 0.03], [-0.05, 0.064, 0.014]], 0.062);
-        o.slab("shiny", STEEL, [[0.06, 0.05], [0.226, 0.05], [0.22, 0.116, 0.04], [0.1, 0.13, 0.04], [0.06, 0.1, 0.01]], 0.026, { hole: [[[0.086, 0.064, 0.008], [0.204, 0.064, 0.008], [0.2, 0.103, 0.028], [0.11, 0.113, 0.028], [0.086, 0.094, 0.01]]] });
-        o.slab("shiny", BRIGHT, [[0.13, 0.056], [0.154, 0.056], [0.144, 0.08, 0.02], [0.156, 0.106, 0.005], [0.137, 0.102, 0.01], [0.126, 0.078, 0.02]], 0.017);
-        o.slab("wood", WALNUT, [[0.0, 0.048, 0.01], [0.088, 0.048, 0.01], [0.082, 0.09, 0.04], [0.056, 0.15, 0.05], [0.054, 0.243, 0.022], [-0.062, 0.228, 0.022], [-0.042, 0.155, 0.05], [-0.034, 0.1, 0.03], [-0.058, 0.066, 0.02]], 0.082, { bevel: 0.02, steps: 3 });
-        for (let i = 0; i < 6; i++) o.line(0x3a2415, [-0.03 - i * 0.003, 0.122 + i * 0.017], [0.052 - i * 0.002, 0.13 + i * 0.017], 0.003, 0.082);
-        o.screw(0.018, 0.092, 0.0125, 0.087).pin("shiny", PALE, 0.33, 0.037, 0.0085, 0.066);
-      },
-    },
-    barrel: {
-      sound: "steel", from: [0.09, -0.03],
-      draw(o) { o.lathe("shiny", PALE, [[0, 0.15], [0.021, 0.15], [0.0205, 0.4], [0.025, 0.403], [0.0265, 0.408], [0.0265, 0.424], [0.023, 0.428], [0, 0.428]], -0.024).slab("shiny", BRIGHT, [[0.055, -0.052, 0.008], [0.155, -0.052, 0.006], [0.165, -0.04, 0.006], [0.165, 0.0, 0.006], [0.075, 0.004, 0.006], [0.055, -0.012, 0.006]], 0.054).bore(0.428, -0.024, 0.0135).line(DARK, [0.075, -0.024], [0.13, -0.024], 0.006, 0.054); },
-    },
-    spring: {
-      sound: "spring", act: "spring", from: [0.12, 0], inside: true,
-      draw(o) { o.coil(BRIGHT, 0.17, 0.385, -0.024, 0.0275, 0.0052, 10); },
-    },
-    slide: {
-      sound: "slide", act: "rack", from: [0.1, -0.03], back: 0.085,
-      draw(o) {
-        o.slab("shiny", STEEL, [[-0.048, -0.03, 0.006], [-0.03, -0.066, 0.012], [0.398, -0.068, 0.012], [0.413, -0.05, 0.012], [0.413, 0.008, 0.01], [0.395, 0.018, 0.008], [-0.048, 0.018, 0.006]], 0.086, { bevel: 0.009 });
-        o.slab("shiny", PALE, [[-0.026, -0.07, 0.006], [0.39, -0.072, 0.006], [0.394, -0.054, 0.004], [-0.03, -0.052, 0.004]], 0.07, { bevel: 0.007 });
-        // The window, with a piece of the barrel in it.
-        o.mark(DARK, box(0.108, -0.05, 0.205, -0.017, 0.006), 0.086).mark(BRIGHT, box(0.122, -0.043, 0.199, -0.026, 0.004), 0.0872);
-        for (let i = 0; i < 6; i++) o.line(DARK, [-0.028 + i * 0.0145, -0.042], [-0.034 + i * 0.0145, 0.01], 0.0055, 0.086);
-        for (let i = 0; i < 3; i++) o.line(DARK, [0.338 + i * 0.0145, -0.042], [0.332 + i * 0.0145, 0.01], 0.0045, 0.086);
-        o.slab("shiny", BLACK, [[0.345, -0.066], [0.36, -0.086, 0.004], [0.374, -0.086, 0.004], [0.38, -0.066]], 0.018, { bevel: 0.003 }).slab("shiny", BLACK, [[-0.022, -0.064], [-0.018, -0.084, 0.004], [0.006, -0.084, 0.004], [0.014, -0.064]], 0.046, { bevel: 0.003 }).pin("plain", 0xf2ead8, 0.367, -0.0785, 0.0042, 0.0195).pin("plain", 0xf2ead8, -0.006, -0.0755, 0.0042, 0.0475);
-      },
-    },
-    latch: {
-      sound: "click", act: "turn", from: [0, 0, -0.06], turn: 1.35, pivot: [0.078, 0.038, -0.04],
-      // A lever with its pin: it goes in upright and is turned down over the edge.
-      draw(o) { o.slab("shiny", 0x9aa7ad, [[0.052, 0.022, 0.014], [0.1, 0.02, 0.016], [0.176, 0.03, 0.008], [0.18, 0.047, 0.008], [0.1, 0.057, 0.016], [0.052, 0.054, 0.014]], 0.016, { x: -0.04, bevel: 0.005 }).pin("shiny", BRIGHT, 0.078, 0.038, 0.011, 0.024, { x: -0.041 }).pin("shiny", PALE, 0.078, 0.038, 0.007, 0.06, { x: -0.018 }); for (let i = 0; i < 4; i++) o.line(DARK, [0.145 + i * 0.0085, 0.031], [0.145 + i * 0.0085, 0.046], 0.0034, 0.016, { x: -0.04 }); o.mark(RED, ring(0.078, 0.038, 0.0055, 0.3), 0.024, { x: -0.041 }); },
-    },
-    mag: {
-      sound: "mag", act: "slam", from: [-0.035, 0.135],
-      draw(o) {
-        const q = (a, b) => [0.044 - (b - 0.06) * 0.262 + a, b], pts = (l) => l.map(([a, b, r]) => [...q(a, b), r]);
-        // Two brass tips look out at the top.
-        for (const [a, b] of [[0.004, 0.062], [0.004, 0.079]]) { const [y, z] = q(a, b); o.rod("shiny", BRASS, y - 0.022, y + 0.014, z, 0.0095, { seg: 10 }).lathe("shiny", 0xb0683c, [[0.0088, y + 0.013], [0.0075, y + 0.022], [0.004, y + 0.03], [0, y + 0.032]], z, { seg: 10 }); }
-        o.slab("shiny", 0x5d6a72, pts([[-0.027, 0.076, 0.004], [0.027, 0.072, 0.004], [0.027, 0.24], [-0.027, 0.24]]), 0.036);
-        for (let i = 0; i < 4; i++) { const [y, z] = q(0.002, 0.112 + i * 0.028); o.mark(DARK, ring(y, z, 0.0068, 0.3), 0.036).mark(BRASS, ring(y, z, 0.0044, 0.3), 0.0372); }
-        o.slab("shiny", BLACK, pts([[-0.036, 0.236, 0.006], [0.036, 0.236, 0.006], [0.04, 0.262, 0.009], [-0.036, 0.262, 0.009]]), 0.066, { bevel: 0.007 });
-      },
-    },
-  },
+  pistol: PISTOL,
   // ---------------------------------------------------------------- two barrels that break open
   shotgun: {
     stock: {
@@ -568,26 +522,28 @@ export const isArm = (k) => Object.hasOwn(GUNS, k) || !!KITS[k]?.held;
 export const partOf = (k, id) => GUNS[k]?.[id] || KITS[k].parts.find((p) => p.id === id);
 export const partsOf = (k) => PARTS[k].map(([id]) => id);
 export { round };
+// A weapon has a brush of its own, see gunforge.js, everything else he makes at the table is drawn with the one above.
+const brushOf = (k) => (KITS[k] ? tools : smith);
 // The same tools for whoever wants to draw something that belongs beside them.
 export const brush = (kit, own = () => tools(kit, own)) => tools(kit, own);
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
 // only there as long as the part lies loose, one with a plus only once it is in its place.
 export function pieces(k, id) {
-  const main = new Kit(), more = [], own = (name, at = [0, 0, 0], drawn = 0) => { const kit = new Kit(); more.push({ name, at, kit, drawn }); return tools(kit, own); };
-  partOf(k, id).draw(tools(main, own));
+  const main = new Kit(), more = [], with2 = brushOf(k), own = (name, at = [0, 0, 0], drawn = 0) => { const kit = new Kit(); more.push({ name, at, kit, drawn }); return with2(kit, own); };
+  partOf(k, id).draw(with2(main, own));
   return { main, more };
 }
 // The same for what he puts on a gun later, see gunextras.js: one of them by itself, in the places it has on this gun.
 export function added(k, id) {
-  const main = new Kit(), more = [], own = (name, at = [0, 0, 0]) => { const kit = new Kit(); more.push({ name, at, kit }); return tools(kit, own); };
-  extra(tools(main, own), k, id);
+  const main = new Kit(), more = [], own = (name, at = [0, 0, 0]) => { const kit = new Kit(); more.push({ name, at, kit }); return smith(kit, own); };
+  extra(smith(main, own), k, id);
   return { main, more };
 }
 // A gun without some of its parts, and nothing for one that is drawn elsewhere.
 export function bodyOf(k, without = []) {
   if (!Object.hasOwn(GUNS, k)) return null;
-  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
-  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside && !without.includes(id)) p.draw(tools(kit, own)); }
+  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => smith(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
+  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside && !without.includes(id)) p.draw(smith(kit, own)); }
   return kit;
 }
 // Everything that can be seen of a weapon with all that is on it, one thing after the other. look: "smg+silencer", see gunmods.js. Whoever
@@ -597,10 +553,20 @@ export function drawsOf(look) {
   return [...(Object.hasOwn(PARTS, k) ? partsOf(k).filter((id) => !gone.includes(id)).map((id) => partOf(k, id)) : []), ...mods.map((id) => ({ draw: (o) => extra(o, k, id) }))];
 }
 // All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
+// A weapon takes its time to be drawn, and he changes what he holds all day: what has been forged once is only copied from then on, the last ones of them are kept.
+const forged = new Map(), KEPT = 12;
 export function arm(look) {
-  const { k } = read(look), kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
-  for (const p of drawsOf(look)) { if (!p.inside) p.draw(tools(kit, own)); remains(tools(kit, own), p.then); }
-  remains(tools(kit, own), KITS[k]?.last);
+  const { k } = read(look), kit = new Kit(), with2 = brushOf(k), own = (name, at = [0, 0, 0], drawn = 0) => with2(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
+  const old = !KITS[k] && forged.get(look);
+  if (old) { forged.delete(look); forged.set(look, old); for (const [kind, g] of old) kit.parts[kind] = [g]; return kit; }
+  for (const p of drawsOf(look)) { if (!p.inside) p.draw(with2(kit, own)); if (KITS[k]) remains(tools(kit, own), p.then); }
+  if (KITS[k]) remains(tools(kit, own), KITS[k].last);
+  else {
+    const all = Object.entries(kit.parts).map(([kind, l]) => [kind, mergeGeometries(l)]);
+    if (forged.size >= KEPT) forged.delete(forged.keys().next().value);
+    forged.set(look, all);
+    for (const [kind, g] of all) kit.parts[kind] = [g];
+  }
   // A spear is longer than there is room for on the table: in his hand its shaft goes on for so much more between these two places.
   const { from, to, more } = KITS[k]?.held || {};
   if (more) for (const g of Object.values(kit.parts).flat()) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + more * max(0, min(1, (p.getY(i) - from) / (to - from)))); }

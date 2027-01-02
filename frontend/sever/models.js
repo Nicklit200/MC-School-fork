@@ -18,6 +18,7 @@ import { FACE, fork } from "./galina.js";
 import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { arm, isArm } from "./gunparts.js";
+import { gunmetal } from "./gunmetal.js";
 import { read } from "./gunmods.js";
 import { capOn } from "./kits/bags.js";
 import { home } from "./homes.js";
@@ -218,7 +219,7 @@ export class Kit {
   mesh(parent) {
     const g = new T.Group();
     for (const [kind, list] of Object.entries(this.parts)) {
-      const m = new T.Mesh(mergeGeometries(list), M[kind] || (kind === "garb" ? fabrics() : fabric(kind)));
+      const m = new T.Mesh(mergeGeometries(list), M[kind] || (kind === "garb" ? fabrics() : kind === "arms" ? gunmetal() : fabric(kind)));
       list.forEach((o) => o.dispose());
       m.castShadow = kind !== "glow";
       m.receiveShadow = kind !== "glow";
