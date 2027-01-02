@@ -73,7 +73,7 @@ import * as grom from '../../sever/grom.js'
 import { CARE, IDS as MODS } from '../../sever/gunmods.js'
 
 // The machine of the checks is a slow one: a long walk in a test may take its time.
-vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 })
 
 // There is no picture in these tests: a canvas that accepts everything is enough to build the places.
 vi.hoisted(() => {
@@ -445,7 +445,7 @@ function why(c: Chart, got: Got, id: string): string {
     path.push(at)
     const [less] = (c.get(at) || []).map((w) => w.needs.filter((q) => !got.has(q))).sort((a, b) => a.length - b.length)
     if (less) { at = less[0]; continue }
-    const ride = path.findLast((q) => kind(q) === 'ride'), user = path.at(-2), [need, , it] = kind(at) === 'thing' ? needed(at.slice(6)) : ['нужно', '', 'этого']
+    const ride = [...path].reverse().find((q) => kind(q) === 'ride'), user = path.at(-2), [need, , it] = kind(at) === 'thing' ? needed(at.slice(6)) : ['нужно', '', 'этого']
     return low(nameOf(at)) + ': ' + (user ? need + ' для ' + (ride ? RIDES[ride.slice(5)][0] : '«' + nameOf(user) + '»') + ', но ' + it + ' нигде нет' : 'нигде нет')
   }
   const ring = path.slice(path.indexOf(at)), ride = ring.find((q) => kind(q) === 'ride'), thing = ring.find((q, i) => kind(q) === 'thing' && kind(ring[(i + 1) % ring.length]) === 'place')
@@ -743,10 +743,10 @@ describe('Sever ladder', () => {
     const range = (id: string) => { const n = all.map((v) => at(v.got, [id])), [a, b] = [Math.min(...n), Math.max(...n)]; return a === b ? '' : a + ' до ' + b }
     const old = (cost: Record<string, number>) => RARE.filter((k: string) => cost[k]), frame = mean(bicycle([FRAME]))
     const long = (cost: Record<string, number>, had: Had) => (old(cost).join() === FRAME ? low(ITEMS[FRAME].name) + ': ' + num(frame) + ', Сосновый бор' : old(cost).length ? 'колёса, цепь, руль и седло: ' + num(mean(bike)) + ' (в 8 играх из 10 от ' + bike[20] + ' до ' + bike[180] + '), старые велосипеды, бор и карьер' : waits(cost, had).slice(0, 1).map((w) => ITEMS[w.k].name + ' × ' + w.n + ': ' + num(w.trips) + ', ' + ZONES[w.zone].name).join())
-    const row = (n: number, gate: number | string, name: string, cost: Record<string, number>, span = '') => {
+    const row = (n: number, gate: number, name: string, cost: Record<string, number>, span = '') => {
       // The first rounds know what he has, but not how much of it.
       const had = whole(cost, before(n)) < Infinity ? before(n) : before(4)
-      return pad(n, 5) + pad(span, 9) + pad(gate < n || span === '-' ? gate : '', 7) + pad(name, 66) + pad(Object.keys(cost).length ? num(Math.max(whole(cost, had), old(cost).join() === FRAME ? frame : old(cost).length ? mean(bike) : 0)) : '', 9) + long(cost, had)
+      return pad(n, 5) + pad(span, 9) + pad(gate < n ? gate : '', 7) + pad(name, 66) + pad(Object.keys(cost).length ? num(Math.max(whole(cost, had), old(cost).join() === FRAME ? frame : old(cost).length ? mean(bike) : 0)) : '', 9) + long(cost, had)
     }
     const head = pad('круг', 5) + pad('иначе', 9) + pad('видно', 7) + pad('ступень', 66) + pad('вылазок', 9) + 'чего ждёт дольше всего: вещь × сколько: вылазок, где её больше всего'
     out.push('ЛЕСТНИЦА «СЕВЕРНОГО РУБЕЖА»', '', 'Кто это считал: frontend/src/racer/severLadder.test.ts, по таблицам и костям самой игры, по ' + TRIPS + ' вылазок в каждое место.', 'Круг: в каком по счёту обходе это впервые можно получить. Иначе: если жители сидят в других местах. Видно: с какого круга он видит цену.',
