@@ -145,6 +145,8 @@ describe('Sever beginning of the game', () => {
     Object.assign(s, { x: other.x + 5, z: other.z + 6, hp: 100 })
     g.unstick(s)
     expect(other.alert).toBe(false)
+    // He looks at the wall for a while. That he turns round now and then is another story, see above, and no throw of the dice decides this one.
+    other.think = 99
     let n = 0
     g.setAuto(true)
     run(60, () => { if (process.env.DEBUG && !(n++ % 20)) console.log(s.x.toFixed(1), s.z.toFixed(1), g.auto, $('#sneak').className, s.hp, g.job?.o?.t, g.way && g.way.list.length, other.alert, other.x.toFixed(1), other.z.toFixed(1), other.dir.toFixed(1), other.hp); if (!g.auto) g.setAuto(true); return s.kills > 1 })
