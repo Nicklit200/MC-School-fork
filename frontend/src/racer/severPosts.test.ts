@@ -42,7 +42,7 @@ const can = () => true
 // Somebody who has been in the oak wood and has made himself a pistol.
 const hunter = (more: object = {}) => { const s = Object.assign(fresh(), { trips: 20, wild: { trips: 6, air: 20 }, x: 0, z: 0 }, more) as any; Object.assign(s.count, { 'zone:9': 2, 'zone:1': 5, 'craft:pistol': 1 }); return s }
 const set = (s: any, reach: (z: number) => boolean = can) => {
-  const said: any[] = [], heard: any[] = [], g = { s, dice: () => 0.1, play: (...a: any[]) => heard.push(a), save: vi.fn(), speak: (t: string) => said.push(t), after: (_: number, fn: () => void) => fn(), say: (who: any, list: string[]) => said.push(list), can: reach }
+  const said: any[] = [], heard: any[] = [], g = { s, dice: () => 0.1, play: (...a: any[]) => heard.push(a), save: vi.fn(), speak: (t: string) => said.push(t), after: (_: number, fn: () => void) => fn(), say: (_: any, list: string[]) => said.push(list), can: reach }
   return { said, heard, radio: createRadio(g) as any }
 }
 // He is at home and nobody wants anything from him for a while.
