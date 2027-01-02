@@ -211,8 +211,9 @@ export function createOrders(g) {
   function done(list) {
     if (s.zone) return void (pile = {});
     for (const { t, k, n, out } of list) if (!out) (pile[t] ??= {})[k] = (pile[t][k] || 0) + n;
-    // What somebody has brought is read where he puts it down.
-    list.filter((q) => q.out).forEach(({ who, k, n }, i) => { const o = g.where?.(who); if (o) g.float({ x: o.x, z: o.z + i * 0.6 }, "+" + n + " " + ITEMS[k].name, k); });
+    // What somebody has brought is read where he puts it down, and when there is no room for any of it, that.
+    const come = list.filter((q) => q.out), put = come.filter((q) => q.n);
+    (put.length ? put : come.slice(0, 1)).forEach(({ who, k, n }, i) => { const o = g.where?.(who); if (o) g.float({ x: o.x, z: o.z + i * 0.6 }, n ? "+" + n + " " + ITEMS[k].name : "Склад полон", n ? k : ""); });
     for (const [t, made] of Object.entries(pile)) {
       if (s.time - (shown[t] ?? -PAUSE) < PAUSE && !list.some((q) => q.t === t && q.all)) continue;
       const o = g.station(t);

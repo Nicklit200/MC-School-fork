@@ -346,7 +346,8 @@ describe('Sever people who fetch what they need', () => {
     pass(s, 20)
     expect(works.outOf(s, 'carpenter').load).toEqual([['log', 5]])
     lay(s, { stone: 20 * stock.room(s) })
-    pass(s, forage.AWAY)
+    // And nobody is told that there are more logs now.
+    expect(pass(s, forage.AWAY).filter((q: any) => q.out).map((q: any) => [q.k, q.n, q.sum])).toEqual([['log', 0, 5]])
     expect([of(s, 'log'), works.dutyOf(s, 'carpenter').ready, works.stateOf(s, 'carpenter').full]).toEqual([0, [{ k: 'log', n: 5 }], true])
     pass(s, 600)
     expect(works.dutyOf(s, 'carpenter').walk).toBe(1)

@@ -209,6 +209,20 @@ describe('Sever people who go out and come home, in the game', () => {
     expect(wood() + of('birchlog') + of('birchplank') - sum).toBe(6)
   }, 60000)
 
+  it('is not told as if it lay there when the storehouse is full by the time he puts it down', () => {
+    const read = () => [...document.querySelectorAll('#floats > span')].map(text).filter((t) => /бревно|Склад/.test(t))
+    for (const [full, line] of [[false, '+5 Сосновое бревно'], [true, 'Склад полон']] as [boolean, string][]) {
+      home(['carpenter'], {}, { log: 10 })
+      expect(run(220, () => him().trip === 'back' && him().at?.id === 'store' && him().o.z < 12)).toBeLessThan(219)
+      if (full) lay({ stone: 20 * (stock.room(s) - stock.used(s)) })
+      for (const [i, o] of s.chest.entries()) if (full && o?.k === 'log') s.chest[i] = inv.make('stone', 20)
+      Object.assign(s, { x: 1.5, z: -12.6 })
+      const seen = new Set<string>()
+      run(60, () => { read().forEach((t) => seen.add(t)); return !him().trip && seen.size })
+      expect([full, [...seen]]).toEqual([full, [line]])
+    }
+  }, 60000)
+
   it('comes home with it before the eyes of the hero, also when something else was before them at the time', () => {
     home(['carpenter'], {}, { log: 10 })
     const p = him()

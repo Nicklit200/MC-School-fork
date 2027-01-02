@@ -297,11 +297,14 @@ export function work(s) {
         const due = o.out.till + ((o.out.far || o.out.here) && !s.zone && !o.jobs.length ? LATE : 0);
         if (due > end) break;
         now = Math.max(now, due);
-        o.ready = [...(o.ready || []), ...o.out.load.map(([k, n]) => ({ k, n }))];
-        for (const [k, n] of o.out.load) { if (s.zone) (o.found ??= {})[k] = (o.found[k] || 0) + n; got.push({ t: "", who: w, k, n, all: false, sum: n, out: 1 }); }
+        const { load } = o.out;
+        o.ready = [...(o.ready || []), ...load.map(([k, n]) => ({ k, n }))];
+        if (s.zone) for (const [k, n] of load) (o.found ??= {})[k] = (o.found[k] || 0) + n;
         delete o.out;
         o.next = now + STAY;
         clear(s, o);
+        // n: so many of them have found a place, sum: so many he has brought. With the others he waits.
+        for (const [k, sum] of load) got.push({ t: "", who: w, k, n: Math.max(0, sum - (o.ready || []).reduce((a, q) => a + (q.k === k ? q.n : 0), 0)), all: false, sum, out: 1 });
       }
       const go = walks(s, w) ? Math.max(now, (o.next ??= now + AGAIN / 2)) : Infinity, till = Math.min(end, go);
       bench(s, o, w, till - now, got);
