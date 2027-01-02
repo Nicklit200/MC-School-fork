@@ -449,7 +449,7 @@ describe('Sever motorcycle in the game', () => {
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     if (s.zone) await travel(0)
     empty()
-    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 24, base: {}, wave: 0, buff: null, track: 'wheels', prints: [], folk: { mechanic: { x: -9, z: 9, rot: 0, t: 0 } }, roads: freed('bor', 'quarry', 'depot', 'farm', 'hospital', 'town') })
+    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 24, base: {}, buff: null, track: 'wheels', prints: [], folk: { mechanic: { x: -9, z: 9, rot: 0, t: 0 } }, roads: freed('bor', 'quarry', 'depot', 'farm', 'hospital', 'town') })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, call: 1, 'open:chest': 1 })
     s.gear = { weapon: { k: 'machete', n: 1, w: 60 }, gun: { k: 'pistol', n: 1, w: 30 }, knife: { k: 'knife', n: 1 }, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)

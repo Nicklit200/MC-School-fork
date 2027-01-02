@@ -87,7 +87,7 @@ beforeAll(async () => {
 beforeEach(() => {
   if (g.panel.mode) g.panel.close(true)
   g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
-  Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 60, water: 60, step: 99, wave: 0, buff: null, built: [], chest: Array(15).fill(null), fire: { t: 'fire', heat: 0 }, roads: {} })
+  Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 60, water: 60, step: 99, buff: null, built: [], chest: Array(15).fill(null), fire: { t: 'fire', heat: 0 }, roads: {} })
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1 })
   s.bag.fill(null)
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
@@ -650,15 +650,15 @@ describe('Sever station windows', () => {
     expect([g.panel.mode, g.crafts.on, sum(s.chest, 'meat'), sum(s.chest, 'roast')]).toEqual([null, true, 7, 0])
     g.crafts.close(); for (let i = 0; i < 20 && g.crafts.on; i++) g.crafts.frame(1 / 30)
     expect([g.crafts.on, sum(s.chest, 'meat')]).toEqual([false, 7])
-    // While they come over the fence nobody sits down there, and the spit turns by itself: five at a time.
-    s.wave = 1
+    // While somebody is after him he does not sit down there, and the spit turns by itself: five at a time.
+    const f = g.spawn('walker', s.x + 3, s.z, { alert: true })
     g.panel.open('fire', { times: 7 })
     op('roast').click()
     expect(sum(s.chest, 'roast')).toBe(0)
     pass(2.6)
     expect([sum(s.chest, 'roast'), text('.hearth .won')]).toEqual([5, 'Готово, 5: на складе'])
     pass(2.4)
-    s.wave = 0
+    g.foes.splice(g.foes.indexOf(f), 1); f.g.removeFromParent()
     expect([sum(s.chest, 'roast'), text('.hearth .won'), $('.pit').className, s.count.roast]).toEqual([7, 'Готово, 2: на складе', 'pit lit done', expect.any(Number)])
     expect([op('roast').disabled, rows()[1]]).toEqual([true, 'хватает'])
     s.food = 30

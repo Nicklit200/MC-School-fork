@@ -56,7 +56,7 @@ describe('Sever water of the great house', () => {
     expect(water(s)).toMatchObject({ home: 3, wait: 0, part: 0.25, next: every * 0.75 })
     s.income.pump = { t: s.time - every * 40, wait: 1, n: 2 }
     expect(water(s).wait).toBe(most)
-    expect([hindered(s), hindered({ ...s, wave: 2 }), hindered({ ...s, zone: 3 })].map(Boolean)).toEqual([false, true, true])
+    expect([hindered(s), hindered({ ...s, zone: 3 })].map(Boolean)).toEqual([false, true])
   })
 })
 
@@ -88,7 +88,7 @@ describe('Sever base in the game', () => {
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 60000)
   beforeEach(() => {
-    Object.assign(s, { cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' }, zone: 0, hp: 100, food: 90, water: 60, step: 99, wave: 0, raid: null, buff: null, skills: {}, follow: null, town: undefined, track: 'main' })
+    Object.assign(s, { cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' }, zone: 0, hp: 100, food: 90, water: 60, step: 99, buff: null, skills: {}, follow: null, town: undefined, track: 'main' })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
     rich()
   })

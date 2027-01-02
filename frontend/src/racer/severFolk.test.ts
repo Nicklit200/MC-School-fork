@@ -288,7 +288,8 @@ describe('Sever people who fetch what they need', () => {
   })
 
   it('nobody goes out while the dead are at the house, and whoever is out waits until they are gone', () => {
-    for (const danger of [(s: any, on: boolean) => (s.siege = { list: on ? [{ n: 1, k: 'walker', v: 0 }] : [], spots: [], doors: {} }), (s: any, on: boolean) => (s.wave = +on)]) for (const zone of [0, 2]) {
+    const danger = (s: any, on: boolean) => (s.siege = { list: on ? [{ n: 1, k: 'walker', v: 0 }] : [], spots: [], doors: {} })
+    for (const zone of [0, 2]) {
       const s = house({}, ['carpenter'])
       s.zone = zone
       danger(s, true)
@@ -369,14 +370,14 @@ describe('Sever people who fetch what they need', () => {
     let seed = 7, c = house({}, ['carpenter'], { log: 60, birchlog: 20 }), wood = { log: 60, birchlog: 20 } as Goods
     const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
     for (let i = 0; i < 1500; i++) {
-      const act = Math.floor(r() * 9), q = works.outOf(c, 'carpenter')
+      const act = Math.floor(r() * 8), q = works.outOf(c, 'carpenter')
       if (act === 0) c.zone = c.zone ? 0 : 1
-      else if (act === 1) c.wave = r() < 0.2 ? 1 : 0
+      else if (act === 1) works.lay(c, 'carpenter')
       else if (act === 2) c.siege = { list: r() < 0.3 ? [{ n: 1, k: 'walker', v: 1 }] : [], spots: [], doors: {} }
       else if (act === 3) { const k = ['plank', 'log', 'birchlog', 'birchplank'][Math.floor(r() * 4)], n = Math.min(of(c, k), 1 + Math.floor(r() * 40)); inv.pull([c.chest], k, n); wood[k.replace('plank', 'log')] -= n }
       else if (act === 4) c = again(c)
-      else if (act === 5) { if (q && !c.zone) q.here = 1 } else if (act === 6) works.lay(c, 'carpenter')
-      else if (act === 7 && q) { works.stay(c, 'carpenter') }
+      else if (act === 5) { if (q && !c.zone) q.here = 1 }
+      else if (act === 6 && q) { works.stay(c, 'carpenter') }
       c.time += 1 + Math.floor(r() * 90)
       for (const v of works.work(c)) if (v.out && wood[v.k] !== undefined) wood[v.k] += v.n
       const now = goods(c), load = Object.fromEntries(works.outOf(c, 'carpenter')?.load || [])

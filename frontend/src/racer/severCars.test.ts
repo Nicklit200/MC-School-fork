@@ -178,7 +178,7 @@ beforeAll(async () => {
 }, 60000)
 beforeEach(() => {
   if (g.panel.mode) g.panel.close(true)
-  Object.assign(s, { hp: 100, food: 100, water: 100, zone: 0, step: 99, wave: 0, spots: {}, built: [], x: -6, z: 9, l: 0 })
+  Object.assign(s, { hp: 100, food: 100, water: 100, zone: 0, step: 99, spots: {}, built: [], x: -6, z: 9, l: 0 })
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'open:truck': 0, 'glove:grom': 0 })
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
   g.press(false); g.stick(0, 0)

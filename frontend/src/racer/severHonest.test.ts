@@ -52,7 +52,7 @@ describe('Sever: an honest save', () => {
 
   it('what stands in the table there is taken in every form in which the game writes it down', () => {
     const thing = { k: 'axe', n: 1, w: 31 }, work = { k: 'plank', n: 4, done: 1, t: 12.5, all: 40, own: 1, took: { log: 2 } }, more = {
-      raid: 'horde', wave: 2, hordes: 3, risen: true, won: true, steady: false, due: 1, dueAt: 'bor', bound: null, sheath: 'machete', watched: 'pistol', riding: 'bike', track: 'wheels',
+      risen: true, steady: false, due: 1, dueAt: 'bor', bound: null, sheath: 'machete', watched: 'pistol', riding: 'bike', track: 'wheels',
       buff: { k: 'swift', from: 'stew', until: 1234.5 }, pin: { id: 'craft:axe', so: 2 }, follow: { k: 'mechanic', hp: 100, left: 5, met: 0, go: 0, x: 1.5, z: -4, again: 1, wave: 0, his: 0, from: 12 },
       // He has left the bicycle somewhere in the yard: the game writes a one for that.
       built: [{ t: 'bike', x: 2, z: 9, rot: 1, loose: 1, from: [1, 2, 0.5], store: [thing, null] }, { t: 'moto', x: 4, z: 1, rot: 0, loose: true }, { t: 'furnace', x: 1, z: 1, rot: 0, k: null, mine: work, out: [null, thing] }],
@@ -96,9 +96,9 @@ describe('Sever: a save from somebody else', () => {
 
   it('numbers are numbers, and choices are some of those there are', () => {
     const all: [string, unknown, unknown][] = [
-      ['xp', 'много', 0], ['xp', 1e300, 1e8], ['xp', -5, 0], ['kills', MARK, 0], ['kills', 3.9, 3], ['hp', {}, 100], ['hp', 1e9, 1000], ['food', null, 92], ['water', [1], 90], ['time', '12', 0], ['wave', MARK, 0], ['wave', 400, 9],
-      ['step', 'x', 0], ['step', -3, 0], ['zone', 77, 0], ['zone', '1', 0], ['risen', MARK, false], ['won', 1, false], ['steady', MARK, undefined], ['steady', true, true], ['raid', MARK, null], ['raid', 'horde', 'horde'], ['raid', 'toString', null],
-      ['sound', { music: MARK, sfx: 4 }, { music: 0.7, sfx: 1 }], ['sound', 'x', { music: 0.7, sfx: 0.9 }], ['look', MARK, null], ['riding', 'toString', ''], ['skills', { axe: MARK, constructor: 9 }, {}], ['trips', MARK, 0], ['hordes', 'x', 0],
+      ['xp', 'много', 0], ['xp', 1e300, 1e8], ['xp', -5, 0], ['kills', MARK, 0], ['kills', 3.9, 3], ['hp', {}, 100], ['hp', 1e9, 1000], ['food', null, 92], ['water', [1], 90], ['time', '12', 0],
+      ['step', 'x', 0], ['step', -3, 0], ['zone', 77, 0], ['zone', '1', 0], ['risen', MARK, false], ['steady', MARK, undefined], ['steady', true, true],
+      ['sound', { music: MARK, sfx: 4 }, { music: 0.7, sfx: 1 }], ['sound', 'x', { music: 0.7, sfx: 0.9 }], ['look', MARK, null], ['riding', 'toString', ''], ['skills', { axe: MARK, constructor: 9 }, {}], ['trips', MARK, 0],
     ]
     for (const [k, v, want] of all) expect(inv.restore(text({ ...inv.fresh(), trips: 0, [k]: v }), null)[k], k + ' ' + text(v)).toEqual(want)
     const look = (o: object) => inv.restore(text({ ...inv.fresh(), look: o }), null).look

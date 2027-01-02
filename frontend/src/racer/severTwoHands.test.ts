@@ -117,7 +117,7 @@ describe('Sever two hands in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     empty()
     for (const q of ['#hit', '#off', '#fire']) up(q)
-    Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {} })
+    Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, buff: null, skills: {} })
     has({})
     g.setAuto(false)
     g.face(Math.PI / 2)

@@ -56,7 +56,7 @@ describe('Sever beds in the game', () => {
   const home = (built: any[], food: Record<string, number> = {}, folk: object = {}, at: [number, number] | [number, number, string] = [1.5, 9.5]) => {
     if (g.panel.mode) g.panel.close(true)
     // Nobody stands at his door, or the card with the harvest waits until they are gone: severSiege.
-    Object.assign(s, { zone: 0, wave: 0, raid: null, siege: false, folk, built: built.map((b) => ({ at: s.time, ...b })), follow: null, chest: Array(60).fill(null), buff: null, bag: s.bag.map(() => null) })
+    Object.assign(s, { zone: 0, siege: false, folk, built: built.map((b) => ({ at: s.time, ...b })), follow: null, chest: Array(60).fill(null), buff: null, bag: s.bag.map(() => null) })
     for (const [k, n] of Object.entries(food)) for (let r = n; r > 0; r -= ITEMS[k].max) s.chest[s.chest.findIndex((o: any) => !o)] = { k, n: Math.min(ITEMS[k].max, r) }
     s.built.push(...[[-15, 15], [-13, 15], [-11, 15]].map(([x, z]) => ({ t: 'wardrobe', x, z, rot: 0 })))
     delete s.village

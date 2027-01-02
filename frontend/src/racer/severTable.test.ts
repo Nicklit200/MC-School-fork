@@ -361,7 +361,7 @@ describe('Sever table in the game', () => {
   }, 90000)
 
   it('is told by the gunsmith himself, over his head, once', () => {
-    Object.assign(s, { folk: { gunsmith: { x: 6, z: 9, rot: 0, at: 0 } }, watched: 'pistol', hands: { pistol: 2 }, x: 3, z: 6, food: 90, water: 90, hp: 100, step: 99, wave: 0 })
+    Object.assign(s, { folk: { gunsmith: { x: 6, z: 9, rot: 0, at: 0 } }, watched: 'pistol', hands: { pistol: 2 }, x: 3, z: 6, food: 90, water: 90, hp: 100, step: 99 })
     g.load()
     const he = g.life.list.find((v: any) => v.k === 'gunsmith')
     expect(he).toBeTruthy()

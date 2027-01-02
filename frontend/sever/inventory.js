@@ -529,7 +529,7 @@ function reforge(s) {
   return s;
 }
 function first(s) {
-  if (s.step >= 21) { s.step = 23; s.base = {}; }
+  if (s.step >= 21) { s.step = 23; s.won = false; s.base = {}; }
   else if (s.step === 20) s.step = 22;
   for (const b of s.built) if (isFort(b)) { b.grade = 0; b.hp = GRADES[0].hp; }
 }

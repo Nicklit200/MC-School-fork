@@ -46,7 +46,7 @@ import { FOLK, ITEMS } from '../../sever/data.js'
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 type Goods = Record<string, number>
-const ALL = Object.keys(FOLK), FULL = { house: 2, workshop: 3, tailor: 1, carpentry: 3, smeltery: 3, store: 3, garage: 3, kitchen: 2, farm: 3, fence: 1, mast: 0, mine: 0 }
+const ALL = Object.keys(FOLK), FULL = { house: 2, workshop: 3, tailor: 1, carpentry: 3, smeltery: 3, store: 3, garage: 3, kitchen: 2, farm: 3, fence: 1, mine: 0 }
 
 describe('Sever people who go out and come home, in the game', () => {
   let g: any, s: any
@@ -73,7 +73,7 @@ describe('Sever people who go out and come home, in the game', () => {
   const home = (who: string[], levels: Goods = {}, things: Goods = {}) => {
     if (g.panel.mode) g.panel.close(true)
     g.stick(0, 0)
-    Object.assign(s, { zone: 0, wave: 0, raid: null, siege: false, follow: null, estate: { ...START, ...FULL, ...levels }, folk: Object.fromEntries(who.map((k) => [k, { x: 0, z: 0, rot: 0, t: -9999 }])), built: [], ruins: [], chest: [], orders: {}, keep: {}, town: { at: 1 }, trips: s.trips + 2 })
+    Object.assign(s, { zone: 0, siege: false, follow: null, estate: { ...START, ...FULL, ...levels }, folk: Object.fromEntries(who.map((k) => [k, { x: 0, z: 0, rot: 0, t: -9999 }])), built: [], ruins: [], chest: [], orders: {}, keep: {}, town: { at: 1 }, trips: s.trips + 2 })
     delete s.village
     s.bag.fill(null)
     sync(s)
@@ -154,18 +154,16 @@ describe('Sever people who go out and come home, in the game', () => {
     expect(p.gone).toBe(false)
   }, 60000)
 
-  it('runs home with it when the horde comes, and brings it to the storehouse afterwards', () => {
+  it('runs home with it when one of the dead is in the yard, and brings it to the storehouse afterwards', () => {
     home(['carpenter'])
     const p = him()
     run(220, () => p.trip === 'back' && p.at?.id === 'store' && p.o.z < 12)
     expect([p.trip, of('log')]).toEqual(['back', 0])
-    s.wave = 1
+    g.spawn('walker', -9, 15, { alert: true, stun: 99 })
     run(20, () => p.inside, true)
     expect([p.inside, of('log')]).toEqual([true, 0])
     run(30, undefined, true)
     expect(of('log')).toBe(0)
-    s.wave = 0
-    g.reserve.length = 0
     expect(run(60, () => of('log') === 5)).toBeLessThan(59)
   }, 60000)
 

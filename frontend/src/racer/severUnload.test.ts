@@ -82,7 +82,7 @@ const until = async (fn: () => boolean) => { for (let i = 0; i < 400 && !fn(); i
   }, 60000)
   beforeEach(() => {
     clean()
-    Object.assign(s, { zone: 0, l: 0, hp: 100, food: 100, water: 100, step: 99, wave: 0, folk: {}, follow: null, riding: '', skills: {}, chest: [], took: { bandage: 2 } })
+    Object.assign(s, { zone: 0, l: 0, hp: 100, food: 100, water: 100, step: 99, folk: {}, follow: null, riding: '', skills: {}, chest: [], took: { bandage: 2 } })
     s.built.length = 0; s.built.push({ t: 'box', x: -3, z: -10, rot: 0 }, { t: 'box', x: -1, z: -10, rot: 0 })
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, call: 1 })
     s.gear = { ...SLOTS, weapon: inv.make('bat'), back: inv.make('pack') }
@@ -137,7 +137,7 @@ const until = async (fn: () => boolean) => { for (let i = 0; i < 400 && !fn(); i
     $('[data-op=unload]').click()
     expect([of(s.bag, 'log'), /Склад полон/.test($('.stock .note').textContent!), g.panel.mode]).toEqual([5, true, 'stock'])
   })
-  it('leaves him alone when there is nothing to put away, when he does not know the store yet, and while the horde attacks', async () => {
+  it('leaves him alone when there is nothing to put away, and when he does not know the store yet', async () => {
     bring({ k: 'bandage', n: 2 })
     await arrive()
     expect(g.panel.mode).toBe(null)

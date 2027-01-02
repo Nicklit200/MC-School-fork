@@ -1134,7 +1134,7 @@ function chores() {
   // Nobody asks him anything under a card or a title, or the plate with the buttons would lie below it or run away from his thumb.
   const read = quiet && $("banner").className !== "on" && !document.querySelector(".brought"), new1 = read && clock - homeAt > 1.4 && Object.keys(s.folk).find((k) => guest(s, k));
   if (new1) { if (!bubble.asks(resident(new1))) meet(new1); return; }
-  if (read && !current(s) && !s.count["told:end"] && !bubble.busy && clock - homeAt > 1.4) return ending();
+  if (read && s.step === STEPS.length && !s.count["told:end"] && !bubble.busy && clock - homeAt > 1.4) return ending();
   // Another voice, from under the ground: see circuit.js.
   if (quiet && circuit.calling(clock - homeAt) && !bubble.busy) return circuit.call();
   // And the little radio, which knows what has happened in the woods: see radio.js.

@@ -397,7 +397,7 @@ describe('Sever bicycle in the game', () => {
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     if (s.zone) await go(0)
     empty()
-    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: step('kill:boss'), base: {}, wave: 0, buff: null, track: 'main', prints: [], folk: {}, roads: freed('bor', 'quarry', 'depot') })
+    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: step('kill:boss'), base: {}, buff: null, track: 'main', prints: [], folk: {}, roads: freed('bor', 'quarry', 'depot') })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'call:carpenter': 1, call: 1, 'open:chest': 1 })
     s.gear = { weapon: { k: 'bat', n: 1, w: 60 }, gun: { k: 'pistol', n: 1, w: 30 }, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
@@ -666,7 +666,7 @@ describe('Sever bicycle in the game', () => {
   it('opens the map when he sits on it at home, not when he comes home on it, and lets him ride about in the yard', async () => {
     s.built.push(bike())
     g.load(); empty()
-    Object.assign(s, { step: step('kill:boss'), wave: 0 })
+    Object.assign(s, { step: step('kill:boss') })
     const o = g.world.objects.find((v: any) => v.t === 'bike')
     Object.assign(s, { x: o.x + 0.9, z: o.z })
     run(0.1)
@@ -676,13 +676,13 @@ describe('Sever bicycle in the game', () => {
     $('#close').click()
     run(0.5)
     expect([g.saddle.on, g.panel.mode]).toEqual(['bike', null])
-    // While the horde is there nobody is asked where he wants to go.
+    // While somebody is after him nobody is asked where he wants to go.
     g.saddle.off(); run(2)
-    s.wave = 1
+    const f = g.spawn('walker', g.world.objects.find((v: any) => v.t === 'bike').x + 4, g.world.objects.find((v: any) => v.t === 'bike').z, { alert: true, stun: 99 })
     Object.assign(s, { x: g.world.objects.find((v: any) => v.t === 'bike').x + 0.9, z: g.world.objects.find((v: any) => v.t === 'bike').z })
     run(0.1); g.use(); run(1)
     expect([g.saddle.on, g.panel.mode]).toEqual(['bike', null])
-    s.wave = 0
+    g.foes.splice(g.foes.indexOf(f), 1); f.g.removeFromParent()
     g.saddle.off(); run(2)
   })
 

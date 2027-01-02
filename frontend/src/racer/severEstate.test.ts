@@ -94,7 +94,7 @@ describe('Sever estate: the rules', () => {
     expect(done.length).toBe(E.IDS.reduce((a: number, id: string) => a + E.topOf(id), 0))
     expect(E.IDS.every((id: string) => !E.next(s, id))).toBe(true)
     // Everything the story asks for has been counted, and every station is as good as it gets.
-    for (const k of ['bench', 'saw', 'furnace', 'gunbench', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'field', 'coop', 'siren', 'radio', 'mine', 'smallbox', 'box', 'wardrobe', 'wall', 'loop', 'gate']) expect(s.count['build:' + k], k).toBeGreaterThan(0)
+    for (const k of ['bench', 'saw', 'furnace', 'gunbench', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'field', 'coop', 'mine', 'smallbox', 'box', 'wardrobe', 'wall', 'loop', 'gate']) expect(s.count['build:' + k], k).toBeGreaterThan(0)
     expect([s.count['build:fort'], s.count.up, s.count['build:field']]).toEqual([1, 2, 4])
     expect(['gunbench', 'saw', 'furnace', 'garage', 'smithy'].map((t) => inv.levelOf(s, t))).toEqual([3, 2, 2, 3, 2])
     expect(room(s)).toBe(400)
@@ -102,7 +102,7 @@ describe('Sever estate: the rules', () => {
     expect(s.hp).toBe(inv.maxHp(s))
   })
 
-  it('says what is missing: a bench, a master, five people, material, peace', () => {
+  it('says what is missing: a bench, a master, five people, material', () => {
     const s = rich({ folk: {}, town: undefined })
     delete s.town
     expect(E.needs(s, 'carpentry')).toEqual([{ ok: false, text: 'Сначала верстак' }])
@@ -115,17 +115,15 @@ describe('Sever estate: the rules', () => {
     expect(E.needs(s, 'carpentry').map((q: any) => [q.ok, q.folk])).toEqual([[true, 'carpenter']])
     for (let i = 0; i < 3; i++) expect(E.build(s, 'store')).toBeTruthy()
     expect(E.needs(s, 'store').at(-1)).toMatchObject({ ok: false, text: 'Нужно пять жителей' })
-    s.wave = 1
-    expect([E.can(s, 'house'), E.hindered(s)]).toEqual([false, 'Сначала отбейте атаку'])
-    s.wave = 0; s.zone = 4
-    expect(E.can(s, 'house')).toBe(false)
+    s.zone = 4
+    expect([E.can(s, 'house'), E.hindered(s)]).toEqual([false, 'Строить можно только дома'])
     s.zone = 0; s.chest = []
     expect([E.ready(s, 'house'), E.can(s, 'house'), E.build(s, 'house')]).toEqual([true, false, null])
   })
 
   it('leads every task of the story to a part', () => {
     const s = inv.fresh() as any
-    for (const goal of ['build:bench', 'build:saw', 'build:furnace', 'build:gunbench', 'build:siren', 'build:radio', 'build:garage', 'build:mine', 'build:wall', 'build:loop', 'fort', 'up:house', 'up:gunbench', 'up:saw', 'up:furnace', 'up:garage', 'build:carbay', 'build:field', 'build:coop', 'build:pot', 'build:barn']) expect(E.aimOf(s, goal), goal).toBeTruthy()
+    for (const goal of ['build:bench', 'build:saw', 'build:furnace', 'build:gunbench', 'build:garage', 'build:mine', 'build:wall', 'build:loop', 'fort', 'up:house', 'up:gunbench', 'up:saw', 'up:furnace', 'up:garage', 'build:carbay', 'build:field', 'build:coop', 'build:pot', 'build:barn']) expect(E.aimOf(s, goal), goal).toBeTruthy()
   })
 })
 
@@ -169,7 +167,7 @@ const before = (w: any, o: any) => { const q = o.desk || o, hw = q.hw ?? q.r ?? 
 const TOP = Object.fromEntries(E.IDS.map((id: string) => [id, E.topOf(id)]))
 const STAGES: Record<string, object> = {
   empty: {}, 'first hour': { house: 1, workshop: 1, carpentry: 1, smeltery: 1, store: 1 }, 'only the wings on the left': { workshop: 2, smeltery: 2, carpentry: 2 }, 'the garage alone': { garage: 2 }, 'carpentry without smeltery': { workshop: 1, carpentry: 3 },
-  half: { house: 2, workshop: 3, carpentry: 2, smeltery: 1, store: 2, garage: 1, kitchen: 1, farm: 2, fence: 1, mast: 1, mine: 1 }, finished: TOP,
+  half: { house: 2, workshop: 3, carpentry: 2, smeltery: 1, store: 2, garage: 1, kitchen: 1, farm: 2, fence: 1, mine: 1 }, finished: TOP,
 }
 describe.each(Object.entries(STAGES))('Sever estate: the ways when it is %s', (_, levels) => {
   const s = rich({ estate: { ...E.START, ...levels } }), w = world(s)
@@ -177,7 +175,7 @@ describe.each(Object.entries(STAGES))('Sever estate: the ways when it is %s', (_
   for (const o of w.objects) if (o.rig) o.r = 0
   it('lets the hero reach everything he can use', () => {
     for (const o of w.objects) {
-      if (!['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'stand', 'smallbox', 'box', 'wardrobe', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field'].includes(o.t)) continue
+      if (!['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'mine', 'chest', 'stand', 'smallbox', 'box', 'wardrobe', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field'].includes(o.t)) continue
       expect(before(w, o), o.t + ' ' + [o.x, o.z]).toBeTruthy()
     }
   })
@@ -190,7 +188,7 @@ describe.each(Object.entries(STAGES))('Sever estate: the ways when it is %s', (_
     expect(w.joined({ x: RECOVER[0], z: RECOVER[1] }, { x: 4.6, z: 4.4 }, 'hero')).toBe(true)
     expect(inside(RECOVER[0], RECOVER[1], WINGS.house)).toBe(true)
   })
-  it('keeps the horde out as long as the fence is whole, and not longer', () => {
+  it('keeps the dead out as long as the fence is whole, and not longer', () => {
     const at = { x: -20.3, z: 3 }, hero = { x: 4.6, z: 4.4 }, shut = !!(levels as any).fence
     expect(w.joined(at, hero, 'foe')).toBe(!shut)
     if (!shut) return
@@ -242,9 +240,9 @@ describe('Sever estate: the bill of the fence', () => {
 describe('Sever estate: older games', () => {
   const old = (built: object[], more: object = {}) => { const s = Object.assign(inv.fresh(), { zone: 0, x: 3, z: 9, folk: {}, built }, more) as any; delete s.estate; return s }
   it('turns every station into its part and keeps its level', () => {
-    const s = again(old([{ t: 'bench', x: -6, z: 4, rot: 0 }, { t: 'saw', x: -9, z: 4, rot: 0, grade: 1 }, { t: 'furnace', x: -9, z: 8, rot: 0 }, { t: 'gunbench', x: 5, z: -9, rot: 0, grade: 2 }, { t: 'garage', x: -8, z: 12, rot: 0, grade: 2 }, { t: 'siren', x: 1, z: 1, rot: 0 }, { t: 'pot', x: 2, z: 2, rot: 0 }, { t: 'mine', x: -15, z: 9, rot: 0 }]))
-    expect(s.estate).toMatchObject({ workshop: 4, carpentry: 2, smeltery: 1, garage: 3, mast: 1, kitchen: 2, mine: 1, fence: 0 })
-    expect(['bench', 'saw', 'furnace', 'gunbench', 'garage', 'carbay', 'siren', 'pot', 'mine'].every((t) => inv.built(s, t))).toBe(true)
+    const s = again(old([{ t: 'bench', x: -6, z: 4, rot: 0 }, { t: 'saw', x: -9, z: 4, rot: 0, grade: 1 }, { t: 'furnace', x: -9, z: 8, rot: 0 }, { t: 'gunbench', x: 5, z: -9, rot: 0, grade: 2 }, { t: 'garage', x: -8, z: 12, rot: 0, grade: 2 }, { t: 'pot', x: 2, z: 2, rot: 0 }, { t: 'mine', x: -15, z: 9, rot: 0 }]))
+    expect(s.estate).toMatchObject({ workshop: 4, carpentry: 2, smeltery: 1, garage: 3, kitchen: 2, mine: 1, fence: 0 })
+    expect(['bench', 'saw', 'furnace', 'gunbench', 'garage', 'carbay', 'pot', 'mine'].every((t) => inv.built(s, t))).toBe(true)
     expect(['saw', 'gunbench', 'garage'].map((t) => inv.levelOf(s, t))).toEqual([2, 3, 3])
     expect(s.news.estate).toBeTruthy()
   })
