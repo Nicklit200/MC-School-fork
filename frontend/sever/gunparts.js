@@ -13,6 +13,7 @@ import { isMod, read } from "./gunmods.js";
 import { INSTEAD, extra } from "./gunextras.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { smith, weld } from "./gunforge.js";
+import { hewn, isBlade } from "./blades.js";
 import { shape, wire } from "./gunwire.js";
 import { PISTOL } from "./gunpistol.js";
 import { SMG } from "./gunsmg.js";
@@ -139,7 +140,7 @@ export { BEND, CORD, NOCK, ROOT, TIP, cord } from "./guncrossbow.js";
 
 // ---------- all of them ----------
 // What a part says about itself: from: where it comes in from, before it glides into its place. act: what it does as soon as it is in, see tabletop.js. sound: what it is made of.
-// lie: how it lies on the cloth before that: "flat" on its round face, "belly" as in the hand. inside: nobody sees it any more when the weapon is whole. Nobody makes the carbine, so it is
+// lie: how it lies on the cloth before that: "flat" on its round face, "belly" as in the hand. inside: nobody sees it any more when the weapon is whole. draw(brush, whole): whole: it is drawn into the whole weapon, what nobody can see there may be left out. Nobody makes the carbine, so it is
 // not in table.js, and its parts say nothing about a table.
 const GUNS = { zipgun: ZIPGUN, pistol: PISTOL, shotgun: SHOTGUN, rifle: RIFLE, crossbow: CROSSBOW, smg: SMG, carbine: CARBINE, minigun: MINIGUN };
 
@@ -159,7 +160,8 @@ function bolted(k, own, top, bent) {
   return t;
 }
 // A weapon has a brush of its own, see gunforge.js, everything else he makes at the table is drawn with the one above.
-export const brushOf = (k) => (!KITS[k] ? smith : isMod(k) ? bolted : tools);
+// What he strikes with is drawn there with the words it has in his hand, see bladeforge.js.
+export const brushOf = (k) => (!KITS[k] ? smith : isMod(k) ? bolted : isBlade(k) ? (...a) => hewn(tools(...a), ...a) : tools);
 // The same tools for whoever wants to draw something that belongs beside them.
 export const brush = (kit, own = () => tools(kit, own)) => tools(kit, own);
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
@@ -180,7 +182,7 @@ export function added(k, id, far = false) {
 export function bodyOf(k, without = [], far = false) {
   if (!Object.hasOwn(GUNS, k)) return null;
   const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => smith(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn }, far);
-  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside && !without.includes(id)) p.draw(smith(kit, own, false, undefined, far)); }
+  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside && !without.includes(id)) p.draw(smith(kit, own, false, undefined, far), true); }
   return kit;
 }
 // Everything that can be seen of a weapon with all that is on it, one thing after the other. look: "smg+silencer", see gunmods.js. Whoever
@@ -191,18 +193,16 @@ export function drawsOf(look) {
 }
 // All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
 // A weapon takes its time to be drawn, and he changes what he holds all day: what has been forged once is only copied from then on, the last ones of them are kept.
-// Whatever is farther away than FAR, as he is in the yard, is the same weapon with few corners: the renderer itself takes the right one.
-const forged = new Map(), KEPT = 8, FAR = 11;
-function forge(look) {
-  let q = forged.get(look);
-  if (q) { forged.delete(look); forged.set(look, q); return q; }
-  q = [false, true].map((far) => {
-    const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => smith(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn }, far);
-    for (const p of drawsOf(look)) if (!p.inside) p.draw(smith(kit, own, false, undefined, far));
-    return Object.entries(kit.parts).map(([kind, l]) => [kind, weld(mergeGeometries(l))]);
-  });
+// far: with few corners, as one sees it from above. Whoever takes both of them, see arm(), gets that one from FAR on: the renderer itself takes the right one.
+const forged = new Map(), KEPT = 16, FAR = 11;
+function forge(look, far) {
+  const key = look + (far ? " far" : ""), old = forged.get(key);
+  if (old) { forged.delete(key); forged.set(key, old); return old; }
+  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => smith(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn }, far);
+  for (const p of drawsOf(look)) if (!p.inside) p.draw(smith(kit, own, false, undefined, far), true);
+  const q = Object.entries(kit.parts).map(([kind, l]) => [kind, weld(mergeGeometries(l))]);
   if (forged.size >= KEPT) forged.delete(forged.keys().next().value);
-  forged.set(look, q);
+  forged.set(key, q);
   return q;
 }
 const kitOf = (list) => { const kit = new Kit(); for (const [kind, g] of list) kit.parts[kind] = [g]; return kit; };
@@ -220,13 +220,16 @@ export function arm(look) {
   const { k } = read(look), [id, on] = k.split("@");
   if (isMod(id)) return alone(id, on);
   if (!KITS[k]) {
-    const [near, far] = forge(look), kit = kitOf(near);
-    kit.mesh = (parent) => { const g = new T.LOD(); g.addLevel(kitOf(near).mesh(), 0); g.addLevel(kitOf(far).mesh(), FAR); parent?.add(g); return g; };
+    const kit = new Kit(), one = (far) => kitOf(forge(look, far)).mesh();
+    Object.defineProperty(kit, "parts", { get: () => kitOf(forge(look, false)).parts });
+    kit.mesh = (parent) => { const g = new T.LOD(); g.addLevel(one(false), 0); g.addLevel(one(true), FAR); parent?.add(g); return g; };
+    // Only the one with few corners: for his back, for a boot, for the hands of others.
+    kit.small = (parent) => { const g = one(true); parent?.add(g); return g; };
     return kit;
   }
-  const kit = new Kit(), own = (name) => tools(name[0] === "_" ? new Kit() : kit, own);
-  for (const p of drawsOf(look)) { if (!p.inside) p.draw(tools(kit, own)); remains(tools(kit, own), p.then); }
-  remains(tools(kit, own), KITS[k].last);
+  const kit = new Kit(), of = brushOf(k) === bolted ? tools : brushOf(k), own = (name) => of(name[0] === "_" ? new Kit() : kit, own);
+  for (const p of drawsOf(look)) { if (!p.inside) p.draw(of(kit, own)); remains(of(kit, own), p.then); }
+  remains(of(kit, own), KITS[k].last);
   // A spear is longer than there is room for on the table: in his hand its shaft goes on for so much more between these two places.
   const { from, to, more } = KITS[k]?.held || {};
   if (more) for (const g of Object.values(kit.parts).flat()) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + more * max(0, min(1, (p.getY(i) - from) / (to - from)))); }

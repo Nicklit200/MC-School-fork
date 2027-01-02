@@ -42,6 +42,7 @@ import { KINDS } from "./crowdkinds.js";
 import { BEASTS } from "./beasts3d.js";
 import { isTool, tool } from "./heldtools.js";
 import { slim, spare, sparely } from "./spare.js";
+import { isBlade } from "./blades.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -622,13 +623,15 @@ const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); 
 const ICONS = { ...RIDES, ...UPRIGHT, ...CURIOS, ...SMALLPARTS };
 // What is drawn elsewhere with the tools of this file, and told here once that is there: the parts of the bicycle, see rigicons.js.
 export const MORE = {};
+// A thing as one sees it from above in the yard, a gun with few corners: for his back, for a boot, for the hands of others.
+export const small = (look, at) => { const { k } = read(look), q = item(look); return isArm(k) && q.small ? q.small(at) : q.mesh(at); };
 // picture: for the windows. Tools and weapons are other models there than those in his hand and in the world, see heldtools.js.
 // look: what it is, and for a gun what he has put on it: "smg+silencer", see gunmods.js.
 export function item(look, picture = false) {
   const { k, mods } = read(look);
   if (mods.length) return isArm(k) ? arm(look) : { mesh: (at) => { const g = item(k, picture).mesh(at); arm(look).mesh(g.children[0]); return g; } };
   if (MORE[k]) return MORE[k]();
-  if (!picture && isTool(k)) return tool(k);
+  if ((!picture || isBlade(k)) && isTool(k)) return tool(k);
   // What can be hung on the car, for its window.
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };

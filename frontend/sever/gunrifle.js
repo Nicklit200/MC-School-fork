@@ -22,14 +22,14 @@ const slope = (a) => 6 * max(0, min(1, (-a - 240) / 90)) * M, cut = (a, grow = 0
   return { pts: ring.map(([x, y, c], i) => [x, y, low[i] ? z : c]), rub: ring.map((_, i) => (low[i] !== low[(i + 1) % 24] || low[i] !== low[(i + 23) % 24] ? 0.5 : 0)) };
 };
 // How thick the barrel is, and how thick the scope.
-const BARREL = [[14.6, 205], [14.2, 222], [11.8, 300], [10.9, 420], [10.4, 724]], TUBE = [[20.4, -14], [21.8, -12], [21.8, 18], [19.4, 24], [19.4, 46], [15.2, 56], [15.2, 226], [18, 240], [27.5, 272], [29.4, 284], [29.4, 306], [30.2, 308], [30.2, 314], [28.6, 315.5]];
+const BARREL = [[14.6, 205], [14.2, 222], [11.8, 300], [10.9, 420], [10.4, 724]], TUBE = [[20.8, -14], [21.8, 18], [19.4, 24], [19.4, 46], [15.2, 56], [15.2, 226], [18, 240], [27.5, 272], [29.4, 284], [29.4, 306], [30.2, 308], [30.2, 315]];
 const line = (l, a) => { const i = max(1, l.findIndex((p) => p[1] >= a)), [r, x] = l[i - 1], [s, y] = l[i]; return r + ((s - r) * (a - x)) / (y - x); };
 const circle = (r, a, b, lean = 0, n = 18) => Array.from({ length: n }, (_, i) => { const w = (i / n) * 2 * P; return [sin(w) * r * M, Y(a + lean * cos(w)), Z(b + cos(w) * r)]; });
 // A band around wood and barrel together, where he holds it: also for what he hangs below it, see gunextras.js.
 export const hand = (y, grow) => { const a = (y - Y(0)) / M; return girdle([circle(a < 206 ? 17.6 : line(BARREL, a), a, 0), STOCK.ring(y)], grow); };
 const leaning = (ring, lean) => { const b = ring.map((p) => p[2]), lo = min(...b), hi = max(...b); return ring.map(([x, y, z]) => [x, y + lean * M * (((z - lo) / (hi - lo)) * 2 - 1), z]); };
 // A round of brass with its bullet, lying parallel to the barrel.
-const round = (o, a, b) => o.lathe("brass", 0x94702f, turn([[0, a], [5.6, a], [6, a + 0.8], [6, a + 2], [5.2, a + 3.4], [5.9, a + 5], [5.7, a + 40], [4.3, a + 45], [4.3, a + 51]]), Z(b), { seg: 14, cut: 0.0006 }).lathe("brass", TONE.copper, turn([[4, a + 50.5], [3.9, a + 56], [2.8, a + 64], [1, a + 70.4], [0, a + 71]]), Z(b), { seg: 14 });
+const round = (o, a, b) => o.lathe("brass", 0x94702f, turn([[0, a], [6, a], [5.7, a + 40], [4.3, a + 45], [4.3, a + 51]]), Z(b), { seg: 8, cut: 0 }).lathe("brass", TONE.copper, turn([[4.1, a + 50.5], [2.8, a + 64], [0, a + 71]]), Z(b), { seg: 8 });
 // The box of the magazine, so much longer: also for the larger one.
 export function clip(o, more = 0) {
   for (const [a, b] of [[131, 24.5], [132, 36]]) round(o, a, b);
@@ -55,11 +55,11 @@ export const RIFLE = {
       const near = (a) => STOCK.at(Y(a))[2], tally = (a0, b0, n) => { for (let i = 0; i < n; i++) { const a = a0 + i * 4.6, wide = 2 * near(a) + 0.0002; if (i < 4) o.line(0x8a6c4a, [Y(a + (i % 2) * 0.5), Z(b0 + (i % 3) * 0.6)], [Y(a + 1), Z(b0 + 14 - (i % 2))], 1 * M, wide, { kind: "paint", one: -1 }); else o.line(0x8a6c4a, [Y(a0 - 3), Z(b0 + 11)], [Y(a0 + 17.5), Z(b0 + 3.4)], 1 * M, wide, { kind: "paint", one: -1 }); } };
       tally(-312, 62, 5); tally(-286, 61, 5); tally(-260.5, 60, 3);
       // Cloth where his other hand lies, with the end of it hanging down.
-      for (const l of wound([[286, 21, 3, 1.1], [302, 22, -2, 1.1], [319, 21, 4, 1.2], [335, 23, 1, 1.1], [353, 21, -3, 1.2], [369, 20, 2, 1]], (a, g, lean) => leaning(hand(Y(a), g * M), lean))) o.hull("tape", CLOTH, l, { wrap: true, open: true, fine: 1.8, dirt: 0.12 });
+      o.winding("tape", CLOTH, wound([[286, 21, 3, 1.1], [302, 22, -2, 1.1], [319, 21, 4, 1.2], [335, 23, 1, 1.1], [353, 21, -3, 1.2], [369, 20, 2, 1]], (a, g, lean) => leaning(hand(Y(a), g * M), lean)), { wrap: true, open: true, fine: 1.8, dirt: 0.12 });
       o.hull("tape", CLOTH, band(flowing(at3([[-21, 292, 30], [-26.5, 290, 42], [-26, 293, 56], [-28.5, 291, 70]]), 4), [13, 13, 13, 12.5, 12.5, 12.5, 12.5, 12.5, 12, 12, 12, 11.5, 9].map((v) => v * M), 1.2 * M, [0, 1, 0]), { wrap: true, bevel: 0, crease: 0.9, fine: 1.8, dirt: 0.18 });
       // Where the strap is hooked in.
       o.wire("steel", TONE.slate, at3([[-7, -262, 124], [-8, -262, 132], [-6, -262, 136.5], [0, -262, 137.5], [6, -262, 136.5], [8, -262, 132], [7, -262, 124]]), 1.5 * M, 6).pin("steel", TONE.slate, Y(408), Z(18), 4.4 * M, 9 * M, { x: 21 * M, seg: 12 }).wire("steel", TONE.slate, at3([[24, 402.5, 18], [25, 401.5, 27], [26.5, 404, 31], [27, 408, 32], [26.5, 412, 31], [25, 414.5, 27], [24, 413.5, 18]]), 1.5 * M, 6);
-      o.hull("hide", 0x3a281b, band(flowing(at3([[26, 409, 31], [29, 399, 43], [34, 356, 78], [37, 270, 114], [37, 170, 137], [35, 50, 151], [30, -70, 157], [19, -180, 155], [5, -244, 145], [0, -262, 138]]), 5), 25 * M, 2.6 * M, [0.55, 0, 0.84]), { wrap: true, bevel: 0.0005, worn: 0.5, crease: 0.9 });
+      o.hull("hide", 0x3a281b, band(flowing(at3([[26, 409, 31], [29, 399, 43], [34, 356, 78], [37, 270, 114], [37, 170, 137], [35, 50, 151], [30, -70, 157], [19, -180, 155], [5, -244, 145], [0, -262, 138]]), 2), 25 * M, 2.6 * M, [0.55, 0, 0.84]), { wrap: true, bevel: 0.0005, worn: 0.5, crease: 0.9 });
       o.hull("steel", TONE.slate, band(at3([[38, 246, 121.5], [38.4, 222, 127.2]]), 29 * M, 4.4 * M, [0.55, 0, 0.84]), { bevel: 0.0008 });
     },
   },
@@ -80,7 +80,7 @@ export const RIFLE = {
     draw(o) {
       // The round case: closed behind and in front, and between them open at the side from which one looks: there the bolt runs.
       const pipe = (a, b, r, low) => turn([[low, a], [r - 1, a], [r, a + 1], [r, b - 1], [r - 1, b], [low, b]]), arc = (r, n = 15) => Array.from({ length: n }, (_, i) => { const w = ((118 + (i / (n - 1)) * 258) * P) / 180; return [-sin(w) * r * M, Z(-cos(w) * r)]; });
-      o.lathe("steel", STEEL, pipe(18, 96, 17.6, 10.6), AXIS, { seg: 22 }).lathe("steel", STEEL, pipe(182, 208, 17.8, 9), AXIS, { seg: 22 }).bar("steel", STEEL, Y(95), Y(183), [...arc(17.4), ...arc(11.2).reverse()], { bevel: 0.0007 }).lathe("steel", TONE.dark, turn([[9.6, 182.2], [0, 181]]), AXIS, { seg: 16, dirt: 0.6 });
+      o.lathe("steel", STEEL, pipe(18, 96, 17.6, 10.6), AXIS, { seg: 22 }).lathe("steel", STEEL, pipe(182, 208, 17.8, 9), AXIS, { seg: 22 }).bar("steel", STEEL, Y(95), Y(183), [...arc(17.4), ...arc(11.2).reverse()], { bevel: 0 }).lathe("steel", TONE.dark, turn([[9.6, 182.2], [0, 181]]), AXIS, { seg: 16, dirt: 0.6 });
       // What of it lies in the wood, and the tongue on the wrist.
       o.slab("steel", STEEL, mm([[-4, 4], [204, 6], [204, 19, 2], [190, 24, 2], [180, 20], [126, 20], [24, 20, 2], [-4, 14, 3]]), 31 * M, { bevel: 0.003 }).slab("steel", STEEL, mm([[24, -7], [4, -0.6, 16], [-34, 15, 30], [-57, 18, 2], [-57, 26], [24, 26]]), 14 * M, { bevel: 0.0022, steps: 1 });
       o.stamp("СТУЖА 7", Y(37), Z(-6), 5 * M, 34.6 * M, { kind: "bare", hex: 0x6a7073, fat: 0.14 }).stamp("СТУЖА 7", Y(74), Z(-6), 5 * M, 34.6 * M, { side: 1, kind: "bare", hex: 0x6a7073, fat: 0.14 });
@@ -92,7 +92,7 @@ export const RIFLE = {
       // A rail over the case, for the scope.
       o.rail("steel", TONE.black, Y(14), Y(207), Z(-16.2), { wide: 21 * M, high: 9 * M, pitch: 10.6 * M });
       // And cloth again, around the middle of the barrel.
-      for (const l of wound([[486, 20, 3, 1], [501, 21, -2, 1.2], [517, 20, 3, 1.1], [532, 20, 0, 1]], (a, g, lean) => circle(line(BARREL, a) + g, a, 0, lean))) o.hull("tape", CLOTH, l, { wrap: true, open: true, fine: 1.8, dirt: 0.12 });
+      o.winding("tape", CLOTH, wound([[486, 20, 3, 1], [501, 21, -2, 1.2], [517, 20, 3, 1.1], [532, 20, 0, 1]], (a, g, lean) => circle(line(BARREL, a) + g, a, 0, lean)), { wrap: true, open: true, fine: 1.8, dirt: 0.12 });
     },
   },
   spring: {
@@ -104,8 +104,8 @@ export const RIFLE = {
     sound: "bolt", act: "rack", from: [-0.14, 0], back: 0.1,
     // Bare from a thousand times up, back, forward and down. The arm with its knob stands off to the side.
     draw(o) {
-      o.lathe("bare", 0x84898b, turn([[0, 22], [9.2, 22], [9.2, 170], [10.4, 171], [10.4, 179], [8.6, 180.4], [0, 180.4]]), AXIS, { seg: 18 }).lathe("bare", 0x777c7f, turn([[9, 5], [13.4, 5], [13.8, 6], [13.8, 16.4], [13.4, 17.4], [9, 17.4]]), AXIS, { seg: 18 });
-      o.lathe("steel", TONE.black, turn([[0, -52], [6, -52], [8.6, -50], [9.4, -42], [12.4, -36], [12.8, -18], [12.8, 4.8], [9, 4.8]]), AXIS, { seg: 18 }).lathe("bare", 0x777c7f, turn([[0, -57.5], [3.6, -57.5], [4.4, -56.5], [4.4, -50]]), AXIS, { seg: 14 });
+      o.lathe("bare", 0x84898b, turn([[9.2, 18], [9.2, 170], [10.4, 171], [10.4, 180], [0, 180.4]]), AXIS, { seg: 18 }).lathe("bare", 0x777c7f, turn([[9, 5], [13.8, 5], [13.8, 17.4], [9, 17.4]]), AXIS, { seg: 18 });
+      o.lathe("steel", TONE.black, turn([[0, -52], [8, -51.4], [9.4, -42], [12.4, -36], [12.8, 4.8], [9, 4.8]]), AXIS, { seg: 18 }).lathe("bare", 0x777c7f, turn([[0, -57.5], [3.6, -57.5], [4.4, -56.5], [4.4, -50]]), AXIS, { seg: 14 });
       o.slab("steel", TONE.slate, mm([[126, -3.2, 1], [170, -3.2, 1], [170, 1.4, 1], [126, 1.4, 1]]), 3 * M, { x: -8.4 * M, bevel: 0.0008, band: 0 });
       o.hull("bare", 0x777c7f, flowing(at3([[-9, 11, 3], [-17, 11.4, 6.5], [-25.5, 10, 16], [-30.5, 6, 31], [-33.5, 1, 45], [-35, -2, 53]]), 3).map((p, i, l) => { const q = l[min(i + 1, l.length - 1)], b = l[max(0, i - 1)], d = p.map((v, k) => v + q[k] - b[k]); return shaft(p, d, [[(5.4 - i * 0.1) * M, 0]], 10)[0]; }), { bevel: 0, crease: 1 });
       o.ball("steel", TONE.black, Y(-3.5), Z(58), 9.2 * M, { x: -35.6 * M });
@@ -115,7 +115,7 @@ export const RIFLE = {
     sound: "click", act: "glint", from: [0.05, -0.08],
     draw(o) {
       const z = Z(GLASS);
-      o.lathe("steel", 0x1f2326, turn([[17.4, -10], [17.4, -14], ...TUBE, [26.4, 315.5], [26.2, 300]]), z, { seg: 24, cut: 0.0009 });
+      o.lathe("steel", 0x1f2326, turn([[17.4, -10], [17.4, -14], ...TUBE, [26.4, 315.5], [26.2, 300]]), z, { seg: 24, cut: 0 });
       // Glass: dark, with the colour that good glass has.
       o.lathe("lens", 0x262c4e, turn([[26.6, 301], [18, 303.6], [0, 305.4]]), z, { seg: 20 }).lathe("lens", 0x35566a, turn([[0, -11.4], [17.6, -10]]), z, { seg: 20 });
       o.lathe("rubber", TONE.rubber, turn([[21.9, -11], [22.8, -9.6], [22.8, 12], [21.9, 13.4]]), z, { seg: 24, relief: "flutes" }).lathe("steel", TONE.black, turn([[19.6, 30], [21, 30.8], [21, 42.6], [19.6, 43.4]]), z, { seg: 24, relief: "flutes" }).lathe("bare", 0x5d6264, turn([[19.5, 27.4], [19.9, 27.6], [19.9, 28.6], [19.5, 28.8]]), z, { seg: 24 });
@@ -126,11 +126,11 @@ export const RIFLE = {
         o.bolt(Y(a), Z(-21.2), 4.4 * M, 25.4 * M, { kind: "bare", hex: 0x6d7274, side: -1, high: 0.003, turn: a });
       }
       // The two wheels one turns until the shot lies in the middle: one above, one at the side.
-      const wheel = (from, to) => { o.hull("steel", TONE.black, shaft(from, to, [[11.6, 0], [11.6, 5], [9.4, 5.6], [9.4, 7]].map(([r, t]) => [r * M, t * M]), 20), { crease: 0.5, wrap: true, bevel: 0.0005 }).hull("steel", TONE.graphite, shaft(from, to, [[10.6, 6.6, 0.7], [11.6, 7.6, 0.7], [11.6, 15.4, 0.7], [10.6, 16.4, 0.7]].map(([r, t, e]) => [r * M, t * M, e]), 20), { crease: 0.5, wrap: true, bevel: 0.0005, relief: "flutes" }); };
+      const wheel = (from, to) => { o.hull("steel", TONE.black, shaft(from, to, [[11.6, 0], [11.6, 5], [9.4, 5.6], [9.4, 7]].map(([r, t]) => [r * M, t * M]), 12), { crease: 0.5, wrap: true, bevel: 0, open: true }).hull("steel", TONE.graphite, shaft(from, to, [[11.6, 6.8, 0.6], [11.6, 16.2, 0.7]].map(([r, t, e]) => [r * M, t * M, e]), 12), { crease: 0.5, wrap: true, bevel: 0.0011, relief: "flutes" }); };
       wheel([0, Y(122), Z(GLASS - 14)], [0, Y(122), Z(GLASS - 40)]); wheel([-14 * M, Y(122), z], [-40 * M, Y(122), z]);
       o.slab("steel", 0x1f2326, mm([[106, GLASS - 14], [110, GLASS - 16.6, 3], [134, GLASS - 16.6, 3], [138, GLASS - 14], [138, GLASS + 12, 6], [132, GLASS + 16.4, 3], [112, GLASS + 16.4, 3], [106, GLASS + 12, 6]]), 31 * M, { bevel: 0.007, steps: 3 });
       // Cloth around its thick end: a glint would betray him.
-      for (const l of wound([[232, 20, 2, 1], [246, 20, -2, 1.3], [260, 19, 2.5, 1.1], [273, 18, -1, 1.2], [285, 18, 1, 1]], (a, g, lean) => circle(line(TUBE, a) + g, a, GLASS, lean, 22))) o.hull("tape", CLOTH, l, { wrap: true, open: true, fine: 1.8, dirt: 0.12 });
+      o.winding("tape", CLOTH, wound([[232, 20, 2, 1], [246, 20, -2, 1.3], [260, 19, 2.5, 1.1], [273, 18, -1, 1.2], [285, 18, 1, 1]], (a, g, lean) => circle(line(TUBE, a) + g, a, GLASS, lean, 22)), { wrap: true, open: true, fine: 1.8, dirt: 0.12 });
     },
   },
   mag: { sound: "mag", act: "slam", from: [0.02, 0.12], draw(o) { clip(o); } },

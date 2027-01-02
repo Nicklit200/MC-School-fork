@@ -3,6 +3,7 @@
 // looks: beds.js, how the window looks: plots.css.
 import * as T from "three";
 import { ITEMS } from "./data.js";
+import { needOf } from "./cycle.js";
 import { enough } from "./inventory.js";
 import { wider } from "./stock.js";
 import { glyph } from "./icons.js";
@@ -67,8 +68,8 @@ export function createPlots(g) {
   }
 
   // ---------- the window ----------
-  // Where the seed can be had, as long as he has none of it.
-  const WHERE = { potato: "Огород на Тихой ферме", cabbage: "Огород на Тихой ферме", corn: "Поле на Тихой ферме", gourd: "За огородом на Тихой ферме" };
+  // Where the seed can be had, as long as he has none of it. Before anything gets him to the farm: a packet of them, and that can become any of these.
+  const PACKET = "Семена из ящиков в бору", WHERE = { potato: "Огород на Тихой ферме", cabbage: "Огород на Тихой ферме", corn: "Поле на Тихой ферме", gourd: "За огородом на Тихой ферме" };
   const FOR = { potato: "Для котла и яичницы", cabbage: "Для котла, хрустит", corn: "Курам, в кашу и на бензин", gourd: "Для рагу и супа" };
   function view({ art, btn }) {
     if (!at || !s.built.includes(at)) at = beds(s)[0] || null;
@@ -80,7 +81,7 @@ export function createPlots(g) {
     const card = (k) => {
       const have = seeds(s, k), here = b.crop === k && !ripe(b), next = b.next === k, later = her && b.crop && !here, n = yieldOf(k, !her);
       const go = here && !b.next ? ["Растёт", ""] : here ? ["Оставить", ""] : next ? ["Будет следующей", "on"] : !have ? ["Нет семян", ""] : later ? ["Следующей", "teal"] : b.crop && !ripe(b) ? [sure === k ? "Точно?" : "Вместо этой", sure === k ? "red" : "teal"] : ["Посеять", "gold"];
-      return '<article class="' + (here ? "here" : next ? "next" : "") + (have || here || next ? "" : " short") + '"><h3>' + ITEMS[k].name + '</h3><div class="in">' + art(k) + "<b>" + (have > packets(s) ? "есть " + (have - packets(s)) : have ? "семена: " + have : "нет") + "</b></div><p><b>+" + Math.round(n * unitOf(k)) + " еды" + (her ? " в день" : "") + "<small>" + n + " шт.</small></b>" + (have || here || next ? FOR[k] : WHERE[k]) + "</p>" + btn("plot:sow:" + k, go[0], go[1] + " wide", (here && !b.next) || (!have && !next && !here)) + "</article>";
+      return '<article class="' + (here ? "here" : next ? "next" : "") + (have || here || next ? "" : " short") + '"><h3>' + ITEMS[k].name + '</h3><div class="in">' + art(k) + "<b>" + (have > packets(s) ? "есть " + (have - packets(s)) : have ? "семена: " + have : "нет") + "</b></div><p><b>+" + Math.round(n * unitOf(k)) + " еды" + (her ? " в день" : "") + "<small>" + n + " шт.</small></b>" + (have || here || next ? FOR[k] : needOf(s, 4) ? PACKET : WHERE[k]) + "</p>" + btn("plot:sow:" + k, go[0], go[1] + " wide", (here && !b.next) || (!have && !next && !here)) + "</article>";
     };
     const sum = made(s, v).filter((p) => p.id !== "coop").reduce((a, p) => a + p.units, 0);
     return '<section class="plots"><header>' + glyph("sprout") + "<h2>Грядки</h2><span>" + state + '</span></header><div class="patch"><nav>' + all.map(tab).join("") + more + '</nav><div class="crops">' + Object.keys(CROPS).map(card).join("") + "</div></div>" +

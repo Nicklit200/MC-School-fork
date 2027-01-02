@@ -43,6 +43,7 @@ import * as pit from "./campfire.js";
 import { TALK, WORDS, calling, draw, shift, form, guest, heard, line, lives, met, nameOf, open as led, rested, signal as sounded, spotOf, waits } from "./people.js";
 import { PLANS, chance as printIn, knows as drawn, learn, seek } from "./prints.js";
 import { income, presents } from "./income.js";
+import { CROPS } from "./field.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
@@ -127,6 +128,7 @@ import { BEFORE, KEY, LAST, OLD, TRIP } from "./saves.js";
 import { cloud } from "./cloud.js";
 import { createCloudwin } from "./cloudwin.js";
 import { PICTURES } from "./data.js";
+import { isBlade } from "./blades.js";
 
 const $ = (id) => document.getElementById(id);
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
@@ -230,7 +232,7 @@ function dressed(how, k) {
 const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-|moto$)/.test(k)) delete iconCache[k]; };
 // What he makes at the table is shown as it lies there when it is ready, a little tilted: tools across the picture, clothes from
 // the front, whatever something is in from above. icon: another turn for this one, or false: it keeps the picture it has.
-const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && KITS[k].icon !== false && !SHEET.includes(k) ? KITS[k] : null);
+const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && KITS[k].icon !== false && !SHEET.includes(k) && !isBlade(k) ? KITS[k] : null);
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
 // look: what it is, and for a gun what is on it, see gunmods.js.
 function icon(look) {
@@ -284,12 +286,14 @@ function icon(look) {
   if (powered(k)) holder.rotation.set(0.34, -0.5, 0.72);
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   lie(k, holder, m);
+  // What he strikes with lies across the picture, its head above at the right.
+  if (isBlade(k)) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.72); }
   if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...(kit.icon || POSE[kit.show])); }
   // The car in its best light, on a picture of its own shape.
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   // The body of the car belongs to the one in the yard.
-  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own, (isArm(k) || ITEMS[k]?.slot === "gun") && !kit || isMod(k)));
+  return (iconCache[look] = framed(holder, w, h, auto ? 0.4 : 1, !own, (isArm(k) || ITEMS[k]?.slot === "gun" || isBlade(k)) && !kit || isMod(k)));
 }
 // Something as large as its picture allows. deep: how much of its depth lies before the camera. dark: a weapon is nearly black, and so is the cell in which it
 // lies: for its picture the lamps are turned up, and it gets a thin pale edge.
@@ -3605,7 +3609,7 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3", "crate:9", "crate:10", "crate:11"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1", "birch:9"], oaklog: ["oak:9", "oak:11", "oak:4"], maplelog: ["maple:11", "maple:5"], stone: ["pebble", "rock"], iron: ["ore:2", "ore:10", "ore:1"], copper: ["copper:2"], coal: ["coal:2", "coal:10"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1", "deer:9"], meat: ["deer:1", "deer:9"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:10"], titan: ["titan:10"], sulfur: ["sulfur:10"], plastic: ["crate:3", "crate:2", "crate:10"], berry: ["bush"], motor: ["find:4"], battery: ["crate:3", "find:5", "find:6"], kevlar: ["find:5"] };
+const HOME = ["truck", "house", "chest", "fire", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3", "crate:9", "crate:10", "crate:11"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1", "birch:9"], oaklog: ["oak:9", "oak:11", "oak:4"], maplelog: ["maple:11", "maple:5"], stone: ["pebble", "rock"], iron: ["ore:2", "ore:10", "ore:1"], copper: ["copper:2"], coal: ["coal:2", "coal:10"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1", "deer:9"], meat: ["deer:1", "deer:9"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:10"], titan: ["titan:10"], sulfur: ["sulfur:10"], plastic: ["crate:3", "crate:2", "crate:10"], berry: ["bush"], motor: ["find:4", "crate:10"], battery: ["crate:3", "find:5", "find:6"], kevlar: ["find:5"] };
 // The rare parts of the bicycle are on the old bicycles he can walk to. In a box there is one only now and then.
 SOURCE.wheel = SOURCE.chain = SOURCE.bikebar = SOURCE.bikeseat = ["wreck:1", "wreck:2"];
 SOURCE.bikeframe = ["wreck:1"];
@@ -3616,7 +3620,8 @@ const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; retu
 // Where a raw thing comes from: here before anywhere else, and a big source before the twigs as soon as he has the tool.
 // From elsewhere: where he can go now, else where he can go on foot one day soon.
 const placeOf = (v) => +v.split(":")[1] || 0, inReach = (v) => !grounded(s, placeOf(v));
-const sourceOf = (k) => { const all = SOURCE[k] || []; return all.filter(isHere).at(-1) || all.find((v) => inReach(v) && !firstLock(s, placeOf(v))) || all.find(inReach) || all[0] || ""; };
+// What grows only where nothing of his gets him yet he sows himself, as soon as he has a bed for it: the corn for the hens.
+const sourceOf = (k) => { const all = SOURCE[k] || []; return all.filter(isHere).at(-1) || all.find((v) => inReach(v) && !firstLock(s, placeOf(v))) || all.find(inReach) || (CROPS[k] && built(s, "field") ? "field" : all[0]) || ""; };
 // What had not grown again yet when he came to a place. Until it has, everything else that is missing comes first.
 const bare = {}, dry = (v) => !isWild(placeOf(v)) && s.time - bare[v] < REGROW;
 function survey() {
@@ -3701,7 +3706,7 @@ function toBike(why) {
   // Where only the motorcycle or the car gets: it waits at home, or it has no petrol, or it has to be mended.
   if (why === "stable") return { zone: 0, tip: "Мотоцикл ждёт дома" };
   if (["boxed", "thirst", "broken", "car"].includes(why)) return { ...(s.zone ? { zone: 0 } : why === "broken" ? { at: cars.grom && { ...beside2(cars.grom, 0, cars.grom.m.hd), high: 1.5 } } : {}), tip: WHY[why] };
-  if (why === "tank" || why === "beast") return { ...(s.zone ? { zone: 0 } : {}), tip: why === "tank" ? "Мотоциклу нужен бензин: багажники, гаражи, депо" : WHY.beast };
+  if (why === "tank" || why === "beast") return { ...(s.zone ? { zone: 0 } : {}), tip: why === "tank" ? "Мотоциклу нужен бензин: депо, багажники, гаражи" : WHY.beast };
   if (why === "home" || why === "dry") return { ...(s.zone ? { zone: 0 } : {}), tip: WHY[why] };
   return toRig("bike");
 }
@@ -4530,7 +4535,7 @@ export const ready = textures.then(async () => {
   // He had reached the end of the road when the page went away.
   if (ZONES[s.due]) arrive(s.due, s.dueAt); else load();
   changed(true);
-  for (const k of Object.keys(ITEMS)) if (!SHEET.includes(k) && !PICTURES.includes(k)) icon(k);
+  for (const k of Object.keys(ITEMS)) if (isBlade(k) || (!SHEET.includes(k) && !PICTURES.includes(k))) icon(k);
   hud();
   if (!s.look) panel.open("look");
   else if (s.news) news();

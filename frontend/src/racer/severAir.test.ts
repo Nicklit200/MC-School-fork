@@ -151,7 +151,7 @@ describe('Sever airfield: its rules', () => {
     expect(trip(s, 0, 12).road?.id).toBe('air')
     free('air')
     expect(trip(s, 0, 12)).toMatchObject({ road: null, stop: 12, free: 2 })
-    expect(PLANS[3]).toEqual(['plan3', 'Старый аэродром, ангар'])
+    expect(PLANS[3]).toEqual(['plan3', 'Старый аэродром, мастерская'])
   })
 
   it('packs something else into every case on the belt, the same after a new start of the page', () => {

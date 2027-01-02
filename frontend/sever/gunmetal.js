@@ -1,5 +1,5 @@
-// What weapons are made of: steel that is nearly black, steel rubbed bare, paint that has chipped, polymer, oiled wood, rubber, cloth tape, cord, brass and
-// glass. All of them are ONE material, so a whole weapon is one piece for the renderer: every corner says by itself what it is made of, how its
+// What weapons are made of: steel that is nearly black, steel rubbed bare, paint that has chipped, polymer, oiled wood, rubber, cloth tape, cord, brass,
+// glass and split stone. All of them are ONE material, so a whole weapon is one piece for the renderer: every corner says by itself what it is made of, how its
 // surface is worked, how much its edge is rubbed and how much dirt sits there (the attribute "skin"). Two things are made by code: a small picture with four kinds
 // of grain in it, painted once, and the room that metal needs to reflect: a dark one with three long lights, as bright as the place he stands in.
 // How one draws with it: the brush in gunparts.js. Everything is told in metres: how large a pattern is does not depend on how large the piece is.
@@ -7,7 +7,7 @@ import * as T from "three";
 
 const { abs, floor, max, min, sin, cos } = Math;
 // The names for the brush, and the numbers under which the painter knows them.
-export const STUFF = { steel: 0, bare: 1, poly: 2, paint: 3, oiled: 4, rubber: 5, tape: 6, brass: 7, lens: 8, cord: 9, hide: 10 };
+export const STUFF = { steel: 0, bare: 1, poly: 2, paint: 3, oiled: 4, rubber: 5, tape: 6, brass: 7, lens: 8, cord: 9, hide: 10, flint: 11 };
 export const isStuff = (kind) => Object.hasOwn(STUFF, kind);
 // How a surface is worked: diamonds cut into it, small points burnt into it, the crossed grooves of a knurled nut, fine ribs across or along the barrel.
 export const RELIEF = { none: 0, checker: 1, stipple: 2, knurl: 3, ribs: 4, flutes: 5 };
@@ -113,6 +113,8 @@ const PAINT = `
   else if (what == 6 || what == 9) { hue *= .72 + .5 * blot; hue = mix(hue, hue * 1.7 + .02, edge * .6); hue *= mix(1., .62 + .38 * clamp(h0 / (what == 6 ? .0004 : .0024), 0., 1.), carved); gRough = .96; gMetal = 0.; }
   else if (what == 7) { float s = smoothstep(.35, .95, blot - edge * .5); hue = mix(hue, hue * vec3(.42, .36, .34), s * .7); hue = mix(hue, hue * 1.5, edge * .5); gRough = .27 + .24 * s; gMetal = 1.; }
   else if (what == 8) { gRough = .06 + .1 * smoothstep(.75, 1., blot); gMetal = .92; }
+  // Split stone is smooth where it broke, and pale where it is so thin that light goes through.
+  else if (what == 11) { float t = smoothstep(.15, 1., edge + (blot - .5) * .4); hue *= .62 + .76 * blot; hue = mix(hue, hue * 1.8 + vec3(.045, .052, .056), t * .8); gRough = mix(.3, .48, t) + .24 * (f.g - .5) * near; gMetal = 0.; }
   else { hue *= .66 + .62 * blot; hue = mix(hue, hue * 1.9 + .01, smoothstep(.3, 1., edge + (blot - .5) * .5) * .6); gRough = .62 + .2 * (blot - .5); gMetal = 0.; }
   // Dirt and old oil sit in every corner.
   gDirt *= .72 + .56 * blot; hue *= 1. - .8 * min(1., gDirt); gRough = clamp(mix(gRough, .82, min(1., gDirt) * .55), .05, 1.);
