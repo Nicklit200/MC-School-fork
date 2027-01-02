@@ -14,11 +14,12 @@ const log = (b, x, y, z, r, l, turn = 0, hex = pick([0xe8b48c, 0xd8a07a, 0xf0c09
 const heap = (b, name, hexes, x, y, z, w, d, n, s = 0.12) => { for (let i = 0; i < n; i++) b.ball(name, pick(hexes), x + wob(w), y + rand() * 0.09, z + wob(d), s * (0.7 + rand() * 0.5), s * 0.6, s * (0.7 + rand() * 0.4), 5, 3); };
 const bars = (b, hex, x, y, z, nx, rows, turn = 0) => b.frame(x, y, z, 0, turn, 0, () => { for (let r = 0; r < rows; r++) for (let i = 0; i < nx - (r % 2); i++) b.loft("*metal", hex, [[-0.17, 0.07, 0.05], [0.17, 0.07, 0.05]].map(([q, w, t]) => [[(i - (nx - 1 - (r % 2)) / 2) * 0.17 - w, r * 0.09, q], [(i - (nx - 1 - (r % 2)) / 2) * 0.17 - t, r * 0.09 + 0.085, q], [(i - (nx - 1 - (r % 2)) / 2) * 0.17 + t, r * 0.09 + 0.085, q], [(i - (nx - 1 - (r % 2)) / 2) * 0.17 + w, r * 0.09, q]]), { crease: 0.99 }); });
 const saw = (b, x, y, z, r, rx = 0, ry = 0, rz = 0) => { b.frame(x, y, z, rx, ry, rz, () => { b.cyl("*metal", 0xd8e0e4, 0, -0.012, 0, r, 0.024, 26, r, 0, 0, 0).cyl("*metal", RED, 0, -0.022, 0, r * 0.38, 0.044, 14).cyl("*metal", DARK, 0, -0.03, 0, r * 0.12, 0.06, 8); for (let i = 0; i < 18; i++) { const a = (i / 18) * 2 * P; b.box("*metal", 0xd8e0e4, Math.cos(a) * r * 1.02, -0.012, Math.sin(a) * r * 1.02, r * 0.16, 0.024, r * 0.14, 0, -a + 0.5, 0); } }); };
-// Weapons on a wall or in a rack, their muzzle up.
-const gun = (b, x, y, z, kind = 0, lean = 0) => b.frame(x, y, z, 0, 0, lean, () => {
-  if (kind === 2) return b.box("grain", 0xb98a58, 0, 0, 0, 0.06, 0.62, 0.07).box("*metal", 0x59666e, 0, 0.5, 0.01, 0.56, 0.045, 0.045).rod("plain", 0xe8dcc0, -0.27, 0.5, 0.02, 0, 0.24, 0.03, 0.007, 3).rod("plain", 0xe8dcc0, 0.27, 0.5, 0.02, 0, 0.24, 0.03, 0.007, 3);
-  b.box("grain", kind ? 0x7a5236 : 0x9a6a42, 0, 0, 0, 0.07, 0.3, 0.05).box("*metal", IRON, 0, 0.28, 0, 0.075, 0.24, 0.06).rod("*metal", 0x59666e, 0, 0.5, 0, 0, kind ? 0.82 : 1.06, 0, 0.02, 6);
-  return kind ? b.box("*metal", DARK, 0.06, 0.32, 0, 0.05, 0.16, 0.04) : b.box("grain", 0x9a6a42, 0, 0.5, 0.012, 0.06, 0.22, 0.05);
+// Tools on a wall, their heads up: a hammer, pliers, a file, a saw. Weapons hang only where he has put some himself: the storehouse.
+const toolOn = (b, x, y, z, kind = 0) => b.frame(x, y, z, 0, 0, 0, () => {
+  if (kind === 0) return b.box("grain", 0xb98a58, 0, 0, 0, 0.035, 0.34, 0.03).box("*metal", 0x59666e, 0, 0.32, 0, 0.19, 0.065, 0.06);
+  if (kind === 1) { for (const s of [-1, 1]) b.rod("*plain", RED, s * 0.05, 0, 0, 0, 0.24, 0, 0.014, 6).rod("*metal", STEEL, 0, 0.24, 0, s * 0.022, 0.36, 0, 0.014, 6); return b.cyl("*metal", DARK, 0, 0.235, -0.015, 0.028, 0.03, 10, 0.028, E); }
+  if (kind === 2) return b.box("grain", 0xe0a050, 0, 0, 0, 0.04, 0.12, 0.035).box("*metal", 0x8d9aa1, 0, 0.12, 0, 0.032, 0.28, 0.01);
+  return b.box("grain", 0x8a5a38, 0, 0, 0, 0.12, 0.1, 0.03).box("*metal", 0xc8d2d8, 0.01, 0.1, 0, 0.085, 0.36, 0.008);
 });
 const lampOn = (b, x, y, z, reach = 0.4) => b.rod("*metal", DARK, x, y, z, x, y + 0.42, z, 0.016, 5).rod("*metal", DARK, x, y + 0.42, z, x - 0.12, y + 0.56, z + reach, 0.014, 5).lathe("*metal", GREEN, [[0.12, 0], [0.05, 0.1], [0, 0.11]], x - 0.12, y + 0.48, z + reach, 9).ball("!plain", 0xffe6b0, x - 0.12, y + 0.48, z + reach, 0.05, 0.04, 0.05, 6, 4);
 
@@ -84,13 +85,18 @@ export const FIT = {
     b.rod("*metal", 0x59666e, -0.5, 0.95, 0.18, 0.18, 0.95, 0.05, 0.022, 7).box("*metal", IRON, 0.22, 0.925, 0.16, 0.24, 0.06, 0.09, 0, 0.4).box("grain", 0x9a6a42, -0.36, 0.925, -0.06, 0.32, 0.05, 0.1, 0, -0.3); for (let i = 0; i < 5; i++) b.ring("*metal", STEEL, 0.1 + i * 0.03, 0.95, 0.3, 0.03, 0.007, 0, 0, E, 9, 4);
     b.box("*metal", 0x2f6f9a, 0.8, 0.91, 0.26, 0.18, 0.16, 0.26).box("*metal", 0x3f86b2, 0.8, 1.05, 0.2, 0.2, 0.1, 0.05).box("*metal", 0x3f86b2, 0.8, 1.05, 0.33, 0.2, 0.1, 0.05).rod("*metal", STEEL, 0.8, 1, 0.38, 0.8, 1, 0.56, 0.02, 6);
     lampOn(b, -0.88, 0.91, -0.34, 0.42); b.cyl("*metal", GOLD, 0.5, 0.91, -0.3, 0.06, 0.14, 9).cyl("*plain", RED, 0.34, 0.91, -0.32, 0.055, 0.12, 9).box("plain", 0xf0e8d4, 0.05, 0.93, -0.28, 0.24, 0.01, 0.18, 0, 0.2);
-    // On the wall over it: his weapons.
+    // On the wall over it: his tools, more of them with every level.
     b.box("grain", 0x8a6040, 0, 1.25, -0.44, w - 0.1, 0.05, 0.05).box("grain", 0x8a6040, 0, 1.75, -0.44, w - 0.1, 0.05, 0.05);
-    for (let i = 0; i < [2, 4, 6][l - 1]; i++) gun(b, -0.8 + i * (l > 2 ? 0.32 : 0.46), 1.16, -0.4, l > 1 ? [0, 1, 2, 0, 1, 0][i] : i % 2);
+    for (let i = 0; i < [3, 5, 7][l - 1]; i++) toolOn(b, -0.78 + i * (l > 2 ? 0.27 : 0.38), 1.34, -0.4, [0, 2, 1, 3, 2, 0, 1][i]);
     if (l > 1) { b.box("*plain", GREEN, -0.55, 0.91, -0.3, 0.26, 0.1, 0.3).rod("*metal", STEEL, -0.55, 1, -0.38, -0.55, 1.42, -0.38, 0.03, 8).box("*plain", GREEN, -0.55, 1.28, -0.28, 0.17, 0.2, 0.34).rod("*metal", STEEL, -0.55, 1.28, -0.16, -0.55, 1.1, -0.16, 0.018, 6); }
     if (l > 2) b.box("*metal", 0x6b767b, 0, 1.95, -0.2, 1.7, 0.16, 0.5).box("!plain", 0xffe2a8, 0, 1.94, -0.18, 1.4, 0.012, 0.2);
   }],
-  gunrack: [1.5, 0.4, 1.5, (b, o) => { b.box("grain", OAK, 0, 0, 0, 1.5, 0.1, 0.4).box("grain", OAK, 0, 0.7, -0.12, 1.5, 0.08, 0.08).box("grain", OAK, 0, 1.25, -0.14, 1.5, 0.08, 0.06); for (const x of [-0.72, 0.72]) b.box("grain", OAK, x, 0, -0.12, 0.07, 1.35, 0.1); for (let i = 0; i < (o.n || 6); i++) gun(b, -0.58 + i * 0.235, 0.1, -0.05, [0, 1, 0, 2, 1, 0][i % 6]); }],
+  // A case with little drawers for locks, springs and screws. Somebody has left two of them open.
+  partscase: [1.5, 0.4, 1.5, (b) => {
+    b.box("*plain", GREEN, 0, 0, -0.02, 1.5, 1.42, 0.34).box("grain", HONEY, 0, 1.42, -0.01, 1.54, 0.05, 0.4);
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 6; i++) { const out = (r === 4 && i === 1) || (r === 2 && i === 4) ? 0.12 : 0, x = -0.6 + i * 0.24, y = 0.09 + r * 0.215; b.box("*plain", [0x3f6f62, 0x467868, 0x38655a][(r * 5 + i) % 3], x, y, 0.155 + out, 0.215, 0.185, 0.03).box("*metal", GOLD, x, y + 0.075, 0.177 + out, 0.07, 0.02, 0.02).box("plain", 0xf0e8d4, x, y + 0.125, 0.172 + out, 0.1, 0.035, 0.004); if (out) b.box("plain", DARK, x, y + 0.02, 0.1, 0.19, 0.15, 0.12).ball("*metal", STEEL, x - 0.03, y + 0.16, 0.13, 0.03, 0.03, 0.03, 7, 5); }
+    b.box("*metal", RED, -0.42, 1.47, 0, 0.42, 0.16, 0.24).rod("*metal", DARK, -0.56, 1.68, 0, -0.28, 1.68, 0, 0.014, 6).cyl("*metal", 0x8d9aa1, 0.35, 1.47, 0, 0.09, 0.2, 12).cyl("*plain", GOLD, 0.58, 1.47, 0.02, 0.06, 0.13, 10);
+  }],
   dummy: [0.5, 0.5, 1.7, (b) => { b.cyl("grain", OAK, 0, 0, 0, 0.26, 0.05, 12).rod("grain", OAK, 0, 0, 0, 0, 1, 0, 0.04, 6).lathe("*plain", 0x5b7488, [[0.17, 0], [0.24, 0.24], [0.27, 0.44], [0.1, 0.56], [0, 0.57]], 0, 0.86, 0, 12, 0, 0, 0, 1, 0.66).box("*plain", 0x8fb0c8, 0, 1.12, 0.15, 0.34, 0.22, 0.05).lathe("*plain", 0x6d8799, [[0.13, 0], [0.15, 0.12], [0.1, 0.25], [0, 0.28]], 0, 1.46, 0, 12).box("plain", 0x14181a, 0, 1.56, 0.14, 0.2, 0.04, 0.03); for (const s of [-1, 1]) b.ball("*plain", 0x8fb0c8, s * 0.27, 1.32, 0, 0.11, 0.09, 0.12, 8, 5); }],
   target: [0, 0, 0, (b) => { for (const [r, c] of [[0.42, 0xf0e8d4], [0.32, RED], [0.22, 0xf0e8d4], [0.12, RED]]) b.cyl("plain", c, 0, 1.4 - r * 0, 0.05 + (0.42 - r) * 0.05, r, 0.02, 20, r, E); }, "wall"],
   // The table with the radio, and the box of the siren at the door.

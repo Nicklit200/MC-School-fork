@@ -241,7 +241,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   if (feel.car) { dash = createDash({ soft, hand, look: car?.look, kit: car?.kit, steady }); scene.add(dash.root, dash.beams, dash.pool, dash.bits); }
   if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
   // Whoever has got him holds him like this.
-  const grasp = createGrasp(cam, steady), ride = ridden ? createRide({ scene, cam, feel, soft, hand, bike, grasp, gun, steady, mild, play }) : null;
+  const grasp = createGrasp(cam, steady), ride = ridden ? createRide({ scene, cam, feel, soft, bike, grasp, steady, mild, play }) : null;
 
   // The grass he runs through, and everybody who comes out of the fog.
   const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });

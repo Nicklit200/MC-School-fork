@@ -214,11 +214,12 @@ describe('Sever shots in the fog', () => {
     expect(Math.max(...runs)).toBeLessThan(10)
   }, 120000)
 
-  it('never leave a dead end: a knife alone takes one with every run', () => {
+  it('never leave a dead end: a knife alone takes somebody along, whenever one of them gets hold of him', () => {
     const s = {}, before = 16
     let n = 0, home = 0
-    for (; n < 12; n++) {
-      const { run } = go(ROADS.bor, { s, kind: 'good', back: n % 2 === 1, seed: n + 1, knife: 1, armor: 17 })
+    // Who sees them all in time uses no knife. This one does not.
+    for (; n < 16; n++) {
+      const { run } = go(ROADS.bor, { s, kind: 'sleepy', back: n % 2 === 1, seed: n + 1, knife: 1, armor: 17 })
       if (finishRun(s, run)) home += run.killed.length
     }
     expect(home).toBeGreaterThan(3)

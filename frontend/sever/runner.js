@@ -25,7 +25,7 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
 export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
-  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:elbow"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, steel, play, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, steel, play, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -94,7 +94,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (run.held) { wantStab = true; return; }
     fingers.delete(e.pointerId);
     fingers.set(e.pointerId, sideOf(e.clientX, innerWidth));
-    ride?.down(e.pointerId, fingers.get(e.pointerId));
+    ride?.down(e.pointerId);
   }
   const slide = (e) => { if (fingers.has(e.pointerId)) fingers.set(e.pointerId, sideOf(e.clientX, innerWidth)); };
   const up = (e) => { fingers.delete(e.pointerId); ride?.up(e.pointerId); if (trigger === e.pointerId) trigger = null; };
@@ -107,7 +107,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (dead) return;
     const on = e.type === "keydown";
     if (e.code === "Space") { if (on && !paused && !over) keys.add("Space"); else keys.delete("Space"); }
-    if (ride && on && !e.repeat && !paused && !over && (run.off || ["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(e.code))) ride.down(e.code, /A|Left/.test(e.code) ? -1 : /D|Right/.test(e.code) ? 1 : 0);
+    if (ride && on && !e.repeat && !paused && !over) ride.down(e.code);
     if (!on) ride?.up(e.code);
     if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(e.code)) { if (on && !paused) keys.add(e.code); else keys.delete(e.code); }
     else if (on && !e.repeat && seated() && ["Space", "KeyF", "KeyE"].includes(e.code)) { if ($(".slip").hidden) act("boost"); else $(".slip button:focus")?.click(); }
@@ -317,7 +317,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   // ---------- the clock ----------
   function steer() {
     let d = 0;
-    for (const [id, v] of fingers) if (!ride || ride.steers(id, v)) d = v;
+    for (const [id, v] of fingers) if (!ride || ride.steers(id)) d = v;
     return d || (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
   }
   function frame(dt) {
@@ -335,7 +335,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       while (acc >= RUN.step && run.state === "run") {
         stepped = true;
         acc -= RUN.step;
-        const at = run.m, events = stepRun(run, { dir: steer(), shoot: wantShot, armed: armed(), stab: wantStab, heal: wantHeal && balm?.left() ? balm.hp : 0, long: balm?.long || 0, boost: wantBoost, blow: ride?.blow || 0, tap: !!ride?.tap });
+        const at = run.m, events = stepRun(run, { dir: steer(), shoot: wantShot, armed: armed(), stab: wantStab, heal: wantHeal && balm?.left() ? balm.hp : 0, long: balm?.long || 0, boost: wantBoost, tap: !!ride?.tap });
         if (wantShot && events.some((e) => e.t === "shot" || e.t === "miss")) wantShot = null;
         wantStab = wantHeal = wantBoost = false;
         ride?.done();
@@ -416,7 +416,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     const blades = $(".blade");
     blades.hidden = !run.knife || !!run.held || inside || over;
     if (blades.children.length !== run.knife) blades.innerHTML = glyph("knife").repeat(run.knife);
-    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held && !tour ? (inside ? (run.car.kit.ram ? "Таран всё снесёт. Объезжайте только деревья и камни" : "Мелких давите. Красных громил и деревья объезжайте") : engine && run.by !== "foot" ? (run.trim?.kit.ram ? "Таран сбивает и громил. Объезжайте деревья" : "Мелких мотоцикл сбивает. Красных громил и деревья объезжайте") : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Слева и справа: уклониться. Стреляет только кнопка") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
+    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held && !tour ? (inside ? (run.car.kit.ram ? "Таран всё снесёт. Объезжайте только деревья и камни" : "Мелких давите. Красных громил и деревья объезжайте") : engine && run.by !== "foot" ? (run.trim?.kit.ram ? "Таран сбивает и громил. Объезжайте деревья" : "Мелких мотоцикл сбивает. Красных громил и деревья объезжайте") : run.by === "bike" ? "Объезжайте машины и деревья: удар насмерть" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Слева и справа: уклониться. Стреляет только кнопка") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
     set($(".tip"), "textContent", tip);
     // Somebody close who is out of the picture and can still reach him.
     let l = false, r = false;

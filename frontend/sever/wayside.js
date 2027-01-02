@@ -10,17 +10,18 @@ const ASIDE = 2.4, NEAR = 1, END = { foot: 14, wheels: 36 };
 const ROOM = 2.1;
 
 // Is the spot free, and can he run straight at it? Something high right before it would hide it, and whoever runs there does not get there.
-const free = (things, x, m) => things.every((o) => {
-  const side = abs(o.x - x) - o.w, before = m - (o.z + o.d);
-  return abs(o.z - m) < o.d + 1 ? side > 0.8 : !(o.high && before > 0 && before < 7) || side > 0.5;
+// On wheels whoever rides into something high is dead: there the way is clear for longer, and behind it there is time to swerve again.
+const free = (things, x, m, wheels) => things.every((o) => {
+  const side = abs(o.x - x) - o.w, before = m - (o.z + o.d), behind = o.z - o.d - m;
+  return abs(o.z - m) < o.d + 1 ? side > 0.8 : !(o.high && ((before > 0 && before < (wheels ? 16 : 7)) || (wheels && behind > 0 && behind < 10))) || side > 0.5;
 });
 // at: { m, x }, metres along the road from its near end and to the side, as they are written down. Returns the same for this run: whoever runs
 // back comes from the other end, and right is left for him.
 export function stand(run, road, at) {
-  const L = road.length, end = run.feel.speed > 8 ? END.wheels : END.foot, m = clamp(run.back ? L - at.m : at.m, end, L - end), x0 = run.back ? -at.x : at.x, s = sign(x0) || (at.m % 2 < 1 ? 1 : -1), x = s * clamp(abs(x0), NEAR, ASIDE);
+  const L = road.length, wheels = run.feel.speed > 8, end = wheels ? END.wheels : END.foot, m = clamp(run.back ? L - at.m : at.m, end, L - end), x0 = run.back ? -at.x : at.x, s = sign(x0) || (at.m % 2 < 1 ? 1 : -1), x = s * clamp(abs(x0), NEAR, ASIDE);
   for (let i = 0; i < 24; i++) {
     const z = clamp(m + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.5, end, L - end);
-    for (const k of [x, s * NEAR, s * ASIDE, -x, -s * ASIDE]) if (free(run.things, k, z)) return { m: z, x: k, got: false };
+    for (const k of [x, s * NEAR, s * ASIDE, -x, -s * ASIDE]) if (free(run.things, k, z, wheels)) return { m: z, x: k, got: false };
   }
   return { m, x, got: false };
 }

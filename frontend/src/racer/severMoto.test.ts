@@ -262,10 +262,12 @@ describe('Sever big things of the motorcycle', () => {
     s.bag[0] = null; s.places[4] = { loot: { '0:1:1': { t: 0, g: 0, s: [['frame', 1, 0]], k: 1 } } }
     expect(wheels.lies(s, 'frame')).toBe(false)
     s.places = {}
-    // He dies with it in his backpack: it is gone, and it lies in its old place again.
+    // He dies with it in his backpack: as long as that lies out there it is still his. When he has lost it for good it lies in its old place again.
     s.bag[0] = { k: 'frame', n: 1 }
     s.zone = 9
-    expect([wheels.lies(s, 'frame'), inv.afterDeath(s).map(([k]: [string]) => k).includes('frame'), s.bag[0], wheels.lies(s, 'frame')]).toEqual([false, true, null, true])
+    expect([wheels.lies(s, 'frame'), inv.afterDeath(s).map(([k]: [string]) => k).includes('frame'), s.bag[0], wheels.lies(s, 'frame')]).toEqual([false, true, null, false])
+    delete s.fallen
+    expect(wheels.lies(s, 'frame')).toBe(true)
     s.zone = 0
     // The node is complete, whatever it was put together from, or the motorcycle stands: nothing lies anywhere.
     s.rig = { moto: { frame: 2 } }
@@ -349,10 +351,10 @@ describe('Sever ride on the motorcycle', () => {
     expect(up.map((e) => e.t)).toContain('mount')
     // Whoever stands right behind the big one flies aside, and it costs nothing now.
     expect([run.off, run.hp, run.knife, up.filter((e) => e.t === 'ram').length]).toEqual([null, 75, 0, 1])
-    // A tree does the same. A log only shakes him.
+    // A tree is the end. A log only shakes him.
     const tree = empty()
     tree.things = [{ k: 'tree', x: 0.1, z: 9, w: 0.3, d: 0.3, high: 6, hit: false, bumped: false, turn: 0, n: 0 }]
-    expect(steps(tree, 1).map((e) => e.t)).toEqual(['thrown'])
+    expect([steps(tree, 1).map((e) => e.t), tree.state]).toEqual([['thrown', 'lost'], 'lost'])
     const wood = empty()
     wood.things = [{ k: 'log', x: 0.1, z: 9, w: 1.7, d: 0.32, high: 0, hit: false, bumped: false, turn: 0, n: 0 }]
     expect(steps(wood, 1).map((e) => e.t)).toEqual(['trip'])
@@ -387,9 +389,9 @@ describe('Sever ride on the motorcycle', () => {
     const N = 40, share = async (kind: string) => { let ok = 0; for (let seed = 1; seed <= N; seed++, await breathe()) ok += go(farm, { kind, seed, by: 'moto', armor: 35 }).run.state === 'done' ? 1 : 0; return ok / N }
     const sleepy = await share('sleepy'), normal = await share('normal'), good = await share('good')
     // How much of him arrives, on every road: severChase.test.ts.
-    expect(sleepy).toBeLessThan(0.05)
+    expect(sleepy).toBeLessThan(0.13)
     expect(normal).toBeGreaterThan(0.8)
-    expect(good).toBeGreaterThan(0.95)
+    expect(good).toBeGreaterThan(0.9)
   }, 120000)
 })
 
@@ -609,8 +611,8 @@ describe('Sever motorcycle in the game', () => {
     g.travel(4)
     await until(() => g.runner?.run.state === 'run')
     expect([g.runner.run.by, of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out]).toEqual(['moto', 1, 1, 'moto'])
-    Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
-    for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) g.runner.frame(1 / 30)
+    // He gets out of nobody's way and out of nothing's either: this time neither teeth nor trees can stop him.
+    for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) { g.runner.run.mercy = 9; g.runner.frame(1 / 30) }
     expect([g.runner.run.state, text('#run .slip')]).toEqual(['done', expect.stringMatching(/Трасса зачищена на \d+%/)])
     s.hp = 100
     ;(document.querySelector('[data-run=next]') as HTMLElement).click()

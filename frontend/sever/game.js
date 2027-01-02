@@ -62,7 +62,7 @@ import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten, quick
 import * as quiet from "./stealth.js";
 import { createWary } from "./wary.js";
 import { createPower, powered, handOver } from "./power.js";
-import { EAR, HEED, createDen } from "./den.js";
+import { EAR, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
 import { told, needs } from "./knock.js";
 import { createCombine } from "./combine.js";
@@ -71,7 +71,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
-import { counted, did, has as tabled, knownLine, leftOf as leftOver, mastered as knowsHow, prizeOf, readyLine, shotsFor, showOf } from "./table.js";
+import { counted, did, has as tabled, knownLine, mastered as knowsHow, readyLine, shotsFor, showOf } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
 import * as rig from "./rig.js";
@@ -2229,16 +2229,15 @@ function craft(k, times = 1) {
   // Nobody stands at the fire while they come over the fence.
   if (s.wave && cast) { panel.close(); return fail("Сначала отбейте атаку"); }
   // What his hands know from the table, the furnace or the saw they make without a mistake.
-  const sure = (tabled(k) || cast) && knowsHow(s, k), prize = sure && (cast ? "more" : prizeOf(k)), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? shotsFor(w, 0) : isGun(k) ? w : undefined);
+  const sure = (tabled(k) || cast) && knowsHow(s, k), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? shotsFor(w, 0) : isGun(k) ? w : undefined);
   if (got === "full") { play("full"); return say(nowhere()); }
   if (!got) return play("full");
   const o = ["saw", "furnace"].includes(r.at) && standing(r.at);
   if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
   if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
-  if (prize === "left" && !bring(s, leftOver(k), 1)) float(s, "+1 " + ITEMS[leftOver(k)].name, "top", leftOver(k));
+  // It comes out as sound as his clean work, but not a piece more: that only comes out of work he does himself, at the table, the saw or the fire.
   let sum = got.n;
-  if (prize === "more") { const lots = got.n / (r.n || 1), more = cast ? (labor.yieldOf(lots, 1) - lots) * (r.n || 1) : Math.floor(got.n / 5); if (more) sum += more - bring(s, k, more); }
   // That is one more he has made himself, and what lay half done on the table is done with it. The gunsmith learns from it as well.
   if (sure && cast) counted(s, k); else if (sure && did(s, k) && lives(s, "gunsmith")) s.watched = k;
   for (const v of bounty(s, k, times)) { float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k); if (v.k === k) sum += v.n; }
@@ -2254,7 +2253,8 @@ function upwards() {
   const l = s.l || 0, next = l < 0 ? l + 1 : l - 1, all = world.place?.stairs.filter((f) => (f.a === l && f.b === next) || (f.b === l && f.a === next)).map((f) => world.ends(f, l)[0]) || [];
   return circuit.exit() || (all.length ? { ...all.reduce((a, p) => (Math.hypot(p.x - s.x, p.z - s.z) < Math.hypot(a.x - s.x, a.z - s.z) ? p : a)), l } : undefined);
 }
-const hunted = (far) => siege.near(far) || foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
+const chased = (far = 7) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
+const hunted = (far) => siege.near(far) || chased(far);
 function place(t) {
   if (paused || away) return;
   if (s.zone) return fail("Строить можно только дома");
@@ -2332,7 +2332,7 @@ function stands() {
   growth.start(id, to, was, roomy(id, to) ? "close" : "");
 }
 let goesOn = false;
-// He builds his half himself, see handiwork.js: then only the other half takes its time.
+// He builds it himself, see handiwork.js: with the last stroke it stands.
 function lend() {
   if (!s.site) return;
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
@@ -2340,7 +2340,7 @@ function lend() {
   const { id, to, hand } = s.site;
   handiwork.open(id, to, { from: hand, left: site.left(s), done(share) {
     const won = site.lend(s, share);
-    if (won > 1 && !site.due(s)) say((s.site.hand > 0.999 ? "Ваша половина готова. Остальное: " : "Быстрее на " + site.span(won) + ". Ещё ") + site.span(site.left(s)));
+    if (won > 1 && !site.due(s)) say("Быстрее на " + site.span(won) + ". Ещё " + site.span(site.left(s)));
     hudAt = 0;
     save();
   } });
@@ -2721,8 +2721,14 @@ $("quest").onclick = (e) => {
   onward();
   play("click");
 };
-// Travelling starts at the green border only.
-$("map").onclick = () => say("Чтобы уйти отсюда, перейдите зелёную границу");
+// The small map: at home it is a way out as well, he need not walk around his own fences to the border first. Out there he gets home over the border
+// only, or it would be a door out of every fight. Whoever stands at the fence keeps nobody from leaving, whoever is after him does.
+$("map").onclick = () => {
+  if (s.zone) return say("Чтобы уйти отсюда, перейдите зелёную границу");
+  if (chased()) return say("Рядом зомби. Сначала отбейтесь");
+  play("click");
+  chooses();
+};
 $("gear").innerHTML = glyph("gear");
 $("gear").onclick = () => panel.open("settings");
 $("build").innerHTML = glyph("home");
@@ -2835,8 +2841,8 @@ $("sneak").addEventListener("touchend", (e) => e.preventDefault());
 // Seconds until he crouches after a press in the middle of a fight.
 let ducking = 0;
 // One press crouches, the next one stands up again, at once. Whoever has learnt to roll does that with a second press right after the
-// first: then he waits with the crouching in a fight until it is clear that no second press follows. After a roll he stays on his feet for a while: a press too many, or one that comes a little
-// too late, must not bring him to his knees among them.
+// first: then he waits with the crouching in a fight until it is clear that no second press follows. After a roll he stays on his feet
+// for a while: a press too many, or one that comes a little too late, must not bring him to his knees among them.
 function duck(at) {
   ducking = 0;
   // He has found the button: nobody has to point at it any more.
@@ -3096,6 +3102,8 @@ function spotted(f, d, range, dt) {
   f.look = 0.15 + Math.random() * 0.2;
   return !world.between(f, s, true) || (d < 1.8 && !sneaking);
 }
+// Since some of them hit the hero harder: this part of it his people and his walls feel, as much as ever.
+const MILD = { walker: 0.67, runner: 0.6, farmer: 0.88, heavy: 0.56, brute: 0.75, boss: 0.7 };
 function moveFoe(f, dt) {
   // At home they come over the edge and tear down what is in their way, see the fence in estate.js.
   const place = s.zone ? world.place : null;
@@ -3155,8 +3163,8 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5 && !f.at && prey === s && slipped(f, d)) { f.done = true; play("swing"); float(s, "Мимо", "dodge"); note(s, "dodge"); }
     if (!f.done && f.act > 0.5) {
       f.done = true;
-      if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit * FENCE); }
-      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) (prey.guard ? siege.hurt(prey, hit) : ally.hurt(mate, hit)); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
+      if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit * (MILD[f.kind] || 1)); }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) { const mild = hit * (MILD[f.kind] || 1); prey.guard ? siege.hurt(prey, mild) : ally.hurt(mate, mild); } else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
       else play("swing");
     }
     // He throws himself forward with it: a step back is not enough to get away.
@@ -3267,8 +3275,6 @@ function moveFoe(f, dt) {
   kinds.stand(f, dt);
   if (f.siege) siege.stand(f, dt);
 }
-// What hits him hard does not break his walls any sooner.
-const FENCE = 0.6;
 function hitWall(b, n) {
   const o = world.objects.find((v) => v.built === b);
   b.hp -= n * 0.9;
@@ -3677,7 +3683,7 @@ function hud() {
   if (aim.clear && !s.wave && !(!side && step?.tasks.some((t) => t.goal === "road:" + aim.clear.id))) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": " + cleared(s, aim.clear) + "%</span>";
   if (aim.empty && !s.wave) html += '<span class="hint">Здесь больше никого. Они вернутся к следующей вылазке</span>';
   if (aim.tip && !s.wave) html += '<span class="hint tip">' + aim.tip + "</span>";
-  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "К зелёной границе: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
+  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? (s.zone ? "К зелёной границе: " : "Откройте карту: ") : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
   // Under it what he has pinned. It is made: the pin comes off.
   const made = pins.done(s);

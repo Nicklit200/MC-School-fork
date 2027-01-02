@@ -338,7 +338,6 @@ describe('Sever siege in the game', () => {
     const f = g.siege.places[0].slots[0].f, had = s.bag.filter(Boolean).length
     ;[s.x, s.z] = [f.x, -17.2]
     run(0.3)
-    const all = g.world.objects.length
     g.kill(f)
     run(1)
     const c = g.corpses.at(-1)

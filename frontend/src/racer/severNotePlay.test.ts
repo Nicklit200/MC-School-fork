@@ -127,7 +127,7 @@ describe('Sever note in the game', () => {
   it('every scene has a name, and its words are the ones he reads', () => {
     const told = () => { const t = { ...tale(game.now()), ...read(game.now()) }; expect(t.missing, t.open).toBeUndefined(); return t }
     expect([scene(game.now()), told().text.includes('Робот')]).toEqual(['world', true])
-    for (const [mode, word] of [['bag', 'Инвентарь'], ['craft', 'руками'], ['settings', 'Настройки'], ['journal', 'Журнал'], ['skills', 'Навыки'], ['map', 'Старый дом']] as const) {
+    for (const [mode, word] of [['bag', 'Склад'], ['craft', 'руками'], ['settings', 'Настройки'], ['journal', 'Журнал'], ['skills', 'Навыки'], ['map', 'Старый дом']] as const) {
       g.panel.open(mode)
       expect([scene(game.now()), told().text.toLowerCase().includes(word.toLowerCase())], mode).toEqual([mode, true])
       g.panel.close(true)

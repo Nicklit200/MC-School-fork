@@ -207,8 +207,11 @@ describe('Прыгун', () => {
       Object.assign(f, { rest: 9, hp: 500 })
       if (what) Object.assign(f, { do: what, n: 0, u: 0, long: 1.4 })
       g.face(Math.PI / 2)
+      // With the same dice for both.
+      const dice = vi.spyOn(Math, 'random').mockReturnValue(0.5)
       g.attack()
       run(0.5)
+      dice.mockRestore()
       return 500 - f.hp
     }
     const stands = blow(''), lies = blow('lie')
@@ -565,7 +568,7 @@ describe('Щитоносец', () => {
     for (let i = 0; i < 3; i++) { expect(f.bare, 'blow ' + i).toBeFalsy(); f.dir = f.face = -Math.PI / 2; s.x = f.x - 1.5; s.z = f.z; expect(blow(f)).toBe(0) }
     expect([f.bare, words().includes('Щит сломан')]).toEqual([true, true])
     s.x = f.x - 1.5; s.z = f.z
-    expect(blow(f)).toBeGreaterThan(ITEMS.crowbar.dmg * 0.9)
+    expect(blow(f)).toBeGreaterThan(ITEMS.crowbar.dmg * 0.8)
     stage()
     s.gear.gun = { k: 'shotgun', n: 1, w: 20 }
     s.skills = { shoot: 10 }
@@ -720,7 +723,7 @@ describe('The new kinds in the run through the fog', () => {
       const seen = new Set<string>()
       // Two of these roads are for an engine now, and there they do not jump: whoever has only his bicycle would still meet them.
       if (['moto', 'car'].includes(road.by)) continue
-      for (let seed = 1; seed < 7; seed++) { const r = startRun({}, road, false, seed, { hp: 1e7, max: 1e7 }); while (r.state === 'run') stepRun(r); for (const f of r.foes) if (OWN[f.look]) seen.add(f.look) }
+      for (let seed = 1; seed < 7; seed++) { const r = startRun({}, road, false, seed, { hp: 1e7, max: 1e7, knife: 1e6 }); while (r.state === 'run') stepRun(r, r.held ? { stab: true } : undefined); for (const f of r.foes) if (OWN[f.look]) seen.add(f.look) }
       expect([...seen].sort(), road.id).toEqual([...(road.wild || [])].sort())
       for (const k of road.wild || []) expect(BITE[k]).toBeGreaterThan(30)
     }

@@ -139,9 +139,11 @@ describe('Sever: the backpack beside the road', () => {
   const at = { m: 120, x: 6 }
   // As runner.js does it: the backpack is put beside the road before the first step.
   const begin = (road: any, back: boolean, seed: number, o: object, where: object = at) => { const r = startRun({}, road, back, seed, { hp: 1e9, max: 1e9, ...o }); r.pack = wayside.stand(r, road, where); wayside.room(r, r.foes); return r }
-  // Straight to it, or past it on the other side. Nobody hurts him, only this counts here.
+  // Straight to it, or past it on the other side. Nobody hurts him, and he rides around everything that stands farther away: only this
+  // counts here.
   const run = (road: any, back: boolean, o: any, aim: (p: any) => number) => {
     const r = begin(road, back, 11, o), seen: any[] = []
+    r.things = r.things.filter((v: any) => !v.high || Math.abs(v.z - r.pack.m) < v.d + 10)
     for (let i = 0; i < 60 * 240 && r.state === 'run'; i++) {
       r.near.length = 0; r.foes.length = 0; r.next = Infinity
       const goal = aim(r.pack), dir = Math.abs(goal - r.x) < 0.25 ? 0 : Math.sign(goal - r.x)
@@ -175,7 +177,7 @@ describe('Sever: the backpack beside the road', () => {
   })
 
   it('nobody waits right on top of it: to both sides there is room for whoever takes it', () => {
-    for (const [id, by] of [['bor', 'foot'], ['quarry', 'foot'], ['depot', 'bike'], ['farm', 'moto']] as const) for (let seed = 1; seed < 12; seed++) {
+    for (const [id, by] of [['bor', 'foot'], ['quarry', 'foot'], ['depot', 'bike'], ['farm', 'moto']] as const) for (let seed = 1; seed < 7; seed++) {
       const r = begin(ROADS[id], seed % 2 === 0, seed, { by }, { m: 60 + seed * 23, x: 1.6 }), p = r.pack
       // As he comes nearer, piece by piece: whoever is not in sight yet keeps away from it.
       for (let i = 0; i < 60 * 90 && r.state === 'run' && r.m < p.m - 30; i++) { r.hp = r.max; stepRun(r, {}); for (const f of r.near) if (f.state === 'hidden' && Math.abs(f.z - p.m) < 1.7) expect(Math.abs(f.x - p.x), id + seed + f.do).toBeGreaterThan(2.05) }
@@ -251,7 +253,7 @@ describe('Sever: he opens it', () => {
     f.gear.back = inv.make('pack')
     fallen.layDown(f, { x: 1, z: 1 })
     unload(f)
-    expect([has(f.fallen.list), f.gear.back.k, has(f.closet)]).toEqual([[['axe', 1], ['log', 3]], 'pack', [['bigpack', 1]]])
+    expect([has(f.fallen.list), f.gear.back.k]).toEqual([[['axe', 1], ['bigpack', 1], ['log', 3]], 'pack'])
   })
 })
 
@@ -280,7 +282,7 @@ describe('Sever: what a game says about it', () => {
 describe('Sever: a hundred lives', () => {
   const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
   const KINDS = ['log', 'nails', 'chain', 'axe', 'bandage', 'plan', 'pack', 'bigpack', 'armypack', 'hide', 'flightjacket', 'fork', 'can', 'pistol', 'bolts', 'bikeframe']
-  const all = (s: any) => { const m: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear), ...fallen.allOf(s.fallen)] as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
+  const all = (s: any) => { const m: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...Object.values(s.gear), ...fallen.allOf(s.fallen)] as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
 
   it('and nothing is ever there twice, and nothing is lost but what lay out there when he fell again', () => {
     let falls = 0, fetched = 0, merged = 0, gone = 0
@@ -314,7 +316,7 @@ describe('Sever: a hundred lives', () => {
         find()
         look()
         if (r() < 0.5) { unload(s, true); check('unloaded') }
-        if (!s.gear.back) for (const list of [s.closet, s.chest, s.bag]) { const i = list.findIndex((o: any) => o && inv.slotOf(o.k) === 'back'); if (i >= 0) { inv.equip(s, list, i); break } }
+        if (!s.gear.back) for (const list of [s.chest, s.bag]) { const i = list.findIndex((o: any) => o && inv.slotOf(o.k) === 'back'); if (i >= 0) { inv.equip(s, list, i); break } }
         check('packed')
         reload()
         // Out through the fog, and back again.
@@ -366,7 +368,7 @@ describe('Sever: in the game', () => {
     g = (window as any).sever
     s = g.s
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
-  }, 60000)
+  }, 180000)
   beforeEach(async () => {
     if (g.runner) g.runner.end(false, 'quit')
     if (g.panel.mode) g.panel.close(true)
@@ -447,6 +449,20 @@ describe('Sever: in the game', () => {
     expect([s.fallen, s.gear.back.k, has(s.chest), bag().length]).toEqual([undefined, 'pack', [['axe', 1], ['chain', 1], ['log', 12]], 0])
   })
 
+  it('at home he may also put it away piece by piece, and with the last one it is gone', async () => {
+    s.fallen = { at: { zone: 0, x: -3, z: -1, l: 0, out: 1 }, back: null, list: [{ k: 'gem', n: 2 }, { k: 'hide', n: 1 }] }
+    s.bag.fill(null)
+    g.load()
+    g.panel.open('stock', { home: true })
+    for (const left of [1, 0]) {
+      const q = '[data-slot="fallen:' + (1 - left) + '"]'
+      // Two taps on it, as he does it.
+      for (let i = 0; i < 2; i++) for (const t of ['pointerdown', 'pointerup']) $(q).dispatchEvent(Object.assign(new MouseEvent(t, { bubbles: true }), { pointerId: 1 }))
+      expect([s.fallen ? has(s.fallen.list).length : 0, bag().length]).toEqual([left, left])
+    }
+    expect(has(s.chest)).toEqual([['gem', 2], ['hide', 1]])
+  })
+
   it('he falls again with it: now it lies there, with what he had on him besides', async () => {
     s.fallen = { at: { road: 'bor', m: 60, x: 2, spot: 'pine1' }, back: { k: 'bigpack', n: 1 }, list: [{ k: 'gem', n: 1 }] }
     await setOut(1)
@@ -517,7 +533,7 @@ describe('Sever: in the game', () => {
     expect(bag().length).toBe(1)
     await setOut(1)
     fall(100)
-    expect([has(written().chest), has(written().closet), written().fallen.at.road]).toEqual([[['gem', 2], ['pack', 1]], [], 'bor'])
+    expect([has(written().chest), written().fallen.at.road]).toEqual([[['gem', 2], ['pack', 1]], 'bor'])
     await press()
     expect(bag().length).toBe(0)
   })

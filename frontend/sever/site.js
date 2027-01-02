@@ -1,7 +1,7 @@
 // A new part of his house takes its time: what he has paid for is a building site until it stands. Its minutes are those of the
-// clock on the wall: they pass at home, out there and while the game is shut. It goes faster with everybody who lives with him, and one half of it
-// he can build himself, see handiwork.js: then only the other half takes its time. One site at a time. Rules and words without a screen, so that tests can cover them. How long: estate.js, how
-// it looks: scaffold.js.
+// clock on the wall: they pass at home, out there and while the game is shut. It goes faster with everybody who lives with him. Or he
+// builds it himself, see handiwork.js: whoever has done the work has nothing to wait for, it stands at once. One site at a time. Rules and words without a
+// screen, so that tests can cover them. How long: estate.js, how it looks: scaffold.js.
 import { FOLK } from "./data.js";
 import { lives } from "./people.js";
 import { PARTS, SECS, can, levelOf, next, rise, sync } from "./estate.js";
@@ -22,7 +22,7 @@ export const crew = (s, id) => Object.keys(FOLK).filter((k) => lives(s, k)).sort
 
 // ---------- the site ----------
 // s.site: { id, to, t, all, hand, at }: which part, which level it becomes, so many seconds of it are done, of how many, how much of
-// his own share he has done, 0 to 1, and until when it has been counted: the time of day. clock: for tests.
+// it he has built himself, 0 to 1, and until when it has been counted: the time of day. clock: for tests.
 export const clock = { now: () => Date.now() };
 export const part = (s) => (s.site ? Math.min(1, s.site.t / s.site.all) : 0);
 export const due = (s) => !!s.site && s.site.t >= s.site.all;
@@ -56,22 +56,17 @@ export function finish(s) {
 }
 
 // ---------- his own hands ----------
-// One half of the building is his. Whoever goes away in the middle has done his part of that, and can do the rest another time. If only a
-// moment would be left after that, it is ready.
-export const HALF = 0.5, MOMENT = 30;
-// How far the half is that takes its time, 0 to 1: without him it is the whole.
-export const alone = (s) => { const v = s.site, own = v ? v.all * HALF * v.hand : 0; return v ? Math.max(0, Math.min(1, (v.t - own) / Math.max(1, v.all - own))) : 0; };
-// So long it would still take if he did all of his half now.
-export const after = (s) => { const v = s.site, rest = v ? Math.max(0, v.all - v.t - v.all * HALF * (1 - v.hand)) / pace(s, v.id) : 0; return rest < MOMENT ? 0 : rest; };
+// Whoever goes away in the middle has that much less to wait for, and can do the rest another time. If only a moment would be left, it is ready.
+export const MOMENT = 30;
 export const mayHelp = (s) => !!s.site && !s.zone && !s.wave && s.site.hand < 0.999 && !due(s);
-// share: how much of the whole scene he has done by now, 0 to 1. Returns the seconds he has saved.
+// share: how much of the scene he has done by now, 0 to 1. With the last stroke of it the house stands. Returns the seconds he has saved.
 export function lend(s, share) {
   const v = s.site;
   if (!v || !(share > v.hand)) return 0;
   const was = left(s), hand = Math.min(1, share);
-  v.t = Math.min(v.all, v.t + v.all * HALF * (hand - v.hand));
+  v.t = Math.min(v.all, v.t + v.all * (hand - v.hand));
   v.hand = hand;
-  if (hand >= 1 && left(s) < MOMENT) v.t = v.all;
+  if (hand > 0.999 || left(s) < MOMENT) v.t = v.all;
   return was - left(s);
 }
 
@@ -80,7 +75,7 @@ export const span = (sec) => (sec < 50 ? Math.max(5, Math.ceil(sec / 5) * 5) + "
 export const titleOf = ({ id, to }) => PARTS[id].levels[to - 1].name;
 const low = (v) => titleOf(v).toLowerCase();
 // What the hand says before it.
-export const label = (s) => (due(s) ? "Почти готово" : mayHelp(s) ? (s.site.hand ? "Достроить свою половину: ещё " : "Построить свою половину: ещё ") + span(left(s)) : low(s.site)[0].toUpperCase() + low(s.site).slice(1) + ": ещё " + span(left(s)));
+export const label = (s) => (due(s) ? "Почти готово" : mayHelp(s) ? (s.site.hand ? "Достроить" : "Построить") + " руками или ждать " + span(left(s)) : low(s.site)[0].toUpperCase() + low(s.site).slice(1) + ": ещё " + span(left(s)));
 // How long it takes with those who live here now, for the window of the base before he begins.
 export const promise = (s, id) => span(secsOf(id, levelOf(s, id) + 1) / pace(s, id));
 export const begun = (s) => "Стройка на " + span(left(s));

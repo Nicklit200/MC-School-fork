@@ -4,7 +4,7 @@
 import * as T from "three";
 import { picture } from "./bunk.js";
 import { ITEMS } from "./data.js";
-import { hereOf, isHere, layDown, lookOf, opened, shut } from "./fallen.js";
+import { allOf, hereOf, isHere, layDown, lookOf, opened, shut } from "./fallen.js";
 import { createFlare, drawFlare, drawPack } from "./flare.js";
 import "./flaresound.js";
 import { equip, pour, slotCount } from "./inventory.js";
@@ -64,7 +64,15 @@ export function createBackpack(g) {
       g.panel.open("store", { name: lookOf(s.fallen) ? "Ваш рюкзак" : "Ваши вещи", art: lookOf(s.fallen) || "cloth", list, once: true, first: () => wear(list), onClose: done });
     },
     // Something has changed: it is empty, or it has been put away at home.
-    sync() { if (!o) return; if (isHere(s)) { o.loot = s.fallen.list; return; } const q = o; clear(); g.finish(q); },
+    sync() {
+      if (!o) return;
+      // The last thing in it has gone onto the shelves by hand. As long as he looks into it he may still put something back.
+      if (isHere(s) && g.panel.mode !== "store" && !allOf(s.fallen).length) shut(s);
+      if (isHere(s)) return void (o.loot = s.fallen.list);
+      const q = o;
+      clear();
+      g.finish(q);
+    },
     // Where it is, for the small map.
     mark: () => o,
     // The one light of the yard goes there as long as nothing else needs it and he is near: everything around it gets red.

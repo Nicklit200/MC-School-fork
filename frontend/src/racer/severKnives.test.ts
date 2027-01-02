@@ -10,8 +10,6 @@ import { KITS } from '../../sever/kits.js'
 // @ts-ignore
 import { WORTH } from '../../sever/market.js'
 // @ts-ignore
-import { slotOf } from '../../sever/pack.js'
-// @ts-ignore
 import { longOf, rareOf } from '../../sever/rarity.js'
 // @ts-ignore
 import { startRun, ROADS } from '../../sever/roads.js'
@@ -44,7 +42,7 @@ describe('Sever knives for the road', () => {
 
   it('of the army is forged at the second furnace, one step rarer than the ordinary one', () => {
     const r = RECIPES.armyknife
-    expect([r.at, r.lvl, forged('armyknife'), slotOf('armyknife'), ITEMS.armyknife.one]).toEqual(['furnace', 2, true, 'knife', true])
+    expect([r.at, r.lvl, forged('armyknife'), inv.slotOf('armyknife'), ITEMS.armyknife.one]).toEqual(['furnace', 2, true, 'knife', true])
     expect([rareOf('armyknife') - rareOf('knife'), longOf('armyknife') > longOf('knife'), WORTH.armyknife > WORTH.knife * 3]).toEqual([1, true, true])
     // The page of the better furnace tells of it.
     expect(LEVELS.furnace[0].gives).toContain('armyknife')
@@ -58,7 +56,7 @@ describe('Sever knives for the road', () => {
   })
 
   it('go to his belt when there is none yet, and two of them can be his', () => {
-    const s = game({ zone: 0, chest: Array(30).fill(null) })
+    const s = game({ zone: 0, chest: Array(30).fill(null), built: [{ t: 'furnace', x: 0, z: 0, rot: 0, grade: 1 }] })
     for (const k of ['steel', 'hide', 'rope']) s.chest[s.chest.indexOf(null)] = inv.make(k, 6)
     expect(produce(s, 'armyknife')).toMatchObject({ n: 1, hand: true })
     expect(s.gear.knife).toEqual({ k: 'armyknife', n: 1, w: 2 })

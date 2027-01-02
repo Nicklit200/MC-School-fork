@@ -235,7 +235,7 @@ const PARTS = {
       }
       // Coal for the forge lies beside it, up to the wall.
       if (l > 4) put("sacks", -6.56, -10.31, E, { n: 3, w: 1.1 });
-      if (l > 2) { put("gunrack", -4.3, -7.5, -E, { n: 6 }); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.42, -4.46, 0);
+      if (l > 2) { put("partscase", -4.3, -7.5, -E); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.42, -4.46, 0);
       if (l > 3) put("target", -9.1, -8.4, 0);
       lamp(c, -7.4, -6.2, 2.05, 18, 9); if (l > 2) lamp(c, -5.5, -9.6, 2.05, 12, 6);
     });

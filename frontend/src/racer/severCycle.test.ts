@@ -610,8 +610,9 @@ describe('Sever bicycle in the game', () => {
     run(0.5)
     expect([g.auto, o.fill.wait, g.job]).toEqual([false, true, null])
     s.bag[0] = null
-    g.setAuto(true)
-    run(4)
+    // From where he stood before: there he gets at it, whatever else stands around it in this wood.
+    Object.assign(s, { x: o.x + 0.9, z: o.z })
+    for (let i = 0; i < 20 && !o.empty; i++) { if (!g.auto) g.setAuto(true); run(1) }
     g.setAuto(false)
     expect([of(s.bag, 'wheel'), o.empty]).toEqual([1, true])
   }, 60000)
@@ -713,7 +714,7 @@ describe('Sever bicycle in the game', () => {
     g.use()
     expect([g.panel.mode, text('.store h2'), document.querySelectorAll('.store [data-slot^="bike:"]').length]).toEqual(['boot', 'Багажник', 15])
     // First his backpack, then all that lies at home.
-    expect([...document.querySelectorAll('.goods h3')].map((e) => e.textContent)).toEqual([expect.stringMatching(/^(Рюкзак|Карманы)$/), 'Склад'])
+    expect([...document.querySelectorAll('.goods h3')].map((e) => e.textContent)).toEqual([expect.stringMatching(/^(Рюкзак|Карманы)$/), expect.stringMatching(/^Склад\d+ \/ \d+$/)])
     const tap = (q: string) => { const e = $(q); e.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerId: 1 })); e.dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true }), { pointerId: 1 })) }
     tap('.goods button.ware'); tap('.goods [data-slot="bag:2"]'); tap('.goods button.ware')
     expect([box(), of(s.chest, 'log'), s.bag[2]]).toEqual([['0zipgun1', '1rope4', '2log5'], 7, null])

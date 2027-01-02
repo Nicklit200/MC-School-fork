@@ -547,7 +547,8 @@ describe('«Гром» in the game', () => {
     g.travel(4)
     await until(() => !!g.runner)
     Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
-    for (let i = 0; i < 9000 && g.runner.run.state === 'run'; i++) g.runner.frame(DT)
+    // From where the car stands he goes on on foot. Whoever is caught then is dead, so this time nobody is in his way.
+    for (let i = 0; i < 9000 && g.runner.run.state === 'run'; i++) { const { run } = g.runner; if (run.by === 'foot') run.foes.length = run.near.length = 0; g.runner.frame(DT); if (i % 400 === 0) await new Promise((r) => setTimeout(r)) }
     expect([g.runner.run.state, g.runner.run.by, g.runner.view.dash, s.grom.hp]).toEqual(['done', 'foot', null, 0])
     expect(text('#run .slip')).toMatch(/Трасса зачищена на \d+%/)
     s.hp = 100
