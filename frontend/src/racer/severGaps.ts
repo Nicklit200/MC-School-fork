@@ -164,9 +164,9 @@ export function gaps(w: any, { shut = SHUT, wide = WIDE, dent = DENT, list = thi
 export const tell = (g: Gap) => `${g.room || 'outside'}${g.l ? ' (' + g.l + ')' : ''}: ${g.a.name} [${g.a.x.toFixed(2)}, ${g.a.z.toFixed(2)}] - ${g.b.name} [${g.b.x.toFixed(2)}, ${g.b.z.toFixed(2)}] ${g.d.toFixed(2)} m at ${g.x.toFixed(2)}, ${g.z.toFixed(2)}`
 
 // ---------- where he gets ----------
-// Every storey in squares of an eighth of a metre: 1 he fits there, 2 he gets there from where one comes in. All doors are open. The same as
+// Every storey in squares of seventeen centimetres, just fine enough for every door: 1 he fits there, 2 he gets there from where one comes in. All doors are open. The same as
 // asking blocked() for every square, only much quicker: every thing marks what lies under it.
-export function walk(w: any, { step = 0.125, body = BODY, list = things(w) } = {}) {
+export function walk(w: any, { step = 0.175, body = BODY, list = things(w) } = {}) {
   // So far over the border he walks before the map opens, see rim() in game.js.
   const E = (w.edge ?? w.place?.edge ?? 21.5) + 0.6, N = ceil((E * 2) / step), stairs = w.place?.stairs || [], levels = [...new Set<number>([0, ...stairs.flatMap((f: any) => [f.a, f.b])])], at = (i: number) => -E + (i + 0.5) * step, cell = (v: number) => floor((v + E) / step)
   const maps = new Map<number, Uint8Array>(), clip = (v: number) => max(0, min(N - 1, v))
