@@ -354,6 +354,8 @@ describe('Sever people who go out and come home, in the game', () => {
     // Somebody who waits for something says so in the same line: then there are fewer pictures before it, and it stays within the card.
     for (const k of ['iron', 'log']) for (const [i, o] of s.chest.entries()) if (o?.k === k) s.chest[i] = null
     works.order(s, 'ingot', 40)
+    // He waits at home for it this time.
+    Object.assign(s.orders.smelter, { out: undefined, next: 1e12 })
     await go(1)
     for (let t = 0; t < 420; t += 2) { s.time += 2; if (s.village) s.village.hungry = 0; for (const [i, o] of s.chest.entries()) if (o?.k === 'log') s.chest[i] = null; works.work(s) }
     await go(0)
