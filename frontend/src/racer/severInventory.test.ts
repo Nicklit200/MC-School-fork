@@ -210,7 +210,8 @@ describe('Sever inventory', () => {
     const s = inv.restore(JSON.stringify(old), null)
     expect([s.step, inv.level(s).l, s.gear.weapon.k, s.gear.gun, s.built.length, inv.sumOf(s.chest, 'log')]).toEqual([8, 4, 'bat', null, 0, 3])
     const late = inv.restore(JSON.stringify({ ...old, step: 23, won: true }), null)
-    expect(STEPS[late.step].tasks[0].key).toBe('get:coal')
+    // The story has gone on since then: how it ends he has still to read.
+    expect([STEPS[late.step].tasks[0].key, late.count['told:end']]).toEqual(['get:coal', undefined])
     expect(inv.restore(JSON.stringify(s), null).step).toBe(8)
   })
 
@@ -403,7 +404,7 @@ describe('Sever inventory', () => {
 
   it('starts the base with a handmade bench that makes the other stations', () => {
     for (const k of ['bench', 'smallbox']) expect(madeAt(k)).toBe('items')
-    for (const k of ['furnace', 'saw', 'gunbench', 'siren', 'radio', 'loom', 'bat']) expect(madeAt(k)).toBe('bench')
+    for (const k of ['furnace', 'saw', 'gunbench', 'loom', 'bat']) expect(madeAt(k)).toBe('bench')
     // What he wears comes from the loom.
     for (const k of ['cap', 'jacket', 'jeans', 'boots', 'vest', 'armor', 'bigpack', 'med']) expect(madeAt(k)).toBe('loom')
     // What is of iron through and through is forged where the fire is.

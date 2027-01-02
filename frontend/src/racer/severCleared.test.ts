@@ -132,7 +132,7 @@ describe('Sever: a road in percent, in the game', () => {
     if (g.runner) g.runner.end(false, 'quit')
     if (g.panel.mode) g.panel.close(true)
     delete s.due
-    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, base: {}, wave: 0, buff: null, track: 'main', folk: {}, riding: '', chest: Array(15).fill(null), ...gone('bor', 6) })
+    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, base: {}, buff: null, track: 'main', folk: {}, riding: '', chest: Array(15).fill(null), ...gone('bor', 6) })
     s.bag.fill(null); s.built.length = 0
     s.cycle.out = false
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:gate': 1 })

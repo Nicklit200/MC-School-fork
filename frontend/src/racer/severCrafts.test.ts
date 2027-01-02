@@ -113,7 +113,7 @@ describe('Sever crafts in the game', () => {
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1 })
   }, 180000)
-  beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); fresh(7); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
+  beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, time: 5000, hp: 90, food: 90, water: 90 }); fresh(7); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
   // A breath after every go: a minute without one, and the runner takes this file for dead.
   afterEach(async () => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } await new Promise((r) => setTimeout(r, 0)) })
 
@@ -157,9 +157,8 @@ describe('Sever crafts in the game', () => {
       // The page goes away and comes back.
       const saved = inv.restore(JSON.stringify(s), null)
       expect(saved.built.find((b: any) => b.t === t).mine).toEqual(mid || undefined)
-      if (g.crafts.on) { if (i % 3 === 0) now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (i % 3 === 1) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else s.wave = 1 }
+      if (g.crafts.on) { if (i % 3 === 0) now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (i % 3 === 1) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else g.crafts.close() }
       for (let j = 0; j < 20 && g.crafts.on; j++) g.crafts.frame(1 / 30)
-      s.wave = 0
       expect(g.crafts.on).toBe(false)
       const after = goods(), own = labor.mineOf(s, t)
       for (const [q, c] of Object.entries(cost)) expect(before[q] - (after[q] || 0), k + ' ' + q + ' ' + i).toBe((c as number) * (own ? own.done : n))
@@ -244,14 +243,18 @@ describe('Sever crafts in the game', () => {
       expect([t, labor.mineOf(s, t), goods()[k], shouts]).toEqual([t, null, 3, []])
     }
   })
-  it('does not send him to the fire while they attack, and takes nothing for it', () => {
+  it('does not send him to the fire while one of the dead is after him: it lies ready there until he has peace', () => {
     home(1, { iron: 40, log: 40 }); beside('furnace')
+    const f = g.spawn('walker', s.x + 3, s.z, { alert: true })
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot', times: 3 })
-    s.wave = 1
     ;(document.querySelector('[data-op="make"]') as HTMLButtonElement)?.click()
     for (let i = 0; i < 20; i++) g.crafts.frame(0.02)
-    expect([g.crafts.on, labor.mineOf(s, 'furnace'), goods().iron]).toEqual([false, null, 40])
-    s.wave = 0
+    expect([g.crafts.on, g.panel.mode, labor.mineOf(s, 'furnace'), goods().iron]).toEqual([false, null, expect.objectContaining({ k: 'ingot', n: 3, done: 0 }), 40])
+    g.foes.splice(0); f.g.removeFromParent()
+    g.use(beside('furnace'))
+    expect(g.crafts.on).toBe(true)
+    g.crafts.close()
+    for (let i = 0; i < 20 && g.crafts.on; i++) g.crafts.frame(1 / 30)
   })
   it('says so when the material has run out in the middle', () => {
     home(1, { iron: 40, log: 40 }); beside('furnace')

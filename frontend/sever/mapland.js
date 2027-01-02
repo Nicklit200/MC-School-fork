@@ -204,7 +204,6 @@ function house({ m, stand, keep, state, ground }) {
   if (lv.house) { pipe(-0.6, -10.3, 1, 1.4 + (lv.house > 2 ? 0.9 : 0), 0x93564a); stand(-0.6 * Y, -10.3 * Y); m.smoke(0, 2.6 + (lv.house > 2 ? 0.8 : 0), 0, 2.2, 1, 0.2, [0xb9b6ae, 0xcac7c0, 0xdad8d2]); }
   if (lv.smeltery > 1) pipe(-15.8, -2.2, 0.8, lv.smeltery > 2 ? 2 : 1.3, 0xa8604a, 0.16);
   if (lv.kitchen) pipe(10.2, -8.2, 0.9, 0.9, 0x93564a);
-  if (lv.mast) { stand(1.6 * Y, -7.5 * Y); m.box(0, 1.6, 0, 0.3, 0.26, 0.2, 0xd8402c); if (lv.mast > 1) { m.beam([0, 1.5, 0], [0, 4, 0], 0.06, 0xd8402c); m.lump(0, 4, 0, 0.09, 0xff5a3c, { kind: KIND.glow }); } }
   if (lv.farm > 2) { stand(9.9 * Y, -15.4 * Y); m.box(0, 0, 0, 2.1, 0.5, 1.8, 0xb8d4d0).roof(0, 0.5, 0, 2.1, 0.45, 1.8, 0xd4e8e4, { wall: 0xb8d4d0 }); }
   // The court: a well, a fire, the old car.
   stand(WELL[0] * Y, WELL[1] * Y); m.drum(0, 0, 0, 0.4, 0.36, 0x9f9aa0, { sides: 9, top: 0x20343c });

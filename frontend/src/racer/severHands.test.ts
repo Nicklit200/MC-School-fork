@@ -49,8 +49,8 @@ const SIZES: At[] = [[734, 373], [844, 390], [667, 375]], FILES = ['handiwork', 
 const source = (n: string) => readFileSync(resolve(process.cwd(), 'sever/' + n + '.js')).toString()
 // Three houses: he has hardly begun, he is half way, and there is nothing left but this.
 const HOUSES: Record<string, object> = {
-  poor: { house: 1, workshop: 1 }, mid: { house: 2, workshop: 3, carpentry: 2, smeltery: 2, store: 2, garage: 2, kitchen: 1, farm: 2, fence: 1, mast: 1, mine: 1 },
-  rich: { house: 3, workshop: 5, carpentry: 3, smeltery: 3, store: 4, garage: 3, kitchen: 2, farm: 3, fence: 3, mast: 2, mine: 1 },
+  poor: { house: 1, workshop: 1 }, mid: { house: 2, workshop: 3, carpentry: 2, smeltery: 2, store: 2, garage: 2, kitchen: 1, farm: 2, fence: 1, mine: 1 },
+  rich: { house: 3, workshop: 5, carpentry: 3, smeltery: 3, store: 4, garage: 3, kitchen: 2, farm: 3, fence: 3, mine: 1 },
 }
 
 describe('Sever hands, what is written down', () => {
@@ -133,7 +133,7 @@ describe('Sever hands in the game', () => {
   beforeEach(() => {
     size(SIZES[0])
     if (g.panel.mode) g.panel.close(true)
-    Object.assign(s, { zone: 0, step: 99, wave: 0 })
+    Object.assign(s, { zone: 0, step: 99 })
     done.length = told.length = 0
     drawn = new Map()
     gone.clear()
@@ -189,20 +189,19 @@ describe('Sever hands in the game', () => {
     })
   }
 
-  it('can be left at any moment, by the cross, by a key, by the game, and because somebody is at the gate', () => {
+  it('can be left at any moment, by the cross, by a key and by the game', () => {
     house('mid', 'workshop', 2)
-    const ways = [() => now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })), () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })), () => g.handiwork.close(), () => { s.wave = 2 }]
-    for (let i = 0; i < 16; i++) {
+    const ways = [() => now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })), () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })), () => g.handiwork.close()]
+    for (let i = 0; i < 15; i++) {
       done.length = 0
       open('workshop', 2)
       play('left ' + i, good, 0.1 + i * 2.1)
       if (!g.handiwork.on) continue
       const share = now().share
-      ways[i % 4]()
+      ways[i % 3]()
       for (let n = 0; n < 12 && g.handiwork.on; n++) now().step(1 / 30)
       // What he was just about to finish may still count, but nothing he has done is lost.
-      expect([g.handiwork.on, done.length, done[0] >= share], 'way ' + (i % 4) + ' after ' + (0.1 + i * 2.1)).toEqual([false, 1, true])
-      s.wave = 0
+      expect([g.handiwork.on, done.length, done[0] >= share], 'way ' + (i % 3) + ' after ' + (0.1 + i * 2.1)).toEqual([false, 1, true])
     }
     expect(shouts).toEqual([])
   })

@@ -137,7 +137,7 @@ describe('Sever combine in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     if (s.zone) { s.follow = null; g.travel(0); for (let n = 0; n < 300 && (s.zone || g.paused); n++) { g.runner?.act('skip'); await sleep(10) } if (g.panel.mode) g.panel.close(true) }
     const who = o.who || 'mechanic', rest = ALL.filter((k) => k !== who), free = PLACES.filter((p) => p !== 'cab')
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, skills: {}, track: 'main', wave: 0, follow: null, folk: {}, cast: { cab: who, ...Object.fromEntries(free.map((p, i) => [p, rest[i]])) }, open: {}, dead: [], built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }, { t: 'moto', x: 12, z: 15, rot: 0, store: Array(30).fill(null) }] })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, skills: {}, track: 'main', follow: null, folk: {}, cast: { cab: who, ...Object.fromEntries(free.map((p, i) => [p, rest[i]])) }, open: {}, dead: [], built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }, { t: 'moto', x: 12, z: 15, rot: 0, store: Array(30).fill(null) }] })
     for (const k of Object.keys(s.count)) if (/^(out|own|met|way|once:hold)/.test(k)) delete s.count[k]
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'open:chest': 1, 'once:gate': 1, 'once:smoke': 1, 'once:cab': 1, call: 1, 'call:cab': 1, called: 1e9, 'zone:3': 1, 'zone:4': 1 }, o.count)
     s.chest.fill(null)

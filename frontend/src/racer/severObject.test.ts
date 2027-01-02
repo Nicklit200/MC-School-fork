@@ -63,7 +63,7 @@ const has = (k: string) => inv.count(s, k)
 // A trip to the bunker with an empty memory of it, unless it says otherwise.
 function arrive(o: any = {}, keep = false) {
   if (g.panel.mode) g.panel.close(true)
-  Object.assign(s, { zone: 7, l: 0, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, buff: null, follow: null, dead: [], open: {}, trips: s.trips + 1, built: [{ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) }], bag: Array(20).fill(null), gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }, track: 'bunker' }, o)
+  Object.assign(s, { zone: 7, l: 0, hp: 100, food: 100, water: 100, step: 99, buff: null, follow: null, dead: [], open: {}, trips: s.trips + 1, built: [{ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) }], bag: Array(20).fill(null), gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }, track: 'bunker' }, o)
   if (!keep) { delete s.places[7]; for (const k of Object.values(DID) as string[]) delete s.count[k]; for (const k of Object.keys(SAYS7)) delete s.count['said7:' + k]; s.count[(DID as any).call] = 1 }
   Object.assign(s.count, { 'equip:weapon': 1, 'zone:7': 1, 'once:smoke': 1, 'open:chest': 1 })
   g.load(true)
@@ -531,7 +531,7 @@ describe('Sever bunker: words and old saves', () => {
     if (g.panel.mode) g.panel.close(true)
     for (const k of [...(Object.values(DID) as string[]), 'zone:7']) delete s.count[k]
     s.chest[0] = { k: 'fuel', n: 1 }
-    Object.assign(s, { zone: 0, l: 0, x: 4.6, z: 4.4, step: 99, wave: 0, raid: null, follow: null, folk: {}, cast: {}, track: 'main', built: [] })
+    Object.assign(s, { zone: 0, l: 0, x: 4.6, z: 4.4, step: 99, follow: null, folk: {}, cast: {}, track: 'main', built: [] })
     g.load()
     alone()
     run(26)
@@ -555,7 +555,7 @@ describe('Sever bunker: words and old saves', () => {
   it('takes him there and home again on the motorcycle, and over the army road as long as somebody waits on it', async () => {
     const free = (...ids: string[]) => Object.fromEntries((Object.values(ROADS) as any[]).filter((r) => r.groups.length && !ids.includes(r.id)).map((r) => { const dead = r.groups.flatMap(foesOf); return [r.id, { v: 2, of: dead.length, been: true, open: true, dead }] }))
     if (g.panel.mode) g.panel.close(true)
-    Object.assign(s, { zone: 0, l: 0, x: 4.6, z: 4.4, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, follow: null, folk: {}, built: [motor()], bag: Array(20).fill(null), roads: free(), cycle: { ...s.cycle, out: false, tank: 0, pick: 'moto' } })
+    Object.assign(s, { zone: 0, l: 0, x: 4.6, z: 4.4, hp: 100, food: 100, water: 100, step: 99, follow: null, folk: {}, built: [motor()], bag: Array(20).fill(null), roads: free(), cycle: { ...s.cycle, out: false, tank: 0, pick: 'moto' } })
     s.chest.fill(null)
     s.chest[0] = { k: 'fuel', n: 1 }
     g.load()

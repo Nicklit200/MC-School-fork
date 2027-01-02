@@ -161,7 +161,7 @@ describe('Sever mechanic at work', () => {
     Object.assign(p.o, { x: j.x, z: j.z })
     v.run(3)
     expect(p.low).toBe(1)
-    v.s.wave = 1
+    v.g.danger = () => true
     v.run(22)
     expect([p.inside, p.low]).toEqual([true, 0])
   })
@@ -184,7 +184,7 @@ describe('Sever garage in the game', () => {
   }, 60000)
   beforeEach(() => {
     if (g.panel.mode) g.panel.close(true)
-    Object.assign(s, { zone: 0, x: -7, z: 13, hp: 100, food: 60, water: 60, step: 99, wave: 0, built: [{ t: 'garage', x: -6, z: 12, rot: 0 }, bike()], folk: {}, fire: { t: 'fire', heat: 0 } })
+    Object.assign(s, { zone: 0, x: -7, z: 13, hp: 100, food: 60, water: 60, step: 99, built: [{ t: 'garage', x: -6, z: 12, rot: 0 }, bike()], folk: {}, fire: { t: 'fire', heat: 0 } })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, kill: 1, call: 1, 'call:lodge': 1, 'call:adit': 1, called: 1e9 })
     intoHouse(rich(s))
     g.load()

@@ -33,7 +33,7 @@ export function worth(s, { k, w }) {
   if (slot === "weapon") return it.dmg * Math.min(1, w / 8) * (TOOLS.includes(k) ? 0.5 : 1);
   return (slot === "back" ? it.cells : it.hp) || 0;
 }
-// With this nobody runs through the fog: it is for the horde before his own fence. He sees it, but it stays at home.
+// With this nobody runs through the fog: it is for the crowd at his own fence. He sees it, but it stays at home.
 export const isHeavy = (k) => !!ITEMS[k]?.heavy;
 // Whatever is too heavy goes onto the shelves before he sets out, wherever he has it. Returns what it was.
 export function lighten(s) {
@@ -383,7 +383,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     const left = tracked(() => lighten(s));
     if (left?.length) said = '<b class="no">' + ITEMS[left[0]].name + " остаётся дома</b>";
   }
-  // He goes back and stays at home: what was too heavy to come along is in his hands again, for the horde may be near.
+  // He goes back and stays at home: what was too heavy to come along is in his hands again, for the dead may be near.
   function undo() {
     const i = heavy && !s.zone && !s.gear.gun ? s.chest.findIndex((o) => o?.k === heavy.k && o.w === heavy.w) : -1;
     heavy = null;

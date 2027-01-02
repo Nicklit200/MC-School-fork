@@ -231,7 +231,7 @@ beforeAll(async () => {
   g = (window as any).sever
   s = g.s
   s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
-  Object.assign(s, { step: 99, wave: 0, spots: {}, built: [] })
+  Object.assign(s, { step: 99, spots: {}, built: [] })
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'open:truck': 1 })
   town()
 }, 60000)

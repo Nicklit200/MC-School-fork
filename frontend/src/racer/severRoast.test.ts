@@ -108,9 +108,9 @@ describe('Sever: he roasts it himself, in the game', () => {
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1 })
     s.built.push(...Array.from({ length: 6 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
   }, 180000)
-  beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); fresh(7); let dice = 4711; vi.spyOn(Math, 'random').mockImplementation(() => (dice = (dice * 16807) % 2147483647) / 2147483647); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
+  beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { zone: 0, step: 99, time: 5000, hp: 90, food: 90, water: 90 }); fresh(7); let dice = 4711; vi.spyOn(Math, 'random').mockImplementation(() => (dice = (dice * 16807) % 2147483647) / 2147483647); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
   // Where the fat drips is the same in every run. A breath after every go: a minute without one, and the runner takes this file for dead.
-  afterEach(async () => { vi.restoreAllMocks(); s.zone = 0; s.wave = 0; if (g.crafts.on) { g.crafts.close(); quit() } await new Promise((r) => setTimeout(r, 0)) })
+  afterEach(async () => { vi.restoreAllMocks(); s.zone = 0; if (g.crafts.on) { g.crafts.close(); quit() } await new Promise((r) => setTimeout(r, 0)) })
 
   for (const [i, n] of [1, 4, 7, 12, 99].entries()) for (const [who, thumb] of [['good', good], ['clumsy', clumsy]] as const) for (const times of [0, 2]) {
     if (who === 'clumsy' && (n === 1 || n === 99) && !times) continue
@@ -143,8 +143,8 @@ describe('Sever: he roasts it himself, in the game', () => {
       const off = !!now()?.k.log || !g.crafts.on, mid = has()
       // The page goes away and comes back: then it is as he sees it.
       const kept = JSON.parse(localStorage.getItem('mindcrafti.sever.v3') || 'null'); if (off) expect([stock.tally(kept.chest).roast, kept.fire.heat]).toEqual([mid[3], mid[2]])
-      if (g.crafts.on) { if (i % 3 === 0) now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (i % 3 === 1) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else s.wave = 1 }
-      quit(); s.wave = 0
+      if (g.crafts.on) { if (i % 3 === 0) now().el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true })); else if (i % 3 === 1) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); else g.crafts.close() }
+      quit()
       expect([i, g.crafts.on, document.querySelector('#hands')]).toEqual([i, false, null])
       if (off) { after++; expect([i, has()]).toEqual([i, mid]); expect(mid[3]).toBeGreaterThanOrEqual(6); expect(mid[0]).toBe(2) } else { before++; expect([i, has(), s.count['table:roast'] || 0]).toEqual([i, had, i % 3 ? 2 : 0]) }
       if (g.panel.mode) g.panel.close(true)
@@ -249,8 +249,8 @@ describe('Sever: he roasts it himself, in the game', () => {
     const h = fire().F.h, x = s.x - o.x, z = s.z - o.z, l = Math.hypot(x, z); expect([h.x, h.z].map((v: number) => +v.toFixed(3))).toEqual([x / l, z / l].map((v) => +v.toFixed(3)))
     play(good); expect([bag(), s.fire.heat, JSON.stringify(s.chest) === chest, shouts]).toEqual([{ meat: 0, birchlog: 0, roast: 4 }, 2, true, []])
   })
-  it('is no place to sit down while they come over the fence or are after him: then the spit turns by itself', () => {
-    camp({ meat: 9, log: 9 }, 2); s.wave = 1
+  it('is no place to sit down while one of the dead is after him: then the spit turns by itself', () => {
+    camp({ meat: 9, log: 9 }, 2); g.spawn('walker', s.x + 4, s.z, { alert: true })
     g.panel.open('fire', { times: 7 }); op('roast').click()
     expect([g.crafts.on, g.panel.mode, has()]).toEqual([false, 'fire', [9, 9, 0, 0]])
     // Five pieces fit on it, as before there was a game for it.

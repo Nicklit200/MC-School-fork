@@ -76,7 +76,7 @@ describe('Sever rig, the rules', () => {
     expect([rig.stands(s, 'bike'), rig.opens(s, 'bike')]).toEqual([false, false])
     s.built.push(BENCH)
     expect([rig.stands(s, 'bike'), rig.stands(s, 'moto'), rig.opens(s, 'bike')]).toEqual([true, false, true])
-    expect([rig.opens({ ...s, zone: 1 }, 'bike'), rig.opens({ ...s, wave: 1 }, 'bike')]).toEqual([false, false])
+    expect(rig.opens({ ...s, zone: 1 }, 'bike')).toBe(false)
     s.built.push({ t: 'garage', x: 0, z: 0, rot: 0 })
     expect(rig.stands(s, 'moto')).toBe(true)
     s.built.push(bike(), moto())
@@ -161,7 +161,6 @@ describe('Sever rig, the rules', () => {
     expect(['bikeframe', 'wheel', 'chain', 'apple', 'gasket'].map((p) => rig.good(s, 'bike', p))).toEqual(['fit', 'wait', 'wait', '', ''])
     rig.put(s, 'bike', 'bikeframe')
     expect(['bikeframe', 'wheel', 'chain', 'apple'].map((p) => rig.good(s, 'bike', p))).toEqual(['', 'fit', 'fit', ''])
-    expect(rig.good({ ...s, wave: 1 }, 'bike', 'wheel')).toBe('wait')
     expect(rig.kindsOf('bike')).toEqual(rig.list('bike'))
     s.built.push(bike())
     expect(rig.good(s, 'bike', 'chain')).toBe('')
@@ -187,7 +186,7 @@ describe('Sever rig, the rules', () => {
   it('says everything in one line of his phone', () => {
     const s = game({ built: [BENCH] })
     for (const k of rig.KINDS) for (const p of rig.list(k)) { fits(rig.whence(k, p)); fits(rig.WORD[p] || ITEMS[p].name); fits(ITEMS[p].name); fits(rig.no(s, k, p)) }
-    for (const k of ['bike', 'moto']) { fits(rig.label(s, k)); fits(rig.no({ ...s, zone: 1 }, k, rig.list(k)[0])); fits(rig.no({ ...s, wave: 1 }, k, rig.list(k)[0])) }
+    for (const k of ['bike', 'moto']) { fits(rig.label(s, k)); fits(rig.no({ ...s, zone: 1 }, k, rig.list(k)[0])) }
     for (const t of [rig.DONE, ...Object.values(cycle.SAYS).flat() as string[], cycle.WRECK]) fits(t)
     for (const f of ['rigview.js', 'rigparts.js', 'rigbag.js', 'rignodes.js', 'rig.js']) for (const [t] of readFileSync(resolve(process.cwd(), 'sever', f), 'utf8').matchAll(/"[А-ЯЁ][^"]*"/g)) if (![rig.NEWS, rig.LAID, rig.KNOTS].includes(t.slice(1, -1))) fits(t.slice(1, -1)) // Those three stand on a card with room for them.
   })
@@ -279,8 +278,9 @@ describe('Sever rig, older games', () => {
   const at = (k: string) => STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === k))
 
   it('find every task where it was: the chapter about the bicycle still has two steps', () => {
-    // The first task of every step of the version before, by its number. A running game knows its place only by that.
-    const WAS = ['open:truck', 'equip:weapon', 'kill', 'get:berry', 'eat', 'house', 'open:chest', 'get:stone', 'craft:axe', 'cut:tree', 'craft:pick', 'cut:rock', 'craft:knife', 'zone:1', 'once:gate', 'kill:deer', 'roast', 'craft:spear', 'kill:1', 'clear:bor', 'get:iron', 'build:bench', 'build:furnace', 'craft:ingot', 'craft:machete', 'own:wheel', 'build:bike', 'craft:crowbar', 'once:saddle', 'with:out', 'with:home', 'with:place', 'with:order', 'kill:boss', 'get:coal', 'craft:steel', 'build:gunbench', 'craft:pistol', 'own:frame', 'build:garage', 'with:mechanic', 'build:fort', 'up', 'build:siren', 'horde', 'build:radio', 'signal', 'wave']
+    // The first task of every step of the version before, by its number. A running game knows its place only by that. Behind the fence there were
+    // five more once, see severEnding.test.ts.
+    const WAS = ['open:truck', 'equip:weapon', 'kill', 'get:berry', 'eat', 'house', 'open:chest', 'get:stone', 'craft:axe', 'cut:tree', 'craft:pick', 'cut:rock', 'craft:knife', 'zone:1', 'once:gate', 'kill:deer', 'roast', 'craft:spear', 'kill:1', 'clear:bor', 'get:iron', 'build:bench', 'build:furnace', 'craft:ingot', 'craft:machete', 'own:wheel', 'build:bike', 'craft:crowbar', 'once:saddle', 'with:out', 'with:home', 'with:place', 'with:order', 'kill:boss', 'get:coal', 'craft:steel', 'build:gunbench', 'craft:pistol', 'own:frame', 'build:garage', 'with:mechanic', 'build:fort', 'up']
     expect(STEPS.map((v: any) => v.tasks[0].key)).toEqual(WAS.map((k) => (({ 'own:wheel': 'own:bikeframe', 'own:frame': 'bits:moto', 'once:saddle': 'zone:3' }) as any)[k] || k))
     for (let step = 0; step < STEPS.length; step++) expect(again(game({ step })).step).toBe(step)
   })
@@ -357,7 +357,7 @@ describe('Sever rig in the game', () => {
     if (g.rigs.on) g.rigs.close()
     if (g.panel.mode) g.panel.close(true)
     document.querySelectorAll('.brought').forEach((e) => e.remove())
-    Object.assign(s, { zone: 0, x: 2, z: 4, hp: 100, food: 100, water: 100, step: at('own:bikeframe'), base: {}, wave: 0, rig: {}, pin: null, track: 'main', folk: {}, riding: '' })
+    Object.assign(s, { zone: 0, x: 2, z: 4, hp: 100, food: 100, water: 100, step: at('own:bikeframe'), base: {}, rig: {}, pin: null, track: 'main', folk: {}, riding: '' })
     Object.assign(s.count, { 'equip:weapon': 1, kill: 9, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'build:bike': 0, 'once:saddle': 0 })
     s.bag.fill(null)
     s.chest = Array(15).fill(null)
@@ -485,7 +485,7 @@ describe('Sever rig in the game', () => {
     expect([cycle.own(s, 'tape'), cycle.own(s, 'ingot'), cycle.own(s, 'bolts')]).toEqual([2, 1, 0])
   }, 60000)
 
-  it('is built by a robot that is interrupted all the time: a call, the X, the phone turned, the horde', () => {
+  it('is built by a robot that is interrupted all the time: a call, the X, the phone turned', () => {
     pack()
     const had = sum()
     g.rigs.open('bike')
@@ -497,8 +497,6 @@ describe('Sever rig in the game', () => {
       ['the X', () => { $('#rig .shut').click(); expect(g.rigs.on).toBe(false) }],
       ['the phone turned', () => { Object.assign(window, { innerWidth: 373, innerHeight: 734 }); look(0.1); expect(f.hand).toBe(null); Object.assign(window, { innerWidth: 734, innerHeight: 373 }); look(0.1); f.up() }],
       ['another window', () => { window.dispatchEvent(new Event('blur')); look(0.1); f.up() }],
-      // It is at its door while he lets go: nothing goes on any more, and he is told why.
-      ['the horde', () => { s.wave = 1; if (f.hand?.snap) { f.up(); expect(told()).toBe('Сначала отбейте атаку') } else f.up(); look(0.5); s.wave = 0 }],
     ]
     for (let p; (p = next()); n++) {
       for (const half of [true, false]) {
@@ -540,8 +538,7 @@ describe('Sever rig in the game', () => {
         else if (u < 0.84) second.touch(200 + r() * 500, r() * 370)
         else if (u < 0.88) second.tap(pick(cells))
         else if (u < 0.92) key(pick(['Enter', 'Space', 'ArrowLeft']))
-        else if (u < 0.95) { $('#rig .shut').click(); down = false }
-        else { s.wave = 1; f.up(); look(0.1); s.wave = 0; down = false }
+        else { $('#rig .shut').click(); down = false }
         look(r() * 0.3)
         if (!s.built.some((b: any) => b.t === 'bike')) expect([seed, i, sum(), rest()]).toEqual([seed, i, had, 7])
       }

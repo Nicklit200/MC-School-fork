@@ -3,7 +3,6 @@
 // stand, how long a fence and a door hold, who of his people fights, and what of it is written down. How they move and what one sees of it:
 // siegers.js, those who fight for him: guards.js.
 import { FOES, STEPS } from "./data.js";
-import { recruits } from "./kinds.js";
 import { ROADS, isClear } from "./roads.js";
 import { LINE, YARD, inside } from "./plot.js";
 
@@ -25,10 +24,11 @@ export const MOST = 12;
 // What is written down of them. false: never, that is for tests and pictures. left: when he set out, clear: when the last one of them fell.
 // list: who is there: { n, k, v, hp, x, z, in }, n: his number, v: how he looks, in: he has got in. no: the next number, more: how many his
 // noise can still call, heat: how much of it they have heard, spots: the pieces of the fence they stand at, doors: how much is gone of one.
+// won: how many crowds have fallen at his fence, every one of them to the last man.
 export function stateOf(s) {
   if (s.siege === false) return null;
   const q = s.siege && typeof s.siege === "object" && !Array.isArray(s.siege) ? s.siege : (s.siege = {}), num = (v) => (Number.isFinite(v) ? v : undefined), map = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
-  for (const k of ["left", "clear", "heat", "more", "no", "done"]) if (q[k] !== undefined && num(q[k]) === undefined) delete q[k];
+  for (const k of ["left", "clear", "heat", "more", "no", "done", "won"]) if (q[k] !== undefined && num(q[k]) === undefined) delete q[k];
   q.list = (Array.isArray(q.list) ? q.list : []).filter((v) => v && FOES[v.k] && num(v.n) !== undefined).slice(0, MOST);
   q.spots = (Array.isArray(q.spots) ? q.spots : []).filter((i) => LINE[i]);
   q.doors = map(q.doors);
@@ -39,7 +39,7 @@ export function leaves(s) { const q = stateOf(s); if (q) q.left = s.time; }
 // He is home again. Returns whether somebody is there. Who was there when he left is there still, and nobody is there twice.
 export function comes(s, dice = random) {
   const q = stateOf(s);
-  if (!q || s.wave || !begun(s)) return false;
+  if (!q || !begun(s)) return false;
   const away = q.left === undefined ? USUAL : max(0, s.time - q.left), rest = q.clear === undefined ? Infinity : s.time - q.clear, back = away < SOON || rest < PAUSE;
   delete q.left;
   // His people have driven out whoever had got in, and nobody stands where he stood.
@@ -56,13 +56,18 @@ export function comes(s, dice = random) {
 }
 // One more of them on the list.
 export const one = (q, k, dice = random) => ({ n: (q.no = (q.no || 0) + 1), k, v: floor(dice() * 5) });
-// Two or three after the first outings, more the longer he was away and the further the game has come, and every horde he has beaten
-// brings one more.
-export const strength = (s, away, dice = random) => { const far = grown(s), long = within1(away / LONG); return min(MOST, floor(2 + far * 4 + long * (0.7 + far * 2.1) + min(3, s.hordes || 0) + dice() * 0.9)); };
-// Who they are: the slow ones, every third one a runner, now and then a strong one, and whoever came with the last horde as well.
+// The more of them have fallen at his fence, the more come: for every STEP crowds one more, and somebody new among them, in the place of
+// a slow one. First those who burst, then those who leap and spit, and at last the one who calls.
+export const STEP = 3;
+const NEW = [[[3, "bloater"]], [[10, "bloater"], [6, "leaper"], [7, "spitter"]], [[1, "screamer"]]];
+export const victories = (s) => s.siege?.won || 0;
+export const rank = (s) => min(NEW.length, floor(victories(s) / STEP));
+// Two or three after the first outings, more the longer he was away and the further the game has come.
+export const strength = (s, away, dice = random) => { const far = grown(s), long = within1(away / LONG); return min(MOST, floor(2 + far * 4 + long * (0.7 + far * 2.1) + rank(s) + dice() * 0.9)); };
+// Who they are: the slow ones, every third one a runner, now and then a strong one.
 export function team(s, n, dice = random) {
   const far = grown(s), list = Array.from({ length: n }, (_, i) => (i % 3 === 2 ? "runner" : "walker"));
-  for (const [i, k] of recruits(s.hordes || 0, 1)) if (list[i] === "walker") list[i] = k;
+  for (const [i, k] of NEW.slice(0, rank(s)).flat()) if (list[i] === "walker") list[i] = k;
   const big = (i) => { if (list[i]) list[i] = far > 0.7 && dice() < 0.2 ? "brute" : "heavy"; };
   if (n > 3 && dice() < 0.25 + far * 0.35) big(n - 1);
   if (n > 8 && dice() < 0.5) big(4);

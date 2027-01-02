@@ -97,7 +97,7 @@ describe('Sever what hangs on the motorcycle, the rules', () => {
       // Half of it may lie in his backpack.
       const [p] = Object.keys(cost)
       inv.pour(s.chest, 1, s.bag, 5)
-      expect([outfit.canHang({ ...s, zone: 3 }, k), outfit.canHang({ ...s, wave: 1 }, k), outfit.hang(s, k), outfit.hung(s, k), inv.count(s, p)], k).toEqual([false, false, true, true, 0])
+      expect([outfit.canHang({ ...s, zone: 3 }, k), outfit.hang(s, k), outfit.hung(s, k), inv.count(s, p)], k).toEqual([false, true, true, 0])
       expect(Object.values(has(s, cost)).every((n) => n === 0), k).toBe(true)
       stock(s, cost)
       expect([outfit.hangNo(s, k), outfit.hang(s, k)], k).toEqual(['Уже стоит', false])
@@ -298,7 +298,7 @@ describe('Sever from the garage to the road', () => {
     if (g.runner) g.runner.end(false, 'quit')
     if (g.panel.mode) g.panel.close(true)
     document.querySelectorAll('.brought').forEach((e) => e.remove())
-    Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 100, water: 100, step: 24, base: {}, wave: 0, buff: null, track: 'wheels', prints: [], riding: '', pin: null, folk: { mechanic: { x: -9, z: 9, rot: 0, t: 0 } }, roads: freed('bor', 'quarry', 'depot') })
+    Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 100, water: 100, step: 24, base: {}, buff: null, track: 'wheels', prints: [], riding: '', pin: null, folk: { mechanic: { x: -9, z: 9, rot: 0, t: 0 } }, roads: freed('bor', 'quarry', 'depot') })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, call: 1, 'open:chest': 1, 'build:moto': 1 })
     s.gear = { weapon: { k: 'machete', n: 1, w: 60 }, gun: { k: 'pistol', n: 1, w: 30 }, knife: { k: 'knife', n: 1 }, back: { k: 'pack', n: 1 }, quick: { k: 'bandage', n: 2 }, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)

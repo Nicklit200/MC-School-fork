@@ -5,7 +5,6 @@ import * as T from "three";
 import { apart, rand } from "./dice.js";
 import { Hand, Puppet, V, against, around } from "./palms.js";
 import { carry, clamp, draw, ease, out, over, past, press, pull, strike, taps, wait } from "./deeds.js";
-import { topOfHouse } from "./wings.js";
 import { hen } from "./beds.js";
 import { DRAW, EU, fasten, frame, grasp, halo2, lightOf, mesh } from "./layers.js";
 
@@ -335,7 +334,7 @@ export const LABOURS = {
         (e.lamps || []).forEach((q, i) => k.later(0.15 + i * 0.14, () => k.kindle(q)));
         if (e.sound) k.later(e.late ?? 0.2, () => k.play(e.sound, e.loud || 1, e.extra));
         e.glows?.forEach((id, i) => k.later(0.2 + i * 0.18, () => k.lights?.[id]?.(1)));
-        if (e.look) { const [x, y0, z] = e.look, y = o.roof ? F.org.y + y0 : y0; k.stand(V().copy(F.view({ look: [a, b], far: 0.7, ...o.view }).p).addScaledVector(F.h, 0.25), V(x, y, z)); yield* wait(e.stay ?? 1.6); } else yield* wait(0.6);
+        if (e.look) { k.stand(V().copy(F.view({ look: [a, b], far: 0.7, ...o.view }).p).addScaledVector(F.h, 0.25), V(...e.look)); yield* wait(e.stay ?? 1.6); } else yield* wait(0.6);
       },
       end() { want = e.machine || whirl ? 1 : 0; },
       last() { want = 1; },
@@ -344,10 +343,7 @@ export const LABOURS = {
 
   // ---------- a ladder ----------
   // Rung by rung he pulls himself up. on: where it leans, high: how far up.
-  // roof: at the south wall of the house, and up to the ridge.
   climb(k, o) {
-    const ridge = topOfHouse(k.site.st.house || 0);
-    if (o.roof === true) o = { ...o, roof: null, on: [2.4, -2.9, 0, 0.1], high: Math.min(ridge - 1.6, 2.2), top: [2.4, ridge + 1.15, -6.35, 2.6, ridge + 0.5, -7.6] };
     const F = frame(k, { free: true, ...o }), high = o.high || 2.4, step = 0.3, rungs = Math.ceil((high + 1.9) / step), lean = 0.16, g = F.group(), y0 = F.base;
     g.add(mesh((b) => b.frame(0, 0, 0.36, -lean, 0, 0, () => { const l = high + 1.7; for (const s of [-1, 1]) b.box("grain", 0xb8895a, s * 0.23, 0, 0, 0.05, l, 0.065); for (let i = 0; i < l / step - 0.5; i++) b.rod("grain", 0xd0a06c, -0.23, 0.26 + i * step, 0, 0.23, 0.26 + i * step, 0, 0.0165, 8); })));
     const rung = (y) => { const l = y / cos(lean); return F.at(0, y, 0.36 - sin(lean) * l + 0.0); }, stand2 = (u) => { const y = high * u; return { p: F.at(0.0, y, 0.36 - sin(lean) * (y + 1.2) + 0.62).setY(y0 + y + 1.6), at: F.at(0, y + 1.75, 0.36 - sin(lean) * (y + 1.7)) }; };
@@ -362,7 +358,6 @@ export const LABOURS = {
           const base = Math.floor(v * high / step + 1e-6), odd = Math.floor(u * pulls) % 2;
           for (const [e, i] of [[k.right, odd ? 5 : 6], [k.left, odd ? 6 : 5]]) { const y = 0.26 + (base + i - 0.2 | 0) * step, p = rung(y).addScaledVector(F.u, e.side * 0.13); k.busy(e); e.stiff = 20; e.aim(...around(p, V().copy(F.u).multiplyScalar(-e.side), e.elbow, e.side, 0.028, 0.03), "tight"); }
           if (Math.floor(u * pulls) > was) { was = Math.floor(u * pulls); k.play("hand-step", 1); k.jolt(0.3, UP); } void part; } });
-        if (o.top) { const [x, y, z, ax, ay, az] = o.top; k.rest(6); const a = k.eye.p.clone(), b = k.eye.at.clone(), p = V(x, y, z), at = V(ax, ay, az); yield* over(1.1, (u) => { const w = ease(u); k.stand(V().lerpVectors(a, p, w).addScaledVector(UP, 0.12 * sin(u * P)), V().lerpVectors(b, at, w), 14); }); k.play("hand-step"); }
         k.rest(7);
       },
       end() { k.eye.soft = 7; },
