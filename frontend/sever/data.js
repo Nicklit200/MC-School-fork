@@ -677,7 +677,7 @@ export const CHAPTERS = [
     { say: "Их много. Буду брать по одному, со спины.", tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
     { say: "Перебью всех в тумане, и откроется путь дальше.", tasks: [t("clear:bor", 16, "Очистить дорогу до Соснового бора", "road:bor")] },
   ] },
-  { title: "Ржавая жила", story: "Для станков и брони нужно железо. Его много в старом карьере.", steps: [
+  { title: "Ржавая жила", story: "Нужно железо. Его много в старом карьере.", steps: [
     // The furnace, the saw and the first three bars take eleven of them.
     { tasks: [t("get:iron", 12, "Добыть железо в карьере", "ore:2")] },
     // The first two things he builds. Whoever has mended his house before does not hear of it (had).
@@ -722,7 +722,7 @@ export const CHAPTERS = [
     { say: "Он где-то там: на ферме или в городке.", tasks: [t("with:mechanic", 1, "Найти механика: ферма или городок", "mechanic")] },
   ] },
   // The last one for now. The dead come to his house by themselves, see siege.js.
-  { title: "Крепость", part: "Рубеж", story: "Мертвецы стоят под окнами. Забор решит всё.", steps: [
+  { title: "Крепость", part: "Рубеж", story: "Мертвецы под окнами. Забор решит всё.", steps: [
     { say: "Двор открыт со всех сторон. Нужен забор.", tasks: [t("build:fort", 1, "Поставить забор вокруг дома", "build:wall")] },
     { say: "Дерево долго не простоит.", tasks: [t("up", 1, "Укрепить забор кирпичом и сталью", "fort")] },
   ] },
