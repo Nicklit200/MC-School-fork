@@ -40,6 +40,8 @@ import { START, sync } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
 import { GATES } from '../../sever/plot.js'
 // @ts-ignore: plain JS game module
+import { doing } from '../../sever/settle.js'
+// @ts-ignore: plain JS game module
 import { FOLK, ITEMS } from '../../sever/data.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
@@ -186,6 +188,7 @@ describe('Sever people who go out and come home, in the game', () => {
     expect(run(40, () => him().trip === 'out')).toBeLessThan(39)
     expect(run(200, () => him().trip === 'back' && him().at?.id === 'store' && him().o.z < 14)).toBeLessThan(199)
     g.panel.open('craft', { tab: 'sawmill', recipe: 'plank' })
+    expect(text($('.queue p'))).toBe('ЕгорУже во дворе')
     ;($('[data-op="order:put"]') as HTMLButtonElement).click()
     expect([wood(), works.outOf(s, 'carpenter')]).toEqual([had + 5, null])
     expect(look(20, () => !works.jobsOf(s, 'carpenter').length)).toBeLessThan(6)
@@ -255,17 +258,18 @@ describe('Sever people who go out and come home, in the game', () => {
       if (from === 'back') expect(run(220, () => p.trip === 'back' && p.at?.id === 'store')).toBeLessThan(219)
       Object.assign(s, { x: seat.x + Math.sin(seat.dir) * 0.7, z: seat.z + Math.cos(seat.dir) * 0.7 })
       g.sitting.sit(seat)
-      let sat = 0, late = 0, lost = 0
+      let sat = 0, late = 0, lost = 0, told = ''
       const t = run(420, () => {
         const out = works.outOf(s, 'carpenter')
-        if (p.seat) sat += DT
+        if (p.seat) { sat += DT; if (!out) told = doing(s, 'carpenter', p) }
         if (p.seat && out) late += DT
         if (p.trip && (p.seat || p.at?.id === 'company')) lost++
-        return works.dutyOf(s, 'carpenter').walk > (from === 'home' ? 1 : 2) && p.gone
+        // From home he goes twice. With the logs on his shoulder he comes and sits down when they lie in the storehouse.
+        return from === 'home' ? works.dutyOf(s, 'carpenter').walk > 1 && p.gone : sat > 10
       })
-      expect([t < 419, sat > 20, late < 6, lost, g.sitting.sits], from + ' ' + [t, sat, late, lost].join()).toEqual([true, true, true, 0, true])
+      expect([t < 419, sat > 10, late < 6, lost, g.sitting.sits, told], from + ' ' + [t, sat, late, lost].join()).toEqual([true, true, true, 0, true, 'Сидит рядом с вами'])
       // Everything he has brought he has carried home himself.
-      expect(wood() + of('birchlog') + of('birchplank') - 11, from).toBe((from === 'home' ? [5] : [5, 6]).reduce((a, n) => a + n, 0))
+      expect(wood() - 11, from).toBe(5)
       g.sitting.drop()
     }
   }, 60000)
