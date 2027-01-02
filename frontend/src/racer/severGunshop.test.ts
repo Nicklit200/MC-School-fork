@@ -318,6 +318,19 @@ describe('Sever: he works on his guns', () => {
     expect([s.gear.gun, s.bag[3]]).toEqual([gun('smg', 90, 'silencer'), gun('pistol', 0)])
   })
 
+  it('is heard by nobody with the silencer on, and strikes twice as hard whoever has not seen him', () => {
+    // One before him, another one a good way off behind that one. What they lose, and who has heard it.
+    const shot = (o: any) => {
+      const f = yard(o, 5, 5000), far = g.spawn('walker', s.x + 5, s.z + 7, { alert: false })
+      // Whoever has not seen him stays like that until the shot.
+      for (let i = 0; i < 40 && f.hp === 5000; i++) { for (const v of [f, far]) Object.assign(v, { alert: false, act: 0 }); g.fire(); if (f.hp < 5000) break; for (let j = 0; j < 12; j++) { g.update(0.05); for (const v of [f, far]) Object.assign(v, { alert: false, act: 0 }) } }
+      return [5000 - f.hp, !!far.alert]
+    }
+    const [loud, heard] = shot(gun('pistol', 400)) as [number, boolean], [quiet, heard2] = shot(gun('pistol', 400, 'silencer')) as [number, boolean]
+    expect([heard, heard2]).toEqual([true, false])
+    expect(quiet).toBeGreaterThan(loud * 1.5)
+  })
+
   it('has more shots in a row with the larger magazine before he puts in the next one', () => {
     const shots = (o: any) => {
       yard(o, 4, 1e6)
