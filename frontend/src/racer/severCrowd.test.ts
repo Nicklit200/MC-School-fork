@@ -303,15 +303,15 @@ describe('Sever crowd', () => {
       const r = living(FACES[k]), m: any = { ...r, rig: r, k, phase: 0.4, move: 0, idle: 2 }, w = ARMS[k], held = (ready: boolean, act = 0) => {
         for (let i = 0; i < 60; i++) bear(m, 1 / 30, { ready, act })
         r.g.updateMatrixWorld(true)
-        // How far each fist is from the line through what he holds.
+        // How far each fist is from the line through what he holds. A gun has its grip below its barrel.
         const a = spot(m.tool.mesh), b = new T.Vector3(0, 1, 0).applyMatrix4(m.tool.mesh.matrixWorld), from = a.clone().addScaledVector(b.clone().sub(a), -0.3)
         return [0, 1].map((i) => near(fist(r, i), from, b) / r.g.scale.y)
       }
       // The saw is held by a hoop of its own, see severSaw.test.ts.
       if (w.way === 'saw') { held(true); continue }
-      for (const [ready, act] of [[true, 0], [true, 0.5]] as [boolean, number][]) { const [other, own] = held(ready, act); expect([own < 0.05, other < 0.075], k + ' ' + act + ': ' + other + ' ' + own).toEqual([true, true]) }
+      for (const [ready, act] of [[true, 0], [true, 0.5]] as [boolean, number][]) { const [other, own] = held(ready, act), low = w.way === 'gun' ? 0.03 : 0; expect([own < 0.05 + low, other < 0.075 + low], k + ' ' + act + ': ' + other + ' ' + own).toEqual([true, true]) }
       const [other, own] = held(false)
-      expect(own, k).toBeLessThan(0.05)
+      expect(own, k).toBeLessThan(w.way === 'gun' ? 0.08 : 0.05)
       if (w.way !== 'gun') expect(other, k).toBeGreaterThan(0.15)
     }
   })

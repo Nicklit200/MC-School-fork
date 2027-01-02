@@ -10,6 +10,7 @@ import { SLOTS } from "./boarders.js";
 import { createFollow } from "./follow.js";
 import { hold } from "./grasp.js";
 import { SCARS } from "./grom.js";
+import { fitted } from "./inhand.js";
 import { item } from "./models.js";
 import { grip } from "./people3d.js";
 import { createPlume } from "./plume.js";
@@ -258,7 +259,7 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
   const open = (s) => { const { index } = part("glass").geometry, [from, n] = u.windows[s]; if (index.getX(from + 1) === index.getX(from)) return false; for (let i = from; i < from + n; i++) index.setX(i, 0); index.needsUpdate = true; return true; };
   const barrels = {}, arms = (k) => { for (const [v, { q, end }] of Object.entries(barrels)) { q.visible = v === k; if (v === k) muzzle.position.set(0, end, 0.02); } };
   if (gun && he) {
-    for (const k of guns) if (!barrels[k]) { const q = item(k).mesh(fist); q.rotation.x = P; barrels[k] = { q, end: -new T.Box3().setFromObject(q, true).max.y }; }
+    for (const k of guns) if (!barrels[k]) { const q = fitted(item(k).mesh(fist), k); q.rotation.x = P; barrels[k] = { q, end: -new T.Box3().setFromObject(q, true).max.y }; }
     fist.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
     arms(gun);
     open(1);
@@ -442,7 +443,7 @@ export function createOutcar({ figure, gun = null, guns = gun ? [gun] : [], look
     disarm() { gun = null; },
     arm(k) { gun = k; arms(k); },
     // The gun in his hand while he aims, and where he aims at, for the light of a laser.
-    barrel: () => (fist.visible && aims[last] > 0.85 ? barrels[gun]?.q : null), sight: (to) => body.localToWorld(to.copy(chest[last])),
+    barrel: () => (fist.visible && aims[last] > 0.85 ? barrels[gun]?.q : null),
     boil() { dead = 0; shake = 1.6; dive[1] += 1.2; hoodV = -7; for (let i = 0; i < 14; i++) steam(1); },
     get revs() { return revs; }, get fog() { return vapour; },
     // Nothing of it depends on how large the picture is.

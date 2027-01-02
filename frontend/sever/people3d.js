@@ -4,6 +4,7 @@
 import * as T from "three";
 import { ITEMS, LOOKS, RAGS } from "./data.js";
 import list from "./people.json";
+import { sizeOf } from "./inhand.js";
 import { wholeOf } from "./sets.js";
 
 const { abs, acos, atan2, cos, exp, floor, hypot, max, min, PI: P, round, sin, sqrt } = Math;
@@ -498,6 +499,7 @@ export function grip(r, i, at, along, k = 1) { inward(r); clasp(r, i, place(r, s
 // What wants two hands: how far apart they are on the shaft. A long one is thrust.
 const BOTH = { axe: 0.19, pick: 0.19, titanpick: 0.2, sledge: 0.21, bat: 0.1, nailbat: 0.1, crowbar: 0.2, spear: 0.4, fork: 0.42 }, SHORT = ["pistol", "zipgun"];
 export const both = (tool) => tool in BOTH;
+const apart = (tool) => BOTH[tool] * sizeOf(tool);
 // tool: what is in his left hand, other: what is in the other one. act, left: how far a blow is with the one or the other, as in pose(). gun: how much he aims, more than 1 when it has just gone off. rides,
 // port: a long gun he only carries, with both hands before his chest. drives, pushes: what his hands lie on. pries: the clock while he breaks something open. power: a tool with a motor, its grips are found in
 // saw.js.
@@ -513,7 +515,7 @@ export function hands(r, { tool = "", other = "", act = 0, left = 0, gun = 0, po
     const u = sin(pries * 7);
     inward(r);
     spot.set(0.1, 1.08 + 0.05 * u, 0.2 - 0.04 * u); lie.setFromAxisAngle(X, 1.5 - 0.16 * u); line.copy(Y).applyQuaternion(lie);
-    return grab(r, 1, BOTH[tool]);
+    return grab(r, 1, apart(tool));
   }
   if (left > 0) {
     // The arm that does not strike swings back.
@@ -531,12 +533,12 @@ export function hands(r, { tool = "", other = "", act = 0, left = 0, gun = 0, po
       const far = act < 0.38 ? 0 : u, l = 1.2 + 0.06 * far;
       spot.set(0.19 - 0.07 * far, l, -0.15 + 0.5 * far); line.set(-0.24 + 0.18 * far, 0.05 - 0.1 * far, 1).normalize();
       lie.setFromUnitVectors(Y, line);
-      return grab(r, k, BOTH[tool] - 0.3 * far);
+      return grab(r, k, apart(tool) - 0.3 * far);
     }
     // Over his head and down before his feet. The heavy end comes a little later than his hands.
     const a = 0.34 + 1.8 * u, b = -1.35 + 3.2 * u ** 1.25, w = 0.47 - 0.02 * u;
     spot.set(0.03, 1.37 + cos(a) * w, 0.03 + sin(a) * w); lie.setFromAxisAngle(X, b); line.copy(Y).applyQuaternion(lie);
-    grab(r, k, BOTH[tool]);
+    grab(r, k, apart(tool));
   } else if (gun > 0 && holds) {
     // A long one lies at his shoulder, that side goes back and the other hand carries it in front. A short one is held with both.
     const kick = max(0, gun - 1), short = SHORT.includes(tool), side = short ? 0.3 : 0.78;

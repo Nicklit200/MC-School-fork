@@ -1,62 +1,61 @@
-// The red light of a laser: a thin line through the air from the gun to what he aims at, and the dot where it ends. In the yard, on the road and
-// on everything he rides it is the same one. Where it leaves the gun: eyeOf() in gunextras.js. Nothing of it is there for a gun without one.
+// The red light of a laser: a short thin line in the air before the gun that soon grows dark. It shows where the barrel looks, and it does not say exactly whom
+// he will hit. In the yard, on the road and on everything he rides it is the same one. Where it leaves the gun: eyeOf() in gunextras.js. Nothing of it is there
+// for a gun without one.
 import * as T from "three";
 import { eyeOf } from "./gunextras.js";
 
-const { sin, max, min } = Math;
+const { min } = Math;
 // As long as it shines the dead notice him from so many times as far, and on the road a shot with it is heard so many metres farther.
 export const SEEN = 1.3, HEARD = 3;
-let soft = null;
-// A bright point in a glow.
-function glow() {
-  if (soft) return soft;
-  const c = document.createElement("canvas"), x = c.getContext("2d");
-  c.width = c.height = 64;
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  for (const [at, hue] of [[0, "rgba(255,255,255,1)"], [0.16, "rgba(255,190,180,1)"], [0.3, "rgba(255,70,50,.75)"], [0.6, "rgba(255,40,30,.2)"], [1, "rgba(255,30,20,0)"]]) g.addColorStop(at, hue);
-  x.fillStyle = g;
-  x.fillRect(0, 0, 64, 64);
-  return (soft = new T.CanvasTexture(c));
+// So many metres of it one sees at all, and how it fades: bright for a hand's breadth, half as strong after a third of the way.
+export const LONG = 2.6;
+const PARTS = 12, fade = (u) => (1 - u) ** 2.2, RED = new T.Color(0xff2616), DEEP = new T.Color(0xb00a04);
+// Two thin stripes across each other, so that one sees it from every side. Along +z, one metre long.
+function rays() {
+  const at = [], tint = [], tri = [];
+  for (const [x, y] of [[0.5, 0], [0, 0.5]]) for (let i = 0; i <= PARTS; i++) {
+    const u = i / PARTS, n = at.length / 3;
+    at.push(-x, -y, u, x, y, u);
+    // On its way it becomes a deeper red than it is at the gun.
+    const hue = RED.clone().lerp(DEEP, u);
+    for (let j = 0; j < 2; j++) tint.push(hue.r, hue.g, hue.b, fade(u));
+    if (i < PARTS) tri.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(tint, 4));
+  g.setIndex(tri);
+  return g;
 }
-// wide: how large the dot is, seen from near it has to be less. thick: how thick the line is, from high above it has to be more. clear: with his own
-// eyes one sees the dot always, also on somebody who stretches out his arms before it.
-// DEEP: so far before the middle of somebody the light falls on him.
-const DEEP = 0.3;
-export function createBeam(scene, { wide = 1, thick = wide, clear = false, order = 5 } = {}) {
-  const more = { transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: T.AdditiveBlending }, line = new T.Mesh(new T.BoxGeometry(0.016, 0.016, 1), new T.MeshBasicMaterial({ color: 0xff3a24, opacity: 0, ...more })), dot = new T.Sprite(new T.SpriteMaterial({ map: glow(), opacity: 0, depthTest: !clear, ...more }));
-  const from = new T.Vector3(), to = new T.Vector3(), at = new T.Vector3(), way = new T.Vector3();
-  let t = 0, k = 0, fresh = true;
+// thick: how thick the line is, from high above it has to be more. long: how much of it one sees.
+export function createBeam(scene, { thick = 1, long = LONG, order = 5 } = {}) {
+  const line = new T.Mesh(rays(), new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false, side: T.DoubleSide }));
+  const from = new T.Vector3(), to = new T.Vector3();
+  let k = 0;
+  line.name = "beam";
   line.frustumCulled = false;
-  line.renderOrder = order; dot.renderOrder = order + 1;
-  line.visible = dot.visible = false;
-  scene.add(line, dot);
-  const show = () => { line.visible = dot.visible = k > 0.02; line.material.opacity = 0.5 * k; dot.material.opacity = k; };
+  line.renderOrder = order;
+  line.visible = false;
+  scene.add(line);
+  const show = () => { line.visible = k > 0.02; line.material.opacity = k; };
   return {
-    get on() { return k > 0.3; }, get from() { return from; }, get to() { return to; }, line, dot,
-    // mesh: the gun as item() has drawn it, k0: which one. end: where the light falls, [x, y, z]. hits: on somebody, then it is the middle of him, and
-    // not only on a wall.
-    shine(mesh, k0, [x, y, z], dt, hits = true) {
+    // to: where it is gone.
+    get on() { return k > 0.3; }, get from() { return from; }, get to() { return to; }, line,
+    // mesh: the gun as item() has drawn it, k0: which one. It goes where the barrel goes, with every kick and every breath of his.
+    shine(mesh, k0, dt) {
       const [along, down, across] = eyeOf(k0);
-      t += dt;
       k = min(1, k + dt * 9);
       mesh.updateWorldMatrix(true, false);
       mesh.localToWorld(from.set(across, along, down));
-      // No hand is quite still, and from one to the other it goes quickly, but one sees it go.
-      at.set(x + 0.035 * sin(t * 7.1), y + 0.03 * sin(t * 9.3 + 1), z + 0.03 * sin(t * 6.3 + 2));
-      // One sees the dot on his chest, and not inside him.
-      if (hits) at.addScaledVector(way.copy(from).sub(at).normalize(), min(DEEP, from.distanceTo(at) * 0.4));
-      if (fresh) to.copy(at); else to.lerp(at, 1 - Math.exp(-dt * 22));
-      fresh = false;
-      line.position.copy(from).lerp(to, 0.5);
-      line.scale.set(thick, thick, max(0.01, from.distanceTo(to)));
+      mesh.localToWorld(to.set(across, along + 1, down)).sub(from).setLength(long).add(from);
+      line.position.copy(from);
+      line.scale.set(0.022 * thick, 0.022 * thick, long);
       line.lookAt(to);
-      dot.position.copy(to);
-      dot.scale.setScalar((hits ? 0.34 : 0.22) * wide * (1 + 0.12 * sin(t * 23)));
       show();
     },
     // Drawn once behind the curtain, so that the first time costs no picture.
-    warm(on) { line.visible = dot.visible = on; },
-    off(dt = 1) { if (!k) return; k = max(0, k - dt * 7); if (!k) fresh = true; show(); },
-    dispose() { line.removeFromParent(); dot.removeFromParent(); line.geometry.dispose(); line.material.dispose(); dot.material.dispose(); },
+    warm(on) { line.visible = on; },
+    off(dt = 1) { if (!k) return; k = Math.max(0, k - dt * 7); show(); },
+    dispose() { line.removeFromParent(); line.geometry.dispose(); line.material.dispose(); },
   };
 }
