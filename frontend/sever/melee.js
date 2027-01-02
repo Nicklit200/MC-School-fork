@@ -43,6 +43,7 @@ function mirror(out, a) {
     out[t] = a[f]; out[t + 1] = -a[f + 1]; out[t + 2] = -a[f + 2]; out[t + 3] = a[f + 3];
   }
   out[AT.join] = a[AT.join]; out[AT.far] = a[AT.far]; out[AT.slide] = 0; out[AT.high] = a[AT.high2]; out[AT.high2] = a[AT.high];
+  out[AT.aims] = a[AT.aims]; out[AT.aim] = -a[AT.aim]; out[AT.aim + 1] = a[AT.aim + 1]; out[AT.aim + 2] = a[AT.aim + 2];
   for (let i = AT.hips; i < N; i++) out[i] = a[i];
   for (let i = 0; i < ASIDE.length; i++) out[ASIDE[i]] = -a[ASIDE[i]];
   return out;
@@ -178,6 +179,16 @@ function lay(r, i, lie, k) {
   const m = r.kit?.list.find((o) => o.hand?.visible)?.hand;
   if (m) m.quaternion.slerp(q1, k);
   return m;
+}
+
+// A thrust stays on its target, whatever his trunk does meanwhile. hand, line, lie: where it is and how it lies, as his trunk sees it. turn: how his trunk is turned, x, y, z: where
+// his hips are.
+function onTarget(s, hand, line, lie, turn, x, y, z) {
+  const k = s[AT.aims];
+  if (k < 0.001) return;
+  a1.fromArray(s, AT.aim); a1.x -= x; a1.y -= y; a1.z -= z;
+  b1.copy(line).lerp(a1.applyQuaternion(q4.copy(turn).invert()).sub(hand).normalize(), k).normalize();
+  lie.premultiply(q4.setFromUnitVectors(line, b1)); line.copy(b1);
 }
 
 // Nothing he holds goes through himself: it is pushed out of his trunk (an oval column), his head (a ball) and the largest backpack (a box), as his
@@ -349,14 +360,15 @@ function body(r, st, k, crouch, fights) {
 }
 // Both arms, and what is in his hands. step: how far it goes along with his steps.
 function held(r, st, tool, other, left, fights, step) {
-  const s = st.at, bare = !tool && !other, j = s[AT.join], two = j > 0.5, k1 = st.w, k2 = max(st.w2, j * k1), high = r.hips.position.y;
+  const s = st.at, bare = !tool && !other, j = s[AT.join], two = j > 0.5, k1 = st.w, k2 = max(st.w2, j * k1);
   r.fists?.(!!tool || (bare && fights), two || !!other || (bare && fights));
-  up3.copy(Y).applyQuaternion(q1.copy(r.hips.quaternion).multiply(r.torso.quaternion).invert());
+  const { x, y, z } = r.hips.position; trunkQ.copy(r.hips.quaternion).multiply(r.torso.quaternion); up3.copy(Y).applyQuaternion(q1.copy(trunkQ).invert());
   let far = s[AT.far];
   if (k1 > 0.001) {
     spin3(s, AT.lie, line); lie3.fromArray(s, AT.lie); hand3.fromArray(s, AT.hand); hand3.z += step;
+    if (!left) onTarget(s, hand3, line, lie3, trunkQ, x, y, z);
     // What has been moved out of his way is where it is.
-    if (tool) { far = fit(r, 1, tool, hand3, line, side.copy(Z).applyQuaternion(lie3), two ? far : 0, s[AT.slide] * k1, high, up3) || far; lie3.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(lie3), line)); }
+    if (tool) { far = fit(r, 1, tool, hand3, line, side.copy(Z).applyQuaternion(lie3), two ? far : 0, s[AT.slide] * k1, y, up3) || far; lie3.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(lie3), line)); }
     way3.copy(line);
     clasp(r, 1, spot.copy(hand3), line, k1, s[AT.high]);
     const m = lay(r, 1, lie3, k1);
@@ -365,7 +377,8 @@ function held(r, st, tool, other, left, fights, step) {
   }
   if (k2 > 0.001) {
     spin3(s, AT.otherLie, line); q3.fromArray(s, AT.otherLie); spot.fromArray(s, AT.other);
-    if (other && !two) { spot.z -= step; fit(r, 0, other, spot, line, side.copy(Z).applyQuaternion(q3), 0, 0, high, up3); q3.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(q3), line)); }
+    if (left) onTarget(s, spot, line, q3, trunkQ, x, y, z);
+    if (other && !two) { spot.z -= step; fit(r, 0, other, spot, line, side.copy(Z).applyQuaternion(q3), 0, 0, y, up3); q3.premultiply(q1.setFromUnitVectors(down.copy(Y).applyQuaternion(q3), line)); }
     if (left) { hand3.copy(spot); lie3.copy(q3); }
     if (j > 0) { spot.lerp(a1.copy(hand3).addScaledVector(way3, far), j); line.lerp(way3, j).normalize(); }
     clasp(r, 0, spot, line, k2, s[AT.high2]);
@@ -378,6 +391,7 @@ function trail(r, st, struck, crouch, x, z) {
   for (let i = 0; i < 4; i++) {
     const u = from + ((st.u - from) * (i + 1)) / 4, p = st.left ? mirror(st.flip, moment(st.goal, st.blow, mirror(st.flip, st.from), u)) : moment(st.goal, st.blow, st.from, u);
     trunkQ.setFromEuler(e1.set(p[AT.bend] + crouch * 0.3, 0, p[AT.lean], "XZY")).multiply(q1.setFromAxisAngle(Y, p[AT.hips] + p[AT.trunk])); q2.fromArray(p, l);
+    spin3(p, l, line); onTarget(p, spot.fromArray(p, h), line, q2, trunkQ, p[AT.aside], r.hips.position.y, p[AT.ahead] + st.pace);
     for (let e = 0; e < 2; e++) {
       const v = (e ? st.tips : st.roots)[i].set(0, e ? top : low, e ? abs(wide) : min(0, wide)).applyQuaternion(q2);
       v.x += p[h]; v.y += p[h + 1]; v.z += p[h + 2]; v.applyQuaternion(trunkQ);

@@ -10,9 +10,9 @@ import { SHORT } from "./inhand.js";
 // ---------- a posture as a row of numbers ----------
 // hand, lie: where his hand is and how the thing lies in it (along y to its end, its edge along z). other, otherLie: the same for his other hand. join: that
 // one lies on the shaft, far: so far along it. slide: so far he has gone up along the shaft. high, high2: his elbows, 0 hanging and 1 as high as his
-// shoulder. hips, tip, roll: how his hips are turned. aside, sink, ahead: and where they are. trunk: how much further his shoulders are turned, bend: to the
+// shoulder. aims: how much it points at aim, a place in the world, whatever his trunk does meanwhile. hips, tip, roll: how his hips are turned. aside, sink, ahead: and where they are. trunk: how much further his shoulders are turned, bend: to the
 // front, lean: to his other side. look: his chin, down.
-export const AT = { hand: 0, lie: 3, other: 7, otherLie: 10, join: 14, far: 15, slide: 16, high: 17, high2: 18, hips: 19, tip: 20, roll: 21, aside: 22, sink: 23, ahead: 24, trunk: 25, bend: 26, lean: 27, look: 28 }, N = 29;
+export const AT = { hand: 0, lie: 3, other: 7, otherLie: 10, join: 14, far: 15, slide: 16, high: 17, high2: 18, aims: 19, aim: 20, hips: 23, tip: 24, roll: 25, aside: 26, sink: 27, ahead: 28, trunk: 29, bend: 30, lean: 31, look: 32 }, N = 33;
 // At this part of every blow here it hits. When that is in the game says landsAt() in melee.js.
 export const STRIKE = 0.5;
 const way = new T.Vector3(), edge = new T.Vector3(), round = new T.Vector3(), q = new T.Quaternion(), m = new T.Matrix4();
@@ -30,7 +30,8 @@ function posture(before, hand, line, body = [], more = {}, around = [1, 0, 0]) {
   if (hand) hand.forEach((v, i) => (s[AT.hand + i] = v));
   if (line) lies(s, AT.lie, line, more.around || around);
   body.forEach((v, i) => (s[AT[BODY[i]]] = v));
-  const { off, offLine, around: _, ...rest } = more;
+  const { off, offLine, aim, around: _, ...rest } = more;
+  if (aim) { aim.forEach((v, i) => (s[AT.aim + i] = v)); s[AT.aims] = 1; }
   if (Array.isArray(off)) off.forEach((v, i) => (s[AT.other + i] = v));
   if (offLine) lies(s, AT.otherLie, offLine, [1, 0, 0]);
   for (const k in rest) s[AT[k]] = rest[k];
@@ -61,8 +62,8 @@ const READY = {
   // Side on, the point at his eyes, the other hand behind his back.
   sabre: [null, [[0.16, 0.26, 0.44], [-0.1, 0.62, 0.78], [-0.72, -0.1, 0.02, 0.06, 0.02], { off: [-0.3, 0.02, -0.12], offLine: [0.3, 0.9, -0.2], high2: 0.2 }, [[-0.1, -0.24, -1.3], [0.1, 0.28, -0.05]], [0.8, 1.8]]],
   // Levelled at his hip.
-  spear: [[[0.32, 0.13, 0.1], [-0.58, 0.03, 0.8], [0.45, 0.2, 0.14, 0.09, 0.02], { far: 0.42 }, [[-0.12, 0.3, 0.1], [0.2, -0.26, 0.85]], [1, 2]], null],
-  fork: [[[0.32, 0.08, 0.14], [-0.56, 0.12, 0.8], [0.42, 0.18, 0.16, 0.08, 0.02], { far: 0.42 }, [[-0.14, 0.27, 0.1], [0.2, -0.24, 0.8]], [1, 1.8]], null],
+  spear: [[[0.32, 0.13, 0.1], [-0.58, 0.03, 0.8], [0.45, 0.2, 0.14, 0.09, 0.02], { far: 0.42, aim: [0, 1.25, 2.3] }, [[-0.12, 0.3, 0.1], [0.2, -0.26, 0.85]], [1, 2]], null],
+  fork: [[[0.32, 0.08, 0.14], [-0.56, 0.12, 0.8], [0.42, 0.18, 0.16, 0.08, 0.02], { far: 0.42, aim: [0, 1.2, 2.2] }, [[-0.14, 0.27, 0.1], [0.2, -0.24, 0.8]], [1, 1.8]], null],
   // Its head hangs beside his knee, both his arms are long.
   sledge: [[[0.03, -0.04, 0.26], [-0.62, -0.66, 0.38], [-0.3, -0.18, 0.26, 0.1, 0], { far: 0.22 }, [[-0.26, -0.16, -0.6], [0.2, 0.2, -0.05]], [1.7, 1.7]], null],
   // Across his belly, the hook over his other hand.
@@ -71,7 +72,7 @@ const READY = {
   wrench: [null, [[0.31, 0.48, 0.12], [0.02, 0.94, -0.34], [0.34, 0.08, 0.14, 0.08], { off: [-0.18, 0.3, 0.34] }, OPEN]],
   pick: [[[0.14, 0.02, 0.26], [-0.55, 0.82, 0.14], [-0.3, -0.06, 0.16, 0.06, 0], { far: 0.42 }, [[-0.2, -0.14, -0.5], [0.18, 0.2, -0.05]]], null],
   // Small and close: one shoulder ahead, the blade near his ribs.
-  knife: [null, [[0.24, 0.16, 0.2], [-0.2, 0.1, 1], [0.32, 0.1, 0.24, 0.12], { off: [-0.12, 0.34, 0.34] }, OPEN, [1, 3.2]]],
+  knife: [null, [[0.24, 0.16, 0.2], [-0.2, 0.1, 1], [0.32, 0.1, 0.24, 0.12], { off: [-0.12, 0.34, 0.34], aim: [0, 1.3, 1.5] }, OPEN, [1, 3.2]]],
   // Both fists before his face, on his toes.
   fist: [null, [[0.1, 0.5, 0.33], [0.2, 1, 0.1], [-0.5, -0.05, 0.1, 0.07], { off: [-0.1, 0.46, 0.22], offLine: [-0.2, 1, 0.1], look: 0.1 }, BOX, [1.8, 6.4]]],
   // A gun is no club, but better than a fist.
@@ -109,6 +110,8 @@ export const LEAD = { hips: 0.055, trunk: 0.028 };
 // on his shoulder already.
 function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0.36, 0.64], ground = 0, over = 0 }, base) {
   const list = keys.map(([t, how, ...k]) => ({ t, way: how, k })), hit = list.findIndex((o) => o.way === "hit");
+  // What is swung points nowhere but where his hands send it.
+  base = Float64Array.from(base); if (!straight) base[AT.aims] = 0;
   // First his body, for the lines that are aimed need to know how he stands then.
   let s = base;
   for (const o of list) o.s = s = posture(s, null, null, o.k[2], o.k[3]);
@@ -116,7 +119,7 @@ function blow({ dir, keys, steps = [], feet, around, straight = false, fast = [0
     const [hand, line, , more] = o.k;
     if (hand && !Array.isArray(hand)) o.k[0] = seen(list, base, o, hand.at);
     if (more?.off && !Array.isArray(more.off)) o.k[3] = { ...more, off: seen(list, base, o, more.off.at) };
-    if (line && !Array.isArray(line)) o.k[1] = seen(list, base, o, line.at).map((v, i) => v - o.k[0][i]);
+    if (line && !Array.isArray(line)) { o.k[1] = seen(list, base, o, line.at).map((v, i) => v - o.k[0][i]); if (straight) o.k[3] = { ...o.k[3], aim: line.at }; }
   }
   const turns = around ? () => around : edgeways(list, base, hit);
   s = base;
@@ -558,6 +561,7 @@ function flipped(s) {
   const out = Float64Array.from(s), put = (to, from) => { out[to] = -s[from]; out[to + 1] = s[from + 1]; out[to + 2] = s[from + 2]; }, lay = (to, from) => { out[to] = s[from]; out[to + 1] = -s[from + 1]; out[to + 2] = -s[from + 2]; out[to + 3] = s[from + 3]; };
   put(AT.hand, AT.other); put(AT.other, AT.hand); lay(AT.lie, AT.otherLie); lay(AT.otherLie, AT.lie); out[AT.high] = s[AT.high2]; out[AT.high2] = s[AT.high];
   for (const i of [AT.hips, AT.trunk, AT.roll, AT.lean, AT.aside]) out[i] = -s[i];
+  out[AT.aims] = 0;
   return out;
 }
 // How he stands with this in the one hand and that in the other one: one row for every pair, written once.
