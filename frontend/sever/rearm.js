@@ -5,7 +5,7 @@ import { BUFFS, BUILDS, ITEMS, RANKS, SKILLS } from "./data.js";
 // How often a gun could be used before it was worn, and what was in it.
 const ONCE = { __proto__: null, pistol: [220, "ammo"], shotgun: [160, "shell"], rifle: [260, "ammo"], crossbow: [140, "arrow"], smg: [900, "rounds"], minigun: [3000, "rounds"] };
 // And how often since then, before they were made to last. Whatever he has keeps its share of that as well.
-const THEN = { __proto__: null, pistol: 50, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, carbine: 60 };
+const THEN = { __proto__: null, pistol: 50, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, carbine: 60, minigun: 500 };
 // Until 2027-01-02 they still broke much too soon. Whoever has one from then gets it back as good as new.
 const LATER = ["pistol", "shotgun", "rifle", "crossbow", "smg", "carbine", "minigun"];
 // Things that are gone: so many of them give one of each of these.
@@ -15,14 +15,14 @@ const whole = (v) => Math.min(9999, Math.max(0, Math.floor(+v) || 0));
 // A gun keeps its share, and the rounds that were in it are shots as well. Returns those that found no room. count: how the shots were counted
 // when this game was written down, 1 for the oldest, 4 for today. old: the first pistol still lies in its box, and is as worn as it has always been.
 function gun(o, count, old) {
-  const all = (old && THEN[o.k]) || ITEMS[o.k].wear, [once] = ONCE[o.k] || [], known = Number.isFinite(+o.w), had = whole(o.m);
+  const all = (old && count < 3 && THEN[o.k]) || ITEMS[o.k].wear, [once] = ONCE[o.k] || [], known = Number.isFinite(+o.w), had = whole(o.m);
   delete o.m;
   if (count < 2 && once) {
     const share = Math.max(1, Math.round((Math.min(once, known ? +o.w : once) / once) * all)), add = Math.min(had, all - share);
     o.w = share + add;
     return had - add;
   }
-  o.w = Math.max(1, Math.round(!known ? all : count === 3 && LATER.includes(o.k) ? Math.max(all, +o.w) : count === 2 && THEN[o.k] ? (o.w * all) / THEN[o.k] : +o.w));
+  o.w = Math.max(1, Math.round(!known ? all : count === 3 && !old && LATER.includes(o.k) ? Math.max(all, +o.w) : count === 2 && THEN[o.k] ? (o.w * all) / THEN[o.k] : +o.w));
   return 0;
 }
 
@@ -62,7 +62,7 @@ export function rearm(s, { put, slotCount }) {
   for (const list of [s.chest, s.truck, s.closet]) turn(list);
   // Of a gun he has not found yet nobody has to tell him.
   const told = swapped;
-  boxed = count < 3 && !s.count?.["open:gift"];
+  boxed = !s.count?.["open:gift"];
   turn(s.gift);
   boxed = false;
   if (!s.count?.["once:gate"]) swapped = told;

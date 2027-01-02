@@ -46,11 +46,14 @@ describe('Sever guns without rounds', () => {
   })
 
   it('fire so often and break', () => {
-    expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 130, shotgun: 45, rifle: 75, crossbow: 60, smg: 260, minigun: 500, carbine: 90 })
+    expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 400, shotgun: 160, rifle: 240, crossbow: 200, smg: 1500, minigun: 2500, carbine: 300 })
+    // What he has made at the bench is his for a long time: a hundred times more than one fight takes, and an automatic longer than a pistol.
+    for (const k of GUNS) if (k !== 'zipgun') expect(ITEMS[k].wear * ITEMS[k].rate, k).toBeGreaterThan(150)
+    expect(ITEMS.smg.wear).toBeGreaterThan(ITEMS.pistol.wear * 3)
     expect([guns.wanted('pistol'), guns.wanted('rifle')]).toEqual(['Пистолет сломался. Нужен новый', 'Винтовка сломалась. Нужна новая'])
     expect([1, 2, 5, 11, 21, 34].map(guns.shots)).toEqual(['1 выстрел', '2 выстрела', '5 выстрелов', '11 выстрелов', '21 выстрел', '34 выстрела'])
     // Red below a fifth.
-    expect([26, 25].map((w) => guns.low({ k: 'pistol', w }))).toEqual([false, true])
+    expect([80, 79].map((w) => guns.low({ k: 'pistol', w }))).toEqual([false, true])
   })
 
   it('last in a sensible order: the home made one is soon gone, a pistol lasts long, and every bigger one does more than that before it breaks', () => {
@@ -101,11 +104,11 @@ describe('Sever guns without rounds', () => {
 
   it('grow with him: a faster hand, a calm first shot, more shots and a whole part out of a wreck', () => {
     const s = inv.fresh()
-    expect([guns.rateOf(s, 'rifle'), guns.calm(s, 99), guns.shotsOf(s, 'pistol'), guns.salvage(s, 'pistol')]).toEqual([ITEMS.rifle.rate, false, 130, null])
+    expect([guns.rateOf(s, 'rifle'), guns.calm(s, 99), guns.shotsOf(s, 'pistol'), guns.salvage(s, 'pistol')]).toEqual([ITEMS.rifle.rate, false, 400, null])
     s.skills = { shoot: 5, smith: 4 }
-    expect([guns.rateOf(s, 'rifle'), guns.shotsOf(s, 'pistol')]).toEqual([ITEMS.rifle.rate * 0.8, 130])
+    expect([guns.rateOf(s, 'rifle'), guns.shotsOf(s, 'pistol')]).toEqual([ITEMS.rifle.rate * 0.8, 400])
     s.skills = { shoot: 10, smith: 10 }
-    expect([guns.calm(s, 3), guns.calm(s, 4), guns.shotsOf(s, 'pistol'), guns.shotsOf(s, 'zipgun')]).toEqual([false, true, 195, 12])
+    expect([guns.calm(s, 3), guns.calm(s, 4), guns.shotsOf(s, 'pistol'), guns.shotsOf(s, 'zipgun')]).toEqual([false, true, 600, 12])
     expect(['pistol', 'crossbow', 'zipgun'].map((k) => guns.salvage(s, k))).toEqual(['receiver', 'spring', 'bolts'])
     expect(['receiver', 'spring', 'bolts'].map((k) => inv.sumOf(s.bag, k))).toEqual([1, 1, 1])
     // No room for it: it waits at home.
@@ -245,8 +248,8 @@ describe('Sever games from before', () => {
 
   it('keep every gun with its share of the shots, and the rounds in it are shots as well', () => {
     const s = open({ gear: { ...inv.fresh().gear, gun: { k: 'pistol', n: 1, w: 110, m: 8 } }, bag: bag({ k: 'rifle', n: 1, w: 260, m: 10 }, { k: 'smg', n: 1, w: 9, m: 0 }, { k: 'shotgun', n: 1, w: 80 }) })
-    expect(s.gear.gun).toEqual({ k: 'pistol', n: 1, w: 73 })
-    expect(s.bag.slice(0, 3)).toEqual([{ k: 'rifle', n: 1, w: 75 }, { k: 'smg', n: 1, w: 3 }, { k: 'shotgun', n: 1, w: 23 }])
+    expect(s.gear.gun).toEqual({ k: 'pistol', n: 1, w: 208 })
+    expect(s.bag.slice(0, 3)).toEqual([{ k: 'rifle', n: 1, w: 240 }, { k: 'smg', n: 1, w: 15 }, { k: 'shotgun', n: 1, w: 80 }])
     // The ten rounds of the rifle found no room: a new one is full.
     expect([has(s.bag, 'powder'), has(s.bag, 'lead')]).toEqual([2, 2])
   })
@@ -257,12 +260,22 @@ describe('Sever games from before', () => {
       gear: { ...inv.fresh().gear, gun: lies('pistol', 50) }, bag: bag(lies('pistol', 25), lies('zipgun', 5), lies('rifle', 9)), chest: [lies('pistol', 57), lies('crossbow', 35), lies('minigun', 400), null],
       built: [{ t: 'bike', x: 1, z: 1, rot: 0, store: [lies('shotgun', 12), null] }], places: { 5: { loot: { a: { t: 0, g: 1, k: 1, s: [['pistol', 1, 4, 20]] } } } },
     }), null)
-    expect([s.gear.gun.w, ...s.bag.slice(0, 3).map((o: any) => o.w)]).toEqual([130, 65, 5, 15])
-    expect(s.chest.filter(Boolean).map((o: any) => [o.k, o.w]).sort()).toEqual([['crossbow', 60], ['minigun', 400], ['pistol', 148]])
-    expect([s.built[0].store[0].w, s.places[5].loot.a.s, s.arms]).toEqual([23, [['pistol', 1, 4, 52]], 3])
+    expect([s.gear.gun.w, ...s.bag.slice(0, 3).map((o: any) => o.w)]).toEqual([400, 200, 5, 48])
+    expect(s.chest.filter(Boolean).map((o: any) => [o.k, o.w]).sort()).toEqual([['crossbow', 200], ['minigun', 2000], ['pistol', 456]])
+    expect([s.built[0].store[0].w, s.places[5].loot.a.s, s.arms]).toEqual([80, [['pistol', 1, 4, 160]], 4])
     // The one in the box at the path he has never opened is as old as it has always been.
     expect(s.gift.find(Boolean)).toEqual({ k: 'pistol', n: 1, w: inv.GIFT })
     expect(JSON.stringify(inv.restore(JSON.stringify(s), null))).toBe(JSON.stringify(s))
+  })
+
+  it('from the time when they still broke too soon: whatever he has is as good as new, once, and a home made one stays what it is', () => {
+    const lies = (k: string, w: number) => ({ k, n: 1, w }), was = { ...(inv.fresh() as any), arms: 3, gear: { ...inv.fresh().gear, gun: lies('pistol', 28), quick: lies('smg', 3) }, bag: bag(lies('zipgun', 5), lies('pistol', 431)), chest: [lies('rifle', 1), lies('axe', 7), null] }
+    const s = inv.restore(JSON.stringify(was), null)
+    expect([s.gear.gun.w, s.gear.quick.w, s.bag[0].w, s.bag[1].w, s.chest.filter(Boolean).map((o: any) => [o.k, o.w]).sort()]).toEqual([400, 1500, 5, 431, [['axe', 7], ['rifle', 240]]])
+    // The one in the box he has not opened yet is as worn as ever.
+    expect([s.gift.find(Boolean), s.arms]).toEqual([{ k: 'pistol', n: 1, w: inv.GIFT }, 4])
+    s.gear.gun.w = 17
+    expect(inv.restore(JSON.stringify(s), null).gear.gun.w).toBe(17)
   })
 
   it('turn loose rounds into powder and lead, wherever they lie', () => {
@@ -279,7 +292,7 @@ describe('Sever games from before', () => {
     expect(s.built).toEqual([{ t: 'box', x: 1, z: 1, rot: 0 }, { t: 'furnace', x: 4, z: 1, rot: 0 }])
     expect(['powder', 'lead', 'nails'].map((k) => has(s.rests['1:3'], k))).toEqual([1, 1, 2])
     // On a shelf only the place of the rounds is free: the powder lies there now, the lead went home.
-    expect(s.places[5].loot.a.s).toEqual([['can', 2, 3], ['pistol', 1, 4, 130], ['powder', 6, 0]])
+    expect(s.places[5].loot.a.s).toEqual([['can', 2, 3], ['pistol', 1, 4, 400], ['powder', 6, 0]])
     expect(JSON.stringify(s)).not.toMatch(/"(ammo|shell|rounds|arrow|casing)"/)
     // The next start changes nothing more.
     expect(JSON.stringify(inv.restore(JSON.stringify(s), null))).toBe(JSON.stringify(s))

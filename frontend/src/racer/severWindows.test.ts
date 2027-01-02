@@ -146,14 +146,14 @@ describe('Sever storehouse window', () => {
 
   it('tells by a line how much of a thing is left, by its length and its colour, and never by a number', () => {
     s.chest.fill(null)
-    const W = { pistol: ITEMS.pistol.wear, axe: 45, minigun: 500 } as Record<string, number>
+    const W = { pistol: ITEMS.pistol.wear, axe: 45, minigun: ITEMS.minigun.wear } as Record<string, number>
     Object.entries({ pistol: 1, axe: 0.5, minigun: 0.2 }).forEach(([k, u], i) => { s.chest[i] = { k, n: 1, w: Math.round(W[k] * u) } })
     open('chest')
     const line = (i: number) => { const e = cell('store:' + i).querySelector('em')!; return [e.className, (e.firstElementChild as HTMLElement).style.width, cell('store:' + i).textContent] }
     // The shelves put guns before tools.
     expect([0, 1, 2].map(line)).toEqual([['good', '100%', ''], ['bad', '20%', ''], ['worn', '52%', '']])
     expect(rest('store:1')).toMatch(/^Миниган/)
-    expect(rest('store:1')).not.toMatch(/выстрел|100|500|ресурс/)
+    expect(rest('store:1')).not.toMatch(/выстрел|100|500|2500|ресурс/)
     // Nor anywhere else: not on the page of a gun, not on the page before an outing.
     for (const k of ['pistol', 'rifle', 'minigun']) { g.panel.close(true); g.panel.open('craft', { tab: 'gunbench', recipe: k }); expect(text('.plan .blue'), k).not.toMatch(/\d+ выстрел/) }
   })
