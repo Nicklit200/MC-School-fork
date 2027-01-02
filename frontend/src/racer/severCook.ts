@@ -264,6 +264,6 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
     })
     // opens(n, times): he stands before his fire and n are ordered, times: so often he has cooked it. put(type, place): what his thumb does, run(sec): time goes by, and nobody does anything.
     const put = (type: string, [x, y]: At) => now()?.el.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: 3, pointerType: 'touch', isPrimary: true }))
-    o.more?.({ opens: (n: number, times = 0) => { home(for2(n + 4), times); return starts(n) }, play, good, idle, now, pan, put, run: (sec: number, until?: () => boolean) => play(idle, sec, until), read, quit, breath })
+    o.more?.({ opens: (n: number, times = 0) => { home(for2(n + 4), times); return starts(n) }, play, good, stays, idle, now, pan, put, run: (sec: number, until?: () => boolean) => play(idle, sec, until), read, quit, breath })
   })
 }

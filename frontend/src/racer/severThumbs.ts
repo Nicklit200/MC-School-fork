@@ -50,7 +50,7 @@ export function thumbs(now: () => any, size: () => At) {
     const to = (p: At, k = 9) => { const s = Math.min(1, dt * k); q.p = q.down ? [q.p[0] + (p[0] - q.p[0]) * s, q.p[1] + (p[1] - q.p[1]) * s] : p; finger(q.down ? 'pointermove' : 'pointerdown', q.p); q.down = true }, there = (p: At) => q.down && Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) < 6
     const what = w.how + (w.kind || ''); if (q.what !== what) { q.what = what; q.u = 0 }
     q.an = (q.an || 0) + dt * (w.speed || 9)
-    if (w.how === 'swipe') { const p = at(w.next); to([p[0] + Math.cos(q.an) * 8, p[1] + Math.sin(q.an) * 8], 12) }
+    if (w.how === 'swipe') { const p = at(w.next); to([p[0] + Math.cos(q.an) * 14, p[1] + Math.sin(q.an) * 14], 12) }
     else if (w.how === 'turn') { const c = at(w.at); to([c[0] + Math.cos(q.an) * w.r, c[1] + Math.sin(q.an) * w.r], 30) }
     else if (w.how === 'pull' || w.how === 'drag') {
       if (!q.u) { const a = at(w.how === 'pull' ? w.at : w.from); to(a); if (there(a)) { q.u = 0.001; q.a = a } return }
