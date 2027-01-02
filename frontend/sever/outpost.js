@@ -224,9 +224,10 @@ export const FORMS = {
     plate(-12.6, -3.6, "halt");
     hide.slab(-6.1, 0.2, 0.06); hide.slab(-4.3, -3.5, -0.33, 1.8); hide.boxes(-1.9, -4.6, -0.5); hide.bags(-4.55, 2.2, -3.85, 4.2);
     felled(-9.9, 1.3, 0.5, [-5, 1.3], { coat: 0x7a4a44, legs: 0x3a3c48, up: true }); felled(-3.2, 0.3, 2.3, [-1.1, 1.5], { coat: 0x54606a, legs: 0x4a4038 }); felled(-2, -1.9, 4, null, { coat: 0x6a5a3a, legs: 0x34363a, up: true });
-    wall(-0.05, -2.8, 0, -0.6, -0.15); wall(0, 0.6, 0.05, 2.8, 0.2); barrier(0.02, 3.06, -1);
-    // The second one guards the other end of it, until he hears that he is the last.
-    man(0.8, -1.55); if (first) man(9.6, 0.5, P); else { man(0.8, 1.65); man(5.5, 2); }
+    wall(-0.05, -2.8, 0, -0.6, 0); wall(0, 0.6, 0.05, 2.8, 0); barrier(0.02, 3.06, 1);
+    // The first one stands on the side of the camera: there he is in the free half of the picture, and not under his own name at its upper edge. The second one guards the other
+    // end of it, until he hears that he is the last.
+    man(0.8, 1.7); if (first) man(9.6, 0.5, P); else { man(0.8, -1.7); man(5.5, 2); }
     fire(2.7, 0.35); if (back || men > 2) hide.boxes(4.6, 2.05, 0.05); else seat(4.15, 1.75, -0.5); if (back) hide.drums(9.2, 2.6, 0.2); booth(2.45, -3.35); truck(7.9, -2.5, P + 0.05); box(5.18, -2.42, 0.04, { lift: 0.76, solid: 0 }); graves(1.4, -6.5);
   },
   // A camp beside the road. Its tents hide whoever goes round behind them, and stop no bullet: that is the long way. On the other side there are things enough.
