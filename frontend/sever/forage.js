@@ -45,10 +45,12 @@ export const SMALL = {
 // At least so many of it, and never less than the dearest thing takes that he could build next, or than what he has pinned. Of food nothing
 // is taken as long as it does not last all of them for two days.
 const LEAVE = { log: 10, birchlog: 4, oaklog: 4, maplelog: 4, iron: 4, copper: 4, coal: 6, sulfur: 2, rubber: 4, ingot: 8, steel: 8, corn: 4, meat: 3, berry: 5, egg: 2, potato: 3, gourd: 1, apple: 3, honey: 1 }, DAYS = 2;
+// Logs are the fire of the furnace as well, coal goes into powder and ingots into nails: so much more the one leaves to the other, [whom, how many].
+const SHARED = { carpenter: { log: ["smelter", 8] }, smelter: { coal: ["gunsmith", 6], ingot: ["gunsmith", 4] } }, others = (s, k, w) => { const [who, n] = SHARED[w]?.[k] || []; return who && self(s, who) ? n : 0; };
 const dearest = (s, k) => Object.keys(PARTS).reduce((n, id) => Math.max(n, next(s, id)?.cost[k] || 0), 0);
 export const leave = (s, k) => Math.max(LEAVE[k] ?? 2, dearest(s, k), pinned(s)?.need.find(([q]) => q === k)?.[2] || 0) + kept(s, k);
-// So many of it he may take for what nobody has asked him for.
-export const spare = (s, k) => (ITEMS[k].food && !((status(s)?.days ?? 0) >= DAYS) ? 0 : Math.max(0, sumOf(s.chest, k) - leave(s, k)));
+// So many of it this one may take for what nobody has asked him for.
+export const spare = (s, k, w) => (ITEMS[k].food && !((status(s)?.days ?? 0) >= DAYS) ? 0 : Math.max(0, sumOf(s.chest, k) - leave(s, k) - others(s, k, w)));
 // So many of a thing still find a place, and the last ones on the shelves are kept free for what the hero brings himself.
 const FREE = 12;
 export const place = (s, k) => { const most = ITEMS[k].max || 1; return s.chest.reduce((n, o) => n + (o?.k === k ? Math.max(0, most - o.n) : 0), 0) + Math.max(0, room(s) - used(s) - Math.ceil(room(s) / FREE)) * most; };
@@ -65,15 +67,15 @@ export const besieged = (s) => !!s.wave || s.siege?.list?.length > 0;
 export const LOADS = {
   carpenter: [{ log: 5 }, { log: 4, birchlog: 2 }, { birchlog: 4 }, { log: 5 }, { log: 3, oaklog: 2 }, { log: 5 }, { log: 4, birchlog: 1 }, { birchlog: 4 }, { log: 5 }, { log: 3, maplelog: 2 }, { log: 5 }, { oaklog: 2, birchlog: 2 }],
   smelter: [{ iron: 4 }, { coal: 4 }, { copper: 3, iron: 1 }, { iron: 3, coal: 2 }, { iron: 4 }, { coal: 3, sulfur: 1 }, { copper: 3 }, { iron: 4 }, { coal: 3, lead: 2 }, { iron: 3, copper: 1 }, { coal: 4 }, { iron: 2, titan: 1 }],
-  gunsmith: [{ nails: 4, bolts: 1 }, { plastic: 2, nails: 2 }, { bolts: 3, tape: 1 }, { nails: 5 }, { lead: 2, plastic: 1 }, { nails: 3, bolts: 2 }, { spring: 1, nails: 3 }, { tape: 2, bolts: 2 }, { nails: 4, plastic: 1 }, { sulfur: 2, lead: 1 }, { bolts: 3, nails: 2 }, { tube: 1, nails: 3 }],
-  mechanic: [{ rubber: 3, bolts: 1 }, { part: 1, bolts: 2 }, { rubber: 2, tape: 1 }, { wire: 2, bolts: 2 }, { part: 1, rubber: 2 }, { bolts: 3, spoke: 2 }, { rubber: 3 }, { part: 1, plastic: 1 }, { bolts: 2, wire: 1 }, { rubber: 2, bolts: 1 }, { part: 1, tape: 1 }, { bolts: 3, rubber: 1 }],
+  gunsmith: [{ nails: 3, bolts: 2 }, { sulfur: 2, coal: 2 }, { plastic: 2, tape: 1 }, { nails: 4 }, { lead: 2, sulfur: 1 }, { bolts: 3, tape: 1 }, { spring: 1, nails: 3 }, { sulfur: 2, coal: 2 }, { plastic: 2, bolts: 1 }, { nails: 3, bolts: 1 }, { lead: 2, tape: 1 }, { tube: 1, bolts: 2 }],
+  mechanic: [{ rubber: 3, bolts: 1 }, { part: 1, bolts: 2 }, { rubber: 2, tape: 1 }, { wire: 2, bolts: 2 }, { part: 1, rubber: 2 }, { bolts: 3, spoke: 2 }, { rubber: 3 }, { part: 1, plastic: 1 }, { bolts: 2, wire: 1 }, { rubber: 2, bolts: 1 }, { part: 1, tape: 1 }, { fuel: 1, bolts: 1 }],
   farmer: [{ berry: 4 }, { hide: 1, meat: 2 }, { berry: 3, fiber: 2 }, { seeds: 1, berry: 2 }, { hide: 2 }, { berry: 4 }, { fiber: 4 }, { meat: 2, hide: 1 }, { seeds: 1, fiber: 2 }, { berry: 4, apple: 1 }, { hide: 1, berry: 2 }, { honey: 1, berry: 2 }],
 };
 // With so much of it on the shelves he looks for something else, and with enough of everything he stays at home. Of a part: what the vehicles
 // still lack, and then no more.
 export const ENOUGH = {
   log: 80, birchlog: 40, oaklog: 20, maplelog: 20, iron: 60, coal: 60, copper: 40, lead: 20, sulfur: 20, titan: 4, nails: 60, bolts: 40, tape: 20, plastic: 20, spring: 6, tube: 6,
-  rubber: 20, wire: 12, spoke: 12, berry: 40, hide: 20, fiber: 40, meat: 10, seeds: 4, apple: 10, honey: 4,
+  rubber: 20, wire: 12, spoke: 12, fuel: 3, berry: 40, hide: 20, fiber: 40, meat: 10, seeds: 4, apple: 10, honey: 4,
 };
 // The vein of titanium nobody finds for him: he has to have been there himself first.
 const open = (s, k) => k !== "titan" || s.count["get:titan"] > 0;
@@ -89,7 +91,7 @@ export function find(s, w, n = 0, lacks = []) {
 }
 
 // ---------- in words ----------
-const AFTER = { carpenter: "за брёвнами", smelter: "за рудой", gunsmith: "за железом", mechanic: "за деталями", farmer: "за ягодами" };
+export const AFTER = { carpenter: "за брёвнами", smelter: "за рудой", gunsmith: "за железом", mechanic: "за деталями", farmer: "за ягодами" };
 export const gone = (w) => form(w, "Ушёл ", "Ушла ") + AFTER[w];
 // The moment when it begins: what he says to it once, first when he works by himself, then when he goes out.
 export const BEGINS = {

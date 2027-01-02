@@ -6,6 +6,7 @@ import { form, lives } from "./people.js";
 import { PARTS, homeOf } from "./estate.js";
 import { arrange, stow, wider } from "./stock.js";
 import { beds, hers, kept, made as growing, ripe, starving, tend } from "./field.js";
+import { self } from "./forage.js";
 
 // ---------- the numbers ----------
 // A day of the settlement in seconds of play, the meals in it, and how much food one person needs for all of them. One unit
@@ -119,10 +120,14 @@ export function cook(s, id, meals = TIMES) {
   for (let i = 0; i < meals; i++) v.pot.push([id, ...kinds]);
   return list.reduce((a, [k, n]) => a + n * unitOf(k), 0);
 }
-// Every day by itself: what he has chosen, and when there is not enough for that, something simpler.
-const next = (s) => (s.village.auto && built(s, "pot") ? Object.keys(DISHES).slice(0, Object.keys(DISHES).indexOf(s.village.auto) + 1).reverse().find((id) => !recipe(s, id).lack) || "" : "");
+// Every day by itself: what he has chosen, and when there is not enough for that, something simpler. Without a word from him Галина cooks a good
+// dinner in her big kitchen, see forage.js. NONE: he has said that nobody is to cook by himself.
+export const NONE = "none";
+export const daily = (s) => (s.village.auto === NONE ? "" : s.village.auto || (self(s, "farmer") ? "dinner" : ""));
+export function choose(s, id) { s.village.auto = daily(s) === id ? (self(s, "farmer") ? NONE : "") : id; }
+const next = (s) => (daily(s) && built(s, "pot") ? Object.keys(DISHES).slice(0, Object.keys(DISHES).indexOf(daily(s)) + 1).reverse().find((id) => !recipe(s, id).lack) || "" : "");
 function kettle(s, v) {
-  if (!v.auto || !built(s, "pot") || v.pot.length) return 0;
+  if (!daily(s) || !built(s, "pot") || v.pot.length) return 0;
   const id = next(s);
   if (id) return cook(s, id);
   // Not enough for the whole day: then for two meals, or for one.
@@ -278,7 +283,7 @@ export function wish(s, k) {
   if (!housed(s, k)) return "Хочет свою комнату";
   if (!v) return "";
   if (t && !eaten(s, t.kinds)) return "Хочет " + t.of;
-  if (!v.pot.length && !v.auto) return built(s, "pot") ? "Хочет горячего" : "Хочет горячего, а котла нет";
+  if (!v.pot.length && !daily(s)) return built(s, "pot") ? "Хочет горячего" : "Хочет горячего, а котла нет";
   return moodOf(s, k) >= GLAD ? form(k, "Всем доволен", "Всем довольна") : "Хочет чего-нибудь нового";
 }
 const SOURCE = { meat: "Дичь в Сосновом бору", stew: "Погреб на ферме, магазины", jam: "Погреба, кухни, магазины", choco: "Магазины и шкафчики", apple: "Сад на Тихой ферме" };
@@ -295,13 +300,13 @@ export function advice(s) {
   if (beds(s).some((b) => !b.crop && !(hers(s) && b.was))) add("sow", "Посеять на грядке", "Одна картофелина или один кочан на семена", "field");
   if (starving(s)) add("feed", "Привезти кукурузу", "Курам нечего клевать, яиц не будет", "");
   if (!pot) add("pot", "Построить большую кухню", "Общий котёл: горячее любят все, и еды уходит меньше", "base:kitchen");
-  else if (!v.auto && v.pot.length < 2 && Object.keys(DISHES).some((id) => !recipe(s, id).lack)) add("cook", v.pot.length ? "Сварить ещё" : "Сварить обед", "Или включить «Готовить каждый день»", "pot");
+  else if (!daily(s) && v.pot.length < 2 && Object.keys(DISHES).some((id) => !recipe(s, id).lack)) add("cook", v.pot.length ? "Сварить ещё" : "Сварить обед", "Или включить «Готовить каждый день»", "pot");
   const raw = people.find((k) => !housed(s, k));
   if (raw) { const { part } = homeOf(s, raw); add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " комнату", "Постройте: " + PARTS[part].name.toLowerCase() + ". Там " + form(raw, "он", "она") + " и живёт, и работает", "base:" + part); }
   if (!st.tone && free.length === 1) add("mix", "Привезти другую еду", "Одно и то же три раза подряд надоедает", "");
   for (const k of people) { const t = TASTE[k]; if (t && !eaten(s, t.kinds) && !open.some((o) => t.kinds.includes(o.k))) add("taste:" + k, "Привезти " + t.it, "Для " + t.whom + ". " + SOURCE[t.kinds[0]], ""); }
   if (pot && !free.some((o) => SWEET.includes(o.k))) add("sweet", "Привезти сладкое", "Шоколад или варенье: без них не бывает пира", "");
-  else if (pot && v.auto !== "feast" && !recipe(s, "feast").lack) add("feast", "Устроить пир", "Для него всё есть", "pot");
+  else if (pot && daily(s) !== "feast" && !recipe(s, "feast").lack) add("feast", "Устроить пир", "Для него всё есть", "pot");
   if (!s.home?.grade && s.folk.carpenter) add("strong", "Построить крепкий дом", missing({ ...s, zone: 0 }, nextLevel(s.home)?.cost || LEVELS.house[0].cost).length ? "Откройте «Базу»: там видно, чего не хватает" : "Всё для него уже есть", "base:house");
   if (!won(s) && built(s, "bench")) add("horde", built(s, "siren") ? "Отбить Орду" : "Построить сирену", "Победу над Ордой помнят целый день", built(s, "siren") ? "" : "base:mast");
   if (!st.tone && free.length > 1) add("more", "Привезти ещё другой еды", "Сейчас на полках видов еды: " + free.length, "");
@@ -330,7 +335,7 @@ export function sound(s) {
     t: Math.min(v.t, s.time + 2 * DAY), at: Math.min(v.at, s.time), go: fine(v.go) ? v.go : s.trips, had: Math.max(0, +v.had || 0), over: Math.min(5, Math.max(0, +v.over || 0)),
     log: arr(v.log).filter((q) => Array.isArray(q) && fine(q[0]) && known(q.slice(1))).slice(-RECENT), same: arr(v.same).length === 2 && fine(v.same[1]) ? [String(v.same[0]), v.same[1]] : ["", 0],
     mood: Object.fromEntries(Object.entries(obj(v.mood)).filter(([k, m]) => FOLK[k] && fine(m)).map(([k, m]) => [k, Math.max(0, Math.min(100, m))])), lock: Object.fromEntries(Object.keys(obj(v.lock)).filter((k) => ITEMS[k]?.food && v.lock[k]).map((k) => [k, 1])),
-    pot: arr(v.pot).filter((q) => Array.isArray(q) && DISHES[q[0]] && known(q.slice(1))).slice(0, HOLDS), late: arr(v.late).filter((k) => ITEMS[k]?.food), auto: DISHES[v.auto] ? v.auto : "", hungry: Math.max(0, Math.floor(+v.hungry) || 0), grown: Object.fromEntries(Object.entries(obj(v.grown)).filter(([, n]) => fine(n) && n >= 0)),
+    pot: arr(v.pot).filter((q) => Array.isArray(q) && DISHES[q[0]] && known(q.slice(1))).slice(0, HOLDS), late: arr(v.late).filter((k) => ITEMS[k]?.food), auto: DISHES[v.auto] || v.auto === NONE ? v.auto : "", hungry: Math.max(0, Math.floor(+v.hungry) || 0), grown: Object.fromEntries(Object.entries(obj(v.grown)).filter(([, n]) => fine(n) && n >= 0)),
     won: arr(v.won).length === 2 && v.won.every(fine) ? v.won : [s.hordes || 0, -DAY],
   };
   return s;

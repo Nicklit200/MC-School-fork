@@ -3,6 +3,7 @@
 import { FOLK, ITEMS } from "./data.js";
 import { built } from "./inventory.js";
 import { form, nameOf } from "./people.js";
+import { gone } from "./forage.js";
 import { glyph } from "./icons.js";
 import { LID, lick } from "./pot.js";
 import { play } from "./sound.js";
@@ -26,6 +27,8 @@ const heads = (n) => ({ 1: "одного", 2: "двоих", 3: "троих", 4: 
 
 // What he is doing right now, in a few words. p: how life.js has him, nothing when he cannot be seen from here.
 export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
+  // Who is out is out, and as long as he is still seen in the yard it says what he is about.
+  if (works.outOf(s, k) && !p?.trip) return gone(k);
   if (village.idle(s)) return "Не работает, сидит у костра";
   if (!p) return village.housed(s, k) ? form(k, "Занят", "Занята") + " своими делами" : "Живёт пока у костра";
   if (p.inside) return "Дома, за закрытой дверью";
@@ -141,10 +144,10 @@ export function createSettle(g) {
     if (!v || !n) return '<section class="plan narrow"><h1>Общий котёл</h1><p>Котёл готов, а кормить пока некого. Когда у вас кто-нибудь поселится, здесь будет еда для всех.</p></section>';
     const full = !village.roomy(s), what = v.pot.length ? village.DISHES[v.pot[0][0]].name : "", bowls = Array.from({ length: village.HOLDS }, (_, i) => sign("bowl", i < v.pot.length ? "on" : "")).join("");
     const card = ([id, d]) => {
-      const { list, lack } = village.recipe(s, id), auto = v.auto === id;
+      const { list, lack } = village.recipe(s, id), auto = village.daily(s) === id;
       return '<article class="' + (lack ? "short" : "") + (auto ? " auto" : "") + '"><h3>' + d.name + "</h3><small>" + d.note + '</small><div class="in">' + (lack ? '<p class="bad">Не хватает ' + lack + "</p>" : list.map(([k, m]) => "<i>" + art(k) + "<b>" + m + "</b></i>").join("")) + '</div><p class="gain">' + face(75).repeat(d.good - 2) + { soup: "Быстро приедается", dinner: "Долго не приедается", feast: "Праздник" }[id] + "</p><footer>" + btn("town:cook:" + id, "Сварить", "gold wide", !!lack || full || !!s.wave) + "</footer>" + btn("town:auto:" + id, "<u></u>Каждый день", "switch" + (auto ? " on" : "")) + "</article>";
     };
-    return '<section class="kettle"><header>' + glyph("fire") + '<h2>Общий котёл</h2><span class="fill">' + (v.pot.length ? what + ", ещё на " + v.pot.length + (v.pot.length > 1 && v.pot.length < 5 ? " раза" : " раз") : "В котле пусто") + "</span><i>" + bowls + '</i></header><div class="dishes">' + Object.entries(village.DISHES).map(card).join("") + '</div><p class="note">' + (s.wave ? "Сначала отбейте атаку." : full ? "Котёл полон: этого хватит на два дня." : "Варят на " + heads(n) + " на целый день, продукты берут со склада." + (!v.auto ? "" : village.recipe(s, v.auto).lack && v.auto !== "soup" ? " Завтра котёл сварит что-нибудь попроще." : " Завтра котёл сварит сам.")) + "</p></section>";
+    return '<section class="kettle"><header>' + glyph("fire") + '<h2>Общий котёл</h2><span class="fill">' + (v.pot.length ? what + ", ещё на " + v.pot.length + (v.pot.length > 1 && v.pot.length < 5 ? " раза" : " раз") : "В котле пусто") + "</span><i>" + bowls + '</i></header><div class="dishes">' + Object.entries(village.DISHES).map(card).join("") + '</div><p class="note">' + (s.wave ? "Сначала отбейте атаку." : full ? "Котёл полон: этого хватит на два дня." : "Варят на " + heads(n) + " на целый день, продукты берут со склада." + (!village.daily(s) ? "" : village.recipe(s, village.daily(s)).lack && village.daily(s) !== "soup" ? " Завтра котёл сварит что-нибудь попроще." : " Завтра котёл сварит сам.")) + "</p></section>";
   }
   // A tap in one of the two windows.
   function run(op, a, b) {
@@ -152,7 +155,7 @@ export function createSettle(g) {
     else if (op === "hall") return void g.works.go(a);
     else if (op === "lock") { const { lock } = s.village; if (lock[a]) delete lock[a]; else lock[a] = 1; }
     else if (op === "cook") serve(a);
-    else if (op === "auto") s.village.auto = s.village.auto === a ? "" : a;
+    else if (op === "auto") village.choose(s, a);
     else if (op === "go") return void (a === "craft" ? g.open("craft", { tab: "bench", recipe: b }) : g.open(a, b));
     return true;
   }

@@ -101,10 +101,10 @@ export const price = (k, n, t) => Object.fromEntries(Object.entries(RECIPES[k].c
 // Is the station there, and good enough for it?
 export const able = (s, k) => { const t = standOf(s, k), r = RECIPES[k]; return !!t && stands(s, t) && (isHall(r.at) || levelOf(s, r.at) >= (r.lvl || 1)) && (!r.who || lives(s, r.who)); };
 // What one piece takes: from the shelves, and what is missing for it. What is made at the same station he makes himself as well,
-// that takes its own time. more: what is left over of a batch. modest: nobody has asked him for it, and some of everything stays for the hero.
+// that takes its own time. more: what is left over of a batch. modest: who makes it without being asked: he leaves some of everything for the hero.
 function bill(s, t, cost, own, modest, out = { take: {}, lack: {}, more: {}, sec: 0 }) {
   for (const [k, n] of Object.entries(cost)) {
-    const there = Math.max(0, Math.min(n, (modest ? spare(s, k) : lying(s, k, own)) - (out.take[k] || 0))), rest = n - there, r = RECIPES[k];
+    const there = Math.max(0, Math.min(n, (modest ? spare(s, k, modest) : lying(s, k, own)) - (out.take[k] || 0))), rest = n - there, r = RECIPES[k];
     if (there) out.take[k] = (out.take[k] || 0) + there;
     if (rest <= 0) continue;
     if (!r || r.order || standOf(s, k) !== t || !able(s, k)) { out.lack[k] = (out.lack[k] || 0) + rest; continue; }
@@ -115,7 +115,7 @@ function bill(s, t, cost, own, modest, out = { take: {}, lack: {}, more: {}, sec
   }
   return out;
 }
-const piece = (s, t, job, many = 1, from = job.done) => bill(s, t, Object.fromEntries(Object.entries(ruleOf(job).cost).map(([q, c]) => [q, share(c, from, many, lessAt(t))])), !job.keep, job.usual);
+const piece = (s, t, job, many = 1, from = job.done) => bill(s, t, Object.fromEntries(Object.entries(ruleOf(job).cost).map(([q, c]) => [q, share(c, from, many, lessAt(t))])), !job.keep, job.usual && WHO[t]);
 // A whole order as it could be given now: seconds until it is ready, and what is missing for all of it.
 export function plan(s, k, n) { const t = standOf(s, k), { sec, lack } = piece(s, t, { k, done: 0 }, n); return { sec: (sec + secOf(k, t) * n) / (speedOf(s, masterOf(t)) || 1), lack }; }
 
@@ -294,6 +294,8 @@ export function work(s) {
 // Whoever is out. And he puts down what he has brought before our eyes: from now on it lies there.
 export const outOf = (s, w) => s.orders?.[w]?.out || null;
 export function lay(s, w) { const q = outOf(s, w); if (q) { q.till = Math.min(q.till, s.time); delete q.here; } }
+// Before he was through the gate somebody has come to the house: he has not been out, and tries again later.
+export function stay(s, w) { const o = s.orders?.[w]; if (!o?.out) return; delete o.out; o.walk = Math.max(0, (o.walk || 0) - 1); o.next = s.time + AGAIN; }
 // What was made and brought while he was out, for the card at home. Asked once: then it is told.
 export function harvest(s) {
   return Object.keys(s.orders || {}).map((w) => { const o = s.orders[w], made = { ...o.found }; for (const [k, n] of Object.entries(o.made || {})) made[k] = (made[k] || 0) + n; delete o.made; delete o.found; const st = stateOf(s, w); return [w, Object.entries(made), st.stuck ? Object.entries(st.stuck) : [], st.full]; }).filter(([, made, stuck, full]) => made.length || stuck.length || full);

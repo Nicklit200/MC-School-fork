@@ -1200,8 +1200,9 @@ let incomeAt = 1;
 // What the masters of a settlement have made, wherever he is, see works.js.
 function mastered(list) {
   if (!list.length) return void orders.done(list);
-  // He learns half as much from it as from what he makes himself.
-  gainXp(Math.round(list.reduce((a, { k, n }) => a + taught(k, n), 0) / 2));
+  // He learns half as much from it as from what he makes himself, and nothing from what they do without him.
+  const his = list.filter((q) => !q.usual && !q.out);
+  if (his.length) gainXp(Math.round(his.reduce((a, { k, n }) => a + taught(k, n), 0) / 2));
   orders.done(list);
   quests();
   changed();
@@ -2547,7 +2548,8 @@ const life = createLife({
   point: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
   // Nobody chats into a fight, or into something he has to read.
   calm: () => !s.wave && combat <= 0 && !bubble.busy && !$("toast").className && !$("banner").className && !document.querySelector(".brought"),
-
+  // What he has brought home lies on the shelves from now on, and whoever stands near sees what it is.
+  lay(p) { works.lay(s, p.k); world.store?.hands(p.o); mastered(works.work(s)); },
 });
 
 // The dead at his own house, see siegers.js.
@@ -2560,8 +2562,8 @@ const siege = createSiege(Object.setPrototypeOf({
 // Somebody who lives here says it over his head, if the hero can hear him.
 const tells = (k, text) => { const p = life.list.find((v) => v.k === k); if (!text || !p || p.inside || dist(p.o) > 9) return false; bubble.say(p.o, text, 0, true); return true; };
 const orders = createOrders({
-  s, views, play, say, get world() { return world; }, float: (at, text) => dist(at) < 14 && float(at, text), open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)), begin: () => mastered(works.work(s)), hurry: (k) => life.hurry(k), station: (t) => standing(t),
-  tell: tells,
+  s, views, play, say, get world() { return world; }, float: (at, text, k) => dist(at) < 14 && float(at, text, "", k), open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)), begin: () => mastered(works.work(s)), hurry: (k) => life.hurry(k), station: (t) => standing(t),
+  tell: tells, where: (k) => life.list.find((p) => p.k === k && !p.gone)?.o || null,
 });
 const town = createSettle({ works: orders, s, views, changed, puff: (...a) => puffs.add(...a), restyle: (o) => world.restyle(o), people: () => life.list, tell: life.tell, waits: () => life.waits, table: life.table, open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)) });
 
