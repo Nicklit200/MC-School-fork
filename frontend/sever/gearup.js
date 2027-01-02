@@ -131,6 +131,8 @@ function sheath(rig, body, k) {
   c.body([box(-0.085, 0.046, 0.02), box(-0.055, 0.046, 0.02)], STEEL);
   solid(c, g);
   g.rotation.set(-0.06, 0.35, 0.22);
+  // For the hand that draws it, see hang().
+  Object.assign(g.userData, { thing: m, place: "belt", side: 1, low: -0.1, top: 0.3 });
   return g;
 }
 // What heals him has a pouch of its own, and a second thing of that kind one beside it.
@@ -156,7 +158,11 @@ export { wields };
 // Everything new: whenever he has changed what he has on him, or himself.
 export function kitOut(rig, { gear }) {
   const now = [gear.weapon && looks(gear.weapon), gear.quick && looks(gear.quick), gear.gun && looks(gear.gun), gear.knife?.k, gear.body?.k, !!gear.back].join();
-  if (rig.kit?.now === now) return;
+  if (rig.kit?.now === now) {
+    // Two of the same kind have changed their places: each of them goes on hanging where it does.
+    for (const o of rig.kit.list) if (o.of && gear[o.slot] !== o.of) o.slot = HANDS.find((p) => gear[p] === o.of) || o.slot;
+    return;
+  }
   // What hangs on him already stays where it is, also when two things have changed their places: or it would jump from one shoulder to the other before his hand gets there.
   const was = new Map((rig.kit?.list || []).filter((o) => o.at).map((o) => [o.look, o.at]));
   for (const o of rig.kit?.list || []) for (const g of [o.hand, o.stays || o.away]) if (g) { g.removeFromParent(); dispose(g); }
@@ -168,7 +174,7 @@ export function kitOut(rig, { gear }) {
   // A nail that somebody else of them has already.
   const kept = (v, me) => HANDS.some((p) => gear[p] && looks(gear[p]) !== me.look && was.get(looks(gear[p]))?.join() === v.join());
   for (const slot of [...HANDS].sort((a, b) => busy(a) - busy(b))) {
-    const k = gear[slot]?.k, kind = kindOf(k), o = { slot, k, look: k && looks(gear[slot]) };
+    const k = gear[slot]?.k, kind = kindOf(k), o = { slot, k, of: gear[slot], look: k && looks(gear[slot]) };
     if (!k) continue;
     if (kind === "cure") o.away = pouch(rig, on.body, pouches++);
     else if (kind === "weapon" || kind === "gun" || ON_BACK.includes(k)) {

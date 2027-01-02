@@ -3,6 +3,7 @@
 // work, and only when he strikes through the bars one or two come and strike beside him. Who fights and how hard: siege.js, what the others do
 // meanwhile: life.js.
 import { BLOOD, SPARK, arm, bear, motor, shoot } from "./arms.js";
+import { bleeds } from "./reel.js";
 import { leave } from "./melee.js";
 import { FIT, MIGHT, WEARY, fighters, indoors, outward } from "./siege.js";
 import { LINE, SHELTER } from "./plot.js";
@@ -77,7 +78,7 @@ export function createGuards(g) {
     Object.assign(v, { calm: 0, flash: 0.14, push: { x: dx * w.push * (big ? 0.25 : 0.5), z: dz * w.push * (big ? 0.25 : 0.5) } });
     g.roused(v, m);
     if (v.act && !big && random() < w.stop * 0.5) { v.act = 0; v.wait = 0.5; }
-    g.burst(v.x - dx * 0.2, 1.15 * v.spec.size, v.z - dz * 0.2, BLOOD, w.way === "gun" ? 3 : 5, 0.8, 0.07, { x: dx, z: dz });
+    g.burst(v.x - dx * 0.2, bleeds(v), v.z - dz * 0.2, BLOOD, w.way === "gun" ? 3 : 5, 0.8, 0.07, { x: dx, z: dz });
     if (gap(m, s) < 12) g.float(v, String(hurt), "ally");
     if (v.hp <= 0) g.kill(v);
   }
@@ -154,7 +155,7 @@ export function createGuards(g) {
     m.dir += turned(to - m.dir) * min(1, dt * (v ? 11 : 8));
     m.move += ((go ? min(1, speed / 3.4) : 0) - m.move) * min(1, dt * 10);
     motor(m, g, dt, w.way !== "saw" || !out(m) ? 0 : m.act > 0 || (v && gap(m, v) < 3.4) ? 2 : v ? 1 : 0, max(0.15, 1.1 - gap(m, s) / 15), g.motor !== "off");
-    bear(m, dt, { ready: !!v, act: m.act, crouch: (m.crouch = (m.crouch || 0) + (low - (m.crouch || 0)) * min(1, dt * 5)) });
+    bear(m, dt, { ready: !!v, at: v, act: m.act, crouch: (m.crouch = (m.crouch || 0) + (low - (m.crouch || 0)) * min(1, dt * 5)) });
     if (m.sore) m.rig.torso.rotation.x -= m.sore * 0.8;
     Object.assign(m.o, { x: m.x, z: m.z });
     Object.assign(m.p, { dir: m.dir, phase: m.phase });

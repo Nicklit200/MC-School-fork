@@ -171,12 +171,12 @@ export const ITEMS = {
   zipgun: { name: "Самопал", slot: "gun", dmg: 40, rate: 1.1, mag: 1, fill: 0.9, range: 8, aim: 60, wear: 8, sound: "pop", note: "Деревяшка, болт и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
   pistol: { name: "Пистолет", slot: "gun", dmg: 40, rate: 0.37, mag: 12, fill: 0.9, range: 10, aim: 70, wear: 200, note: "Лёгкий и быстрый. Шум слышат все вокруг." },
   shotgun: { name: "Дробовик", slot: "gun", dmg: 62, rate: 1, mag: 2, fill: 1, range: 6.5, aim: 92, fade: 36, spread: 0.42, wear: 90, note: "Вблизи не промахнётся и заденет сразу нескольких. Издалека толку мало." },
-  rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.64, mag: 5, fill: 1.5, range: 13, aim: 84, fade: 8, pierce: 2, wear: 150, she: true, note: "Дальний бой. Пуля пробивает двоих." },
+  rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.64, mag: 5, fill: 1.5, range: 13, aim: 84, fade: 8, pierce: 2, sound: "gun-crack", wear: 150, she: true, note: "Дальний бой. Пуля пробивает двоих." },
   crossbow: { name: "Арбалет", slot: "gun", dmg: 55, rate: 1.1, mag: 1, fill: 0.9, range: 11, aim: 84, fade: 10, quiet: true, sound: "bow", wear: 130, note: "Стреляет почти бесшумно. По врагу, который вас не видит, бьёт вдвое сильнее." },
   smg: { name: "Автомат", slot: "gun", dmg: 27, rate: 0.12, mag: 30, fill: 1.3, range: 11, aim: 68, auto: true, sound: "burst", wear: 900, note: "Стреляет очередью, пока держите кнопку." },
   // Only the armourer on the roof of the trading city has these.
-  carbine: { name: "Тихий карабин", slot: "gun", dmg: 66, rate: 0.75, mag: 8, fill: 1.2, range: 14, aim: 90, fade: 6, pierce: 2, quiet: true, sound: "bow", wear: 180, note: "На стволе глушитель. Бьёт дальше винтовки, а слышно не дальше соседней комнаты." },
-  minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 1600, heavy: true, note: "Косит толпу у забора. Тяжёлый, в поход не взять." },
+  carbine: { name: "Тихий карабин", slot: "gun", dmg: 66, rate: 0.75, mag: 8, fill: 1.2, range: 14, aim: 90, fade: 6, pierce: 2, quiet: true, sound: "gun-thump", wear: 180, note: "На стволе глушитель. Бьёт дальше винтовки, а слышно не дальше соседней комнаты." },
+  minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "gun-rattle", wear: 1600, heavy: true, note: "Косит толпу у забора. Тяжёлый, в поход не взять." },
   axe: { name: "Топор", slot: "weapon", dmg: 6, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", she: true, dmg: 5, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
   // Power tools run as long as the button is held. power: what they cut besides zombies. bite: how many blows of a simple

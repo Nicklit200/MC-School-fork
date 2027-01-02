@@ -21,6 +21,9 @@ const SLOW = 0.78;
 // How large a gun is in his hand: as the one who drew it has scaled it.
 const fist = (mesh, k) => { const h = HOLD[k], u = mesh.scale.x; if (h) mesh.position.set(0, h.grip[0] * u, h.grip[1] * u); };
 
+// What it looks like: what it is, and what is on it.
+const looks = (v) => (v.mods?.length ? v.k + "+" + v.mods.join("+") : v.k);
+
 // fits(mesh, look): makes a drawing as large as it has to be in a hand. hero(): his figure, it changes with his clothes.
 export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) => m }) {
   const m = createMoves(), sling = createSling(), fx = createGunfx(scene, { floor, size: 1.15, puff });
@@ -31,25 +34,35 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
   // fires: it has just gone off, and its flash is still to come, now that one knows where the gun is, and as soon as he has it up, see takeover.js. tick: how long this picture is.
   let now = null, plan = null, fires = false, tick = 0;
   // What hangs on him for it. Two things have perhaps just changed their places: then the thing itself counts, and not where it was.
-  const awayOf = (h) => { const list = hero().kit?.list || [], same = (o) => (o.look || o.k) === h?.look; return (list.find((o) => o.slot === h?.p && same(o)) || list.find(same))?.away || null; };
+  const awayOf = (h) => { const list = hero().kit?.list || [], same = (o) => (o.look || o.k) === h?.look; return (list.find((o) => o.of && o.of === h?.o) || list.find((o) => o.slot === h?.p && same(o)) || list.find(same))?.away || (h?.m && s.gear.back ? bag(hero()) : null); };
+  // What does not hang on him, an axe for the next tree, comes out of his backpack over his shoulder, and goes back into it.
+  const packs = new WeakMap(), bag = (r) => { let o = packs.get(r); if (!o && r.load) packs.set(r, (o = { userData: { thing: r.load, place: "back", side: 1 } })); return o || null; };
   const isLive = (mesh) => !!mesh?.userData.live;
-  function mesh(look) {
-    let g = ready.get(look);
-    if (!g) { g = live(look, true); fits(g, look); g.rotation.x = P; g.userData.size = g.scale.x; ready.set(look, g); }
+  // of: the thing itself. Two pistols of the same kind are two things: one of them goes back while the other one comes.
+  function mesh(look, of) {
+    let g = ready.get(of || look);
+    // Something has been put on it or taken off: it may still be in his hand as it was, tidy() takes it away.
+    if (g && g.userData.look !== look) { ready.set(g, g); g = null; }
+    if (!g) { g = live(look, true); fits(g, look); g.rotation.x = P; g.userData.size = g.scale.x; g.userData.look = look; ready.set(of || look, g); }
     g.scale.setScalar(g.userData.size);
     fist(g, read(look).k);
     g.visible = true;
     return g;
   }
+  const gone = (g) => { g.removeFromParent(); dispose(g); };
   return {
     m, fx, sling, KICK,
-    // A gun for his hand, or nothing for everything else. hand: where it hangs on.
-    mesh(look, hand) { const k = bare(look); if (!HOLD[k]) return null; const g = mesh(look); hand.add(g); return g; },
+    // A gun for his hand, or nothing for everything else. hand: where it hangs on, of: the thing itself, if it is one of his own.
+    mesh(look, hand, of = null) { const k = bare(look); if (!HOLD[k]) return null; const g = mesh(look, of); hand.add(g); return g; },
     // What he carries has changed: what he no longer has is not kept, and what is new will soon be ready.
-    tidy(gear) { const has = [gear.weapon, gear.gun, gear.quick].filter(Boolean).map((o) => (o.mods?.length ? o.k + "+" + o.mods.join("+") : o.k)); for (const [look, g] of ready) if (!has.includes(look) && now?.look !== look) { g.removeFromParent(); dispose(g); ready.delete(look); } waits = has.filter((look) => HOLD[bare(look)] && !ready.has(look)); calm = 0; },
+    tidy(gear) {
+      const has = [gear.weapon, gear.gun, gear.quick];
+      for (const [of, g] of ready) if (!has.includes(of) && now?.m !== g && sling.putting?.mesh !== g) { gone(g); ready.delete(of); }
+      waits = has.filter((v) => v && HOLD[v.k] && ready.get(v)?.userData.look !== looks(v)); calm = 0;
+    },
     // How the next change goes: sec: so much time there is for it, hands: whether his hand brings the old thing back. Without a word it is a calm one.
     plan(sec, hands = true) { plan = sec === null ? null : { sec, hands }; },
-    // was, held: { k, look, p, m }, as in hold() of game.js. Whatever was in his hand leaves it, and the new thing comes.
+    // was, held: { k, look, p, m, o }, as in hold() of game.js. Whatever was in his hand leaves it, and the new thing comes.
     change(was, held, calm = true) {
       const r = hero(), how = plan || (calm ? { sec: SLOW, hands: true } : { sec: 0, hands: false }), old = was?.m, gone = () => { old.removeFromParent(); if (!isLive(old)) dispose(old); };
       plan = null; now = held;
@@ -82,7 +95,7 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     // In every frame before his figure is posed. o: see step() in gunmoves.js.
     step(dt, o) {
       calm = o.near || sling.busy ? 0 : calm + dt;
-      if (waits.length && calm > PAUSE) { calm = 0; const look = waits.shift(); if (!ready.has(look)) mesh(look); }
+      if (waits.length && calm > PAUSE) { calm = 0; const v = waits.shift(); if (ready.get(v)?.userData.look !== looks(v)) mesh(looks(v), v); }
       tick = dt; m.step(dt, { ...o, still: !!s.steady }); sling.step(dt); fx.step(dt);
     },
     // How many of them are ready, and how many still wait for a quiet moment.
@@ -91,7 +104,12 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     pose({ free, standing, crouch, calm, busy, deep = 0 }) {
       const r = hero(), g = now?.m, gun = isLive(g);
       if (!r.fine) return false;
-      for (const o of r.kit?.list || []) if (o.away) { const v = sling.hangs(o.away); if (v !== null) o.away.visible = v; }
+      for (const o of r.kit?.list || []) if (o.away) {
+        const v = sling.hangs(o.away), { place, on } = o.away.userData;
+        if (v !== null) o.away.visible = v;
+        // The strap before his chest ends at both ends of the gun: without that it would stick out into the air.
+        if (place === "chest") on.userData.strap.visible = o.away.visible || v !== null;
+      }
       if (!gun || !free) { if (gun) fist(g, now.k); if (!gun) m.heard.length = 0; if (gun && !free && sling.busy) sling.finish(); return false; }
       wield(r, m, g, { draw: sling.draw, standing, crouch, calm, busy, kneel: 1, deep });
       sling.show(r, true);

@@ -8,6 +8,10 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     // A short breath, and the works of the gun behind it.
     hush(t) { hiss(t, 0.075, 1250, 0.5, { attack: 0.002, bend: 0.5, q: 0.7 }); hiss(t, 0.11, 420, 0.34, { type: "lowpass" }); tone(150, t, 0.07, 0.26, "sine", sfx(), 0.001, 0.5); ring(t + 0.045, [2350, 3600], 0.05, 0.022); },
     hushes(t) { hiss(t, 0.05, 1450, 0.34, { attack: 0.002, bend: 0.55, q: 0.8 }); tone(165, t, 0.045, 0.2, "sine", sfx(), 0.001, 0.5); ring(t + 0.03, [2600], 0.035, 0.016); },
+    // No two of his guns sound alike: the rifle cracks and rolls away over the fields, the many barrels of the minigun hum under every shot, and the quiet carbine only thumps.
+    "gun-crack"(t) { hiss(t, 0.035, 3100, 1.15, { wet: 0.5, q: 0.5 }); hiss(t + 0.004, 0.46, 320, 0.85, { type: "lowpass", wet: 0.8 }); tone(138, t, 0.2, 0.75, "sine", sfx(), 0.001, 0.28); },
+    "gun-rattle"(t) { hiss(t, 0.04, 1650, 0.62, { wet: 0.2, q: 0.6 }); tone(150, t, 0.06, 0.42, "sine", sfx(), 0.001, 0.4); tone(74, t, 0.075, 0.2, "sawtooth", sfx(), 0.004, 0.9); },
+    "gun-thump"(t) { hiss(t, 0.09, 820, 0.46, { attack: 0.002, bend: 0.5, q: 0.7 }); hiss(t, 0.16, 250, 0.46, { type: "lowpass" }); tone(118, t, 0.1, 0.34, "sine", sfx(), 0.001, 0.5); },
     // ---------- what one hears while he loads ----------
     // x: how heavy the gun is, from 0 for the pistol to 1 for the rifle: lower and longer. None of it is as loud as a shot.
     // A latch, and the empty one slides out.
