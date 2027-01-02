@@ -96,7 +96,7 @@ describe('Sever: what he strikes with', () => {
     expect([stands(20), many(g.levels[0].object.geometry)]).toEqual([[false, true], 1])
     expect([stands(2), many(g.levels[0].object.geometry)]).toEqual([[true, false], many(near)])
     g.traverse((m: any) => m.isMesh && meshes.push(m))
-    expect([g.isLOD, meshes.length, new Set(meshes.map((m) => m.material)).size, meshes[0].material === gunmetal(), g.levels[1].distance]).toEqual([true, 2, 1, true, 11])
+    expect([g.isLOD, meshes.length, new Set(meshes.map((m) => m.material)).size, meshes[0].material === gunmetal(), g.levels[1].distance]).toEqual([true, 2, 1, true, 9.5])
     for (const q of [near, far]) {
       const { position, normal, skin, color, uv } = q.attributes
       expect([normal, skin, color, uv].map((a: any) => a.count)).toEqual(Array(4).fill(position.count))
