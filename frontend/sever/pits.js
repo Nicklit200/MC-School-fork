@@ -38,7 +38,12 @@ function cliff(L, w, side, a, b2, d, { h = 2.7, up = 1.7, bay = 0 } = {}) {
     // Grass on its steps, blocks that have broken off at its foot.
     const at = (u, v) => (north ? [mid + wob(1), v, -d + p.out - u] : [-d + p.out - u, v, mid + wob(1)]);
     if (rand() < 0.45) { const [X, Y, Z] = at(1.4 + rand(), p.H + 0.05); b.at(X, Z, 0, 0); weed(b, 0, 0, 0.4 + rand() * 0.4, Y, true); }
-    if (rand() < 0.4) { const k = 0.35 + rand() ** 2 * 0.9, [X, , Z] = at(-0.7 - rand() * 0.8, 0); b.at(X, Z); rock(b, 0, 0, 0, k, k * 0.7, k * 0.9, { n: 8, hex: pick(T.stones), top: T.dust }); if (k > 0.75) W.solids.push({ x: X, z: Z, hw: k * 0.4, hd: k * 0.36, turn: 0, h: k * 0.6 }); }
+    if (rand() < 0.4) {
+      const k = 0.35 + rand() ** 2 * 0.9, big = k > 0.75; let [X, , Z] = at(-0.7 - rand() * 0.8, 0);
+      // A big one has rolled no further than the foot of the wall: between both of them nobody could get through.
+      if (big) { const u = Math.max(mid - half + k * 0.45, min(mid + half - k * 0.45, north ? X : Z)), v = foot + k * 0.36 - 0.04; [X, Z] = north ? [u, v] : [v, u]; }
+      b.at(X, Z); rock(b, 0, 0, 0, k, k * 0.7, k * 0.9, { n: 8, hex: pick(T.stones), top: T.dust }); if (big) W.solids.push({ x: X, z: Z, hw: k * (north ? 0.4 : 0.36), hd: k * (north ? 0.36 : 0.4), turn: 0, h: k * 0.6 });
+    }
     b.at(0, 0);
   }
   W.chart.push({ t: "area", hex: "#6e5c4cd0", pts: [...rings.map((r) => (north ? [r.along, -d + r.out] : [-d + r.out, r.along])), ...rings.map((r) => (north ? [r.along, -d + r.out - 6 * r.D] : [-d + r.out - 6 * r.D, r.along])).reverse()] });
