@@ -7,6 +7,7 @@ import { isWild, spotOf, spotsOf } from "./atlas.js";
 import { KINDS, arriving, happens, signsOn } from "./events.js";
 import { random } from "./loot.js";
 import { settleLuck, turn } from "./haul.js";
+import { come } from "./posts.js";
 import { ZONES } from "./data.js";
 
 // ---------- light and weather ----------
@@ -67,6 +68,11 @@ const FIRST = { ground: "glade", sky: "day" };
 // No fire has gone through a wood under fresh snow, and no planks can be seen there.
 const CLASH = { burnt: ["snow", "storm", "rain"], bog: ["snow"] };
 
+// From which side he comes: so many quarters the sheet of a wood is turned, see lay() in layout.js. Without a turn he comes from below, where he sees
+// farthest, with two of them from above, and what lies before him then is soon out of the picture. VIEW: a post is never drawn like that.
+export const SIDES = [0, 0, 0, 1, 1, 3, 3, 2], turned = (seed) => SIDES[Math.floor(random(seed)() * SIDES.length)];
+const VIEW = (seed) => turned(seed) !== 2;
+
 // One of them by weight, but none of `not` as long as there is something else.
 export function draw(weights, r, not = []) {
   let list = Object.entries(weights).filter(([k]) => !not.includes(k));
@@ -101,13 +107,16 @@ export function setOut(s, zone, dice = Math.random, wanted = null) {
   if (!isWild(zone)) return null;
   // Nobody has been in the wild before: a first trip like out of a book.
   const first = !old.seed && !s.count?.["zone:" + zone] && zone === 1, land = LANDS[zone], again = sign?.seed && sign.seed;
-  const seed = again || 1 + Math.floor(dice() * 2147483000), r = random(seed), event = sign ? sign.kind : wanted || (first ? null : happens(s, zone, old, dice));
+  let seed = again || 1 + Math.floor(dice() * 2147483000);
+  const event = sign ? sign.kind : wanted || (first ? null : happens(s, zone, old, dice)), post = event === "post";
+  while (post && !again && !VIEW(seed)) seed = 1 + Math.floor(dice() * 2147483000);
+  const r = random(seed);
   const last = (old.last || []).filter(Boolean), kept = again ? sign : null;
   // What has happened may ask for its own ground: an aeroplane needs the aisle it has cut, a train its rails.
   const ground = kept?.ground || (event && KINDS[event].ground?.(zone)) || (first ? FIRST.ground : draw(land.grounds, r, last.map((v) => v.split("/")[0]))), sky = kept?.sky || (first ? FIRST.sky : draw(land.skies, r, [...last.slice(-1).map((v) => v.split("/")[1]), ...(CLASH[ground] || [])]));
-  s.wild = { zone, spot, seed, ground, sky, event, dry: event ? 0 : (old.dry || 0) + (first ? 0 : 1), past: [...(old.past || []), ...(event ? [event] : [])].slice(-2), last: [...last, ground + "/" + sky].slice(-3), trips: (old.trips || 0) + 1 };
+  s.wild = { zone, spot, seed, ground, sky, event, dry: event ? 0 : (old.dry || 0) + (first ? 0 : 1), past: [...(old.past || []), ...(event ? [event] : [])].slice(-2), last: [...last, ground + "/" + sky].slice(-3), trips: (old.trips || 0) + 1, ...(post ? come(s, sign) : {}) };
   if (sign) {
-    Object.assign(sign, { seed, ground, sky });
+    Object.assign(sign, { seed, ground, sky, ...(post ? { form: s.wild.form, back: s.wild.back, came: 1 } : {}) });
     s.wild.told = sign.told ? 1 : 0;
     s.wild.seen = sign.seen || 0;
     if (sign.kept) { Object.assign(s.taken, sign.kept.taken); if (sign.kept.place) s.places[zone] = sign.kept.place; delete sign.kept; }
@@ -130,7 +139,8 @@ const fits = (w, zone) => !!w && w.zone === zone && Number.isFinite(w.seed) && !
 export function settleWild(s) {
   settleLuck(s);
   const w = s.wild;
-  s.signs = (Array.isArray(s.signs) ? s.signs : []).filter((q) => spotOf(q?.spot) && KINDS[q.kind] && q.left > 0).slice(0, 2);
+  const signs = (Array.isArray(s.signs) ? s.signs : []).filter((q) => spotOf(q?.spot) && KINDS[q.kind] && q.left > 0), two = signs.filter((q) => !q.waits).slice(0, 2), own = signs.find((q) => q.waits);
+  s.signs = signs.filter((q) => two.includes(q) || q === own);
   if (!w || typeof w !== "object" || !LANDS[w.zone] || !fits(w, w.zone)) { if (w) delete s.wild; } else if (w.event && !KINDS[w.event]) w.event = null;
   return s;
 }

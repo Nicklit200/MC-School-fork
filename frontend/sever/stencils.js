@@ -4,7 +4,7 @@ export const SHEET = [1024, 576];
 const ROW = 58, WORD = {
   gateway: "ШЛЮЗ", guard: "КАРАУЛ", showers: "ДУШЕВЫЕ", diesel: "ДИЗЕЛЬНАЯ", pumps: "НАСОСНАЯ", hoist: "ПОДЪЁМНИК", store: "СКЛАД",
   quarters: "ЖИЛОЙ УРОВЕНЬ", canteen: "СТОЛОВАЯ", rations: "ПРОДСКЛАД", barracks: "КАЗАРМА", sickbay: "МЕДПУНКТ", laundry2: "ПРАЧЕЧНАЯ", cinema: "КИНОЗАЛ", armoury: "ОРУЖЕЙНАЯ",
-  command: "КОМАНДНЫЙ ПУНКТ", signals: "СВЯЗЬ", servers: "СЕРВЕРНАЯ", labor: "ЛАБОРАТОРИЯ", vault: "ХРАНИЛИЩЕ", office: "КОМЕНДАНТ", hoist2: "ЛИФТ", object12: "ОБЪЕКТ 12", mines: "МИНЫ", halt: "СТОЙ", level1: "-1", level2: "-2", level3: "-3", out: "ВЫХОД",
+  command: "КОМАНДНЫЙ ПУНКТ", signals: "СВЯЗЬ", servers: "СЕРВЕРНАЯ", labor: "ЛАБОРАТОРИЯ", vault: "ХРАНИЛИЩЕ", office: "КОМЕНДАНТ", hoist2: "ЛИФТ", object12: "ОБЪЕКТ 12", mines: "МИНЫ", halt: "СТОЙ", relief: "СМЕНА", level1: "-1", level2: "-2", level3: "-3", out: "ВЫХОД",
 };
 // So wide a letter is, as a part of the height of its row.
 const wide = (c) => (/[ШЖМЫЮФЩ]/.test(c) ? 0.78 : /[ -]/.test(c) ? 0.36 : /[1ГТ]/.test(c) ? 0.54 : 0.62);
