@@ -1,14 +1,12 @@
 // His pistol, part by part, and one is meant to know it at first sight: one long straight block of a slide with broad grooves only behind, a frame of black polymer, a
 // square guard, a grip that stands at a slant with three places for his fingers. Nothing on it is round, and nothing sticks out behind. Drawn with the brush of gunforge.js.
-// Everything here is told in millimetres from the upper rear corner of the slide, [forward, down]: so one can lay a ruler on it. M: so long one of them is in our world.
+// Everything here is told in millimetres from the upper rear corner of the slide, [forward, down]: so one can lay a ruler on it.
 // What is stamped on it is ours. The slide is a shell and not a block: two walls, a roof in which the port is open, a plate behind and one in front.
 import { TONE } from "./gunmetal.js";
-import { disc, within } from "./gunforge.js";
+import { disc, ruler, within } from "./gunforge.js";
 
-const M = 0.002473, { cos, sin } = Math;
-export const Y = (a) => -0.074 + a * M, Z = (b) => -0.0524 + b * M;
-// Corners in millimetres: [forward, down, how round, how wide the edge is broken that begins here].
-export const mm = (l) => l.map(([a, b, r = 0, w]) => [Y(a), Z(b), r * M, ...(w === undefined ? [] : [w * M])]);
+const { cos, sin } = Math;
+export const { M, Y, Z, mm } = ruler(0.002473, -0.074, -0.0524);
 // The bore, the seam between slide and frame, half of how wide the slide is, and the slope along both its upper edges.
 export const BORE = 11.5;
 const SEAM = 23.5, HALF = 12.6 * M, SLOPE = 4.5, AXIS = Z(BORE), SLIDE = 0x31383e, FRAME = 0x14181b, PANEL = 0x111417, THICK = 28 * M;

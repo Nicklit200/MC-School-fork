@@ -43,7 +43,7 @@ const HINGE = [0.316, 0.043], OPEN = 0.42;
 // scale: so many points a metre has. at: the middle of the finished weapon. Every part: [across, down, turned by degrees].
 export const SET = {
   zipgun: { scale: 450, at: [58, -12], parts: { wood: [-204, 108, -4], tube: [60, -134, 2], tape: [176, 116, 0], bolt: [268, 66, -16] } },
-  pistol: { scale: 450, at: [22, -8], parts: { grip: [-208, 106, -5], barrel: [230, -78, 9], spring: [238, -12, -12], slide: [26, -132, 1.5], latch: [204, 54, 14], mag: [272, 108, 9] } },
+  pistol: { scale: 440, at: [16, -8], parts: { grip: [-212, 96, -5], barrel: [232, -84, 9], spring: [236, -28, -12], slide: [26, -130, 1.5], latch: [190, 34, 14], mag: [258, 84, 2] } },
   shotgun: { scale: 388, at: [8, -20], parts: { stock: [-214, 124, -3], body: [-32, 124, 4], spring: [82, 104, -14], barrels: [46, -134, 1.5], fore: [150, 146, -6], shells: [262, 120, 11] } },
   rifle: { scale: 340, at: [0, -16], parts: { stock: [-130, 130, -1], trigger: [90, 130, -7], barrel: [44, -134, 0.8], spring: [262, -106, -9], bolt: [224, 154, 7], scope: [246, 102, -4], mag: [148, 128, 8] } },
   crossbow: { scale: 362, at: [-22, 0], parts: { stock: [-120, 150, -1.5], spring: [-50, 76, -12], hook: [-150, 78, 8], bow: [286, -6, 2], string: [198, 148, -87], arrow: [34, -138, -2] } },
