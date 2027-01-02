@@ -34,7 +34,7 @@ const turnedRound = (rows) => rows[0].map((_, j) => rows.map((r) => r[j]));
 // round: the last corner of every row is joined to the first one. crease: two fields that meet at a sharper angle than that have an edge between them, and it is rubbed by itself, or dirty where it goes in.
 // out: which way it looks, for a net that is not closed, or (middle of a field) => which way. wear: so many times as much it is rubbed. lie: the grain follows it around instead of being laid on from the side, as threads of a rope do when it says how far they are twisted.
 export function woven(rows, { round = false, crease = 0.6, out = [0, 0, 0], wear = 1, lie = false, eps = 0.0002 } = {}) {
-  const mind = eps > 0.001 ? 0.7 : 2.4, r0 = kept(rows, false, eps, mind); rows = r0.map((i) => rows[i]);
+  const mind = eps > 0.001 ? 0.7 : 2, r0 = kept(rows, false, eps, mind); rows = r0.map((i) => rows[i]);
   const c0 = kept(turnedRound(rows), round, eps, mind); rows = rows.map((r) => c0.map((j) => r[j]));
   const R = rows.length - 1, n = rows[0].length, C = round ? n : n - 1, J = (j) => (round ? (j + n) % n : j), N = [], U = [], mid = [];
   let turn = 0;
@@ -117,14 +117,15 @@ const SMALL = 0.0007;
 // k: where it goes into, with a list "parts" like a Kit. own, top, bent, far: as with smith() in gunforge.js.
 export function hewer(k, own, top, bent, far = false) {
   let many = 7;
-  const o = smith(k, own, top, bent, far), eps = far ? 0.0034 : 0.00018;
-  // Onto the piece what it is made of. The same as in gunforge.js, and tone(x, y, z): how bright it is at a place, or [red, green, blue]. soil: [[along, how far from there on, how much], ...]: dirt.
-  const put = (kind, g, hex, { relief = "none", rub = 1, dirt = 0, soil = [], soot, down = false, tone } = {}) => {
+  const o = smith(k, own, top, bent, far), eps = far ? 0.0042 : 0.0005;
+  // Onto the piece what it is made of. The same as in gunforge.js, and tone(x, y, z): how bright it is at a place, or [red, green, blue]. soil: [[along, how far from there on, how much], ...]: dirt. fine: so many times smaller its pattern is.
+  const put = (kind, g, hex, { relief = "none", rub = 1, dirt = 0, soil = [], soot, down = false, tone, fine = 1 } = {}) => {
     const n = g.attributes.position.count, { edge, dirt: dust, wound } = g.userData, c = new Float32Array(n * 3), tint = new T.Color(hex), p = g.attributes.position;
     if (!n) return o;
     if (!wound) laid(g, ++many + n * 0.013);
     const uv = g.attributes.uv;
     if (down) for (let i = 0; i < n; i++) if (abs(g.attributes.normal.getX(i)) > 0.5) uv.setXY(i, uv.getY(i), uv.getX(i));
+    if (fine !== 1) for (let i = 0; i < n; i++) uv.setXY(i, uv.getX(i) * fine, uv.getY(i) * fine);
     for (let i = 0; i < n; i++) { const q = tone ? tone(p.getX(i), p.getY(i), p.getZ(i)) : 1; c[i * 3] = tint.r * (q[0] ?? q); c[i * 3 + 1] = tint.g * (q[1] ?? q); c[i * 3 + 2] = tint.b * (q[2] ?? q); }
     g.setAttribute("color", new T.BufferAttribute(c, 3));
     const wet = (i) => { const y = p.getY(i); return soil.reduce((s, [at, reach, much]) => s + much * max(0, 1 - abs(y - at) / reach), 0) + (soot ? soot[2] * span(y, soot[0], soot[1]) : 0); };
@@ -137,8 +138,12 @@ export function hewer(k, own, top, bent, far = false) {
   const web = (kind, hex, rows, { round, crease, out, wear, lie, ...more } = {}) => { const g = woven(rows, { round, crease, out, wear, lie, eps }); return far && size(g) < SMALL ? o : put(kind, g, hex, more); };
   // Struck from a stone, flake by flake: the brush for kits knows how, here it is of the stuff that weapons are made of. The ridges between the flakes are pale.
   const split = brushes({ shape, area, round: (l) => l, self: () => o, put(kind, g, hex, { hue, rub, dirt } = {}) { const n = g.attributes.position.count; g.userData = { edge: Float32Array.from({ length: n }, (_, i) => span(hue[i * 3], 1.02, 1.3)), dirt: new Float32Array(n) }; let i = 0; return put("flint", g, hex, { rub, dirt, tone: () => hue[3 * i++] }); } });
-  const few = (n, least = 5) => (far ? max(least, ceil(n * 0.36)) : n);
+  // So many sides something round has. He sees it from half a metre at the table, and from twenty in the yard.
+  const few = (n, least = 5) => (far ? max(least, ceil(n * 0.3)) : n > 10 ? ceil(n * 0.62) : n);
+  // Cut out of a plate: from far away without its round corners, and without those that lie nearly on a line.
+  const cutOut = o.slab, lean = (l) => kept(l.map(([a, b]) => [[0, a, b]]), true, 0.0045, 0).map((i) => l[i].slice(0, 2));
   return Object.assign(o, {
+    slab: (kind, hex, pts, thick, { steps, hole, pocket, ...more } = {}) => (far ? cutOut(kind, hex, lean(pts), thick, more) : cutOut(kind, hex, pts, thick, { steps: min(2, steps ?? 2), hole, pocket, ...more })),
     far, web,
     // The same on both sides of it: rows of corners with x above 0.
     both: (kind, hex, rows, more) => { for (const s of [1, -1]) web(kind, hex, s > 0 ? rows : rows.map((r) => r.map(([x, ...q]) => [-x, ...q])), { out: [s, 0, 0], ...more }); return o; },
@@ -147,28 +152,21 @@ export function hewer(k, own, top, bent, far = false) {
       const m = few(n, 6), count = max(1, ceil((to - from) / (every * (far ? 3 : 1)))), ys = [...Array.from({ length: count + 1 }, (_, i) => mix(from + brim, to - brim, i / count)), ...(far ? [] : stops)].filter((y) => y >= from + brim && y <= to - brim).sort((a, b) => a - b), ring = (y, less = 0) => Array.from({ length: m }, (_, j) => { const w = ((j + 0.5) / m) * 2 * P, v = max(from, min(to, y)); return around(line, v, w, (swell ? swell(v, w) : 0) - less); });
       web(kind, hex, [...(ends[0] === null ? [] : [ring(from, brim)]), ...ys.map((y) => ring(y)), ...(ends[1] === null ? [] : [ring(to, brim)])], { round: true, lie: true, wear, crease, ...more });
       // Year rings in both its ends.
-      for (const [i, y, s] of [[0, from, -1], [1, to, 1]]) if (ends[i] !== null) { const r = ring(y, brim), c = middle(r), cut = (u) => r.map((q) => [0, 1, 2].map((v) => mix(c[v], q[v], u))); web(kind, ends[i], (far ? [1, 0] : [1, 0.86, 0.83, 0.62, 0.58, 0.34, 0.3, 0]).map(cut), { round: true, out: [0, s, 0], tone: (x, yy, z) => { const u = hypot(x - c[0], z - c[2]) * 900; return 0.82 + 0.3 * sin(u) ** 2; }, rub: 0.4 }); }
+      for (const [i, y, s] of [[0, from, -1], [1, to, 1]]) if (ends[i] !== null) { const r = ring(y, brim), c = middle(r), cut = (u) => r.map((q) => [0, 1, 2].map((v) => mix(c[v], q[v], u))); web(kind, ends[i], [1, 0].map(cut), { round: true, out: [0, s, 0], tone: (x, yy, z) => { const u = hypot(x - c[0], z - c[2]) * 900; return 0.82 + 0.3 * sin(u) ** 2; }, rub: 0.4 }); }
       return o;
     },
     // A strip wound around it, one turn over the edge of the one before. wide: so much of it is seen, high: how thick it is, hand: -1: the other way round.
-    strip(kind, hex, line, from, to, { wide = 0.021, high = 0.0028, hand = 1, n = 16, ...more } = {}) {
-      if (far) return o.haft(kind, hex, line, { from, to, swell: () => high * 0.8, ends: [null, null], brim: 0, ...more });
-      const turns = (to - from) / wide, steps = ceil(turns * n), T0 = [[-0.16, 0.04, 0.5], [-0.05, 0.6, 0.35], [0.0, 1.06, 0], [0.1, 1.08, 0], [0.72, 0.8, 0], [1.05, 0.62, 0]];
-      const rows = Array.from({ length: steps + 1 }, (_, i) => { const t = (i / steps) * turns, slack = 1 + 0.16 * (die(floor(t * 2.3) + 3) - 0.5); return T0.map(([v, h, d]) => { const y = max(from, min(to, from + (t + v - 0.5) * wide)); return [...around(line, y, hand * t * 2 * P, high * h * slack), v === 0 || v === 0.1 ? 0.5 : 0, d]; }); });
+    strip(kind, hex, line, from, to, { wide = 0.021, high = 0.0028, hand = 1, n = 9, ...more } = {}) {
+      if (far) return o.haft(kind, hex, line, { from, to, n: 14, swell: () => high * 0.8, ends: [null, null], brim: 0, ...more });
+      const turns = (to - from) / wide, steps = ceil(turns * n), T0 = [[-0.06, 0.1, 0.55], [0.02, 1.08, 0], [1.05, 0.5, 0.1]];
+      const rows = Array.from({ length: steps + 1 }, (_, i) => { const t = (i / steps) * turns, slack = 1 + 0.16 * (die(floor(t * 2.3) + 3) - 0.5); return T0.map(([v, h, d]) => { const y = max(from, min(to, from + (t + v - 0.5) * wide)); return [...around(line, y, hand * t * 2 * P, high * h * slack), v === 0.02 ? 0.5 : 0, d]; }); });
       return web(kind, hex, rows, { crease: 0.9, wear: 0.5, out: radial(line), ...more });
     },
-    // A cord wound around it, turn beside turn, or with room between them: gap. r: half as thick as the cord is, phase: where it begins, swell: so high over the handle.
-    cord(hex, line, from, to, { r = 0.0042, hand = 1, n = 14, kind = "cord", gap = 1, loose = 0.06, swell = 0, phase = 0, ...more } = {}) {
-      if (far && gap > 1.6) return o;
-      if (far) return o.haft(kind, hex, line, { from, to, swell: () => swell + r * 1.5, ends: [null, null], brim: 0, ...more });
-      const turns = max(1, (to - from) / (2 * r * gap) - 1), steps = ceil(turns * n), rows = [], A = [-1.75, -1.05, -0.35, 0.35, 1.05, 1.75];
-      for (let i = 0; i <= steps; i++) { const t = (i / steps) * turns, y = from + r + t * 2 * r * gap, w = phase + hand * t * 2 * P, off = swell + r * (1 + loose * (die(floor(t) * 3 + 1) - 0.5)), end = min(1, 0.25 + 3 * min(i, steps - i) / n); rows.push(A.map((a) => around(line, max(line[0][0], min(line.at(-1)[0], y + sin(a) * r * end)), w, off * end + cos(a) * r * end))); }
-      const g = woven(rows, { crease: 1.2, out: radial(line), wear: 0, eps }), p = g.attributes.position, uv = new Float32Array(p.count * 2);
-      // Its threads are twisted: they run across it at a slant. How far along the cord a corner lies follows from where it is.
-      const per = 2 * P * on(line, (from + to) / 2)[2];
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i), w = atan2(p.getX(i), p.getZ(i) - on(line, max(line[0][0], min(line.at(-1)[0], y)))[1]); uv[i * 2] = y * 1.6; uv[i * 2 + 1] = (w / (2 * P)) * per * 1.3 + y * 1.9; }
-      g.setAttribute("uv", new T.BufferAttribute(uv, 2)); g.userData.wound = true;
-      return put(kind, g, hex, more);
+    // A cord wound around it, turn beside turn. Its turns and its threads are in the stuff itself, see worked() in gunmetal.js: here is only what it covers. r: half as thick as the cord is, swell: so high over
+    // the handle.
+    cord(hex, line, from, to, { r = 0.0042, hand = 1, kind = "cord", swell = 0, n = 18, ...more } = {}) {
+      const m = few(n, 5), ring = (y, h) => Array.from({ length: m }, (_, j) => around(line, y, ((j + 0.5) / m) * 2 * P, swell + h)), d = min(r, (to - from) * 0.3), mid = far ? [] : [mix(from, to, 0.34), mix(from, to, 0.67)], around2 = 2 * P * on(line, (from + to) / 2)[2];
+      return web(kind, hex, [ring(from, 0), ring(from + d, r * 1.5), ...mid.map((y) => ring(y, r * 1.5)), ring(to - d, r * 1.5), ring(to, 0)], { round: true, lie: (hand * 2 * r) / around2, crease: 1.2, wear: 0, fine: 0.0046 / r, ...more });
     },
     // Rope, wire, a strap: something round along a line of points [x, y, z]. flat: how thick it is the other way, r may change: (u) => r.
     cable(kind, hex, pts, r, { n = 7, flat = 1, twist = 0, ends = true, ...more } = {}) {
@@ -195,6 +193,7 @@ export function hewer(k, own, top, bent, far = false) {
     // so far from the edge the slope begins, and the bright band in which it ends. grooves: [{ from, to: how far along, in: [from the back, so wide], deep }]. hue: { flat, slope, keen }. spine: false:
     // there is none, it is one half of something with two edges. dent: see slice(). notch(u): how deep the back is cut in there, for a saw. nick(u): how much is broken out of the edge.
     ground({ back, edge, thick, grind, keen = () => 0.004, grooves = [], notch = () => 0, n = 46, bevel = 0.0016, hue, stuff = {}, spine = true, dent, nick, stops = [], dirty = 0, hollow = 0.1, slopes = {}, flats = {}, keens = {} }) {
+      if (far) { grooves = []; notch = nick = () => 0; stops = []; n = 24; }
       const P0 = way(back, 0), P1 = way(back, 1), LONG = hypot(P1[0] - P0[0], P1[1] - P0[1]), us = [...new Set([...Array.from({ length: n + 1 }, (_, i) => i / n), 0.985, 0.993, ...stops, ...grooves.flatMap((g) => [0, 0.08, 0.2, 0.4, 0.7, 1].flatMap((v) => [g.from + v * 0.03, g.to - v * 0.03]))])].filter((u) => u >= 0 && u <= 1).sort((a, b) => a - b);
       const cut = us.map((u) => {
         const A = way(back, u), B0 = way(edge, u), L0 = hypot(B0[0] - A[0], B0[1] - A[1]) || 1e-6, d = [(B0[0] - A[0]) / L0, (B0[1] - A[1]) / L0], L = max(1e-6, L0 - (nick ? min(L0 * 0.3, nick(u)) : 0)), h = thick(u), g = min(grind(u), L * 0.84), w = min(keen(u), g * 0.6), b = spine ? min(bevel, L * 0.1, h * 0.8) : 0, thin = min(h * 0.5, 0.0009 + w * 0.16), q0 = min(notch(u), L * 0.3);
@@ -203,11 +202,11 @@ export function hewer(k, own, top, bent, far = false) {
         for (const { from, to, in: [far2, wide], deep } of grooves) {
           // It runs out round at both its ends.
           const end = min(u - from, to - u), reach = wide * 1.1, v = span(end * LONG, 0, reach), k = end <= 0 ? 0 : sqrt(1 - (1 - v) ** 2), m = far2 + wide / 2;
-          for (const t of [-1, -0.86, -0.55, 0, 0.55, 0.86, 1]) face.push(half(m + (t * wide * k) / 2, h - deep * k * sqrt(max(0, 1 - t * t)) ** 1.2, abs(t) === 1 ? 0.55 * k : 0, abs(t) < 0.9 && abs(t) > 0.5 ? 0.35 * k : 0.12 * k));
+          for (const t of far ? [-1, 0, 1] : [-1, -0.62, 0, 0.62, 1]) face.push(half(m + (t * wide * k) / 2, h - deep * k * sqrt(max(0, 1 - t * t)) ** 1.2, abs(t) === 1 ? 0.55 * k : 0, abs(t) === 1 ? 0 : 0.28 * k));
         }
-        for (const t of [0.34, 0.67]) face.push(half(mix(grooves.length ? max(...grooves.map((o2) => o2.in[0] + o2.in[1])) : b + 0.005, flat, t), h));
+face.push(half(mix(grooves.length ? max(...grooves.map((g2) => g2.in[0] + g2.in[1])) : b + 0.005, flat, 0.4), h));
         face.push(at(flat, h, 0.3, dirty));
-        const slope = [0, 0.3, 0.65, 1].map((t) => at(mix(flat, L - w, t), mix(h, thin, t) - hollow * h * sin(P * t), t ? 0 : 0.42)), sharp = [at(L - w, thin, 0.4), at(L - w * 0.45, thin * 0.55), at(L, 0.0001, 0.9)];
+        const slope = (far ? [0, 1] : [0, 0.5, 1]).map((t) => at(mix(flat, L - w, t), mix(h, thin, t) - hollow * h * sin(P * t), t ? 0 : 0.42)), sharp = [at(L - w, thin, 0.4), at(L, 0.0001, 0.9)];
         return { face, slope, sharp, wall: [1, -1].map((s) => [s * (h - b * 0.9), A[0] + d[0] * q0, A[1] + d[1] * q0]) };
       });
       const { flat: hf, slope: hs = hf, keen: hk } = hue;
@@ -216,14 +215,14 @@ export function hewer(k, own, top, bent, far = false) {
       return o;
     },
     // Split stone. line: its outline, [along, down], high(along, down): half as thick as it is there. size, spots, seed, tilt, scoop: see flint() in brushes.js.
-    knap: (hex, line, high, { size = () => 0.04, spots, ...more } = {}) => split.flint("flint", hex, far ? line.filter((_, i) => i % 9 === 0) : line, high, { ...(far ? { size: (a, c) => size(a, c) * 1.9 } : { size, spots }), ...more }),
+    knap: (hex, line, high, { size = () => 0.04, spots, ...more } = {}) => split.flint("flint", hex, far ? line.filter((_, i) => i % 8 === 0) : line, high, { ...(far ? { size: (a, c) => size(a, c) * 2.4 } : { size, spots }), ...more }),
     // What is drawn by "draw" in the words for a flat face is laid onto one that is not: high(along, down): half as thick as the thing is there. So letters lie on a slope. bend(along): so far down their line goes
     // there, on something that is bent.
     onto(high, draw, lift = 0.0006, bend = () => 0) {
       if (far) return o;
       const q = { parts: {} };
       draw(smith(q, () => smith(q)));
-      for (const h of q.parts.arms || []) { const g = finer(h, 0.0055), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + bend(p.getY(i)); p.setXYZ(i, sign(p.getX(i)) * (high(p.getY(i), z) + lift), p.getY(i), z); } (k.parts.arms ??= []).push(g); }
+      for (const h of q.parts.arms || []) { const g = finer(h, 0.0095), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + bend(p.getY(i)); p.setXYZ(i, sign(p.getX(i)) * (high(p.getY(i), z) + lift), p.getY(i), z); } (k.parts.arms ??= []).push(g); }
       return o;
     },
   });

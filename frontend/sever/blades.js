@@ -20,7 +20,7 @@ const sheet = () => ({ parts: {} });
 function drawn(k, ids, far) {
   const kit = sheet(), own = (name) => hewer(name[0] === "_" ? sheet() : kit, own, false, undefined, far);
   for (const id of ids) BLADES[k][id](hewer(kit, own, false, undefined, far));
-  return weld(mergeGeometries(kit.parts.arms));
+  return kit.parts.arms ? weld(mergeGeometries(kit.parts.arms)) : new T.BufferGeometry();
 }
 // At the table: every word there is for cloth, stone and light, and for steel, wood and cord those from here. t: the brush of gunparts.js for the same piece.
 const WORDS = ["slab", "bar", "rod", "lathe", "bore", "pin", "screw", "ball", "bolt", "seam", "stamp", "rail", "coil", "web", "both", "haft", "strip", "cord", "cable", "spike", "billet", "ground", "knap", "onto"];

@@ -9,15 +9,15 @@ const { PI: P, abs, floor, max, min, sin } = Math;
 const FLINT = 0x20262c, THIN = 0x39434a, BRANCH = 0x3a2415, CUT = 0x80603c, LINEN = 0x6d654f, THREAD = 0x7c2015;
 export const BRANCHED = smooth([[-0.146, 0.03, 0.0175, 0.026], [-0.133, 0.0265, 0.0225, 0.0335], [-0.1, 0.0125, 0.0215, 0.0315], [-0.045, 0.0005, 0.019, 0.0275], [0.02, -0.002, 0.0192, 0.027], [0.08, 0.001, 0.0212, 0.0295], [0.118, 0.002, 0.0222, 0.031], [0.14, 0.002, 0.0195, 0.0275]], 44);
 // Both its sides from the neck to the point, with small bites along them.
-const BACK0 = smooth([[0.1, -0.027], [0.14, -0.031], [0.2, -0.0385], [0.3, -0.043], [0.4, -0.0405], [0.5, -0.0295], [0.57, -0.011], [0.612, 0.012]], 92), BELLY0 = smooth([[0.1, 0.031], [0.14, 0.036], [0.2, 0.05], [0.29, 0.0625], [0.39, 0.0625], [0.49, 0.0495], [0.57, 0.0285], [0.612, 0.012]], 92);
-const bitten = (l, s, seed) => l.map(([y, z], i) => [y + (i && i < l.length - 1 ? 0.0012 * (die(i * 5 + seed) - 0.5) : 0), z - s * (0.0006 + 0.0031 * die(i * 3 + seed) ** 2) * span(i, 2, 8) * span(l.length - 1 - i, 0, 5)]);
+const BACK0 = smooth([[0.1, -0.027], [0.14, -0.031], [0.2, -0.0385], [0.3, -0.043], [0.4, -0.0405], [0.5, -0.0295], [0.57, -0.011], [0.612, 0.012]], 46), BELLY0 = smooth([[0.1, 0.031], [0.14, 0.036], [0.2, 0.05], [0.29, 0.0625], [0.39, 0.0625], [0.49, 0.0495], [0.57, 0.0285], [0.612, 0.012]], 46);
+const bitten = (l, s, seed) => l.map(([y, z], i) => [y + (i && i < l.length - 1 ? 0.0012 * (die(i * 5 + seed) - 0.5) : 0), z - s * (0.0006 + 0.0031 * die(i * 3 + seed) ** 2) * span(i, 1, 4) * span(l.length - 1 - i, 0, 3)]);
 export const STONE = { back: bitten(BACK0, -1, 11), belly: bitten(BELLY0, 1, 4) };
 const TONGUE = [[0.085, 0.02], [0.05, 0.012], [0.045, -0.01], [0.085, -0.02]], LINE = [...STONE.back, ...STONE.belly.slice(0, -1).reverse(), ...TONGUE];
 // Half as thick as it is: a ridge a little behind its middle, both sides fall away from it in a bow.
 const RIDGE = [[0.04, 0.009], [0.12, 0.0125], [0.22, 0.0148], [0.42, 0.0138], [0.54, 0.0095], [0.612, 0.0008]];
 const high = (y, z) => { const a = on(BACK0, y)[1], b = on(BELLY0, y)[1], m = mix(a, b, 0.44), t = min(1, z < m ? (m - z) / (m - a + 1e-4) : (z - m) / (b - m + 1e-4)); return 0.0009 + on(RIDGE, y)[1] * max(0, 1 - t ** 1.5); };
 // Long flakes, side by side from both edges to the middle, and small ones along the edges: so somebody works who has patience.
-const FLAKES = [[0, 12, 0.56, 2], [1, 13, 0.5, 9], [0, 21, 0.11, 5], [1, 23, 0.11, 13]].flatMap(([belly, n, t, k]) => Array.from({ length: n }, (_, i) => { const y = mix(0.114, 0.6, (i + 0.5 + 0.95 * (die(i + k) - 0.5)) / n), a = on(BACK0, y)[1], b = on(BELLY0, y)[1], m = mix(a, b, 0.44); return [y, mix(belly ? b : a, m, t * (1 + 1.1 * (die(i * 3 + k) - 0.5)))]; }));
+const FLAKES = [[0, 9, 0.56, 2], [1, 10, 0.5, 9], [0, 13, 0.12, 5], [1, 14, 0.12, 13]].flatMap(([belly, n, t, k]) => Array.from({ length: n }, (_, i) => { const y = mix(0.114, 0.6, (i + 0.5 + 0.95 * (die(i + k) - 0.5)) / n), a = on(BACK0, y)[1], b = on(BELLY0, y)[1], m = mix(a, b, 0.44); return [y, mix(belly ? b : a, m, t * (1 + 1.1 * (die(i * 3 + k) - 0.5)))]; }));
 // One turn of the strip around the neck, and the red thread along its edge.
 const turn = (o, y, n = 1) => { o.strip("tape", LINEN, BRANCHED, y, y + 0.0275 * n, { wide: 0.0275, high: 0.0042, dirt: 0.12 }); for (let i = 0; i < n; i++) o.cord(THREAD, BRANCHED, y + 0.018 + 0.0275 * i, y + 0.0225 + 0.0275 * i, { r: 0.0017, swell: 0.0036 }); return o; };
 export const KNIFE = {
@@ -31,7 +31,7 @@ export const KNIFE = {
     const q = o.own("blade", [0.15, 0, 0]);
     q.knap(FLINT, LINE, high, { spots: FLAKES, size: () => 0.045, seed: 6, tilt: 0.2, flat: 0.16, scoop: 0.62, ridge: 0.17 });
     // Along both edges it is struck once more, in small bites: there it is so thin that light comes through.
-    for (const [l, s] of o.far ? [] : [[STONE.back, 1], [STONE.belly, -1]]) q.both("flint", THIN, l.slice(4).map(([y, z], i) => { const w = (0.005 + 0.0045 * die(i * 7 + s)) * span(l.length - 5 - i, 0, 12), dip = i % 2 ? 0.0011 : 0; return [0, 0.5, 1].map((v) => { const at = z + s * w * v; return [max(0.0002, v ? high(y, at) + 0.0011 - dip * v : 0.0002), y, at, v < 1 ? 0.7 : 0.1]; }); }), { crease: 0.9 });
+    for (const [l, s] of o.far ? [] : [[STONE.back, 1], [STONE.belly, -1]]) q.both("flint", THIN, l.slice(2).map(([y, z], i) => { const w = (0.005 + 0.0045 * die(i * 7 + s)) * span(l.length - 3 - i, 0, 6), dip = i % 2 ? 0.0011 : 0; return [0, 1].map((v) => { const at = z + s * w * v; return [max(0.0002, v ? high(y, at) + 0.0011 - dip * v : 0.0002), y, at, v < 1 ? 0.7 : 0.1]; }); }), { crease: 0.9 });
   },
 };
 

@@ -198,7 +198,7 @@ export const KIT = {
         draw: WRENCH.jaw,
       },
       {
-        id: "wheel", name: "Колёсико", at: [92, 132, 0], from: [0, -0.1], sound: "click", act: "press",
+        id: "wheel", name: "Колёсико", at: [106, 60, 0], from: [0, -0.1], sound: "click", act: "press",
         draw: WRENCH.wheel,
       },
     ],
@@ -235,7 +235,7 @@ export const KIT = {
       {
         id: "tape", name: "Изолента", at: [-262, 46, 0], from: [0, 0.08], sound: "tape", act: "rest",
         // Turn after turn it comes up below the head.
-        draw(o) { roll(o, "_roll", 0.01, 0); SLEDGE.tape(o); },
+        draw(o) { roll(o, "_roll", 0.323, 0); SLEDGE.tape(o); },
         then: { do: "wind", text: "Примотайте боёк", what: "own", path: [[0.655, 0], [0.73, 0]], r: [0.03, 0.029], turns: 3, show: (u, c) => c.come(c.own("+neck"), u, [[0.64, 0], [0.742, 0]]) },
       },
       {

@@ -27,7 +27,7 @@ function cutAt(s, side, u, shut) {
 const list = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n)), PAINTED = 0.15;
 // The claw as it is when it is bent and cold: red as far as the paint has held, then bare, dark where the fire was and bright at its points.
 export function claw(o, u = 1) {
-  o.web("paint", RED, [cutAt(0, 0, u, false), ...list(0, PAINTED, 26).map((s) => cutAt(s, 0, u, true).map((p) => [...p.slice(0, 3), max(p[3], 0.5 * span(s, PAINTED - 0.045, PAINTED))]))], { round: true, crease: 0.42, wear: 0, dirt: 0.05 });
+  o.web("paint", RED, [cutAt(0, 0, u, false), ...list(0, PAINTED, 12).map((s) => cutAt(s, 0, u, true).map((p) => [...p.slice(0, 3), max(p[3], 0.5 * span(s, PAINTED - 0.045, PAINTED))]))], { round: true, crease: 0.42, wear: 0, dirt: 0.05 });
   o.web("steel", DARK, list(PAINTED, SPLIT, 10).map((s) => cutAt(s, 0, u, true)), { round: true, crease: 0.42, wear: 0.4 });
   for (const side of [-1, 1]) { o.web("steel", DARK, list(SPLIT - 0.003, 0.262, 8).map((s) => cutAt(s, side, u, true)), { round: true, crease: 0.42, wear: 0.4 }); o.web("bare", BARE, [...list(0.262, TIP, 8).map((s) => cutAt(s, side, u, true)), cutAt(TIP, side, u, false)], { round: true, crease: 0.42, wear: 0.4, down: true }); }
   return o;
@@ -52,30 +52,34 @@ export const CROWBAR = {
 // ---------- the pipe wrench ----------
 // The jaw with the hook runs up and down behind the handle, through a housing that is open at both sides: there his thumb turns the wheel. He rubs the rust off it at the table.
 export const WHEEL = [0.537, -0.0455];
-const GRIPS = [[-0.198, -0.009, 0.012], [-0.187, -0.0285, 0.016], [-0.15, -0.0305, 0.02], [-0.1, -0.0228, 0.04], [0, -0.0208, 0.1], [0.25, -0.0218, 0.1], [0.5, -0.0222, 0.004], [0.5, 0.05, 0.02], [0.44, 0.0365, 0.05], [0.35, 0.0258, 0.06], [0.2, 0.0225, 0.1], [0, 0.0215, 0.1], [-0.1, 0.0242, 0.04], [-0.15, 0.0318, 0.02], [-0.187, 0.0298, 0.016], [-0.198, 0.011, 0.012]];
-const HOUSE = [[0.468, -0.0195, 0.004], [0.472, -0.079, 0.012], [0.605, -0.079, 0.012], [0.605, -0.0195, 0.003], [0.58, -0.0165, 0.004], [0.58, 0.0585, 0.005], [0.551, 0.0665, 0.016], [0.5, 0.0565, 0.03], [0.462, 0.04, 0.03], [0.455, 0.0, 0.02]], WINDOW = [[0.512, -0.067, 0.004], [0.563, -0.067, 0.004], [0.563, -0.0185, 0.004], [0.512, -0.0185, 0.004]];
+const GRIPS = [[-0.198, -0.017, 0.009], [-0.178, -0.0302, 0.012], [-0.105, -0.0228], [0.25, -0.0216], [0.5, -0.0222], [0.5, 0.05], [0.42, 0.034], [0.34, 0.0252], [-0.105, 0.0238], [-0.178, 0.0315, 0.012], [-0.198, 0.018, 0.009]];
+const HOUSE = [[0.468, -0.0195], [0.472, -0.079, 0.01], [0.605, -0.079, 0.01], [0.605, -0.0195], [0.58, -0.0165], [0.58, 0.0585], [0.551, 0.0665, 0.01], [0.5, 0.0565], [0.466, 0.041, 0.01], [0.455, 0.0]], WINDOW = [[0.512, -0.067, 0.004], [0.563, -0.067, 0.004], [0.563, -0.0185, 0.004], [0.512, -0.0185, 0.004]];
+// From far away two or three planes of each are enough.
+const FAR = { grips: [[-0.198, -0.012], [-0.187, -0.0285], [-0.1, -0.0228], [0.5, -0.0222], [0.5, 0.05], [0.35, 0.0258], [-0.1, 0.0242], [-0.187, 0.0298], [-0.198, 0.011]], house: [[0.468, -0.079], [0.605, -0.079], [0.605, 0.0585], [0.551, 0.0665], [0.462, 0.04]], hook: [[0.664, -0.0665], [0.752, -0.055], [0.768, -0.008], [0.755, 0.05], [0.712, 0.0785], [0.692, 0.0705], [0.692, -0.0225], [0.664, -0.0245]] };
 // Teeth in a row, from a to b at the height y, as deep as d. up: 1 they look up, -1 down.
 const teeth = (a, b, y, d, n, up) => Array.from({ length: n * 2 + 1 }, (_, i) => [y + (i % 2 ? -up * d : 0), mix(a, b, i / (n * 2))]);
-const SHANK = [[0.392, -0.0605, 0.006], [0.7, -0.0605], [0.7, -0.0285], [0.392, -0.0285, 0.006]], HOOK = [[0.664, -0.0665, 0.01], [0.712, -0.067, 0.03], [0.752, -0.049, 0.03], [0.768, -0.008, 0.04], [0.76, 0.038, 0.03], [0.738, 0.0745, 0.014], [0.712, 0.0785, 0.008], ...teeth(0.0705, -0.0035, 0.6915, 0.0052, 9, -1), [0.693, -0.0225, 0.01], [0.664, -0.0245, 0.006]];
+const SHANK = [[0.392, -0.0605, 0.006], [0.7, -0.0605], [0.7, -0.0285], [0.392, -0.0285, 0.006]], HOOK = [[0.664, -0.0665, 0.01], [0.712, -0.067, 0.03], [0.752, -0.049, 0.03], [0.768, -0.008, 0.04], [0.76, 0.038, 0.03], [0.738, 0.0745, 0.014], [0.712, 0.0785, 0.008], [0.697, 0.0735, 0.003], [0.697, -0.0225, 0.008], [0.664, -0.0245, 0.005]];
 export const rust = (o) => o.slab("steel", 0x3c281d, GRIPS.map(([a, b, r]) => [a + (a < 0 ? -0.0016 : 0), b * 1.05, r]), 0.0372, { bevel: 0.0075, steps: 2, hole: [disc(-0.165, 0, 0.012, 18)], dirt: 0.25 }).slab("steel", 0x3c281d, within(HOUSE, -0.0014), 0.0584, { bevel: 0.0062, steps: 2, hole: [within(WINDOW, 0.0012)], dirt: 0.25 });
 export const WRENCH = {
   body(o) {
+    if (o.far) return o.slab("paint", RED, FAR.grips, 0.034).slab("paint", RED, FAR.house, 0.0556).slab("bare", 0x66717a, [[0.57, -0.0155], [0.607, -0.0155], [0.607, 0.0565], [0.57, 0.0565]], 0.046);
     // A handle like a girder: a red field between two thick rims.
-    const field = [[-0.088, -0.0134, 0.01], [0, -0.0122, 0.1], [0.25, -0.013, 0.1], [0.426, -0.0134, 0.01], [0.426, 0.0222, 0.012], [0.35, 0.0162, 0.06], [0.2, 0.0134, 0.1], [0, 0.0126, 0.1], [-0.088, 0.0144, 0.01]];
-    o.slab("paint", RED, GRIPS, 0.034, { bevel: 0.0046, steps: 2, band: 0.0022, hole: [disc(-0.165, 0, 0.0132, 18)], pocket: [{ pts: field, deep: 0.0062, rim: 0.0026, dirt: 0.55 }], rub: 1.05, dirt: 0.04 });
-    o.slab("paint", RED, HOUSE, 0.0556, { bevel: 0.006, steps: 2, hole: [WINDOW], rub: 1.1, dirt: 0.04 });
+    const field = [[-0.088, -0.0138], [0.25, -0.0132], [0.426, -0.0136], [0.426, 0.0252], [0.34, 0.0166], [-0.088, 0.0152]];
+    o.slab("paint", RED, GRIPS, 0.034, { bevel: 0.0046, steps: 1, band: 0, hole: [disc(-0.165, 0, 0.0132, 10)], pocket: [{ pts: field, deep: 0.0062, rim: 0.0026, dirt: 0.55 }], rub: 1.05, dirt: 0.04 });
+    o.slab("paint", RED, HOUSE, 0.0556, { bevel: 0.006, steps: 1, hole: [WINDOW], rub: 1.1, dirt: 0.04 });
     // Raised letters, rubbed bare by his hand.
     for (const s of [-1, 1]) o.stamp("СЕВЕР 24", s < 0 ? 0.05 : 0.246, -0.0092, 0.0188, 0.0226, { side: s, kind: "bare", hex: 0x7d8890, fat: 0.17 });
     // The jaw that never moves: a plate of hard steel with teeth, held by a pin.
-    o.slab("bare", 0x66717a, [[0.57, 0.0555, 0.003], [0.57, -0.0155, 0.002], ...teeth(-0.0155, 0.0565, 0.6085, 0.0052, 9, 1), [0.6, 0.0585, 0.002]], 0.046, { bevel: 0.0012, steps: 1, band: 0 });
-    o.pin("bare", 0x747c80, 0.556, 0.02, 0.0058, 0.0572).pin("steel", TONE.slate, 0.486, -0.0005, 0.0068, 0.0572);
+    o.slab("bare", 0x66717a, [[0.57, 0.0555, 0.003], [0.57, -0.0155, 0.002], ...teeth(-0.0155, 0.0565, 0.6085, 0.0052, 9, 1), [0.6, 0.0585, 0.002]], 0.046, { bevel: 0.0008, steps: 1, band: 0 });
+    o.pin("bare", 0x747c80, 0.556, 0.02, 0.0058, 0.0572, { seg: 8 }).pin("steel", TONE.slate, 0.486, -0.0005, 0.0068, 0.0572, { seg: 8 });
   },
   jaw(o) {
     const q = o.own("jaw", [0.7, 0, 0]);
-    q.slab("steel", TONE.slate, SHANK, 0.0298, { bevel: 0.003, steps: 1, relief: "ribs", rub: 1.1 }).slab("steel", TONE.slate, HOOK, 0.0452, { bevel: 0.0055, steps: 2, rub: 1.2 });
+    if (o.far) return q.slab("steel", TONE.slate, SHANK, 0.0298).slab("steel", TONE.slate, FAR.hook, 0.0452);
+    q.slab("steel", TONE.slate, SHANK, 0.0298, { bevel: 0.003, steps: 1, relief: "ribs", rub: 1.1 }).slab("steel", TONE.slate, HOOK, 0.0452, { bevel: 0.0055, steps: 1, band: 0, rub: 1.2 });
     // Its teeth are ground, and it is stamped.
     q.slab("bare", 0x66717a, [[0.7065, 0.0745, 0.002], ...teeth(0.0705, -0.0035, 0.6905, 0.0052, 9, -1), [0.7065, -0.0035, 0.002]], 0.0462, { bevel: 0.001, steps: 1, band: 0 });
     for (const s of [-1, 1]) q.stamp("60", s < 0 ? 0.722 : 0.746, -0.006, 0.0155, 0.0452, { side: s, kind: "bare", hex: 0x5c676e, fat: 0.15 });
   },
-  wheel: (o) => o.own("wheel", [WHEEL[0], WHEEL[1], 0]).lathe("bare", 0x59636a, [[0.0165, 0.5155], [0.0298, 0.5155], [0.0325, 0.5185], [0.0325, 0.5565], [0.0298, 0.5595], [0.0165, 0.5595]], WHEEL[1], { seg: 28, relief: "knurl" }),
+  wheel: (o) => o.far ? o : o.own("wheel", [WHEEL[0], WHEEL[1], 0]).lathe("bare", 0x59636a, [[0.0165, 0.5155], [0.0298, 0.5155], [0.0325, 0.5185], [0.0325, 0.5565], [0.0298, 0.5595], [0.0165, 0.5595]], WHEEL[1], { seg: 14, relief: "knurl" }),
 };

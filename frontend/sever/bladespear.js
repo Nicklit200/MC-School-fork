@@ -1,6 +1,6 @@
 // The spear he makes from a crooked branch and a blade, and the pitchfork of the farmer. A long dark shaft with the knots still in it, leather where both his hands lie, a leaf of steel that is let into the wood and
 // tied with rope, and a red rag so that friends see him from afar. The fork: four slender tines that have been forged out of one piece. Told as [along the handle, down to the edge].
-import { around, die, mix, on, smooth, span } from "./bladeforge.js";
+import { die, mix, on, smooth, span } from "./bladeforge.js";
 
 const { PI: P, abs, cos, max, min, sin } = Math;
 const BRANCH = 0x38241a, CUT = 0x7a5a38, LEATHER = 0x281a12, HEMP = 0x6c6248, RAG = 0x6e1a12;
@@ -33,7 +33,7 @@ export const SPEAR = {
     for (const side of [-1, 1]) s.ground({ back: (u) => [mix(0.6, 0.892, u) + more, 0], edge: (u) => { const y = mix(0.6, 0.892, u); return [y + more, side * on(LEAF, y)[1]]; }, thick: (u) => ridge(mix(0.6, 0.892, u)), grind: (u) => on(LEAF, mix(0.6, 0.892, u))[1] * mix(0.1, 0.96, span(u, 0.1, 0.24)), keen: (u) => 0.0042 * span(u, 0.14, 0.24), spine: false, n: 36, hue: { flat: 0x363d42, slope: 0x6d7a84, keen: 0xc2d2de }, stuff: { slope: "bare" }, stops: [0.1, 0.13, 0.17, 0.21, 0.24, 0.3], slopes: { rub: 0.6, dirt: 0.04 }, hollow: 0.16, nick: (u) => (side > 0 ? 0.0016 * max(0, 1 - abs(u - 0.52) / 0.012) : 0.0013 * max(0, 1 - abs(u - 0.7) / 0.012)) });
     // Turn beside turn of rope, and below it the rag.
     const l = line(more), to = (y) => y + more;
-    TURNS.forEach((y, i) => { const q = o.own("turn" + i, [to(y), 0, 0]), lean = 0.0018 * (i % 2 ? 1 : -1), R = 0.005; for (const h of [-1, 1]) q.cable("cord", h > 0 ? HEMP : 0x5e553e, Array.from({ length: 21 }, (_, k) => { const w = (k / 20) * 2 * P, p = around(l, to(y), w, R * 0.86); return [p[0], to(y) + h * 0.0047 + lean * cos(w), p[2]]; }), R, { n: 7, ends: false }); });
+    TURNS.forEach((y, i) => o.own("turn" + i, [to(y), 0, 0]).cord(i % 2 ? HEMP : 0x625942, l, to(y) - 0.0094, to(y) + 0.0094, { r: 0.0047 }));
   },
 };
 

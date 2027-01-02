@@ -28,7 +28,7 @@ import { pieces } from '../../sever/gunparts.js'
 // @ts-ignore: plain JS game module
 import { ITEMS } from '../../sever/data.js'
 
-const ALL = Object.keys(BLADES) as string[], many = (g: any) => g.index.count / 3, boxOf = (g: any) => { g.computeBoundingBox(); return g.boundingBox as any }
+const FIRST = ['axe', 'knife', 'armyknife', 'machete', 'bat', 'nailbat', 'sabre'], ALL = Object.keys(BLADES) as string[], many = (g: any) => g.index.count / 3, boxOf = (g: any) => { g.computeBoundingBox(); return g.boundingBox as any }
 
 describe('Sever: the brush for what he strikes with', () => {
   const tube = (r: number, n = 24, rows = 9) => Array.from({ length: rows }, (_, i) => Array.from({ length: n }, (_, j) => [Math.sin((j / n) * 2 * Math.PI) * r, i * 0.05, Math.cos((j / n) * 2 * Math.PI) * r]))
@@ -85,11 +85,12 @@ describe('Sever: what he strikes with', () => {
       for (const a of [position, normal, color, uv]) for (const v of a.array) if (!Number.isFinite(v)) expect.fail('a corner that is no number')
       for (let i = 0; i < skin.count; i++) if (skin.array[i * 4] >= Object.keys(STUFF).length || skin.array[i * 4 + 1] >= Object.keys(RELIEF).length) expect.fail('made of nothing')
     }
-    expect(many(near), 'near').toBeLessThan(16000)
-    expect(many(far), 'far').toBeLessThan(1300)
-    // It is the same thing.
+    // His phone has to draw all of it: so many triangles and no more at the table, and in the yard, where a blade is thirty points long, a tenth of that.
+    expect(many(near), 'near').toBeLessThanOrEqual(FIRST.includes(k) ? 4500 : 3500)
+    expect(many(far), 'far').toBeLessThanOrEqual(k === 'nailbat' ? 600 : FIRST.includes(k) ? 400 : 330)
+    // It is the same thing, only that no cord and no wire hangs from it any more.
     const [a, b] = [near, far].map((q) => boxOf(q).getSize(new T.Vector3()))
-    for (const c of ['y', 'z']) expect(Math.abs(a[c] - b[c]), c).toBeLessThan(0.016)
+    for (const c of ['y', 'z']) expect(Math.abs(a[c] - b[c]), c).toBeLessThan(0.03)
   })
   it.each(ALL)('%s: is as long as his blows think it is, and the light behind it runs along what cuts', (k) => {
     const b = boxOf(shapeOf(k)), [low, top, ...out] = SHAPE[k], line = LINE[k]
@@ -100,8 +101,9 @@ describe('Sever: what he strikes with', () => {
     expect(line[1]).toBeLessThan(b.max.y + 0.03)
   })
   it.each(ALL)('%s: lies in his fist: its handle goes through it, neither too thick nor too thin', (k) => {
-    const p = shapeOf(k).attributes.position, lo = [9, 9], hi = [-9, -9]
-    for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i)) < 0.035) for (const [c, v] of [[0, p.getX(i)], [1, p.getZ(i)]] as const) { lo[c] = Math.min(lo[c], v); hi[c] = Math.max(hi[c], v) }
+    const { index: I, attributes: { position: p } } = shapeOf(k), lo = [9, 9], hi = [-9, -9]
+    // Cut across at three places of his fist: wherever an edge of a triangle goes through there.
+    for (const at of [-0.03, 0.001, 0.03]) for (let i = 0; i < I.count; i++) { const a = I.getX(i), b = I.getX(i % 3 === 2 ? i - 2 : i + 1), u = (at - p.getY(a)) / (p.getY(b) - p.getY(a) || 1e-9); if (u >= 0 && u <= 1) for (const [c, v] of [[0, p.getX(a) + (p.getX(b) - p.getX(a)) * u], [1, p.getZ(a) + (p.getZ(b) - p.getZ(a)) * u]] as const) { lo[c] = Math.min(lo[c], v); hi[c] = Math.max(hi[c], v) } }
     for (const c of [0, 1]) { expect(Math.abs(lo[c] + hi[c]) / 2, 'its middle').toBeLessThan(0.011); expect((hi[c] - lo[c]) / 2, 'half of it').toBeGreaterThan(0.012); expect((hi[c] - lo[c]) / 2, 'half of it').toBeLessThan(0.042) }
   })
   it.each(ALL)('%s: is the same in its picture, and at the table it falls into the parts he makes it from', (k) => {
