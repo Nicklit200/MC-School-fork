@@ -14,5 +14,7 @@ export default defineConfig({
     // The unit suite must never depend on a real browser media stack or on
     // external services; anything that needs those belongs in an E2E suite.
     restoreMocks: true,
+    // By default one core stays idle. The suite is long and the process that leads it has next to nothing to do, so all of them work.
+    maxWorkers: '100%',
   },
 });
