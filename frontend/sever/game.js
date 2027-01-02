@@ -2625,10 +2625,11 @@ const rigs = createRig({
 });
 const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0 });
 // He smelts, saws, cooks and roasts himself, see crafts.js. An old fire and the masters go on afterwards for as long as he was busy.
+let spilt = false;
 const crafts = createCrafts({
   R, scene, s, play, resize, resume() { paused = away || s.hp <= 0; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0, fail, say, nowhere, keep: () => save(),
   // In a camp he sits among the trees, and everything around him goes on: he only stands where he stood. Hurt, dead, or called away: then he is there again at once.
-  rest: () => (s.zone ? helpers.still() : rest()), peril, lay: (k, n) => dropped.lay([[k, n]]), live(dt) { const had = hurt; update(Math.min(dt, 0.05)); return hurt <= had && !paused && !moment.on && !panel.mode; },
+  rest: () => (s.zone ? helpers.still() : rest()), peril, lay(k, n) { dropped.lay([[k, n]]); spilt = true; }, live(dt) { const had = hurt; update(Math.min(dt, 0.05)); return hurt <= had && !paused && !moment.on && !panel.mode; },
   // Meat over the campfire counts as it did before there was a game for it, the story asks for it.
   made(k, n) { if (k === "roast") { gainXp(3 * n); note(s, k, n); } else { gainXp(taught(k, n)); note(s, "craft:" + k, n); } },
   // Whatever goes wrong with the picture: metal melts and a dish cooks by itself, at the saw he stands as before, and the meat turns on the spit.
@@ -2643,8 +2644,9 @@ const crafts = createCrafts({
     const back = from;
     from = null;
     // He has seen it often enough, and stands in the window again from which he came: one tap makes the next ones.
-    if (back?.tab === t && n && !showOf(s, labor.knack(t, k)) && !s.wave && !panel.mode) return void panel.open(t === "fire" ? t : "craft", { ...back, recipe: k, made: { k, n: n + top, to: [knows(s) ? "chest" : "bag"], line: sure ? knownLine(k) : line ? (lost ? '<i class="lost">' + line + "</i>" : line) : readyLine(k, n + top) } });
-    if (sure) say(knownLine(k));
+    if (back?.tab === t && n && !spilt && !showOf(s, labor.knack(t, k)) && !s.wave && !panel.mode && !(s.zone && peril())) return void panel.open(t === "fire" ? t : "craft", { ...back, recipe: k, made: { k, n: n + top, to: [knows(s) ? "chest" : "bag"], line: sure ? knownLine(k) : line ? (lost ? '<i class="lost">' + line + "</i>" : line) : readyLine(k, n + top) } });
+    if (spilt) say("Рюкзак полон, остальное лежит рядом"); else if (sure) say(knownLine(k));
+    spilt = false;
     if (end === "short") fail("Материал кончился");
     else if (n) sigh(t, k, goes);
   },
@@ -4102,7 +4104,7 @@ function animate(dt) {
     p.visible = high > 0;
     if (!p.visible) return;
     const t = (clock * 0.95 + i / 12) % 1, a = i * 2.4, wide = 0.2 + blaze * 0.12;
-    p.position.set(hearth.x + Math.cos(a) * wide * (1 - t), 0.25 + t * (0.7 + blaze * 0.65) * high, hearth.z + Math.sin(a) * wide * (1 - t));
+    p.position.set(hearth.x + Math.cos(a) * wide * (1 - t), hearth.g.position.y + 0.25 + t * (0.7 + blaze * 0.65) * high, hearth.z + Math.sin(a) * wide * (1 - t));
     p.scale.setScalar((0.95 - t * 0.75) * (0.72 + blaze * 0.42) * (0.3 + 0.7 * high));
     p.material.opacity = (1 - t) * 0.75;
   });
