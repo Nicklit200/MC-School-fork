@@ -6,7 +6,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { ITEMS } from '../../sever/data.js'
+import { ITEMS, NODES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { ROADS, foesOf, isRun } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
@@ -387,6 +387,42 @@ describe('Sever automatic mode with what he has come on near by', () => {
     expect([g.panel.mode || '', g.job?.word, s.z > edge + 0.6, out > 2.4]).toEqual(['', 'Складываю в багажник', true, true])
     run(3)
     expect([g.panel.mode || '', g.auto, names(box('bike'))]).toEqual(['', true, TEN.map((k) => k + 2).sort()])
+  })
+
+  it('goes around its nose when its tail hangs over the border: behind it he would have to go further out than he may', async () => {
+    await stage('grom')
+    const c = g.cars.grom, { edge } = g.world, from = { x: c.x, z: c.z }
+    clear([trees[0]])
+    g.world.objects.filter((v: any) => v.z > edge - 8 && v.t !== 'truck').forEach((v: any) => { g.world.remove(v); v.g.removeFromParent() })
+    g.cars.place(c, -7.6, edge - 1.5, -2.44)
+    g.world.parked(from, c)
+    g.world.changed()
+    // He stands on the left of it, and the place at its boot is on the right.
+    const [first] = g.cars.trunk().stand, { stand } = g.cars.trunk()
+    expect([Math.max(...stand.slice(1).filter((q: any) => q.x < first.x - 0.5).map((q: any) => edge + 1.1 - q.z)) < 0, first.z < edge + 1.1]).toEqual([true, true])
+    Object.assign(s, { x: -13, z: edge - 1 })
+    g.setAuto(true)
+    expect(run(30, () => g.job?.word || !g.auto)).not.toBeNull()
+    expect([g.auto, warned(), g.job?.word, Math.hypot(s.x - first.x, s.z - first.z) < 0.5]).toEqual([true, [], 'Складываю в багажник', true])
+  })
+
+  it('first fetches what still fits when the box has room for little, and goes there at once when it has room for much', async () => {
+    for (const little of [true, false]) {
+      await stage('bike', [...TEN.slice(0, 9).map((k) => one(k, 2)), one('log', 4)])
+      if (little) box('bike').splice(0, 15, one(TEN[0], 1), ...LOOT.slice(1, 13).map((k) => one(k, ITEMS[k].max)), one('bulb', 10), one('fuse', 10))
+      clear()
+      // A stone right beside him, for which he has no room, and further away a tree: of its wood he has some already.
+      const at = Array.from({ length: 24 }, (_, i) => ({ x: s.x + Math.sin(i / 3.8) * 9, z: s.z + Math.cos(i / 3.8) * 9 })).find((q) => Math.max(Math.abs(q.x), Math.abs(q.z)) < g.world.edge - 1 && !g.world.blocked(q.x, q.z, 1, 'hero', 0))!
+      const stone = g.world.add('pebble', s.x + 2, s.z, 0, { id: '3:test', node: NODES.pebble, seed: 1 }), tree = g.world.add('tree', at.x, at.z, 0, { id: '3:test2', node: NODES.tree, seed: 2 })
+      g.world.changed()
+      expect(far(ride('bike'))).toBeGreaterThan(14)
+      g.setAuto(true)
+      expect(run(40, () => said() || !g.world.objects.includes(tree))).not.toBeNull()
+      expect([said() || '', g.world.objects.includes(tree)]).toEqual(little ? ['', false] : ['Рюкзак полон, иду к велосипеду', true])
+      // In the end he has both.
+      expect(run(90, () => !g.auto)).not.toBeNull()
+      expect([g.world.objects.includes(tree), g.world.objects.includes(stone)]).toEqual([false, false])
+    }
   })
 
   it('lets go at once when the thumb takes the stick, and waits while a window is open', async () => {

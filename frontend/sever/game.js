@@ -2789,8 +2789,8 @@ function unjam() {
   Object.assign(way, { tries: tries + 1, then });
   if (!world.blocked(c.x, c.z, girth(), "hero", s.l || 0)) way.list.unshift(c);
 }
-// The way he takes by himself: around the mines, see circuit.js.
-const wayTo = (p) => world.path(s, p, undefined, circuit.on7 && circuit.mines.length && !s.l ? "wary" : "hero") || [];
+// The way he takes by himself: out there never further over the border than he may go, and around the mines, see circuit.js.
+const wayTo = (p) => world.path(s, p, undefined, s.zone && !s.l ? "wary" : "hero") || [];
 function walkTo(p, o = null) {
   p = p.sill || p;
   const list = wayTo(p);
@@ -2847,13 +2847,16 @@ function advanceAuto() {
   // may have room then. For a single free place he does not go all the way and back to a box with all sorts of things, for what there is a lot of he
   // does. Without a trunk he opens whatever he finds and takes what fits.
   const trunk = ferry.box(), light = trunk && ferry.light(), now = (o) => holds(bag, o, light), later = (o) => (trunk ? !!light && holds(light, o, true) && (!!kindOf(o) || light.filter((v) => !v).length > 1) : !kindOf(o));
+  // The way there and back counts as well, the less the more places he wins by it: with a box that is nearly full he first fetches what still fits.
+  const won = light && Math.max(1, light.filter((v) => !v).length - bag.filter((v) => !v).length), round = (o) => (won ? (dist(trunk) + dist(o, trunk) - dist(o)) / won : 0);
   // The nearest first, but on the whole map: he goes on as long as there is a tool for something and room for it.
   let best = null, bd = 1e9, left = false;
   for (const o of everywhere()) {
     if (o.skip > clock || o.vain > 1 || o.empty || circuit.mined(o) || wary.shuns(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool))) continue;
     if (Math.max(Math.abs(o.x), Math.abs(o.z)) > world.edge - 0.6) continue;
-    if (!now(o) && !(kindOf(o) && fitsIn(store, kindOf(o))) && !later(o)) { left = true; continue; }
-    const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
+    const fits = now(o);
+    if (!fits && !(kindOf(o) && fitsIn(store, kindOf(o))) && !later(o)) { left = true; continue; }
+    const d = dist(o) + (fits ? 0 : round(o)) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // Upstairs at home there is nothing for him to do: first down into the yard.

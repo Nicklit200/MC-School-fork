@@ -439,9 +439,12 @@ export function createWorld(scene, s, arrive) {
   const cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
   // Gates are open for the hero only, so there are two grids. A third one, "any", knows none of the walls he put up, and for the dead at his
   // house, see siegers.js, a door there is a wall as long as nobody stands in it.
+  // "wary" is the hero when he walks by himself: over the border he gets no further than rim() lets him, see game.js.
+  const beyond = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > edge + 1.15;
   const bake = (who) => {
     const grid = place ? firm(who).slice() : new Uint8Array(N * N);
-    for (const o of place ? objects.filter((v) => !v.l) : [...objects, ...walls]) if ((o.hw || o.r) && !((who === "hero" || (who === "dead" && o.ajar)) && o.t === "gate") && !(who === "any" && FORT.includes(o.t))) for (const p of o.parts || [o]) stamp(grid, p);
+    if (who === "wary") for (let i = 0; i < N * N; i++) if (beyond(pos(i % N), pos(Math.floor(i / N)))) grid[i] = 1;
+    for (const o of place ? objects.filter((v) => !v.l) : [...objects, ...walls]) if ((o.hw || o.r) && !((who === "hero" || who === "wary" || (who === "dead" && o.ajar)) && o.t === "gate") && !(who === "any" && FORT.includes(o.t))) for (const p of o.parts || [o]) stamp(grid, p);
     if (who === "dead") for (const d of place?.doors || []) if (d.barred && !d.l) { const along = Math.abs(Math.cos(d.turn)) > 0.5; stamp(grid, { x: d.x, z: d.z, hw: along ? d.w / 2 : 0.09, hd: along ? 0.09 : d.w / 2 }); }
     return grid;
   };
@@ -545,9 +548,9 @@ export function createWorld(scene, s, arrive) {
   // In the big places every storey has its own ways, and stairs join them.
   // So far around a thing the ways have to be looked at again when it comes or goes: a piece of the fence is long.
   const reachOf = (o) => Math.max(o.r || 0, o.hw || 0, o.hd || 0) + 1.2;
-  // "wary": the hero when he walks by himself. dread: what he keeps away from then, see game.js.
+  // dread: what he keeps away from besides when he walks by himself, the mines of the bunker for example, see game.js.
   let dread = null;
-  const shy = (x, z, r, l) => blocked(x, z, r, "hero", l) || !!dread?.(x, z, r, l);
+  const shy = (x, z, r, l) => blocked(x, z, r, "hero", l) || (!l && beyond(x, z)) || !!dread?.(x, z, r, l);
   const routes = {}, route = (l) => (routes[l] ??= ways(half, (x, z, r, who) => (who === "wary" ? shy(x, z, r, l) : blocked(x, z, r, who, l)), (a, b) => place.parted(a, b, l))), centre = (o) => (place ? route(o.l || 0).spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
   place?.onchange((x, z, l) => routes[l]?.forget({ x, z }));
   // The end of a flight of stairs that belongs to a storey, and the other one.
