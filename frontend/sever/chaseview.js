@@ -336,7 +336,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     wreck(f, o) {
       const z = -min(f.z, o.z - o.d + 0.2);
       flat.f = f; flat.z = -z;
-      out.jerk();
+      out.passes();
       shatter(out, o, mix(f.x, o.x, 0.4), z);
     },
     clear() { stir.w = 0; crows.clear(); wind.clear(); post.clear(); for (const m of darker.values()) m.dispose(); },

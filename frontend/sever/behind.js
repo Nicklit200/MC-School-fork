@@ -67,7 +67,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
 
   // What is behind his seat: the edge of the box, or of the blanket on the bags. Where somebody would sit there, and where something lies on top of it.
   const RACK = moto ? [0.36, 0.95, -0.7] : grade ? [0.36, 1.42, -0.52] : [0.28, 1.18, -0.5], SEAT = moto ? [1, -0.72] : [1.2, -0.7], LOAD = moto ? [0.97, -0.5] : grade ? [1.62, -0.56] : [1.2, -0.44];
-  let far = 0, pedal = 0, turn = 0, lean = 0, swing = 0, yaw = 0, look = 0, fear = 0, haste = 0, aim = 0, mark = null, kick = 0, drawn = null, revs = 0, dust = 0, hop = 0, high = false, peek = 0, tend = 0, last = 0, pace = 0, from = 0, over = false, glide = 0, stands = 0, bow = 0, whole = 0, after = 0;
+  let far = 0, pedal = 0, turn = 0, lean = 0, swing = 0, yaw = 0, look = 0, fear = 0, haste = 0, aim = 0, mark = null, kick = 0, drawn = null, revs = 0, dust = 0, hop = 0, high = false, peek = 0, tend = 0, last = 0, pace = 0, from = 0, over = false, glide = 0, stands = 0, bow = 0, whole = 0, after = 0, post = 0;
   // Who is the one he looks at? Whoever has got hold of him, then whoever runs beside him, then the nearest of those who come from behind, and at that one only now and then.
   function watch(run, dt) {
     const c = run.chase;
@@ -204,6 +204,8 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     // He leans out of the saddle, from -1 to 1, and the arm on the side s goes to a place in the world. k: how much of it. Both for one picture.
     bow(v) { bow = v; },
     reach(s, at, k) { if (tumble.on || !k) return; const a = r.arms[s > 0 ? 0 : 1]; hold(a, at, B.set(s * 0.6, 0.5, 0.4), k); a.hand.rotation.set(a.hand.rotation.x * (1 - k), a.hand.rotation.y * (1 - k), a.hand.rotation.z * (1 - k)); },
+    // Somebody is torn off at something right beside him: for a moment that is to be seen as well.
+    passes() { post = 1; this.jerk(); },
     // Somebody tears at it.
     jerk() { swing += (random() < 0.5 ? -1 : 1) * 2.2; },
     // f: whoever he could hit right now, or nobody.
@@ -248,8 +250,8 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
       if (light) { light.rotation.y = turn * 0.7; light.material.uniforms.glow.value = ((kit.lamp ? 0.62 : 0.42) + sin(clock * 27) * 0.015) * (1 - 0.7 * lies); }
       if (fire) { const { burn, t, lean: tilt } = fire.material.uniforms, hot = run.trim?.boost > 0; burn.value += ((hot ? 1 : 0) - burn.value) * min(1, dt * (hot ? 14 : 7)); t.value = clock; tilt.value = m.g.rotation.z; fire.visible = burn.value > 0.02; }
       puffs.move(dt); bits.move(dt);
-      whole += ((ahead(run) ? 1 : 0) - whole) * min(1, dt * 7);
-      eye.move(cam, { x: x + tumble.beside * lies, z: z - tumble.ahead * lies, sway: way, shake, rush: run.trim?.boost > 0 ? 1 : 0, lies, lean, whole }, dt, clock);
+      whole += ((ahead(run) ? 1 : 0) - whole) * min(1, dt * 7); post = max(0, post - dt * 1.6);
+      eye.move(cam, { x: x + tumble.beside * lies, z: z - tumble.ahead * lies, sway: way, shake, rush: run.trim?.boost > 0 ? 1 : 0, lies, lean, whole, beside: min(1, post * 2) }, dt, clock);
       // Whoever holds on to him wants to know where he is.
       all.updateMatrixWorld(true);
       flash.visible = kick > 0.72;
