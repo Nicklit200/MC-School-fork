@@ -81,20 +81,20 @@ const READY = {
 // When he walks and runs: one sees how heavy it is. What lies on his shoulder lies on the side of its hand. swing: how far it goes along with his steps.
 const WALKS = {
   // By the neck, the handle behind him.
-  axe: [[0.27, -0.05, 0.06], [-0.05, -0.06, 1], [0, 0, 0], { slide: 0.46 }],
+  axe: [[0.27, -0.05, 0.06], [-0.05, -0.06, 1], [0, 0, 0], { slide: 0.46 }, 0.09],
   bat: [[0.2, 0.2, 0.25], [0.14, 0.6, -0.8], [0, 0, 0]],
-  nailbat: [[0.29, -0.06, 0.0], [0.16, -0.5, 0.85], [0, 0, 0]],
-  machete: [[0.29, -0.05, 0.03], [0.1, -0.42, 0.9], [0, 0, 0]],
+  nailbat: [[0.29, -0.06, 0.0], [0.16, -0.5, 0.85], [0, 0, 0], {}, 0.06],
+  machete: [[0.29, -0.05, 0.03], [0.1, -0.42, 0.9], [0, 0, 0], {}, 0.11],
   sabre: [[0.23, 0.18, 0.24], [0.1, 0.72, -0.68], [0, 0, -0.02]],
-  spear: [[0.28, -0.03, 0.05], [0, 0.05, 1], [0, 0, 0], { slide: 0.5 }],
+  spear: [[0.28, -0.03, 0.05], [0, 0.05, 1], [0, 0, 0], { slide: 0.5 }, 0.07],
   fork: [[0.2, 0.2, 0.24], [0.1, 0.62, -0.78], [0, 0, 0.03]],
   sledge: [[0.15, 0.22, 0.28], [0.13, 0.5, -0.86], [0, 0.1, 0.16, 0.02], { join: 1, far: 0.02 }],
-  crowbar: [[0.28, -0.06, 0.05], [0, -0.16, 1], [0, 0, 0], { slide: 0.28 }],
-  wrench: [[0.28, -0.07, 0.04], [0.04, -0.5, 0.86], [0, 0, 0]],
+  crowbar: [[0.28, -0.06, 0.05], [0, -0.16, 1], [0, 0, 0], { slide: 0.28 }, 0.11],
+  wrench: [[0.28, -0.07, 0.04], [0.04, -0.5, 0.86], [0, 0, 0], {}, 0.11],
   pick: [[0.17, 0.22, 0.27], [0.13, 0.55, -0.83], [0, 0.05, 0.1, 0.01]],
-  knife: [[0.27, -0.02, 0.1], [-0.05, -0.2, 1], [0, 0, 0]],
-  fist: [[0.25, -0.07, 0.07], [0, -0.3, 1], [0, 0, 0]],
-  whip: [[0.27, -0.04, 0.08], [0, -0.6, 0.8], [0, 0, 0]],
+  knife: [[0.27, -0.02, 0.1], [-0.05, -0.2, 1], [0, 0, 0], {}, 0.11],
+  fist: [[0.25, -0.07, 0.07], [0, -0.3, 1], [0, 0, 0], {}, 0.11],
+  whip: [[0.27, -0.04, 0.08], [0, -0.6, 0.8], [0, 0, 0], {}, 0.11],
 };
 
 // ---------- the blows ----------
@@ -298,8 +298,8 @@ const TWO = {
   butt: [
     { dir: [0.2, 0.2, 0.95], around: [-1, 0, 0], feet: OPEN, steps: [[0.22, 0.46, [-0.15, 0.24, 0.1], [0.14, 0.4, 0]]], fast: [0, 0], keys: [
       [0.3, "soft", [0.2, 0.06, 0.06], [-0.35, 0.9, 0.25], [0.4, 0.3, 0.06, 0.08, -0.06], { far: 0.22 }],
-      [0.5, "hit", [0.06, 0.38, 0.4], [-0.25, 0.55, -0.8], [-0.2, -0.3, 0.16, 0.08, 0.14]],
-      [0.6, "out", [0.05, 0.4, 0.42], [-0.25, 0.5, -0.83], [-0.28, -0.36, 0.18, 0.08, 0.14]],
+      [0.5, "hit", [0.05, 0.36, 0.44], [-0.72, 0.42, -0.55], [-0.15, -0.2, 0.16, 0.08, 0.16]],
+      [0.6, "out", [0.04, 0.38, 0.45], [-0.74, 0.38, -0.55], [-0.22, -0.26, 0.18, 0.08, 0.17]],
       [1, "soft", [0.14, 0.1, 0.2], [-0.5, 0.75, -0.2], [0.1, 0.05, 0.12, 0.05, 0]]] },
   ],
 };
@@ -529,13 +529,14 @@ const KINDS = { sledge: { heavy: true, lands: 0.5 }, pick: { heavy: true }, tita
 export const LINE = { axe: [0.58, 0.76, 0.2], bat: [0.52, 0.79], nailbat: [0.54, 0.84], machete: [0.42, 0.7, 0.05], sabre: [0.7, 1.04, 0.04], spear: [1.5, 1.5, -0.045], fork: [1.5, 1.5, -0.1], sledge: [0.72, 0.9, 0.12], crowbar: [0.6, 0.82, 0.08], wrench: [0.54, 0.74], pick: [0.64, 0.7, 0.24], titanpick: [0.66, 0.72, 0.44], knife: [0.5, 0.5, -0.04], armyknife: [0.5, 0.5, -0.04] };
 
 // How long it is below and above his hand, and what stands out from it there: [so high, so far to its edge]. Nothing of that goes through himself.
-export const SHAPE = { axe: [-0.13, 0.8, [0.66, 0.26]], bat: [-0.13, 0.79], nailbat: [-0.13, 0.79], machete: [-0.17, 0.7], sabre: [-0.17, 1.03], spear: [-0.12, 1.6], fork: [-0.38, 1.62], sledge: [-0.13, 0.84, [0.79, 0.19], [0.79, -0.19]], crowbar: [-0.2, 0.82, [0.8, 0.15]], wrench: [-0.19, 0.74], pick: [-0.13, 0.78, [0.66, 0.26], [0.66, -0.26]], titanpick: [-0.13, 0.82, [0.62, 0.44], [0.62, -0.44]], knife: [-0.14, 0.58], armyknife: [-0.13, 0.58] };
+export const SHAPE = { axe: [-0.13, 0.8, [0.66, 0.26]], bat: [-0.13, 0.79], nailbat: [-0.13, 0.79], machete: [-0.17, 0.7], sabre: [-0.17, 1.03], spear: [-0.12, 1.6], fork: [-0.38, 1.62], sledge: [-0.13, 0.84, [0.79, 0.19], [0.79, -0.19]], crowbar: [-0.2, 0.82, [0.8, 0.15]], wrench: [-0.19, 0.74], pick: [-0.13, 0.78, [0.66, 0.26], [0.66, -0.26]], titanpick: [-0.13, 0.82, [0.62, 0.44], [0.62, -0.44]], knife: [-0.14, 0.58], armyknife: [-0.13, 0.58], butt: [-0.26, 0.5], whip: [-0.06, 0.26] };
 
 // What is no weapon to strike with is a gun: a short one he takes like a hammer, of a long one he takes the butt.
 const like = (k) => KINDS[k]?.like || (!k || READY[k] ? k : SHORT.includes(k) ? "whip" : "butt"), OWN = (k) => !!(READY[like(k)] && k !== "butt" && k !== "whip");
 const kinds = {};
 // own: it belongs to this file. heavy, lands: see KINDS.
 export const kindOf = (k) => (kinds[k] ??= { ...KINDS[like(k)], ...KINDS[k], own: !!k && OWN(k) });
+export const shapeOf = (k) => SHAPE[k] || SHAPE[like(k)];
 // With one hand, because nobody needs more or because the other one is full.
 export const oneHanded = (tool, other) => !tool || !READY[like(tool)]?.[0] || (!!other && !!READY[like(tool)][1]);
 // For his other side: see mirror() in melee.js.
@@ -550,11 +551,13 @@ const made = new Map();
 export function readyFor(tool, other, one, ready) {
   const key = tool + "|" + other + "|" + (one ? 1 : 0) + (ready ? 1 : 0), had = made.get(key);
   if (had) return had;
-  const k = like(tool) || "fist", own = READY[k] ? k : "fist", o = ready ? stance(READY[own][one ? 1 : 0] || READY[own][1] || READY[own][0], !one) : { ...stance([...(WALKS[own] || WALKS.fist)], false), sway: [0, 0] };
+  const k = like(tool) || "fist", own = READY[k] ? k : "fist", o = ready ? stance(READY[own][one ? 1 : 0] || READY[own][1] || READY[own][0], !one) : { ...stance((WALKS[own] || WALKS.fist).slice(0, 4), false), sway: [0, 0], swing: (WALKS[own] || WALKS.fist)[4] ?? 0.02 };
   if (other && READY[like(other)]) {
-    const b = like(other), s = flipped((ready ? stance(READY[b][1] || READY.machete[1], false) : stance([...(WALKS[b] || WALKS.fist)], false)).s);
+    const b = like(other), s = flipped((ready ? stance(READY[b][1] || READY.machete[1], false) : stance((WALKS[b] || WALKS.fist).slice(0, 4), false)).s);
     // What his other hand has to say about itself, and nothing about the rest of him.
     for (let i = AT.other; i < AT.join; i++) o.s[i] = s[i];
+    // A hand that has something of its own is on no shaft.
+    o.s[AT.join] = 0;
     if (!OWN(tool)) { o.s.set(s.subarray(AT.hips), AT.hips); o.feet = stance(READY[b][1] || READY.machete[1], false).feet.map(([x, z, t]) => [-x, z, -t]).reverse(); }
   }
   made.set(key, o);

@@ -367,10 +367,11 @@ function dressHero() {
 // for one. Then it hangs on his belt or on his back until the hand is free again.
 const TWO = ["pick", "titanpick", "sledge", "spear", "fork"];
 // What he strikes with right now, and whether his left arm does it. Nothing: his fist.
-let strikes = { o: null, left: false };
+// threat: so many seconds longer he stands ready, somebody is near.
+let strikes = { o: null, left: false }, threat = 0;
 function otherHand(toil) {
   kitOut(hero, s);
-  const needs = taken2() || !!job || toil || !!hero.hold.children.length !== !!held?.m || powered(held?.k) || longGun(held?.k) || gunAt > 0 || (swing > 0 && !roll && !strikes.left && TWO.includes(held?.k));
+  const needs = taken2() || !!job || toil || !!hero.hold.children.length !== !!held?.m || powered(held?.k) || longGun(held?.k) || gunAt > 0 || ((swing > 0 || threat > 0) && !roll && !strikes.left && TWO.includes(held?.k));
   return reveal(hero, held?.p || held?.k, needs ? "" : grips(s.gear).left, hero.calm || 0);
 }
 // Is there something in it at this moment?
@@ -405,7 +406,6 @@ function handle(toil, dt) {
 }
 // How he strikes, stands ready and carries what he strikes with, see melee.js: as long as his hands are free for it. With it comes what one sees and hears of a blow.
 const gleam = createGleam(scene), nod = createJolt();
-let threat = 0;
 function strikeOut(k, other, toil, dt) {
   const o = swingAt, node = o?.node, strikes1 = swing > 0, near = strikes1 || (combat > 0 && foes.some((f) => f.alert && !f.spec.timid && !hidden(f) && dist(f) < 9));
   threat = near ? 1.1 : threat - dt;
