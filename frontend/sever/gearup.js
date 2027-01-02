@@ -164,7 +164,7 @@ export function kitOut(rig, { gear }) {
   // What his hands do not hold anyway hangs where one sees it best, and they come last.
   const { right, left } = grips(gear), busy = (p) => p === right || p === left;
   for (const slot of [...HANDS].sort((a, b) => busy(a) - busy(b))) {
-    const k = gear[slot]?.k, kind = kindOf(k), o = { slot, k };
+    const k = gear[slot]?.k, kind = kindOf(k), o = { slot, k, look: k && looks(gear[slot]) };
     if (!k) continue;
     if (kind === "cure") o.away = pouch(rig, on.body, pouches++);
     else if (kind === "weapon" || kind === "gun" || ON_BACK.includes(k)) {
