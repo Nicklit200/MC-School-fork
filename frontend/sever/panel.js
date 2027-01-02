@@ -169,7 +169,7 @@ export function createPanel(g) {
     return '<section class="pit' + (top || done ? " lit" : "") + (done ? " done" : "") + '"><header>' + glyph("fire") + '<h2>Костёр</h2></header><div class="flames"><div class="spit">' + Array.from({ length: Math.min(5, done || raw) }, () => "<i>" + art("meat") + art("roast") + "</i>").join("") + '</div><svg class="blaze" viewBox="0 0 200 120" preserveAspectRatio="none" aria-hidden="true">' + BLAZE + '</svg><div class="wood">' + art("log").repeat(3) + "</div></div>" +
       '<ul class="worth"><li>' + art("roast") + "<span>Жареное мясо: <b>+" + roast.food + " еды, +" + roast.hp + " здоровья</b></span></li><li>" + art("meat") + "<span>От сырого плохо: <b>−" + -meat.hp + " здоровья</b></span></li></ul></section>" +
       '<section class="plan hearth"><h1>Жареное мясо</h1>' + (answer("roast") || have("roast") ? '<div class="got">' + answer("roast") + have("roast") + "</div>" : "") +
-      '<div class="mats"><div class="head"><span>Со склада и из рюкзака</span><b>есть / нужно</b></div>' + line("meat", "Сырое мясо", count(s, "meat"), n) + line("log", logs ? "Любое бревно" : "Бревно ещё горит", pit.fuel(s), logs) + "</div>" + '<p class="note">' + pit.advice(s) + "</p>" + dial(top) +
+      '<div class="mats"><div class="head"><span>Со склада и из рюкзака</span><b>есть / нужно</b></div>' + line("meat", "Сырое мясо", count(s, "meat"), n) + line("log", logs ? "Любое бревно" : "Бревно ещё горит", pit.fuel(s), logs) + "</div>" + '<p class="note">' + pit.advice(s) + "</p>" + skillLine(s, "roast") + dial(top) +
       "<footer>" + (sumOf(s.bag, "roast") + (s.zone ? 0 : sumOf(s.chest, "roast")) ? btn("eat:roast", "Съесть", "teal") : "") + btn("roast", "Пожарить" + (n > 1 ? ", " + n : ""), "gold wide", !top) + "</footer></section>";
   }
   // How many at once. A finger that stays on minus or plus counts on, see below.
@@ -652,8 +652,14 @@ export function createPanel(g) {
     else if (cmd === "seek") { s.track = a; close(); return g.changed(); }
     // Only the plan changes, the list stays where it is.
     else if (cmd === "times") { times = Math.max(1, +a); play("click"); return redraw(); }
-    // Five pieces fit on the spit.
-    else if (cmd === "roast") { if (hand) hand = null; else { let left = Math.min(times, pit.most(s)); begin("roast", "roast", Math.ceil(left / 5), labor.ROAST, () => { const n = g.roast(Math.min(5, left)); left -= 5; times = Math.max(1, left); return typeof n === "number" ? n : 0; }); } }
+    // He roasts it himself, or his hands know it and it is there at once. Otherwise five pieces fit on the spit.
+    else if (cmd === "roast") {
+      const was = spots("roast"), n = Math.min(times, pit.most(s)), now = performance.now(), quick = now - lately < 120, done = hand || quick ? 0 : g.grill(n);
+      lately = now;
+      if (done === true || quick) return;
+      if (done > 0) { finished("roast", done, was); g.changed(); render(); return fly(); }
+      if (hand) hand = null; else if (done === false) { let left = n; begin("roast", "roast", Math.ceil(left / 5), labor.ROAST, () => { const n = g.roast(Math.min(5, left)); left -= 5; times = Math.max(1, left); return typeof n === "number" ? n : 0; }); }
+    }
     else if (cmd === "unload") {
       // First what he has found: what he took along stays with him. A second tap puts that away as well.
       const loot = spoils(s).length > 0, from = flying(), { moved, lack } = tracked(() => unload(s, !loot));

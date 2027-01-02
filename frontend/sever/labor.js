@@ -59,7 +59,7 @@ export const all = (s) => [...s.built, ...(s.stove ? [s.stove] : [])].filter((b)
 // Seconds he needs for so many of them, and until all of it is ready: a trained hand is quicker than the clock of the station.
 export const takes = (s, k, n = 1) => ownOf(k) * n * (1 - brisk(s));
 export const rest = (q, s) => takes(s, q.k, q.n - q.done - q.t / ownOf(q.k));
-export const batch = (k) => RECIPES[k].n || 1;
+export const batch = (k) => RECIPES[k]?.n || 1;
 
 // What is his is never lost: without a free place it lies on top of the full shelves.
 export function shelve(s, k, n, w) {
@@ -169,7 +169,7 @@ export const secs = (v) => Math.max(1, Math.ceil(v)) + "\u00a0с";
 // Beside the button with the hand: what waits there, or what burns.
 export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : burns(t, q) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q, s))) : played(t, q.k) ? (of ? "" : "начато, ") + low(q.k) + (of ? ", " + count(q) : "") : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
 // What has become of his order, when he is through: n were ordered, so many have come out of it. skill: as in yieldOf().
-const PIECES = { plank: ["доска", "доски", "досок", "вышла"], bar: ["слиток", "слитка", "слитков", "вышел"], spring: ["пружина", "пружины", "пружин", "вышла"], tube: ["ствол", "ствола", "стволов", "вышел"], receiver: ["затвор", "затвора", "затворов", "вышел"], plate: ["лист", "листа", "листов", "вышел"], disc: ["диск", "диска", "дисков", "вышел"] };
+const PIECES = { plank: ["доска", "доски", "досок", "вышла"], bar: ["слиток", "слитка", "слитков", "вышел"], spring: ["пружина", "пружины", "пружин", "вышла"], tube: ["ствол", "ствола", "стволов", "вышел"], receiver: ["затвор", "затвора", "затворов", "вышел"], plate: ["лист", "листа", "листов", "вышел"], disc: ["диск", "диска", "дисков", "вышел"], roast: ["кусок", "куска", "кусков", "вышел"] };
 export function verdict(k, n, made, skill) {
   const lot = batch(k), all = made * lot, [one, few, many, came] = PIECES[/plank$/.test(k) ? "plank" : k] || PIECES.bar, got = num(all, one, few, many);
   if (made < n) return "Испорчено " + (n - made) * lot + ": " + (all % 10 === 1 && all % 100 !== 11 ? came : "вышло") + " " + got;
