@@ -48,7 +48,7 @@ export const SET = {
   rifle: { scale: 340, at: [0, -16], parts: { stock: [-130, 130, -1], trigger: [102, 126, -5], barrel: [44, -134, 0.8], spring: [262, -106, -9], bolt: [266, 152, 4], scope: [244, 98, -3], mag: [180, 146, 4] } },
   crossbow: { scale: 362, at: [-22, 0], parts: { stock: [-120, 150, -1.5], spring: [-50, 76, -12], hook: [-150, 78, 8], bow: [286, -6, 2], string: [198, 148, -87], arrow: [34, -138, -2] } },
   smg: { scale: 374, at: [-4, -24], parts: { body: [-218, 120, -3], barrel: [-62, -134, 1.5], spring: [88, 102, -12], bolt: [90, 148, 7], cover: [144, -135, -1], fore: [266, 110, 6], stock: [-38, 126, 5], mag: [172, 116, -5] } },
-  minigun: { scale: 316, at: [2, -14], parts: { body: [-227, 134, -2], motor: [138, -138, 4], spring: [130, 92, -14], bolt: [130, 147, 8], chip: [220, -132, -5], handle: [35, 119, 2], barrels: [-34, -141, 1], ring: [-77, 144, 0], box: [218, 128, -4] } },
+  minigun: { scale: 316, at: [2, -14], parts: { body: [-218, 130, -2], motor: [138, -138, 4], spring: [141, 90, -14], bolt: [138, 147, 8], chip: [220, -132, -5], handle: [40, 119, 1], barrels: [-34, -141, 1], ring: [-70, 147, 0], box: [224, 119, -4] } },
 };
 // The last touch: which part he takes, what he does with it, and what stands above the table.
 export const LAST = {

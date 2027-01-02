@@ -27,13 +27,13 @@ export const MINIGUN = {
       // What drives the belt lies on top of it, at the other side: a can with fins, its cable goes into the case.
       o.lathe("steel", 0x2f363a, [[0, -0.205], [0.034, -0.205], [0.0425, -0.197], [0.0425, -0.182], [0.039, -0.18], [0.039, -0.062], [0.0425, -0.06], [0.0425, -0.03], [0.032, -0.018], [0, -0.016]], -0.1245, { x: 0.042, seg: 20 }).lathe("steel", TONE.black, [[0.0395, -0.178], [0.0418, -0.177], [0.0418, -0.065], [0.0395, -0.064]], -0.1245, { x: 0.042, seg: 20, relief: "ribs" });
       // Below it an arm that reaches forward, for a light.
-      o.slab("steel", TONE.black, [[0.112, 0.11, 0.004], [0.3, 0.1085, 0.004], [0.3, 0.1185, 0.003], [0.112, 0.1235, 0.004]], 0.034, { bevel: 0.0032 }).rail("steel", TONE.black, 0.168, 0.298, 0.1165, { under: true, wide: 0.0335, high: 0.0135, pitch: 0.0215 });
+      o.slab("steel", TONE.black, [[0.112, 0.11, 0.004], [0.244, 0.1085, 0.004], [0.244, 0.1185, 0.003], [0.112, 0.1235, 0.004]], 0.034, { bevel: 0.0032 }).rail("steel", TONE.black, 0.138, 0.243, 0.1165, { under: true, wide: 0.0335, high: 0.0135, pitch: 0.0215 });
       // The bar he holds it by: rubber with places for his fingers, two arms of steel, and the red button under his thumb.
       for (const s of [-1, 1]) o.slab("steel", TONE.graphite, [[-0.244, s * 0.071, 0.004], [-0.36, s * 0.0925, 0.012], [-0.392, s * 0.0925, 0.014], [-0.392, s * 0.0745, 0.008], [-0.3555, s * 0.0735, 0.01], [-0.244, s * 0.0495, 0.004]], 0.03, { bevel: 0.0062, steps: 2 });
       o.hull("rubber", TONE.rubber, Array.from({ length: 17 }, (_, i) => { const u = i / 16, z = -0.0765 + 0.153 * u, k = 1 + 0.085 * cos(u * 8 * P), y = -0.3715 + 0.004 * sin(u * P); return Array.from({ length: 14 }, (_, j) => { const w = (j / 14) * 2 * P; return [sin(w) * 0.0165 * k, y + cos(w) * 0.0195 * k, z]; }); }), { bevel: 0.002, worn: 0.3, crease: 0.9 });
       o.slab("steel", TONE.black, [[-0.386, -0.0905, 0.003], [-0.354, -0.0905, 0.003], [-0.357, -0.1035, 0.004], [-0.383, -0.1035, 0.004]], 0.026, { bevel: 0.0034 }).hull("paint", TONE.red, shaft([0, -0.37, -0.102], [0, -0.37, -0.12], [[0.0092, 0], [0.0092, 0.0068, 0.4], [0.0074, 0.0088, 0.6]], 16), { crease: 0.5, bevel: 0.0006 });
-      // A thick cable from the case down to the box, in a sleeve of rings.
-      const hose = flowing([[0.088, -0.2, 0.04], [0.118, -0.2, 0.062], [0.124, -0.19, 0.11], [0.112, -0.17, 0.155], [0.082, -0.16, 0.182]], 6);
+      // Its cable, in a sleeve of rings, goes back into the case behind.
+      const hose = flowing([[0.042, -0.2, -0.1245], [0.05, -0.234, -0.1235], [0.056, -0.2605, -0.104], [0.058, -0.267, -0.066], [0.058, -0.248, -0.036]], 6);
       o.hull("rubber", TONE.rubber, tube(hose, (u) => 0.0098 + 0.0016 * (Math.round(u * 24) % 2), 7), { crease: 0.9, bevel: 0 });
     },
   },

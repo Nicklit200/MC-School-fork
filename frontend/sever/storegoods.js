@@ -14,7 +14,7 @@ import { CURIOS, DECOR } from "./curios.js";
 import { loose } from "./finds.js";
 import { item } from "./models.js";
 import { garment } from "./people3d.js";
-import { ORDER, single, sortOf } from "./storeplan.js";
+import { ORDER, largeOf, single, sortOf } from "./storeplan.js";
 
 const P = Math.PI, E = P / 2, { abs, cos, floor, hypot, max, min, sin } = Math;
 
@@ -167,12 +167,20 @@ function ready(look) {
   return s;
 }
 
-// How long it is from one end to the other. With a longer barrel it is drawn a little smaller on its pegs, so that it does not reach over to
-// the next shelf.
-const LONG = new Map();
-function longOf(look) {
-  if (!LONG.has(look)) { const { p } = ready(look); let a = 1e9, z = -1e9; for (let i = 1; i < p.length; i += 3) { a = min(a, p[i]); z = max(z, p[i]); } LONG.set(look, z - a); }
-  return LONG.get(look);
+// From where to where it reaches, and where the two pegs are on which it lies: [how far along it, how high they reach], one under its back half and one under the front one, each where it
+// has the highest belly, so that no magazine and no ring for a finger is in the way. bow: that one lies with its back to the wall.
+const REACH = new Map();
+function reachOf(look, bow) {
+  if (!REACH.has(look)) {
+    const { p } = ready(look), high = (i) => (bow ? p[i - 1] : -p[i + 1]);
+    let a = 1e9, z = -1e9;
+    for (let i = 1; i < p.length; i += 3) { a = min(a, p[i]); z = max(z, p[i]); }
+    // What lies between two corners counts as well: a long straight edge has none in its middle.
+    const belly = (y) => { let low = 1e9; for (let t = 0; t < p.length; t += 9) for (let j = 0; j < 3; j++) { const b = t + 1 + j * 3, c = t + 1 + ((j + 1) % 3) * 3, u = p[c] === p[b] ? 0 : (y - p[b]) / (p[c] - p[b]); if (u >= 0 && u <= 1 && min(abs(y - p[b]), abs(y - p[c])) < 9) low = min(low, abs(p[c] - p[b]) < 1e-6 ? (abs(y - p[b]) < 0.01 ? min(high(b), high(c)) : 1e9) : high(b) + (high(c) - high(b)) * u); } return low; };
+    const peg = (from, to) => { let best = [a + (z - a) * from, -1e9]; for (let i = 0; i <= 8; i++) { const y = a + (z - a) * (from + ((to - from) * i) / 8), h = min(belly(y - 0.012), belly(y), belly(y + 0.012)); if (h < 1e8 && h > best[1]) best = [y, h]; } return best; };
+    REACH.set(look, { a, z, pegs: [peg(0.14, 0.4), peg(0.58, 0.84)] });
+  }
+  return REACH.get(look);
 }
 
 // ---------- how it hangs ----------
@@ -346,7 +354,10 @@ const seed = (k, i) => 11 + ORDER.indexOf(k) * 97 + i * 13;
 export function draw(b, k, i, p, look = k) {
   apart(seed(k, i), () => {
     rand(); rand();
-    b.at(p.x, p.z, p.turn, p.y, (p.k || 1) * (look !== k && p.form === "along" ? min(1, (1.03 * longOf(k)) / longOf(look)) : 1));
+    const lies = single(k) && ["along", "flat", "lying"].includes(p.form) && isArm(k), { a = 0, z = 0, pegs = [] } = lies ? reachOf(look, p.form === "flat") : {};
+    // A gun lies in the middle of its place whatever is on it, and if that is too long for it, it is drawn a little smaller.
+    const large = largeOf(k, p) * (p.room ? min(1, p.room / ((z - a) * largeOf(k, p) || 1)) : 1);
+    b.at(p.x, p.z, p.turn, p.y, large);
     // Folded, one on the other. Also when his pictures could not be loaded.
     if (isCloth(k)) {
       const c = CLOTH[k] || 0x8a8a70;
@@ -354,10 +365,13 @@ export function draw(b, k, i, p, look = k) {
       return;
     }
     if (!single(k)) return void b.frame(0, 0, 0, 0, 0, 0, () => (PILES[k] || PILES.bolts)(b, i, p), p.form === "hooked" ? 1 : scaleOf(k, p));
-    const put = () => pour(b, ready(look));
-    if (p.form === "stuck") b.frame(0, 0, 0, p.tip * cos(p.lean), 0, -p.tip * sin(p.lean), () => b.frame(0, 0.1, 0, 0, p.lean * 1.7, 0, put));
-    else if (TURNS[p.form]) turned(b, TURNS[p.form], put);
+    const put = () => pour(b, ready(look)), mid = (a + z) / 2;
+    // In a barrel even a short one looks out for a hand's breadth.
+    if (p.form === "stuck") { const top = isArm(k) ? reachOf(look).z : 9; b.frame(0, 0, 0, p.tip * cos(p.lean), 0, -p.tip * sin(p.lean), () => b.frame(0, max(0.1, 0.56 / large - top), 0, 0, p.lean * 1.7, 0, put)); }
+    else if (TURNS[p.form]) b.frame(lies ? -mid : 0, 0, 0, 0, 0, 0, () => turned(b, TURNS[p.form], put));
     else put();
+    // The pegs it lies on: out of the wall, under its belly, with a small knob in front.
+    if (lies && p.form !== "lying") for (const [y, h] of pegs) { const r = 0.009 / large, back = p.form === "flat" ? -0.15 / large : -0.1 / large, u = y - mid; b.rod("*metal", 0x8a7040, u, h - r, back, u, h - r, 0.045 / large, r, 6).ball("*metal", 0xa88a50, u, h - r * 0.6, 0.048 / large, r * 1.7, r * 1.7, r * 1.7, 6, 4); }
   });
 }
 // The cloth of one thing at its place: { pos, nor, uv } without an index, and the stuff it is painted on.

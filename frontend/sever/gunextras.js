@@ -19,7 +19,7 @@ export const SEATS = {
   crossbow: { rail: [0.2045, 0.063, 0] },
   smg: { muzzle: [[0.812, -0.022, 0.0205, 0]], over: 0.079, rail: [0.4245, 0.0512, 0] },
   carbine: { rail: [CY(203), CZ(30.5) + 0.0115, 0] },
-  minigun: { rail: [0.1565, 0.13, 0], big: 1.5 },
+  minigun: { rail: [0.122, 0.13, 0], big: 1.5 },
 };
 
 // On the pistol: a plain black tube on a short thread, as wide as the slide is high, and a few rings at both ends.
