@@ -636,6 +636,11 @@ describe('Sever ladder', () => {
       // In one line of his phone the last ones are cut off.
       if (n.some((m, i) => i && m < n[i - 1])) wrong.push(ITEMS[k].name + ': «' + text + '», ближнее место названо не первым')
     }
+    // What lies in the rooms of one place only is told by the room, or by what it lies in.
+    for (const [k, text] of Object.entries(data.FROM as Record<string, string>)) {
+      const zones = open((q) => got.has(q)).filter((z) => mean(each(z, k, (q) => got.has(q))) >= STEADY), [z] = zones, most = zones.length === 1 ? mostly(z, k, (q) => got.has(q)) : ''
+      if (/\(/.test(most) && spoken(text).length === 1 && !stems(most).some((v) => stems(text.split(', ').slice(1).join()).includes(v))) wrong.push(ITEMS[k].name + ': «' + text + '», а лежит это здесь: ' + most)
+    }
     // What is written on the thing itself, unless it tells what it is good for.
     for (const [k, { note = '' }] of Object.entries(ITEMS as Record<string, any>)) for (const said of (note.match(/[^.]+/g) || []).filter((q: string) => !/без него|Открывает|берут|меняют/.test(q))) for (const z of spoken(said)) if (!(any.get('thing:' + k) || []).some((w) => zoneOf(w) === z)) wrong.push(ITEMS[k].name + ': «' + said.trim() + '», но там этого нет: ' + ZONES[z].name)
     // Two of the places that have a blueprint, in the order in which he gets there.
