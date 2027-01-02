@@ -88,7 +88,7 @@ export function createPanel(g) {
   const suite = (k) => { const set = attire.SETS[attire.setOf(k)]; return set ? '<br><b class="named r' + set.rare + '">' + set.name + ", " + attire.have(s.gear, attire.setOf(k)) + " из 4.</b> Весь набор: " + set.gives.replace(/^./, (c) => c.toLowerCase()) + "." : ""; };
   function about(k) {
     const to = aims(s, k, uses(k));
-    return ITEMS[k].note + suite(k) + (isMod(k) ? "<br>" + inLine("Подходит", armoury.fitting(k), " и другое") : canTune(k) ? "<br>" + inLine("Ставится", armoury.parts(k), " и другое") : "") + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : "");
+    return ITEMS[k].note + suite(k) + (isMod(k) ? "<br>" + inLine("Подходит", armoury.fitting(k), " и другое") : canTune(k) && !Object.values(spots(k)).some(Boolean) ? "<br>" + inLine("Ставится", armoury.parts(k), " и другое") : "") + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : "");
   }
   // What a thing does, in numbers. o: this very one, it may be worn.
   const facts = (k, o) => { const it = ITEMS[k] || {}; return [it.dmg && (o && isGun(k) ? Math.round(specOf(o).dmg) : might(k)) + (it.power ? " урона в секунду" : " урона"), it.toll && costs(s, k), it.aim && "точность " + sureOf(s, o || k) + "%", it.def && "защита " + it.def + "%", ...attire.words(k), it.food && "+" + it.food + " еды", it.water > 0 && "+" + it.water + " воды", it.hp && (it.hp > 0 ? "+" + cureOf(s, k) : "−" + -it.hp) + " здоровья"].filter(Boolean).join(", "); };
@@ -155,7 +155,7 @@ export function createPanel(g) {
   const words = (o) => {
     const it = ITEMS[o.k], on = s.gear[it.slot], old = on !== o && ITEMS[on?.k], gain = BUFFS[it.buff], to = it.dmg || it.def ? [] : aims(s, o.k, uses(o.k));
     const what = facts(o.k, o) + (!old ? "" : it.def ? ", на вас " + old.def + "%" : it.slot === "weapon" && !it.power && !old.power ? ", в руках " + old.dmg : "");
-    return armoury.told(o) + fixing(o) + (what ? "<b>" + what[0].toUpperCase() + what.slice(1) + ".</b> " : "") + (it.hp > 0 && /\d/.test(it.note) ? "" : it.note) + suite(o.k) + (gain ? "<br><b>" + gain.name + ", " + it.long / 60 + " минут:</b> " + gain.note + "." : "") + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : "");
+    return armoury.told(o) + fixing(o) + (what ? "<b>" + what[0].toUpperCase() + what.slice(1) + ".</b> " : "") + (it.hp > 0 && /\d/.test(it.note) ? "" : armoury.noteOf(o)) + suite(o.k) + (gain ? "<br><b>" + gain.name + ", " + it.long / 60 + " минут:</b> " + gain.note + "." : "") + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : "");
   };
   // How things are handled he reads until he has done it once: what two touches do, and then that a finger resting on a thing tells what it is.
   const advice = (two) => '<p class="note">' + (!s.count[HOUSE] ? two : !s.count[TOLD] ? "Подержите палец на вещи: узнаете, что это" : "") + "</p>";

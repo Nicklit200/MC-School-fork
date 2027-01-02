@@ -240,6 +240,9 @@ describe('Sever: a gun that is used up', () => {
     expect(view.told(gun('pistol', 0, 'laser'))).toContain('Заклинило. Почините на верстаке')
     expect(view.told(gun('pistol', 9, 'silencer', 'laser'))).toContain('глушитель, лазер')
     expect(view.told(gun('pistol', 9))).toBe('')
+    // With a silencer on it nobody says any more that everybody hears it.
+    expect([view.noteOf(gun('pistol', 9)), view.noteOf(gun('pistol', 9, 'silencer'))]).toEqual([ITEMS.pistol.note, ITEMS.pistol.note.replace(/ [^.]*слышат[^.]*\./, '')])
+    for (const k of Object.keys(ITEMS)) expect(view.noteOf({ k, n: 1 }), k).toBe(ITEMS[k].note)
     const s = home()
     s.gear.gun = gun('pistol', 0)
     expect([mood(s).jam, mood(s).bare]).toEqual([true, false])

@@ -2,7 +2,7 @@
 // told about one of them over his finger. Words and buttons only, the scene at the bench is gunshop.js.
 import { ITEMS } from "./data.js";
 import { glyph } from "./icons.js";
-import { FITS, JAM, isMod, jammed, looks, modsOf } from "./gunmods.js";
+import { FITS, JAM, isMod, jammed, looks, modsOf, specOf } from "./gunmods.js";
 import { atBench, gunAt, pick, pickFor } from "./gunwork.js";
 
 const low = (k) => ITEMS[k].name.toLowerCase();
@@ -13,6 +13,8 @@ export const fitting = (id) => Object.keys(FITS).filter((k) => FITS[k].includes(
 export const parts = (k) => (FITS[k] || []).map(low);
 // This very one: whether it has jammed, and what he has put on it.
 export const told = (o) => (jammed(o) ? "<b>" + JAM + ".</b> " : "") + (modsOf(o).length ? "<b>Стоит:</b> " + modsOf(o).map(low).join(", ") + ". " : "");
+// What is said about it. With a silencer on it nobody hears it any more.
+export const noteOf = (o) => { const { note, quiet } = ITEMS[o.k]; return !quiet && specOf(o).quiet ? note.replace(/\s?[^.]*(?:шум|слыш|гром)[^.]*\./i, "") : note; };
 // Over everything that can be made at the gun bench: his own guns, one tap leads to them.
 export function card(s, t, art) {
   const o = ["gunbench", "smithy"].includes(t) && atBench(s) ? gunAt(pick(s)) : null;
