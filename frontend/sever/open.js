@@ -47,12 +47,17 @@ export function welcome({ boot, status, button, play }) {
   key.textContent = 'Ввести код'
   button.after(key)
   let midway = () => false
-  keepFresh({ mine, midway: () => midway() })
+  const look = keepFresh({ mine, midway: () => midway() })
+  // A game that was played in a newer version elsewhere holds things this page knows nothing of, and they would be gone from it. So a start page
+  // that has stood open for a while looks once more before it begins. It does not wait for that any longer than for the question below.
+  let newest = null
+  const check = () => (newest = Promise.race([look(), new Promise((go) => setTimeout(go, 2500))]))
   watchZoom()
   const full = () => { if (touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}) }
   const wait = () => { button.hidden = key.hidden = true; status.textContent = 'Загрузка игры…' }
-  const go = () => {
+  const go = async () => {
     wait()
+    if (await (newest || check())) return
     // From now on the settings of the game say which codes there are.
     takers.clear()
     return play().then((busy) => { midway = busy }, (e) => {
@@ -82,7 +87,7 @@ export function welcome({ boot, status, button, play }) {
   offer()
   key.onclick = () => { typing = keys().then(async (ok) => { if (ok) { brought = true; await go() } }) }
   button.onclick = () => {
-    tapped = true; tap(); full(); wait()
+    tapped = true; tap(); full(); wait(); check()
     // The page may have stood open since yesterday: then it is asked once more.
     return asked.then(() => (!chosen && cloud.late() ? ask(null) : undefined)).then(go)
   }

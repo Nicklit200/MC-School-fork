@@ -46,7 +46,20 @@ const places = (o: any) => { const seen = new Set<string>(); return [...leaves(o
 
 describe('Sever: an honest save', () => {
   it('is not touched: the text of it stays the same, letter by letter', () => {
-    for (const s of [...SAVES, inv.fresh(), { ...inv.fresh(), look: { sex: 1, skin: 4, tone: 5, hair: 5, beard: 3, name: 'Д. Ёлкина-2' } }]) expect(text(honest(copy(s)))).toBe(text(s))
+    const named = ['Д. Ёлкина-2', "Мар'яна", 'Лук’ян', '🏴\u200d☠️ Джек', 'Том & "Волк"', ''].map((name) => ({ ...inv.fresh(), look: { sex: 1, skin: 4, tone: 5, hair: 5, beard: 3, name } }))
+    for (const s of [...SAVES, inv.fresh(), ...named]) expect(text(honest(copy(s)))).toBe(text(s))
+  })
+
+  it('the backpack he has lost comes through as it lies there', () => {
+    const at = { zone: 1, spot: 'bor', seed: 812.5, x: 12.25, z: -30.5, l: 0, out: 1 }, back = { k: 'bigpack', n: 1 }, list = [{ k: 'axe', n: 1, w: 31 }, { k: 'log', n: 14 }, null]
+    for (const fallen of [{ at, back, list }, { at: { road: 'bor', m: 410.5, x: -2.25, spot: 'bor' }, back: null, list, got: 1 }]) {
+      const s = { ...inv.fresh(), fallen }
+      expect(text(honest(copy(s)))).toBe(text(s))
+    }
+    // What somebody else has written into it is looked at like all the rest.
+    const strange = inv.restore(text({ ...inv.fresh(), fallen: { at: { ...at, spot: MARK }, back: { k: MARK }, list: [{ k: 'axe', n: 1e12, w: MARK }, MARK, { k: 'toString', n: 1 }] } }), null)
+    expect([strange.fallen.list.map((o: any) => [o.k, o.n]), text(strange).includes('pwn')]).toEqual([[['axe', 1]], false])
+    expect(inv.restore(text({ ...inv.fresh(), fallen: MARK }), null).fallen).toBeUndefined()
   })
 
   it('keeps what a later version may have added, as long as it is harmless', () => {
@@ -75,7 +88,7 @@ describe('Sever: a save from somebody else', () => {
     ]
     for (const [k, v, want] of all) expect(inv.restore(text({ ...inv.fresh(), trips: 0, [k]: v }), null)[k], k + ' ' + text(v)).toEqual(want)
     const look = (o: object) => inv.restore(text({ ...inv.fresh(), look: o }), null).look
-    expect(look({ sex: 7, skin: 99, tone: -1, hair: 2.5, beard: 'x', name: '<b>Ар"тур&\u202e\n' })).toEqual({ sex: 1, skin: 4, tone: 0, hair: 2, name: 'bАртур' })
+    expect(look({ sex: 7, skin: 99, tone: -1, hair: 2.5, beard: 'x', name: '<b>Ар"тур&\u202e\n' })).toEqual({ sex: 1, skin: 4, tone: 0, hair: 2, name: '‹b›Ар"тур&' })
     expect(look({ name: 'я'.repeat(80) }).name.length).toBe(24)
     // Of a thing: what it is, how many, and how much is left of it.
     const s = inv.restore(text({ ...inv.fresh(), chest: [{ k: 'axe', n: MARK, w: MARK }, { k: '__proto__', n: 1 }, { k: 'log', n: '5' }, 'log', 7, { k: 'log', n: 4 }] }), null)
@@ -106,12 +119,12 @@ describe('Sever: a save from somebody else in the real game', () => {
   const WINDOWS = ['bag', 'craft', 'journal', 'map', 'settings', 'look', 'village', 'trade', 'field', 'stock', 'fire', 'skills', 'help', 'packing']
   const play = (r: any) => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, copy(r)) }
   // Every window, and the glass itself. What stands in them, and what went wrong.
-  const look = (r: any) => {
+  const look = (r: any, mark = 'x-pwn') => {
     const found: string[] = [], broke: string[] = []
     for (const w of ['', ...WINDOWS]) {
       play(r)
       try { if (g.panel.mode) g.panel.close(true); if (w) g.panel.open(w); else { g.changed(); g.hud() } } catch (e) { broke.push((w || 'glass') + ': ' + String(e).slice(0, 120)) }
-      if (document.querySelector('x-pwn') || document.body.innerHTML.includes('x-pwn&gt;')) found.push(w || 'glass')
+      if (document.querySelector(mark) || document.body.innerHTML.includes('x-pwn&gt;')) found.push(w || 'glass')
       document.querySelectorAll('x-pwn').forEach((e) => e.remove())
     }
     try { if (g.panel.mode) g.panel.close(true) } catch { /* The next one. */ }
@@ -121,7 +134,9 @@ describe('Sever: a save from somebody else in the real game', () => {
   // Without these it is no game of this version any more, and a new one begins. They take their turn alone.
   const ALONE = ['v', 'story', 'begun', 'cleared', 'rides', 'parts']
   it('every value of it is a strange piece of a page: no window shows it, and every window opens', async () => {
-    const noise = vi.spyOn(console, 'error').mockImplementation(() => {}), base = { ...SAVES[0], zone: 0, x: 6, z: 9 }, bad: string[] = []
+    // The backpack he has fetched back stands in his yard.
+    const fallen = { at: { zone: 0, spot: 'bor', seed: 5.5, x: 3, z: 11, l: 0, out: 1 }, back: null, list: [{ k: 'bigpack', n: 1 }, { k: 'axe', n: 1, w: 31 }], got: 0 }
+    const noise = vi.spyOn(console, 'error').mockImplementation(() => {}), base = { ...SAVES[0], zone: 0, x: 6, z: 9, fallen }, bad: string[] = []
     expect(look(inv.restore(text(base), null))).toEqual({ found: [], broke: [] })
     const all = places(base), some = all.filter((p) => !ALONE.includes(p[0])), rows = Math.ceil(some.length / 8)
     // Eight of them at once, from eight different corners of the game: one by one it takes minutes.
@@ -139,6 +154,13 @@ describe('Sever: a save from somebody else in the real game', () => {
     noise.mockRestore()
     expect(bad).toEqual([])
     expect(all.length).toBeGreaterThan(300)
+  })
+
+  it('a name with quotes in it is a name in every window, and never a word of the page', () => {
+    for (const name of ['" x-pwn="1', "' x-pwn='1", '" x-pwn=1 "']) {
+      const { found, broke } = look(inv.restore(text({ ...SAVES[0], zone: 0, x: 6, z: 9, look: { ...(SAVES[0] as any).look, name } }), null), '[x-pwn]')
+      expect([found, broke, s.look.name]).toEqual([[], [], name])
+    }
   })
 
   it('would have found it: what nobody has looked at does come into the page', () => {

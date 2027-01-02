@@ -20,6 +20,10 @@ const num = (lo = -1e13, hi = 1e13) => (v) => (typeof v === "number" ? Math.min(
 const whole = (lo, hi) => (v) => (typeof v === "number" ? Math.floor(Math.min(hi, Math.max(lo, v))) : undefined);
 const flag = (v) => (typeof v === "boolean" ? v : undefined);
 const words = (most) => (v) => (typeof v === "string" ? v.replace(SIGNS, "").slice(0, most) : undefined);
+// The name of his hero is the one text he types himself. It stays as he has typed it, with its apostrophe and its pirate flag, because whoever
+// shows it writes it as a text. Only what hides or turns round other words goes, and for the two signs of a tag stand two that look the same.
+const HIDDEN = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu;
+const nick = (v) => (typeof v === "string" ? v.slice(0, 24).replace(HIDDEN, "").replace(/</g, "‹").replace(/>/g, "›") : undefined);
 // The name of a thing, a place or a task.
 const id = (v) => (typeof v === "string" && v.length <= 80 && v.search(SIGNS) < 0 ? v : undefined);
 const one = (table) => (v) => (typeof v === "string" && own(table, v) ? v : undefined);
@@ -79,7 +83,7 @@ const work = shaped({ k: id, n: num(0, 1e6), done: num(0, 1e6), t: num(), all: n
 const SHAPE = {
   // What the versions before have left behind, see restore().
   v: state, story: state, begun: state, cleared: state, rides: state, parts: state, arms: state, crafts: state, allied: state, autos: state, fog: state, learns: state, tenth: state, mortal: state, nodes: state, pace: state, rolls: state,
-  look: or(nothing, shaped({ sex: whole(0, 1), skin: whole(0, LOOKS.skin.length - 1), tone: whole(0, LOOKS.tone.length - 1), hair: whole(0, LOOKS.hair.length - 1), beard: whole(0, LOOKS.beard.length - 1), name: words(24) })),
+  look: or(nothing, shaped({ sex: whole(0, 1), skin: whole(0, LOOKS.skin.length - 1), tone: whole(0, LOOKS.tone.length - 1), hair: whole(0, LOOKS.hair.length - 1), beard: whole(0, LOOKS.beard.length - 1), name: nick })),
   zone: whole(0, 99), x: spot, z: spot, l: whole(-9, 99), due: whole(0, 99), dueAt: id, bound: or(nothing, id),
   xp: num(0, 1e8), hp: num(0, 1000), food: num(0, 200), water: num(0, 200), kills: whole(0, 1e9), time: num(0, 1e9), trips: whole(0, 1e7), step: whole(0, 1e4),
   skills: count, risen: flag, won: flag, steady: flag, wave: whole(0, 9), hordes: whole(0, 1e6), raid: or(nothing, one({ horde: 1, signal: 1 })),

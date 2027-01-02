@@ -91,6 +91,29 @@ describe('Sever open link', () => {
     expect([await look(), again.mock.calls.length]).toEqual([false, 1])
   })
 
+  it('a start page that has stood open since yesterday does not begin with an old version: his game may hold things it knows nothing of', async () => {
+    const now = vi.spyOn(Date, 'now'), html = (n: string) => '<script type="module" src="/assets/sever-' + n + '.js"></script>'
+    let there = html('a1'), asked = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => { if (url !== '/sever/play/') throw new TypeError('no net'); asked++; return new Response(there) }))
+    for (const [old, hours, begins] of [[false, 12, true], [true, 0, true], [true, 12, false]] as const) {
+      page('/sever/play/')
+      document.head.innerHTML = html('a1')
+      there = html(old ? 'b2' : 'a1'); asked = 0
+      const from = new Date(2027, 0, 2).getTime()
+      now.mockReturnValue(from)
+      await start()
+      await until(() => expect(button().textContent).toBe('Играть'))
+      now.mockReturnValue(from + hours * 36e5)
+      onLeave.mockReset()
+      button().click()
+      if (begins) await until(() => expect(document.getElementById('boot')).toBeNull())
+      else { await until(() => expect(asked).toBe(1)); await new Promise((go) => setTimeout(go, 300)) }
+      // It looks only when it has been open for a while, and a newer page is loaded instead of the game.
+      expect([asked, onLeave.mock.calls.length, button()?.hidden]).toEqual([hours ? 1 : 0, begins ? 1 : 0, begins ? undefined : true])
+    }
+    vi.unstubAllGlobals(); now.mockRestore(); document.head.innerHTML = ''
+  })
+
   it('leaves the game of the owner behind his account', async () => {
     page('/sever/')
     await start()
