@@ -132,8 +132,8 @@ export function plan(s, k, n) { const t = standOf(s, k), { sec, lack } = piece(s
 // s.orders: for every one of them { at, jobs, extra, ready, made }, wherever he works: whoever has two benches is still one man.
 // jobs: [{ k, n, done, now }]. n: so many pieces or batches, done: so many of them are ready, now: the one he is at:
 // { t, all: seconds, took: what he took for it, worn: how much was left of what was not new, more }. extra: what he makes by himself, so that enough of it lies there.
-// out: he is away for what his room works with, { at, till, load, here }: when he has set out, when it lies in the storehouse, [thing, how many],
-// and whether he is seen in the yard with it already. next: when he goes out again, walk: how often he has been out, found: what he has
+// out: he is away for what his room works with, { at, till, load, far, here }: when he has set out, when it lies in the storehouse, [thing, how many],
+// whether one has seen him go, and whether he is seen in the yard with it already. next: when he goes out again, walk: how often he has been out, found: what he has
 // brought while the hero was out, like made.
 // Whoever is asked for may be named by his station as well.
 const who = (x) => WHO[x] || x, NONE = { jobs: [] };
@@ -165,10 +165,13 @@ export function order(s, k, n = 1) {
   // Whoever had nothing to do begins now, not when he had finished the last one.
   if (!o.jobs.length && !o.extra) o.at = s.time;
   if (more) o.jobs.at(-1).n += n; else o.jobs.push({ k, n, done: 0 });
-  // Whoever is out comes home for it at once, with what he has, and nobody leaves in the moment in which he is asked for something.
-  if (o.out) o.out.till = Math.min(o.out.till, s.time + HOME); else if (o.next) o.next = Math.max(o.next, s.time + AGAIN);
+  // Whoever is out comes home for it at once, with what he has, and who is in the yard with it already begins now: he only has to put it down.
+  if (o.out?.here) lay(s, masterOf(standOf(s, k))); else if (o.out) o.out.till = Math.min(o.out.till, s.time + HOME);
+  detain(s, standOf(s, k));
   return true;
 }
+// Nobody leaves in the moment in which he is asked for something, or as long as the hero stands in his window.
+export function detain(s, x) { const o = s.orders?.[who(x)]; if (o?.next && !o.out) o.next = Math.max(o.next, s.time + AGAIN); }
 // What he had taken for a piece lies on the shelves again.
 const giveBack = (s, now) => { for (const [k, n] of Object.entries(now?.took || {})) shelve(s, k, n, now.worn?.[k]); arrange(s); };
 export function cancel(s, x, i) {
@@ -262,12 +265,15 @@ function bench(s, o, w, sec, got) {
 }
 // What his orders wait for, one list for each of them that his station is good enough for. An empty one: he could be at it now.
 const lacking = (s, o) => o.jobs.filter((job) => able(s, job.k)).map((job) => (job.now ? [] : Object.keys(piece(s, standOf(s, job.k), job).lack)));
+// What is missing for all that is still to be made of them.
+const short = (s, o) => o.jobs.filter((job) => able(s, job.k)).flatMap((job) => { const from = job.done + +!!job.now; return Object.keys(piece(s, standOf(s, job.k), job, job.n - from, from).lack); });
 // He goes out when no order holds him and nothing waits for a place, never right behind somebody else, and of five no more than three are out.
-// Nor does he look for what somebody at home is making for him already.
+// Nor does he look for what somebody at home is making for him already. First he brings what an order waits for, his own or that of anybody else.
 function off(s, o, w, now) {
   const others = Object.entries(s.orders).filter(([k, q]) => k !== w && q.out).map(([, q]) => q.out), lacks = lacking(s, o), comes = lacks.length ? due(s) : {};
   if (besieged(s) || !speedOf(s, w) || o.ready || lacks.some((l) => l.every((k) => comes[k]))) return null;
-  return others.length + 1 > Math.ceil(souls(s).length / 2) || others.some((q) => Math.abs(now - q.at) < APART) ? null : find(s, w, o.walk || 0, lacks.flat());
+  if (others.length + 1 > Math.ceil(souls(s).length / 2) || others.some((q) => Math.abs(now - q.at) < APART)) return null;
+  return find(s, w, o.walk || 0, [...lacks.flat(), ...Object.values(s.orders).filter((q) => q !== o).flatMap((q) => short(s, q))]);
 }
 // Called again and again, wherever the hero is: only the clock of the game counts, never that of the world outside. Returns
 // what has become ready since: [{ t, who, k, n, all }], t: at which station, all: that was the last piece of an order. out: he has brought it.
@@ -287,8 +293,8 @@ export function work(s) {
         if (besieged(s) && !o.out.laid) { o.out.till = Math.max(o.out.till, end + HOME); break; }
         // What an order of his was waiting for lies there now: he comes home for it.
         if (lacking(s, o).some((l) => !l.length)) o.out.till = Math.min(o.out.till, end + HOME);
-        // As long as he is seen with it in the yard it waits until he puts it down, see life.js.
-        const due = o.out.till + (o.out.here && !s.zone ? LATE : 0);
+        // Whom one has seen go one sees come home as well: it waits until he puts it down, see life.js.
+        const due = o.out.till + ((o.out.far || o.out.here) && !s.zone ? LATE : 0);
         if (due > end) break;
         now = Math.max(now, due);
         o.ready = [...(o.ready || []), ...o.out.load.map(([k, n]) => ({ k, n }))];
@@ -311,7 +317,7 @@ export function work(s) {
 }
 // Whoever is out. And he puts down what he has brought before our eyes: from now on it lies there, whoever has come to the house meanwhile.
 export const outOf = (s, w) => s.orders?.[w]?.out || null;
-export function lay(s, w) { const q = outOf(s, w); if (q) { Object.assign(q, { till: Math.min(q.till, s.time), laid: 1 }); delete q.here; } }
+export function lay(s, w) { const q = outOf(s, w); if (q) { Object.assign(q, { till: Math.min(q.till, s.time), laid: 1 }); delete q.far; delete q.here; } }
 // Before he was through the gate somebody has come to the house: he has not been out, and tries again later.
 export function stay(s, w) { const o = s.orders?.[w]; if (!o?.out) return; delete o.out; o.walk = Math.max(0, (o.walk || 0) - 1); o.next = s.time + AGAIN; }
 // What was made and brought while he was out, for the card at home. Asked once: then it is told.

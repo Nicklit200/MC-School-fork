@@ -2659,10 +2659,11 @@ const panel = createPanel({
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, unheard, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, grill, place, travel,
-  // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him.
-  flow(dt) {
+  // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him. t: in whose window he is.
+  flow(dt, t) {
     if (s.zone || s.wave || combat > 0 || hunted(14)) return false;
     s.time += dt;
+    if (t) works.detain(s, t);
     burn(dt);
     if ((incomeAt -= dt) < 0) { mastered(works.work(s)); incomeAt = 0.5; }
     return true;

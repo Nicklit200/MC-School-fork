@@ -48,7 +48,8 @@ const LEAVE = { log: 10, birchlog: 4, oaklog: 4, maplelog: 4, iron: 4, copper: 4
 // Logs are the fire of the furnace as well, coal goes into powder and ingots into nails: so much more the one leaves to the other, [whom, how many].
 const SHARED = { carpenter: { log: ["smelter", 8] }, smelter: { coal: ["gunsmith", 6], ingot: ["gunsmith", 4] } }, others = (s, k, w) => { const [who, n] = SHARED[w]?.[k] || []; return who && self(s, who) ? n : 0; };
 const dearest = (s, k) => Object.keys(PARTS).reduce((n, id) => Math.max(n, next(s, id)?.cost[k] || 0), 0);
-export const leave = (s, k) => Math.max(LEAVE[k] ?? 2, dearest(s, k), pinned(s)?.need.find(([q]) => q === k)?.[2] || 0) + kept(s, k);
+export const least = (k) => LEAVE[k] ?? 2;
+export const leave = (s, k) => Math.max(least(k), dearest(s, k), pinned(s)?.need.find(([q]) => q === k)?.[2] || 0) + kept(s, k);
 // How long the food lasts is asked for every dish and everything that goes into it, so it is worked out once for every moment of the game.
 let asked = {};
 const lasts = (s) => (asked.s === s && asked.at === s.time ? asked.days : (asked = { s, at: s.time, days: status(s)?.days ?? 0 }).days);

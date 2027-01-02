@@ -156,10 +156,12 @@ describe('Sever people who go out and come home, in the game', () => {
   }, 60000)
 
   it('turns around for an order as long as he has not been away yet, in the yard and on the grass outside, and goes when he is through with it', () => {
-    for (const where of ['yard', 'grass']) {
+    for (const where of ['bench', 'yard', 'grass']) {
       home(['carpenter'], {}, { log: 40 })
       const p = him()
-      expect(run(60, () => (where === 'yard' ? p.trip === 'out' && !p.off && p.o.z > 4 : p.off && p.o.z > 20.5)), where).toBeLessThan(59)
+      // By the rules he is out already, and he has not taken a step yet.
+      if (where === 'bench') { run(1); s.orders.carpenter.next = s.time; works.work(s); expect([p.trip || '', !!works.outOf(s, 'carpenter')]).toEqual(['', true]) }
+      else expect(run(60, () => (where === 'yard' ? p.trip === 'out' && !p.off && p.o.z > 4 : p.off && p.o.z > 20.5)), where).toBeLessThan(59)
       const had = wood()
       let last = [p.o.x, p.o.z], most = 0
       g.panel.open('craft', { tab: 'sawmill', recipe: 'plank' })
@@ -168,9 +170,44 @@ describe('Sever people who go out and come home, in the game', () => {
       expect([p.trip, works.outOf(s, 'carpenter'), works.dutyOf(s, 'carpenter').walk], where).toEqual(['', null, 0])
       // He walks back on his own feet, and nothing has come of it.
       const t = run(60, () => { most = Math.max(most, Math.hypot(p.o.x - last[0], p.o.z - last[1])); last = [p.o.x, p.o.z]; return !works.jobsOf(s, 'carpenter').length && p.o.z < 17 })
-      expect([t < 59, most < 0.3, wood() - had, p.gone], where).toEqual([true, true, 0, undefined])
+      expect([t < 59, most < 0.3, wood() - had, p.trip, p.gone], where).toEqual([true, true, 0, '', undefined])
       expect(run(60, () => p.trip === 'out'), where).toBeLessThan(59)
     }
+  }, 60000)
+
+  it('does not run away as long as the hero stands in his window, and begins with an order at once when he is in the yard with what he has found', () => {
+    home(['carpenter'], {}, { log: 40 })
+    const look = (sec: number, until?: () => unknown) => { const from = s.time; for (let t = 0; t < sec && !until?.(); t += DT) g.panel.tick(DT); return s.time - from }
+    run(4)
+    const had = wood()
+    g.panel.open('craft', { tab: 'sawmill', recipe: 'plank' })
+    expect([look(60) > 55, of('plank') > 15, works.outOf(s, 'carpenter'), him().trip || '', wood()]).toEqual([true, true, null, '', had])
+    g.panel.close()
+    expect(run(40, () => him().trip === 'out')).toBeLessThan(39)
+    expect(run(200, () => him().trip === 'back' && him().at?.id === 'store' && him().o.z < 14)).toBeLessThan(199)
+    g.panel.open('craft', { tab: 'sawmill', recipe: 'plank' })
+    ;($('[data-op="order:put"]') as HTMLButtonElement).click()
+    expect([wood(), works.outOf(s, 'carpenter')]).toEqual([had + 5, null])
+    expect(look(20, () => !works.jobsOf(s, 'carpenter').length)).toBeLessThan(6)
+    g.panel.close()
+    // He still carries them in, and they do not lie there twice.
+    const p = him()
+    run(1)
+    expect([p.trip, p.at?.id, p.carry]).toEqual(['back', 'store', 'logs_log_log_log'])
+    expect(run(60, () => !p.trip)).toBeLessThan(59)
+    expect([wood(), p.o.z < -11]).toEqual([had + 5, true])
+  }, 60000)
+
+  it('comes home with it before the eyes of the hero, also when something else was before them at the time', () => {
+    home(['carpenter'], {}, { log: 10 })
+    const p = him()
+    expect(run(120, () => p.gone)).toBeLessThan(119)
+    // Two minutes at the saw himself, or in the window of somebody else: the clock goes on, and nobody walks.
+    for (let t = 0; t < 130; t += 1) { s.time += 1; works.work(s) }
+    expect([wood(), p.gone]).toEqual([10, true])
+    const seen: string[] = []
+    expect(run(60, () => { if (p.carry && seen.at(-1) !== p.carry) seen.push(p.carry); return !p.gone && !p.trip && !p.come })).toBeLessThan(40)
+    expect([seen, wood(), works.outOf(s, 'carpenter')]).toEqual([['logs_log_log_log'], 15, null])
   }, 60000)
 
   it('stays at home as long as one of them is loose in the yard, and what he would have found does not come by itself', () => {
@@ -282,6 +319,15 @@ describe('Sever people who go out and come home, in the game', () => {
     const names = (who: string) => [...lines.find((e) => text(e).startsWith(who))!.querySelectorAll('[aria-label]')].map((v) => v.getAttribute('aria-label')!).join('; ')
     expect([names('Егор'), names('Тимур')]).toEqual([expect.stringMatching(/сосновое бревно, \d/), expect.stringMatching(/железная руда, \d/)])
     expect(document.querySelectorAll('.brought .deeds li .art').length).toBeGreaterThan(8)
+    quiet()
+    // Somebody who waits for something says so in the same line: then there are fewer pictures before it, and it stays within the card.
+    for (const k of ['iron', 'log']) for (const [i, o] of s.chest.entries()) if (o?.k === k) s.chest[i] = null
+    works.order(s, 'ingot', 40)
+    await go(1)
+    for (let t = 0; t < 420; t += 2) { s.time += 2; if (s.village) s.village.hungry = 0; for (const [i, o] of s.chest.entries()) if (o?.k === 'log') s.chest[i] = null; works.work(s) }
+    await go(0)
+    const his = [...document.querySelectorAll('.brought .deeds.full li')].find((e) => text(e).startsWith('Тимур'))!
+    expect([his.querySelector('.lack')?.textContent, his.querySelectorAll('.art').length <= 4, his.lastElementChild!.lastElementChild!.getAttribute('aria-label')]).toEqual(['нет', true, expect.stringMatching(/^сосновое бревно, /)])
     quiet()
   }, 60000)
 

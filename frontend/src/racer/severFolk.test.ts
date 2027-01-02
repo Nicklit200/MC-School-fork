@@ -231,6 +231,16 @@ describe('Sever people who work by themselves', () => {
     expect([village.daily(s), again(s).village.auto]).toEqual(['', 'none'])
     village.choose(s, 'feast')
     expect(village.daily(s)).toBe('feast')
+    // Nobody has asked her for it: some of the meat stays for him, unless he says himself that it is to be dinner every day.
+    for (const [auto, left] of [['', 3], ['dinner', 2]] as [string, number][]) {
+      const few = house({}, ['farmer', 'carpenter'], { meat: 7, potato: 20, can: 5 })
+      for (const w of ['farmer', 'carpenter']) few.orders[w] = { at: few.time, jobs: [], next: 1e12 }
+      village.live(few)
+      few.village.auto = auto
+      few.time += village.DAY
+      village.live(few)
+      expect([auto, few.village.pot[0]?.[0], of(few, 'meat')]).toEqual([auto, 'dinner', left])
+    }
     const alone = house({ kitchen: 2 }, ['carpenter'], { can: 60 })
     village.live(alone)
     expect(village.daily(alone)).toBe('')
@@ -413,6 +423,14 @@ describe('Sever people who fetch what they need', () => {
     expect(works.outOf(s, 'carpenter')).toBeNull()
     pass(s, forage.STAY + 4)
     expect(works.outOf(s, 'carpenter').load.map(([k]: [string]) => k)).toContain('birchlog')
+    // And what somebody else has been asked for: it would be his turn with the birches, and ingots take logs of pine.
+    for (const [n, k] of [[0, 'birchlog'], [20, 'log']] as [number, string][]) {
+      const q = house({}, ['carpenter', 'smelter'], { iron: 60, log: 8 }, { keep: Object.fromEntries(Object.keys(forage.USUAL.carpenter).map((p) => [p, 0])) })
+      q.orders = { carpenter: { at: q.time, jobs: [], next: q.time + 4, walk: 2 }, smelter: { at: q.time, jobs: [], next: 1e12 } }
+      expect(works.order(q, 'ingot', n)).toBe(n > 0)
+      pass(q, 20)
+      expect([n, works.outOf(q, 'carpenter').load[0][0]]).toEqual([n, k])
+    }
   })
 
   it('waits at home for what somebody makes for him, looks for it himself if nobody does, and turns back as soon as it is there', () => {

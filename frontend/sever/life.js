@@ -369,6 +369,8 @@ export function createLife(g) {
     const to = q && shelf(p.gate, q.load[0][0]);
     p.long = to ? [p.gate, ...g.world.path(p.gate, to), to].reduce((n, v, i, l) => n + (i ? far(v, l[i - 1]) : 6), 0) / LADEN : 30;
     if (q && !quiet) q.till = Math.max(q.till, s.time + WHILE + p.long);
+    // From now on it waits for him: a window or some work with his own hands may be before the hero's eyes when it is time.
+    if (q) q.far = 1;
   }
   // He is away. As soon as it is time, and nobody is at the house, he can be seen again.
   function outside(p) {
@@ -379,7 +381,6 @@ export function createLife(g) {
     p.o.g.visible = true;
     place(p);
     if (!q) return;
-    // From now on it waits for him.
     q.here = 1;
     lift(p, burden.keyOf(q.load));
   }
@@ -511,7 +512,7 @@ export function createLife(g) {
         p.duty = busy(p.k);
         p.thing = d < SHY && !p.way && !(p.duty && at?.id === "work") ? blocking(p) : null;
         // He has an order and is somewhere else: he leaves what he does and goes to his station.
-        if (p.duty && at && (at.id !== "work" || at.duty !== p.duty) && !["hide", "table", "meal", "side"].includes(at.id) && !at.low && !council && !(p.again > now) && !talk?.who.includes(p)) {
+        if (p.duty && at && (at.id !== "work" || at.duty !== p.duty) && !["hide", "table", "meal", "side", "store"].includes(at.id) && !at.low && !council && !(p.again > now) && !talk?.who.includes(p)) {
           if (p.pal) p.pal = p.pal.pal = null;
           Object.assign(p, { at: null, way: null, aside: null, was: null });
           return void (p.v += (0 - p.v) * Math.min(1, dt * 10));
@@ -917,9 +918,9 @@ export function createLife(g) {
     // Those who have come, the one the hero sees best first.
     there: () => list.filter((p) => !guest(p) && !p.inside && !p.way && p.at?.id === "fire").sort((a, b) => b.o.x + b.o.z - a.o.x - a.o.z).map((p) => p.o),
     many: () => list.filter((p) => !guest(p) && !p.inside).length,
-    // His master has something to do now: he leaves what he does and goes there. Whoever is only on his way out turns around for it.
+    // His master has something to do now: he leaves what he does and goes there. Whoever was about to go out, or is on his way, turns around for it.
     hurry(k) {
-      const p = list.find((v) => v.k === k), turns = p?.trip === "out" && !alarm;
+      const p = list.find((v) => v.k === k), turns = !!p && !!trip(p) && !p.gone && p.trip !== "back" && !alarm;
       if (turns) { staysHome(s, k); Object.assign(p, { trip: "", come: p.off ? p.gate : null, off: null }); }
       if (!p || p.inside || p.out || p.seat || p.trip || p.come || alarm || council || (!turns && p.at?.id === "work" && (p.at.duty || null) === busy(k))) return;
       if (p.pal) p.pal = p.pal.pal = null;
