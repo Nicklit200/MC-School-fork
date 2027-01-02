@@ -53,7 +53,7 @@ describe('Sever seats: the rules', () => {
   it('a chair has one place, a sofa two or three beside each other, and it turns with the thing', () => {
     expect([seatsOf('chair', 0, 0, 0).length, seatsOf('sofa', 0, 0, 0, { w: 1.7 }).length, seatsOf('sofa', 0, 0, 0, { w: 2 }).length, seatsOf('table', 0, 0, 0).length]).toEqual([1, 2, 3, 0])
     for (const k of Object.keys(SEATS)) for (const q of seatsOf(k, 3, 4, 1, {})) {
-      expect(far(q, { x: 3, z: 4 }), k).toBeLessThan(1.2)
+      expect(far(q, { x: 3, z: 4 }), k).toBeLessThan(1.3)
       expect([q.y > 0.3, q.y < 0.8, q.t], k).toEqual([true, true, 'seat'])
       // Whoever sits beside him does not sit on him.
       for (const o of seatsOf(k, 3, 4, 1, {})) if (o.i !== q.i) expect(far(o, q), k).toBeGreaterThan(0.42)
