@@ -139,9 +139,9 @@ describe('Sever beginning of the game', () => {
     const first = run(40, () => s.kills > 0)
     expect(first).not.toBeNull()
     expect(s.hp).toBeGreaterThan(55)
-    // Then he comes to the house. Whoever stands there looks about him by chance, now and then just when somebody is behind him: the same luck every time, however the first fight went.
-    dice = 11
+    // Then he comes to the house. Whoever stands there looks the other way, and goes on doing so for a while: when he turns round is a matter of luck, see stroll() in stealth.js, and not asked here.
     const [other] = g.foes
+    Object.assign(other, { dir: Math.atan2(-5, -6), watch: Math.atan2(-5, -6), look2: undefined, goal: null, think: 30 })
     g.setAuto(false)
     Object.assign(s, { x: other.x + 5, z: other.z + 6, hp: 100 })
     g.unstick(s)
