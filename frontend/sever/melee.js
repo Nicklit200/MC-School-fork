@@ -100,7 +100,7 @@ function bout(r) {
   return (r.bout ??= {
     at: row(), from: row(), goal: row(), flip: row(), t: 0, w: 0, w2: 0, planted: 0, walk: 0, dir: 0, was: false, fresh: true,
     // Which blow it is, how far he is with it, how long something has held him up, and how much further than usual he goes with it.
-    blow: null, list: null, n: 0, struck: "", left: false, swing: 0, u: 0, since: 9, late: 0, stop: 0, more: 0, pace: 0, via: 0, side: 0,
+    blow: null, list: null, n: 0, struck: "", left: false, swing: 0, u: 0, since: 9, late: 0, stop: 0, more: 0, pace: 0, low: 0, short: 0, via: 0, side: 0,
     // Where each of his feet stands in the world, or is on its way to. spots: the same as he sees it. feetAt: where they ought to be, hurry: in so many seconds.
     feet: [0, 1].map(() => ({ x: 0, z: 0, turn: 0, high: 0, on: false, t: 1, long: 1, x0: 0, z0: 0, turn0: 0, high0: 0, to: [0, 0, 0] })), spots: [[0, 0, 0, 0], [0, 0, 0, 0]], wish: [[0, 0, 0], [0, 0, 0]], feetAt: REST, hurry: 0,
     // What the game wants to know of this picture: whether his blade flies (then one sees it), whether that has just begun (then one hears it), where it has been
@@ -169,6 +169,36 @@ function lay(r, i, lie, k) {
   return m;
 }
 
+// A dog runs lower than any blow goes that is meant for a man: he goes down into his knees and bends, and the whole blow comes down with him from his shoulders. k: how much of it, less than
+// nothing for somebody who stands above him on the stairs. s: his posture, it becomes the lower one.
+const tilt = Q(), bow = (u) => ease((u - 0.1) / 0.32) * (1 - ease((u - 0.64) / 0.3));
+function deeper(s, k) {
+  if (abs(k) < 0.001) return;
+  s[AT.sink] += 0.17 * max(0, k); s[AT.bend] += 0.3 * k; s[AT.look] += 0.2 * k; s[AT.aim + 1] -= 0.62 * k;
+  tilt.setFromAxisAngle(X, 0.45 * k);
+  for (let i = 0; i < 2; i++) {
+    const h = i ? AT.other : AT.hand, l = i ? AT.otherLie : AT.lie;
+    a1.set(s[h], s[h + 1] - MID, s[h + 2]).applyQuaternion(tilt); s[h] = a1.x; s[h + 1] = a1.y + MID; s[h + 2] = a1.z;
+    q4.fromArray(s, l).premultiply(tilt).toArray(s, l);
+  }
+}
+// So much of it is needed for the blow he begins, that what hits with it comes to this height above his feet when it lands.
+function downTo(st, k, crouch, high) {
+  const [low, top] = lineOf(k) || [0, 0.1], h = st.left ? AT.other : AT.hand, l = st.left ? AT.otherLie : AT.lie;
+  let best = 0, off = 9;
+  for (let n = -5; n <= 13; n++) {
+    const p = st.left ? mirror(st.flip, moment(st.goal, st.blow, mirror(st.flip, st.from), STRIKE)) : moment(st.goal, st.blow, st.from, STRIKE);
+    deeper(p, n / 10);
+    const y = 0.92 - p[AT.sink] - crouch * 0.24;
+    trunkQ.setFromEuler(e1.set(p[AT.bend] + crouch * 0.3, 0, p[AT.lean], "XZY")).multiply(q1.setFromAxisAngle(Y, p[AT.hips] + p[AT.trunk])); q2.fromArray(p, l);
+    spin3(p, l, line); onTarget(p, spot.fromArray(p, h), line, q2, trunkQ, p[AT.aside], y, p[AT.ahead]);
+    const d = abs(spot.addScaledVector(line, (low + top) / 2).applyQuaternion(trunkQ).y + y - high);
+    if (d < off - 0.01) { off = d; best = n / 10; }
+  }
+  return best;
+}
+// A long thing he takes further up the nearer somebody is, or it would stand out of his back by a metre. to: so far before him it ends otherwise, gap: how far away he is.
+const shorter = (k, to, gap) => { const top = shapeOf(k)?.[1] || 0; return top > 1.3 && gap > 0 ? clamp(to - gap, 0, top * 0.48) / sizeOf(k) : 0; };
 // A thrust stays on its target, whatever his trunk does meanwhile. hand, line, lie: where it is and how it lies, as his trunk sees it. turn: how his trunk is turned, x, y, z: where
 // his hips are.
 function onTarget(s, hand, line, lie, turn, x, y, z) {
@@ -243,10 +273,10 @@ const arms2 = (k) => 0.75 + (shapeOf(k)?.[1] ?? 0.1) * 0.8;
 const NECK = 0.7, bump = (u) => ease((u - 0.28) / 0.2) * (1 - ease((u - 0.68) / 0.24)), near = (u) => ease((u - 0.06) / 0.32) * (1 - ease((u - 0.72) / 0.28));
 // r: his rig, after his usual pose. dt: seconds since the last time. tool, other: what is in the one hand and in the other one, as names. swing, long: so many
 // seconds of so many are left of the blow, left: he strikes with the other hand, lands: at this part of it it hits. gap: how far away is whom or what he strikes at. work:
-// "tree" or "ore", dark: nobody has noticed him. ready: somebody is near. calm: how much he stands at ease, then somebody else says how. move, phase, crouch: as in
+// "tree" or "ore", dark: nobody has noticed him. high: so high above his own feet it has to land, if that is not where a man has his chest. ready: somebody is near, and before him so far away. calm: how much he stands at ease, then somebody else says how. move, phase, crouch: as in
 // pose(). x, z, dir: where he is and where he looks. off: his hands are needed for something else. sharp: he is drawn looking where dir says at once. now: a single
 // moment, nothing of it comes softly. Returns whether anything of him belongs to it.
-export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left = false, lands = LANDS, gap = 0, work = "", dark = false, ready = false, calm = 0, move = 0, phase = 0, crouch = 0, x = 0, z = 0, dir = 0, off = false, sharp = false, now = false }) {
+export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left = false, lands = LANDS, gap = 0, work = "", dark = false, high = 0, near: close = 9, ready = false, calm = 0, move = 0, phase = 0, crouch = 0, x = 0, z = 0, dir = 0, off = false, sharp = false, now = false }) {
   const st = bout(r), strikes = swing > 0 && !off, struck = left ? other : tool, one = left || oneHanded(tool, other), fights = strikes || (ready && !off);
   const mine = !off && (strikes || (tool ? kindOf(tool).own : ready)), too = !off && !!other && kindOf(other).own;
   st.t += dt; st.since += dt; st.whoosh = st.thud = false;
@@ -264,6 +294,7 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
     st.from.set(st.fresh ? stance.s : st.at);
     // Is it over his shoulder already, he strikes from there.
     if (st.blow.over) { spin3(st.from, AT.lie, line); if (line.y > 0.2 && line.z < -0.2) st.blow = st.blow.over; }
+    st.low = high && !work && !dark ? downTo(st, struck, crouch, high) : 0;
     const [aside, up, ahead] = st.blow.dir;
     Object.assign(st.told, { side: left ? -aside : aside, up, ahead, heavy: !!kindOf(struck).heavy, n: st.n });
   }
@@ -277,6 +308,7 @@ export function fight(r, dt, { tool = "", other = "", swing = 0, long = 1, left 
 
   // ---------- how he stands ----------
   st.feetAt = fights ? stance.feet : REST; st.hurry = st.more = st.pace = 0;
+  st.short = work || dark ? 0 : strikes ? shorter(struck, arms2(struck) - 0.1, gap) : fights ? shorter(tool, (shapeOf(tool)?.[1] || 0) + 0.12, close) : 0;
   if (strikes) swung(st, dt, stance, swing, long, lands, !gap || work === "ore" ? 0 : work ? clamp(gap - WOOD + shortBy(struck), -0.34, 0.4) : dark ? clamp(gap - NECK + shortBy(struck), 0, 0.55) : clamp(gap - arms2(struck), -0.1, 0.4), work || dark);
   else standing(st, dt, stance, one, stands);
 
@@ -309,6 +341,7 @@ function swung(st, dt, stance, swing, long, lands, far, how) {
   const v = clamp(1 - (swing + st.late) / long), before = v < lands, u = before ? (v / lands) * STRIKE : STRIKE + ((v - lands) / (1 - lands)) * (1 - STRIKE), flies = u > b.fast[0] && u < b.fast[1] && !!LINE[st.struck];
   if (st.left) mirror(s, moment(st.goal, b, mirror(st.flip, st.from), u)); else moment(s, b, st.from, u);
   // Whoever stands further away is reached with a longer step. To work he stands where he needs to all the time, and out of the dark he is there before he strikes.
+  deeper(s, st.low * bow(u)); s[AT.slide] += st.short * near(u);
   st.more = far * (how === true ? near(u) : how ? 1 : bump(u)); st.pace = st.more * (how ? 1 : 0.8); s[AT.ahead] += st.pace;
   let feet = b.feet0 || stance.feet;
   for (const o of b.steps) if (u >= o.t) { feet = o.feet; if (u < o.till) st.hurry = max(0.05, ((o.till - o.t) * (before ? lands / STRIKE : (1 - lands) / (1 - STRIKE))) * long); }
@@ -327,6 +360,7 @@ function standing(st, dt, { s: to, two, sway: [much, fast] }, one, ready) {
   // He breathes, and what is heavy moves a little.
   goal[AT.hand + 1] += a * 0.012 * much; goal[AT.sink] += (a * 0.5 + 0.5) * 0.012 * much; goal[AT.trunk] += b * 0.03 * much; goal[AT.bend] += a * 0.012 * much;
   if (!two) goal[AT.other + 1] += a * 0.012 * much;
+  goal[AT.slide] += st.short;
   arms(st.at, st.at, goal, k); plain(st.at, st.at, goal, AT.hips, N, k);
 }
 // Hips, trunk, head and legs. k: how much of it.
@@ -389,10 +423,12 @@ function trail(r, st, struck, crouch, x, z) {
 // Where it is at the moment u of this blow.
 function blade(r, st, struck, crouch, x, z, u, i) {
   const [low, top, wide = 0] = lineOf(struck), h = st.left ? AT.other : AT.hand, l = st.left ? AT.otherLie : AT.lie, p = st.left ? mirror(st.flip, moment(st.goal, st.blow, mirror(st.flip, st.from), u)) : moment(st.goal, st.blow, st.from, u);
+  deeper(p, st.low * bow(u));
+  const slid = (p[AT.slide] + (st.left ? 0 : st.short * near(u))) * sizeOf(struck);
   trunkQ.setFromEuler(e1.set(p[AT.bend] + crouch * 0.3, 0, p[AT.lean], "XZY")).multiply(q1.setFromAxisAngle(Y, p[AT.hips] + p[AT.trunk])); q2.fromArray(p, l);
   spin3(p, l, line); onTarget(p, spot.fromArray(p, h), line, q2, trunkQ, p[AT.aside], r.hips.position.y, p[AT.ahead] + st.pace);
   for (let e = 0; e < 2; e++) {
-    const v = (e ? st.tips : st.roots)[i].set(0, e ? top : low, e ? abs(wide) : min(0, wide)).applyQuaternion(q2);
+    const v = (e ? st.tips : st.roots)[i].set(0, (e ? top : low) - slid, e ? abs(wide) : min(0, wide)).applyQuaternion(q2);
     v.x += p[h]; v.y += p[h + 1]; v.z += p[h + 2]; v.applyQuaternion(trunkQ);
     v.x += p[AT.aside]; v.y += r.hips.position.y; v.z += p[AT.ahead] + st.pace;
     toWorld(st, v, x, z);

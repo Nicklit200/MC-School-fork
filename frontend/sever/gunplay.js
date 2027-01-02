@@ -83,7 +83,12 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     pose({ free, standing, crouch, calm, busy }) {
       const r = hero(), g = now?.m, gun = isLive(g);
       if (!r.fine) return false;
-      for (const o of r.kit?.list || []) if (o.away) { const v = sling.hangs(o.away); if (v !== null) o.away.visible = v; }
+      for (const o of r.kit?.list || []) if (o.away) {
+        const v = sling.hangs(o.away), { place, on } = o.away.userData;
+        if (v !== null) o.away.visible = v;
+        // The strap before his chest ends at both ends of the gun: without that it would stick out into the air.
+        if (place === "chest") on.userData.strap.visible = o.away.visible || v !== null;
+      }
       if (!gun || !free) { if (gun) fist(g, now.k); if (!gun) m.heard.length = 0; if (gun && !free && sling.busy) sling.finish(); return false; }
       wield(r, m, g, { draw: sling.draw, standing, crouch, calm, busy, kneel: 1 });
       sling.show(r, true);

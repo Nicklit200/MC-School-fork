@@ -6,6 +6,7 @@ import { maxHp } from "./inventory.js";
 import { heavy, reach } from "./blows.js";
 import { inView, lurk } from "./lurk.js";
 import { BLOOD, SPARK, arm, bear, motor, shoot } from "./arms.js";
+import { bleeds } from "./reel.js";
 import { createCry } from "./cries.js";
 import { form, nameOf } from "./people.js";
 
@@ -238,7 +239,7 @@ export function createAlly(g) {
     o.hp -= hurt;
     Object.assign(o, { alert: true, calm: 0, flash: 0.14, push: { x: dx * k, z: dz * k } });
     if (o.act && !boss && !big && Math.random() < w.stop) { o.act = 0; o.wait = 0.55; }
-    g.burst(o.x - dx * 0.2, 1.15 * o.spec.size, o.z - dz * 0.2, BLOOD, w.way === "gun" ? 4 : 7, 0.85, 0.075, w.way === "saw" ? { x: dz * 1.6, z: -dx * 1.6 } : { x: dx * 1.2, z: dz * 1.2 });
+    g.burst(o.x - dx * 0.2, bleeds(o), o.z - dz * 0.2, BLOOD, w.way === "gun" ? 4 : 7, 0.85, 0.075, w.way === "saw" ? { x: dz * 1.6, z: -dx * 1.6 } : { x: dx * 1.2, z: dz * 1.2 });
     g.float(o, String(hurt), "ally");
     if (o.hp > 0) return;
     s.follow.his = (s.follow.his || 0) + 1;
@@ -371,7 +372,7 @@ export function createAlly(g) {
       m.move += ((go ? Math.min(1, speed / 3.4) : 0) - m.move) * Math.min(1, dt * 10);
       Object.assign(f, { x: +m.x.toFixed(2), z: +m.z.toFixed(2), l: m.l || 0 });
       motor(m, g, dt, m.down ? 0 : m.act > 0 || (v && gap(m, v) < 3.4) ? 2 : v ? 1 : 0, within(1.25 - gap(m, s) / 14, 0.3, 1), g.motor !== "off");
-      bear(m, dt, { ready: !!v, act: m.act || 0, crouch: m.lie * 0.4 });
+      bear(m, dt, { ready: !!v, act: m.act || 0, crouch: m.lie * 0.4, at: v });
       if (m.sore) m.rig.torso.rotation.x -= m.sore * 0.9;
       // Over the green border he does not go without the hero, and he is not thrown over it either.
       const rim = g.world.edge - 0.2;

@@ -106,7 +106,7 @@ import { createTurntable, ridden } from "./turntable.js";
 import { both as twoHanded, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
 import { createGleam, createJolt, slam } from "./gleam.js";
 import { blowOf, fight, landed, landsAt, leave, lookOf, stopOf } from "./melee.js";
-import { falls, passes, reel, thrown } from "./reel.js";
+import { bleeds, falls, onFours, passes, reel, thrown } from "./reel.js";
 import { armsSoft, keep, lookSoft, takeover, trunkSoft } from "./takeover.js";
 import { living } from "./folk3d.js";
 import { kitOut, reveal, wields } from "./gearup.js";
@@ -442,7 +442,7 @@ function strikeOut(k, other, toil, dt, posed) {
   const o = swingAt, node = o?.node, strikes1 = swing > 0, near = strikes1 || (combat > 0 && foes.some((f) => f.alert && !f.spec.timid && !hidden(f) && dist(f) < 9));
   threat = near ? 1.1 : threat - dt;
   const mine = fight(hero, dt, {
-    tool: k, other, swing, long: swingLen, left: strikes.left, lands: landsAt(strikes.o?.k), gap: strikes1 && o ? dist(o) - (node ? 0.16 : o.spec.size * 0.25 - 0.25) : 0, work: node && !o.who ? (isTree(o.t) ? "tree" : "ore") : "", dark: !!sly && !node, ready: threat > 0 && !job,
+    tool: k, other, swing, long: swingLen, left: strikes.left, lands: landsAt(strikes.o?.k), gap: strikes1 && o ? dist(o) - (node ? 0.16 : o.spec.size * 0.25 - 0.25) : 0, work: node && !o.who ? (isTree(o.t) ? "tree" : "ore") : "", dark: !!sly && !node, high: strikes1 && !node && o ? highOf(o) : 0, near: threat > 0 && (k === "spear" || k === "fork") ? before() : 9, ready: threat > 0 && !job,
     calm: hero.calm || 0, move: hero.move, phase, crouch, x: s.x, z: s.z, dir: facing, off: posed || taken2() || toil || powered(k) || k === "work" || (!!job && !job.o.node?.tool) || (gunAt > 0 && !strikes1),
   }), b = hero.bout;
   if (!mine) return;
@@ -452,6 +452,14 @@ function strikeOut(k, other, toil, dt, posed) {
   if (b.flies && !sly) gleam.follow(hero, b, floorY);
   // It comes down on the ground and everything jumps.
   if (b.thud) { slam(b.down, floorY, puffs.add, burst); if (!s.steady) nod.hit(0.16); }
+}
+// So high above the feet of the hero a blow at him has to land, or nothing when that is as usual: for a dog, and for whoever stands higher or lower on the stairs.
+const highOf = (f) => { const d = foot(f) - foot(s); return onFours(f) || Math.abs(d) > 0.15 ? Math.max(0.1, bleeds(f) + d) : 0; };
+// How far away the nearest of them is that stands before him.
+function before() {
+  let to = 9;
+  for (const f of foes) { const d = dist(f); if (d < to && f.hp > 0 && !f.sleep && !hidden(f) && Math.cos(Math.atan2(f.x - s.x, f.z - s.z) - facing) > 0.8) to = d; }
+  return to;
 }
 // The blow carries him a hand's breadth nearer to whom he strikes at, but into nobody and through no wall.
 function stepIn(dt) {
@@ -1402,7 +1410,7 @@ function strike() {
   // In the picture that keeps still nothing of it shakes.
   if (!s.steady) { shake = mighty ? 0.26 : way?.heavy ? 0.08 : 0.13; if (way?.heavy) nod.hit(0.1); }
   if (!dark || f.hp > 0) combat = 6;
-  burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
+  burst(f.x, bleeds(f), f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
   float(f, dark ? (f.hp > 0 ? n + " скрытно" : "Тихо") : mighty ? n + " мощно" : String(n), dark || mighty ? "crit" : "hit");
   // A long one goes on into whoever stands behind him.
   const way1 = Math.atan2(f.x - s.x, f.z - s.z), next1 = w.through && !dark && foes.find((o) => o !== f && !o.sleep && !hidden(o) && !o.spec.timid && dist(o) > dist(f) && dist(o) < w.reach + 0.9 && Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - way1) > 0.95 && !world.between(s, o));
@@ -1410,7 +1418,7 @@ function strike() {
   if (n1) {
     next1.hp -= n1;
     Object.assign(next1, { alert: true, calm: 0, flash: 0.16, push: { x: f.push.x * 0.8, z: f.push.z * 0.8 } });
-    burst(next1.x, 1.15 * next1.spec.size, next1.z, [0x6b1010, 0x861a14, 0x450a0a], 5, 0.8, 0.07);
+    burst(next1.x, bleeds(next1), next1.z, [0x6b1010, 0x861a14, 0x450a0a], 5, 0.8, 0.07);
     float(next1, String(n1), "hit");
   }
   // Out of the dark it costs the blade nothing, and only whoever stands right beside him notices.
@@ -1574,7 +1582,7 @@ function fire() {
     drop(o);
     o.flash = 0.16;
     o.push = { x: ((o.x - s.x) / d) * k, z: ((o.z - s.z) / d) * k };
-    burst(o.x, 1.2 * o.spec.size, o.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.9, 0.07);
+    burst(o.x, bleeds(o) + 0.05, o.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.9, 0.07);
     float(o, sly > 1 ? n + " скрытно" : String(n), fresh1 > 1 || sly > 1 ? "crit" : "hit");
     if (it.quiet || o.busy) { o.alert = true; o.calm = 0; }
     if (o.hp <= 0) kill(o);
