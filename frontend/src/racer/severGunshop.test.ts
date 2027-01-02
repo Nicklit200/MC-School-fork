@@ -18,7 +18,9 @@ vi.hoisted(() => {
     get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
     set: (t, k: string, v) => { t[k] = v; return true },
   })) as never
-  HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
+  // Every picture is another one, so that a test can tell them apart.
+  let drawn = 0
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:,' + ++drawn
   Element.prototype.setPointerCapture = () => {}
   Object.assign(globalThis, { Path2D: class {} })
   // The next picture is drawn when a test asks for it: loop().
@@ -522,7 +524,7 @@ describe('Sever: he works on his guns', () => {
     Object.assign(s.gear, { weapon: gun('pistol', 50), gun: gun('pistol', 50, 'silencer', 'laser'), quick: gun('smg', 900, 'longbarrel') })
     g.hud()
     expect(shown()).toEqual(pics('pistol', 'pistol+silencer+laser', 'smg+longbarrel'))
-    expect(new Set(shown()).size).toBeGreaterThan(1)
+    expect(new Set(shown()).size).toBe(3)
     expect([$('#quick').textContent, !!$('#quick .wear')]).toEqual(['', true])
   })
 
