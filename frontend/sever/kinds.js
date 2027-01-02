@@ -83,8 +83,9 @@ export function createKinds(g) {
   // Is he in the picture? Nobody spits, leaps or takes his breath where the hero cannot see it. Above and below him the picture
   // ends soon, so whoever is out of it goes around him to one of its sides.
   const shown = (f) => whole((f.x - s.x) * 1.08, (f.z - s.z) * 1.08, innerWidth / innerHeight);
-  // The same in the picture as it is, wherever it leans just now: from his feet to his head, and not right at its edge. Asked by whoever fires from afar.
-  const glass = (f) => { const y = g.foot(f); return !!f.g?.visible && [0.1, 1.75].every((h) => { const [u, v] = g.project2(f.x, y + h, f.z); return u > EDGE && u < innerWidth - EDGE && v > EDGE && v < innerHeight - EDGE; }); };
+  // The same in the picture as it is, wherever it leans just now: from his feet to his head, and neither right at its edge nor behind the name of whom he fights with, in the middle above.
+  // Asked by whoever fires from afar.
+  const glass = (f) => { const y = g.foot(f); return !!f.g?.visible && [0.1, 1.75].every((h) => { const [u, v] = g.project2(f.x, y + h, f.z); return u > EDGE && u < innerWidth - EDGE && v > (abs(u - innerWidth / 2) < 80 ? 40 : EDGE) && v < innerHeight - EDGE; }); };
   const aside = (f) => { const x = f.x - s.x, z = f.z - s.z, u = x * RIGHT[0] + z * RIGHT[1]; return (-z * RIGHT[0] + x * RIGHT[1]) * (sign(u) || 1) > 0 ? 1 : -1; };
 
   // ---------- what reaches whom ----------

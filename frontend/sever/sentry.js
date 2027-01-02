@@ -17,8 +17,9 @@ export const POST = { near: 2.2, far: 10, close: 1.7, show: 0.3, lift: 0.45, eve
 // The first one of his life takes more time for everything, and nobody says so.
 export const FIRST = { ...POST, far: 12, hp: 90, lift: 0.7, n: 15, beside: 1.1, load: 3 };
 export const TOLD_SENTRY = ["Часовой", "Стреляет: прячьтесь. Заряжает: бегите"];
-// The picture leans over to them by so much, but never more than half of the way, and gets so much wider. AWAY: whoever is farther than that has nothing to do with him any more.
-export const LEAN = 3.8, WIDE = 1.15, AWAY = 15;
+// The picture leans over to them by so much, but never more than half of the way, and gets so much wider: so whoever stands nine metres away is whole in it from every side, clear of the bars above, and the hero as
+// well. AWAY: whoever is farther than that has nothing to do with him any more.
+export const LEAN = 4.5, WIDE = 1.2, AWAY = 15;
 // So far he may look out from behind something before they see him.
 const EDGE = 0.18;
 // So far his lamp reaches in the dark, and that of the first one of his life, who finds him before he is near.

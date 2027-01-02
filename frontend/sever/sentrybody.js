@@ -1,10 +1,11 @@
 // How the sentry stands, kneels, fires and loads: the body of a soldier with a real automatic in both his hands, moved by the same numbers as the gun of the hero (gunman.js). What he does, and
 // when, is in sentry.js: here it only becomes a movement.
 import * as T from "three";
+import { distant } from "./gunfar.js";
 import { createGunman } from "./gunman.js";
 import { HOLD } from "./gunmoves.js";
 import { fitted } from "./inhand.js";
-import { item, pose } from "./models.js";
+import { pose } from "./models.js";
 import { reel } from "./reel.js";
 import { FIRST, POST } from "./sentry.js";
 
@@ -16,8 +17,8 @@ export function armed(r) {
   if (r.arm7) return r.arm7;
   const fine = !!r.crowd && !!r.arms[0].hand;
   if (fine) { r.fists ??= () => {}; for (const { hand } of r.arms) hand.rotation.order = "YXZ"; }
-  const man = fine ? createGunman(r, GUN, { mag: FIRST.n, away: true }) : null, mesh = man ? man.mesh : fitted(item(GUN).mesh(r.hold), GUN);
-  if (!man) mesh.rotation.x = P;
+  const man = fine ? createGunman(r, GUN, { mag: FIRST.n, away: true }) : null, mesh = man ? man.mesh : fitted(distant(GUN), GUN);
+  if (!man) { mesh.rotation.x = P; r.hold.add(mesh); }
   mesh.traverse((o) => { o.castShadow = false; });
   return (r.arm7 = { man, mesh, free: { p: r.hold.position.clone(), q: r.hold.quaternion.clone(), u: mesh.scale.x }, kick: 0 });
 }

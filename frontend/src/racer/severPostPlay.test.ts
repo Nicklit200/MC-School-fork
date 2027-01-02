@@ -180,7 +180,7 @@ describe('Sever sentries in the real game: what his thumbs do', () => {
     const wide = () => g.kinds.posts.wide
     expect(wide()).toBeCloseTo(1, 3)
     const f = post(0, 8, { alert: true }); run(3)
-    expect([wide() > 1.14, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) > 2.8, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) < 3.9]).toEqual([true, true, true])
+    expect([wide() > 1.14, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) > 2.8, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) < 4.6]).toEqual([true, true, true])
     f.g.removeFromParent(); g.foes.length = 0; run(3)
     expect([wide() < 1.01, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) < 0.1]).toEqual([true, true])
   })
