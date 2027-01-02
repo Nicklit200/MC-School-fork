@@ -214,7 +214,7 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
   const form = FORMS[w.form] ? w.form : "road";
   FORMS[form]({ L, W, b, men, back: !!w.back, first: !!w.first, at, turn, put, wall, hide, man, plate, felled, graves, fire, seat, booth, barrier, truck, box, tent });
   // For whoever measures it, and for the tests: where a point of the world lies, along the road and beside it, and what he can hide behind.
-  W.post = { covers, k, form, back: !!w.back, q: L.q, m: L.m, at: (u, v) => L.to(...at(u, v)), uv: (X, Z) => { const [x, z] = L.back(X, Z), u = (x - x0) * ux + (z - z0) * uz; return [u, (x - x0) * vx + (z - z0) * vz - bend(u)[0]]; } };
+  W.held = { covers, k, form, back: !!w.back, q: L.q, m: L.m, at: (u, v) => L.to(...at(u, v)), uv: (X, Z) => { const [x, z] = L.back(X, Z), u = (x - x0) * ux + (z - z0) * uz; return [u, (x - x0) * vx + (z - z0) * vz - bend(u)[0]]; } };
 }
 
 // ---------- three ways it can look ----------
