@@ -87,13 +87,13 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     },
     // How many of them are ready, and how many still wait for a quiet moment.
     get stock() { return [ready.size, waits.length]; },
-    // After everything else has moved him. free: his hands have nothing else to do than to hold it. Returns whether they do.
-    pose({ free, standing, crouch, calm, busy }) {
+    // After everything else has moved him. free: his hands have nothing else to do than to hold it. deep: how small he makes himself behind something. Returns whether they do.
+    pose({ free, standing, crouch, calm, busy, deep = 0 }) {
       const r = hero(), g = now?.m, gun = isLive(g);
       if (!r.fine) return false;
       for (const o of r.kit?.list || []) if (o.away) { const v = sling.hangs(o.away); if (v !== null) o.away.visible = v; }
       if (!gun || !free) { if (gun) fist(g, now.k); if (!gun) m.heard.length = 0; if (gun && !free && sling.busy) sling.finish(); return false; }
-      wield(r, m, g, { draw: sling.draw, standing, crouch, calm, busy, kneel: 1 });
+      wield(r, m, g, { draw: sling.draw, standing, crouch, calm, busy, kneel: 1, deep });
       sling.show(r, true);
       // What came out of it in this moment.
       if (fires && !(r.over?.k > 0.35)) { fires = false; fx.flash(g, now.k, !!specOf(now.look)?.quiet); }

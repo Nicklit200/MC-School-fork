@@ -7,14 +7,13 @@ import { kit, bush } from "./props.js";
 import { waterMat } from "./places.js";
 import { random } from "./loot.js";
 import { LIE, lies } from "./wheels.js";
+import { SIDES } from "./wild.js";
 import { boulder, mushrooms, sapling, windfall } from "./woodprops.js";
 import { rock, weed } from "./roadside/quarry.js";
 
 const P = Math.PI, { pick, wob } = kit, { sin, cos, hypot, abs, max, min, floor, ceil, round, atan2 } = Math;
 const times = (n, draw) => { for (let i = 0; i < n; i++) draw(i, i / max(1, n - 1)); }, both = (draw) => { draw(-1); draw(1); };
 const QUARTER = [[1, 0], [0, 1], [-1, 0], [0, -1]], CELL = 0.5, BODY = 0.34;
-// From which side he comes: from below most often, that is where one sees farthest.
-const SIDES = [0, 0, 0, 1, 1, 3, 3, 2];
 // How much room everything needs, measured from its middle, and what a hand has to reach.
 const BIG = { tree: 0.44, birch: 0.36, oak: 0.6, maple: 0.5, rock: 0.95, ore: 0.9, copper: 0.9, coal: 0.9, lead: 0.9, sulfur: 0.9, titan: 0.9, crate: 0.6 }, WIDE = { tree: 2.3, birch: 2.2, oak: 3, maple: 2.7 };
 
@@ -175,7 +174,7 @@ function open(sheet, W, paint, w, s, mood = {}) {
     wire(x0, z0, x1, z1) {
       const l = hypot(x1 - x0, z1 - z0), n = max(1, round(l / 2.3)), t = atan2(z0 - z1, x1 - x0);
       times(n + 1, (i) => { const u = i / n; this.at(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u).rod("wood", 0xb8a28c, 0, 0, 0, wob(0.14), 1.05, wob(0.14), 0.045, 6); if (i < n) this.at(x0 + ((x1 - x0) * (i + 0.5)) / n, z0 + ((z1 - z0) * (i + 0.5)) / n, t).card("wire", 0xd8d0c4, 0, 0.02, 0, l / n + 0.1, 0.94, 0, { flip: i % 2 > 0 }); });
-      this.box((x0 + x1) / 2, (z0 + z1) / 2, l / 2, 0.14, t, { h: 1 });
+      this.box((x0 + x1) / 2, (z0 + z1) / 2, l / 2, 0.14, t, { h: 1, thin: true });
     },
     // ---------- who is there ----------
     foe(kind, x, z, o = {}) { const [X, Z] = to(x, z); W.foe(kind, X, Z, o); },
@@ -352,7 +351,7 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
   const st = L.stage, list = Object.entries(land.foes).filter(([k]) => k !== "wolf" || w.event !== "den").flatMap(([k, n]) => { const pack = { deer: 3, wolf: 3, walker: 2, citizen: 2, soldier: 2 }[k] || 1, out = []; for (let i = 0; i < n; i += pack) out.push([k, min(pack, n - i)]); return out; }), camps = [];
   for (const [kind, n] of list) {
     let at = null;
-    for (let i = 0; i < 500 && !at; i++) { const [x, z] = anywhere(2.6); if (there(x, z, 0.7) && far(x, z, kind === "deer" ? 8 : i < 300 ? 11.5 : 9.5) && !camps.some((c) => hypot(c[0] - x, c[1] - z) < (i < 250 ? 6 : 3.4)) && !(st && hypot(st.at[0] - x, st.at[1] - z) < st.r + 4)) at = [x, z]; }
+    for (let i = 0; i < 500 && !at; i++) { const [x, z] = anywhere(2.6); if (there(x, z, 0.7) && far(x, z, kind === "deer" ? 8 : i < 300 ? 11.5 : 9.5) && !camps.some((c) => hypot(c[0] - x, c[1] - z) < (i < 250 ? 6 : 3.4)) && !(st && hypot(st.at[0] - x, st.at[1] - z) < (st.hush || st.r + 4))) at = [x, z]; }
     if (!at) continue;
     camps.push(at);
     for (let i = 0; i < n; i++) for (let k = 0; k < 30; k++) { const a = i * 2.3 + k * 0.8, d = i ? 1.3 + (k % 6) * 0.4 : k * 0.2, x = at[0] + sin(a) * d, z = at[1] + cos(a) * d; if (there(x, z, 0.4) && far(x, z, kind === "deer" ? 7.6 : 9) && !placed.some((q) => hypot(q[0] - x, q[1] - z) < q[2] * 0.6 + 0.2)) { L.foe(kind, x, z); break; } }

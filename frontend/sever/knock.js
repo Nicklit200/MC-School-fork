@@ -7,6 +7,7 @@ import { FLEET, RANGE, farOf, owns } from "./cycle.js";
 import { lockOf } from "./roads.js";
 import { heard, open, sought, there, waits } from "./people.js";
 import { BOXES, ROOMS, roomsIn } from "./rooms.js";
+import { been } from "./posts.js";
 
 // From so far one hears it. Three knocks, a short breath, three knocks, a long one: seconds. SHY: whoever is in there keeps quiet as
 // long as one of them is so near his door. HAND: so long it takes to push back a bolt.
@@ -78,6 +79,8 @@ export const GUESTS = {
   old: { says: "Спасибо! Бери тушёнку. Пойду своих искать.", gives: [["stew", 2], ["can", 1]], face: { who: "old", skin: 0xd9a585, hairColor: 0xd8d4cc, hair: 0, beard: 2, top: 0x5b5a4a, trim: 0x44453a, jacket: true, pants: 0x3f3d38, boots: 0x2a2521, cap: 0x4a4238, capTrim: 0x5a5044 } },
   nurse: { says: "Живём! Возьми аптечку, тебе нужнее.", gives: [["med", 1], ["bandage", 2]], face: { who: "nurse", female: true, skin: 0xe6b898, hairColor: 0x5a2f1c, hair: 3, top: 0xe8ecea, coat: 0xdfe6e4, pants: 0x6f9c96, boots: 0xd8d8d4 } },
   soldier: { says: "Колонна наша так и стоит. Вот, отмечу на карте.", shows: ["convoy"], or: [["powder", 3], ["bandage", 1]], face: { who: "soldier", skin: 0xc98f68, hairColor: 0x2a211b, hair: 1, beard: 1, top: 0x56603f, trim: 0x404a30, jacket: true, armor: 0x4a5238, pants: 0x4c5638, boots: 0x1f1c18, helmet: 0x4c553c } },
+  // The one the sentries have waited for, see posts.js.
+  relief: { says: "Я их смена. Не дошёл. Вот тут они стоят.", shows: ["post"], or: [["powder", 3], ["stew", 1]], face: { who: "soldier", skin: 0xd6a07c, hairColor: 0x6a4a2c, hair: 0, beard: 2, top: 0x66704a, trim: 0x4c5638, jacket: true, pants: 0x545e42, boots: 0x1f1c18, cap: 0x4c5638, capTrim: 0x3a4430, pack: 1 } },
   student: { says: "Самолёт упал, я видела дым. Вот тут, на карте.", shows: ["plane"], or: [["choco", 2], ["water", 1]], face: { who: "student", female: true, skin: 0xe8bfa0, hairColor: 0xb8863c, hair: 4, top: 0xc24a5a, trim: 0x8e3240, jacket: true, pants: 0x34507c, boots: 0x6a4a34, pack: 1 } },
   hunter: { says: "Лагерь там бросили. Вещи лежат, людей нет.", shows: ["camp", "den"], or: [["roast", 2], ["hide", 1]], face: { who: "hunter", skin: 0xc88a62, hairColor: 0x6a3f22, hair: 0, beard: 2, top: 0x6f6a3c, trim: 0x4c4a2c, jacket: true, pants: 0x4a4632, boots: 0x3a2a1c, hat: 0x8a7a50, pack: 1 } },
   railman: { says: "Состав сошёл с рельсов. Два вагона ещё заперты.", shows: ["train"], or: [["bolts", 3], ["fuel", 1]], face: { who: "railman", skin: 0xd8a080, hairColor: 0x3a2c22, hair: 1, beard: 3, top: 0xd8701e, hivis: true, pants: 0x39424a, boots: 0x231f1c, cap: 0x28323c, capTrim: 0xc23a2c, wide: 1.08 } },
@@ -86,15 +89,15 @@ export const GUESTS = {
   welder: { says: "Держи, налегке дойду. Спасибо тебе!", gives: [["tape", 2], ["bolts", 3], ["ingot", 1]], face: { who: "welder", skin: 0xa8714d, hairColor: 0x241c18, hair: 0, beard: 1, top: 0x48505a, apron: 0x6a4a30, pants: 0x3c4450, boots: 0x2a2420, cap: 0x7a828a, capTrim: 0x5a626a } },
 };
 // Where something of this kind can have happened, see KINDS in events.js, and how many marks may lie on the map at the same time.
-const NAMES = { moto: "разбитый мотоцикл", camp: "брошенный лагерь", plane: "упавший самолёт", train: "поезд без рельсов", convoy: "брошенная колонна", den: "волчье логово" };
+const NAMES = { moto: "разбитый мотоцикл", camp: "брошенный лагерь", plane: "упавший самолёт", train: "поезд без рельсов", convoy: "брошенная колонна", post: "мёртвая застава", den: "волчье логово" };
 export const told = (spot, kind) => NAMES[kind] + ", " + (SPOTS.find((p) => p.id === spot)?.name || "").toLowerCase();
-const HAPPENS = { moto: [1, 9, 11], camp: [1, 9, 11], plane: [1, 9, 11], train: [1, 2, 9, 10], convoy: [9, 10, 11], den: [1, 9, 11] }, MARKS = 2;
+const HAPPENS = { moto: [1, 9, 11], camp: [1, 9, 11], plane: [1, 9, 11], train: [1, 2, 9, 10], convoy: [9, 10, 11], post: [9, 11], den: [1, 9, 11] }, MARKS = 2;
 // The points of the map he can get to where it could be. Nothing where he is now, and nothing that lies there already.
 function rooms(s, kinds) {
   const signs = s.signs || [];
-  if (signs.length >= MARKS) return [];
+  if (signs.filter((q) => !q.waits).length >= MARKS) return [];
   const can = (z) => !lockOf(s, z) && (!farOf(z) || FLEET.some((k) => RANGE[k] >= farOf(z) && owns(s, k)));
-  return kinds.filter((k) => !signs.some((q) => q.kind === k)).flatMap((kind) => SPOTS.filter((p) => HAPPENS[kind].includes(p.zone) && can(p.zone) && p.id !== s.wild?.spot && !signs.some((q) => q.spot === p.id)).map((p) => ({ spot: p.id, kind })));
+  return kinds.filter((k) => (k !== "post" || been(s) > 0) && !signs.some((q) => q.kind === k)).flatMap((kind) => SPOTS.filter((p) => HAPPENS[kind].includes(p.zone) && can(p.zone) && p.id !== s.wild?.spot && !signs.some((q) => q.spot === p.id)).map((p) => ({ spot: p.id, kind })));
 }
 // Which stranger it is: all of them take their turn, whoever has something to show only when there is a place for it.
 export function stranger(s, k, dice = Math.random) {

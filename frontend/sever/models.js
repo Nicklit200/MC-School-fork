@@ -519,7 +519,7 @@ function dead(kind, v) {
   if (kind === "brute") return human({ ...base, wide: 1.46, hair: 5, eyes: 0xffc04a, top: [0x7a3a32, 0x54606a, 0x6a5a3a, 0x5a3a44, 0x4a5a4a][v], apron: 0xd0c4b0, pants: 0x34363a });
   if (kind === "patient") return human({ ...base, female: lady, hair: lady ? 4 : [0, 5, 1][v % 3], top: 0x9cc6c2, coat: 0x9cc6c2, shorts: true, pants: 0x9cc6c2, boots: skin, bare: true, eyes: 0xe8f05a });
   if (kind === "medic") return human({ ...base, female: lady, hair: lady ? 3 : 0, top: 0xe4e8e4, coat: 0xe4e8e4, pants: 0x3f7f7c, mask: 0x8ac0c4, boots: 0xe0e0da, eyes: 0xffd04a });
-  if (kind === "soldier") return human({ ...base, torn: false, eyes: 0xff7a3a, top: 0x5c6a48, armor: 0x3c4836, pouch: 0x55603f, helmet: 0x4a5a3c, pants: 0x545e42, boots: 0x1c1c18, mask: v % 2 ? 0x2a2e2a : 0 });
+  if (kind === "soldier" || kind === "sentry") return human({ ...base, torn: false, eyes: 0xff7a3a, top: 0x5c6a48, armor: 0x3c4836, pouch: 0x55603f, helmet: 0x4a5a3c, pants: 0x545e42, boots: 0x1c1c18, mask: v % 2 ? 0x2a2e2a : 0 });
   if (kind === "zero") return human({ ...base, skin: 0xb4bca8, wide: 1.5, hair: 5, top: 0xb4bca8, coat: 0x9ab4b0, shorts: true, pants: 0xa0aa98, boots: 0xb4bca8, hivis: true, eyes: 0x7aff5a });
   if (kind === "boss") return human({ ...base, top: 0xb8642a, wide: 1.34, hivis: true, helmet: 0xd99a2c, torn: true, eyes: 0xff3b22, pants: 0x3a3d3c });
   return human({ ...base, top: pick([0x6a4a44, 0x4f5a4c, 0x5a5548, 0x475566, 0x74624c]) });
