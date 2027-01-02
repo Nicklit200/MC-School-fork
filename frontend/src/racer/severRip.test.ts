@@ -195,7 +195,7 @@ describe('Sever saw in the game', () => {
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1 })
   }, 180000)
-  beforeEach(() => { if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
+  beforeEach(() => { if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, time: 5000, hp: 90, food: 90, water: 90 }); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
   afterEach(() => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } })
 
   // All boards that lie somewhere just now: of the log, and those that came by themselves. low: how high, z: how near to him.

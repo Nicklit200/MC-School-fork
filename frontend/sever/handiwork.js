@@ -17,7 +17,6 @@ import { LAYERS } from "./layers.js";
 import { LABOURS } from "./labours.js";
 import { LOOKS } from "./data.js";
 import { SCRIPTS } from "./scripts.js";
-import { topOfHouse } from "./wings.js";
 import "./handsound.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp } = Math, FOV = 56, EYE = 1.6;
@@ -365,12 +364,11 @@ export function createHandiwork(g) {
       line(null);
       for (const q of k.spare(true)) k.pop(q, 1);
       for (const c of chores.flat()) try { c.last?.(); } catch (e) { console.error(e); }
-      const h0 = hour, a = script.end || {}, [x0, z0, x1, z1] = site.area, y = EYE + (a.roof ? topOfHouse(site.st.house || 0) - 0.45 : site.W.floorAt(a.at?.[0] ?? (x0 + x1) / 2, a.at?.[1] ?? (z0 + z1) / 2, a.at?.[2] || 0)), mid = V(a.at?.[0] ?? (x0 + x1) / 2, y, a.at?.[1] ?? (z0 + z1) / 2), turn0 = Math.atan2(eye.at.x - eye.p.x, eye.at.z - eye.p.z), p0 = eye.p.clone(), low0 = eye.at.y - eye.p.y, far = hypot(eye.at.x - eye.p.x, eye.at.z - eye.p.z) || 1;
+      const h0 = hour, a = script.end || {}, [x0, z0, x1, z1] = site.area, y = EYE + site.W.floorAt(a.at?.[0] ?? (x0 + x1) / 2, a.at?.[1] ?? (z0 + z1) / 2, a.at?.[2] || 0), mid = V(a.at?.[0] ?? (x0 + x1) / 2, y, a.at?.[1] ?? (z0 + z1) / 2), turn0 = Math.atan2(eye.at.x - eye.p.x, eye.at.z - eye.p.z), p0 = eye.p.clone(), low0 = eye.at.y - eye.p.y, far = hypot(eye.at.x - eye.p.x, eye.at.z - eye.p.z) || 1;
       // Once around, whatever he looks at then: face: [x, z, height] is what he sees last.
       let all = 2 * P, low = a.low ?? -0.1;
       {
-        // On the roof heights are told from the ridge.
-        const [fx, fz, up] = a.face || best(mid), fy = up !== undefined && a.roof ? topOfHouse(site.st.house || 0) + up : up, d = (((Math.atan2(fx - mid.x, fz - mid.z) - turn0) % (2 * P)) + 2 * P) % (2 * P);
+        const [fx, fz, fy] = a.face || best(mid), d = (((Math.atan2(fx - mid.x, fz - mid.z) - turn0) % (2 * P)) + 2 * P) % (2 * P);
         all = [d, d + 2 * P, d - 2 * P, d - 4 * P].sort((p, q) => abs(abs(p) - 5.9) - abs(abs(q) - 5.9))[0];
         if (fy !== undefined) low = (fy - y) / hypot(fx - mid.x, fz - mid.z);
       }

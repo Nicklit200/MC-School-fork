@@ -259,23 +259,6 @@ export const SCRIPTS = {
       { say: "Поднимите флаг", do: [["flag", { on: [9.3, 17.7, 0, 1.2], high: 2.7, ground: 0 }]] },
     ] },
   ],
-  // ---------- on the roof ----------
-  mast: [
-    // Up the ladder, the horn, its bolts, the cable, and it howls once over the wood.
-    { sun: [-70, 18, -48, 6], end: { at: [3.2, -6.1, 0], roof: true, face: [3.2, -7.5, 0.8], hour: 0.86 }, rounds: [
-      { say: "Поднимитесь на крышу", do: [["climb", { roof: true, high: 2.2 }]] },
-      { say: "Поставьте рупор", do: [["fit", { roof: [3.2, -7.5], what: "horn", at: [0.26, 0.82, 0], size: [0.54, 0.54], deep: 0.5, from: [0.16, -0.16, 0.46], sound: "hand-sheet", fix: { by: "bolt", at: [[0.03, 0.87, 0.105], [0.03, 0.76, 0.105]] }, more: [[-0.26, 0.82, 0, 0, P]], view: { eye: 1.5, far: 1 }, sec: 1.8 }]] },
-      { say: "Подключите провод", do: [["cable", { roof: [3.2, -7.5], path: [[0.05, 0.6, 0.06], [0.1, 0.3, 0.1], [-0.1, 0.05, 0.2], [-0.5, 0.06, 0.28], [-0.9, 0.12, 0.22]] }]] },
-      { say: "Дайте сигнал", do: [["lever", { roof: [2.3, -7.5], at: [0, 0.55], then: { sound: "alarm", stay: 2.2, late: 0.1, look: [3, 1, -7.5] } }]] },
-    ] },
-    // Piece by piece the mast grows into the sky, the dish looks to the south, and somebody answers.
-    { sun: [-64, 17, -44, 5], end: { at: [2.2, -5.6, 0], roof: true, face: [1.6, -7.5, 1.9], hour: 0.86 }, rounds: [
-      { say: "Поставьте секцию", do: [["series", { roof: [1.6, -7.5], what: "antenna", size: [0.44, 1.76], places: [[0, 0.58, 0], [0, 2.34, 0], [0, 3.81, 0]], back: null, done: 0, own: 2, fix: { by: "bolt", at: [[-0.13, -0.42], [0.13, -0.42]] }, from: [0.12, -0.02, 0.55], view: { eye: 1.5, far: 1.2 }, wide: { eye: 1.5, far: 1.9, up: 0.9 }, sec: 2.6 }]] },
-      { say: "Закрепите тарелку", do: [["fit", { roof: [1.6, -7.5], what: "dish", at: [0.34, 1.35, 0.2], size: [0.84, 0.8], deep: 0.3, sound: "hand-sheet", from: [0.1, -0.2, 0.4], fix: { by: "bolt", at: [[0.1, 1.2, 0.2]] }, view: { eye: 1.6, far: 1.1 } }]] },
-      { say: "Протяните провод", do: [["cable", { roof: [1.6, -7.5], path: [[0.05, 0.9, 0.18], [0.12, 0.5, 0.2], [0.0, 0.1, 0.24], [0.45, 0.06, 0.3], [0.9, 0.1, 0.24]] }]] },
-      { say: "Включите станцию", do: [["lever", { roof: [2.5, -7.5], at: [0, 0.55], then: { sound: "desk-beep", stay: 1.8, look: [1.7, 2, -7.5] } }]] },
-    ] },
-  ],
   // ---------- the mine ----------
   mine: [
     // The frame over the shaft grows, its wheel goes up on a rope, a lamp for those below, and everything turns.

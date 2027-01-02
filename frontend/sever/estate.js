@@ -65,13 +65,9 @@ export const PARTS = {
     { name: "Теплица", say: "Стекло, тепло и свет", who: "farmer", cost: { plank: 10, steel: 6, plastic: 10, copperbar: 3, bolts: 6 }, gives: [["sprout", "Всё созревает в полтора раза быстрее"], ["boot", "Сама ходит за ягодами"]] },
   ] },
   fence: { name: "Забор", levels: [
-    { name: "Частокол", say: "Брёвна, заострённые сверху, и ворота", cost: { log: 24, plank: 4, nails: 8 }, gives: [["wall", "Орда останется снаружи"], ["gun", "Стрелять можно через щели"]], marks: ["build:fort", "build:wall", "build:loop", "build:gate"], goal: ["build:wall", "build:loop", "build:fort", "build:gate"] },
+    { name: "Частокол", say: "Брёвна, заострённые сверху, и ворота", cost: { log: 24, plank: 4, nails: 8 }, gives: [["wall", "Мертвецы останутся снаружи"], ["gun", "Стрелять можно через щели"]], marks: ["build:fort", "build:wall", "build:loop", "build:gate"], goal: ["build:wall", "build:loop", "build:fort", "build:gate"] },
     { name: "Кирпич и сталь", say: "Кирпичные столбы, стальные прутья", cost: { stone: 36, ingot: 10, bolts: 8 }, gives: [["wall", "Вдвое крепче"]], marks: ["up"], goal: ["fort"] },
     { name: "Стена", say: "Каменная стена, фонари и башня", cost: { stone: 40, plate: 10, steel: 6, bolts: 10, copperbar: 4 }, gives: [["wall", "Впятеро крепче брёвен"], ["gun", "Башня для стрелка"]], marks: ["up", "build:steelfence"], goal: ["build:steelfence"] },
-  ] },
-  mast: { name: "Мачта", levels: [
-    { name: "Сирена", say: "Рупор на крыше", at: "bench", cost: { ingot: 2, copperbar: 1, tape: 1 }, gives: [["horn", "Созывает Орду, когда вы готовы"]], marks: ["build:siren"], goal: ["build:siren"] },
-    { name: "Радиостанция", say: "Антенна и рация в доме", at: "bench", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, gives: [["sound", "Связь со спасателями"]], marks: ["build:radio"], goal: ["build:radio"] },
   ] },
   mine: { name: "Шахта", folk: "smelter", levels: [
     { name: "Шахта", who: "smelter", say: "Под двором руда. Копает шахтёр", cost: { log: 12, plank: 10, steel: 3, bolts: 6, rope: 4 }, gives: [["gears", "Руда, камень и уголь сами"]], marks: ["build:mine"], goal: ["build:mine"] },
@@ -100,7 +96,7 @@ export function needs(s, id) {
   return list.filter((q) => !(q.ok && q.text === "Сначала верстак"));
 }
 // Why nothing can be built just now at all, or nothing.
-export const hindered = (s) => (s.wave ? "Сначала отбейте атаку" : s.zone ? "Строить можно только дома" : s.site ? "Сначала достройте: " + PARTS[s.site.id].levels[s.site.to - 1].name.toLowerCase() : "");
+export const hindered = (s) => (s.zone ? "Строить можно только дома" : s.site ? "Сначала достройте: " + PARTS[s.site.id].levels[s.site.to - 1].name.toLowerCase() : "");
 export const ready = (s, id) => !!next(s, id) && needs(s, id).every((q) => q.ok);
 export const can = (s, id) => !hindered(s) && ready(s, id) && !missing(s, next(s, id).cost).length;
 // So many parts could be built now, for the button.
@@ -113,13 +109,22 @@ export const roomy = (id, level) => level >= (ROOMS[id] || 99);
 // How the house is drawn and walked through: as it is, or with the rooms that are being built.
 export const plan = (s) => (s.site && roomy(s.site.id, s.site.to) ? { ...s.estate, [s.site.id]: s.site.to } : s.estate);
 
-// Which part a task means: "build:saw", "up:gunbench". lvl: how far it has to be then.
+// Which part a task means: "build:saw", "up:gunbench", and "room:farm" for the next level of a part, whatever that is. lvl: how far it has
+// to be then.
 export function aimOf(s, goal) {
+  const [kind, room] = goal.split(":");
+  if (kind === "room") return { id: room, lvl: levelOf(s, room) + 1 };
   for (const id of IDS) { const i = PARTS[id].levels.findIndex((l, i) => l.goal?.includes(goal) && i >= levelOf(s, id)); if (i >= 0) return { id, lvl: i + 1 }; }
   return null;
 }
+// When the story is told and nobody asks him for anything any more he goes on with his own house: what is begun, then the smallest thing for
+// which everybody is there, and at last what still takes somebody.
+export function errand(s) {
+  const price = (id) => Object.values(next(s, id).cost).reduce((a, n) => a + n, 0), id = s.site?.id || IDS.filter((v) => next(s, v)).sort((a, b) => ready(s, b) - ready(s, a) || price(a) - price(b))[0];
+  return id ? { line: "manor", title: "Ваш дом", id, text: "Построить: " + next(s, id).name.toLowerCase(), goal: "room:" + id } : null;
+}
 // The part a station belongs to.
-export const partOf = (t) => ({ bench: "workshop", gunbench: "workshop", smithy: "workshop", loom: "tailor", saw: "carpentry", sawmill: "carpentry", furnace: "smeltery", smeltery: "smeltery", garage: "garage", carbay: "garage", smallbox: "store", box: "store", wardrobe: "store", barn: "store", field: "farm", coop: "farm", pot: "kitchen", siren: "mast", radio: "mast", mine: "mine", house: "house" }[t] || null);
+export const partOf = (t) => ({ bench: "workshop", gunbench: "workshop", smithy: "workshop", loom: "tailor", saw: "carpentry", sawmill: "carpentry", furnace: "smeltery", smeltery: "smeltery", garage: "garage", carbay: "garage", smallbox: "store", box: "store", wardrobe: "store", barn: "store", field: "farm", coop: "farm", pot: "kitchen", mine: "mine", house: "house" }[t] || null);
 
 // ---------- the stations ----------
 const at = ([x, z, rot]) => ({ x, z, rot });
@@ -139,8 +144,6 @@ export function stations(s, e = s.estate, p = e) {
   if (e.kitchen > 1) put("kitchen", "pot", AT.pot);
   AT.fields.slice(0, [0, 2, 4, 4][e.farm]).forEach((q, i) => put("farm", "field", q, { i }));
   if (e.farm > 1) put("farm", "coop", AT.coop);
-  if (e.mast) put("mast", "siren", AT.siren);
-  if (e.mast > 1) put("mast", "radio", AT.radio);
   if (e.mine) put("mine", "mine", AT.mine);
   if (e.fence) LINE.forEach((q, i) => { if (!s.ruins.some((v) => v.mod === "fence" && v.i === i)) list.push({ ...section(q, i, e.fence) }); });
   return list;
@@ -288,7 +291,7 @@ export function plant(s) {
 }
 
 // ---------- older games ----------
-export const START = { house: 0, workshop: 0, tailor: 0, carpentry: 0, smeltery: 0, store: 0, garage: 0, kitchen: 0, farm: 0, fence: 0, mast: 0, mine: 0 };
+export const START = { house: 0, workshop: 0, tailor: 0, carpentry: 0, smeltery: 0, store: 0, garage: 0, kitchen: 0, farm: 0, fence: 0, mine: 0 };
 const PLACES = [15, 25, 70, 240, 400];
 const sum = (id, from, to) => { const all = {}; for (const { cost } of PARTS[id].levels.slice(from, to)) for (const [k, n] of Object.entries(cost)) all[k] = (all[k] || 0) + n; return all; };
 // What a save says about the building site, as far as it makes sense. What stands already, or what nobody knows, is none.
@@ -324,8 +327,6 @@ export function settleIn(s) {
   if (has("pot")) up("kitchen", 2);
   if (s.folk?.farmer && !s.folk.farmer.raw) up("kitchen", 1);
   if (has("coop") || all("field").length > 2) up("farm", 2); else if (has("field")) up("farm", 1);
-  if (has("siren")) up("mast", 1);
-  if (has("radio")) up("mast", 2);
   if (has("mine")) up("mine", 1);
   // The storehouse has at least as many places as before.
   const shelves = all("smallbox", "box", "wardrobe"), barn = has("barn"), many = barn ? (barn.grade ? 400 : 240) : 15 + shelves.reduce((a, b) => a + BUILDS[b.t].cells, 0);

@@ -188,9 +188,6 @@ describe('Sever map: what it says', () => {
     expect([c.why, c.button?.disabled]).toEqual(['Сначала домой вдвоём', true])
     ;({ card } = desk(s, [0], { journey: () => ({ road: null, back: false, stop: 0, free: 1, tow: 'Михалыч' }) }))
     expect(card().road).toBe('Дорога свободна')
-    // During an attack he stays.
-    Object.assign(s, { zone: 0, wave: 1 })
-    expect(desk(s, [1, 'pine1']).card().button?.disabled).toBe(true)
   })
 
   it('tells what has been announced in one line, its sign on the map says for how long, and takes the words of the one who writes it', () => {

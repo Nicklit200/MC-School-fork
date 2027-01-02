@@ -81,8 +81,8 @@ describe('Sever nodes, the rules', () => {
     for (const [k, n] of Object.entries(need('moto', 'carb'))) s.chest.push({ k, n })
     for (const p of Object.keys(need('moto', 'carb'))) rig.fill(s, 'moto', 'carb', p)
     expect([s.rig, rig.isIn(s, 'moto', 'carb'), rig.isIn(s, 'moto', 'block'), again(s).rig]).toEqual([{ moto: { carb: 2 } }, true, false, { moto: { carb: 2 } }])
-    // Not out there, and not while they attack.
-    expect([rig.bar({ ...s, zone: 2 }, 'moto'), rig.fill({ ...s, zone: 2 }, 'moto', 'block', 'gasket'), rig.fill({ ...s, wave: 1 }, 'moto', 'block', 'gasket')]).toEqual(['Собирать можно только дома', 0, 0])
+    // Not out there.
+    expect([rig.bar({ ...s, zone: 2 }, 'moto'), rig.fill({ ...s, zone: 2 }, 'moto', 'block', 'gasket')]).toEqual(['Собирать можно только дома', 0])
   })
 
   it('lie in the tray with the one first that is nearest to its end, and say how far all of it is', () => {
@@ -306,7 +306,7 @@ describe('Sever nodes in the game', () => {
     if (g.rigs.on) g.rigs.close()
     if (g.panel.mode) g.panel.close(true)
     document.querySelectorAll('.brought').forEach((e) => e.remove())
-    Object.assign(s, { zone: 0, x: 2, z: 4, hp: 100, food: 100, water: 100, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:garage'), base: {}, wave: 0, rig: {}, pin: null, track: 'main', folk: {}, riding: '' })
+    Object.assign(s, { zone: 0, x: 2, z: 4, hp: 100, food: 100, water: 100, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:garage'), base: {}, rig: {}, pin: null, track: 'main', folk: {}, riding: '' })
     Object.assign(s.count, { 'equip:weapon': 1, kill: 9, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'build:bike': 1, 'build:garage': 1, 'build:moto': 0, 'once:saddle': 1 })
     s.bag.fill(null); s.truck.fill(null)
     s.chest = Array(15).fill(null)
@@ -524,7 +524,7 @@ describe('Sever nodes in the game', () => {
     const [all] = size()
     expect([some > bare, all > some, meshes < 12]).toEqual([true, true, true])
     // He has been out, and something in his backpack fits.
-    s.step = STEPS.findIndex((v: any) => v.tasks[0].key === 'horde')
+    s.step = STEPS.findIndex((v: any) => v.tasks[0].key === 'build:fort')
     // With the dead at his door the card would wait until they are gone: severSiege.
     s.siege = false
     s.zone = 1

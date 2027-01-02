@@ -69,7 +69,7 @@ export const place = (s, k) => { const most = ITEMS[k].max || 1; return s.chest.
 // more when something holds him, APART: so soon after somebody else nobody sets out.
 export const AWAY = 110, STAY = 130, HOME = 28, LATE = 90, AGAIN = 12, APART = 20;
 // The dead are at the house: nobody goes out, and whoever is out waits until they are gone, see siege.js.
-export const besieged = (s) => !!s.wave || s.siege?.list?.length > 0;
+export const besieged = (s) => s.siege?.list?.length > 0;
 // What he comes home with, one load after the other like the pieces out of the mine: mostly what everybody needs, now and then something
 // better among it. part: whatever still fits one of the vehicles, see nodes.js.
 export const LOADS = {

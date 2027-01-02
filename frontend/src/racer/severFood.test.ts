@@ -180,7 +180,7 @@ describe('Sever settlement: mood', () => {
     expect(Math.min(...steps)).toBeGreaterThanOrEqual(0)
   })
 
-  it('knows a house of his own, the strong house, a beaten horde for a day, and what everybody likes', () => {
+  it('knows a house of his own, the strong house, a victory at the fence for a day, and what everybody likes', () => {
     const s = later(yard(['gunsmith', 'carpenter'], { can: 90 })), of = (k: string) => village.deserves(s, k), was = of('gunsmith')
     // As long as his wing is not built he sleeps by the fire.
     s.estate.workshop = 0
@@ -188,7 +188,7 @@ describe('Sever settlement: mood', () => {
     s.estate.workshop = 2
     s.home.grade = 1
     expect(of('gunsmith')).toBe(was + 6)
-    s.hordes = 1
+    s.siege = { won: 1 }
     live(s)
     expect(of('gunsmith')).toBe(was + 16)
     s.time += DAY + 5
@@ -196,7 +196,7 @@ describe('Sever settlement: mood', () => {
     s.village.log = [[1, 'stew']]
     expect(of('gunsmith') - of('carpenter')).toBe(6)
     // One that was beaten long before anybody lived here is no news.
-    expect(village.deserves(later(yard(['gunsmith'], { can: 90 }, { hordes: 3 })), 'gunsmith')).toBe(was)
+    expect(village.deserves(later(yard(['gunsmith'], { can: 90 }, { siege: { won: 3 } })), 'gunsmith')).toBe(was)
   })
 
   it('does something: gifts twice as often and everything a quarter faster, or no gifts at all', () => {

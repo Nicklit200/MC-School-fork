@@ -8,7 +8,7 @@ import { START, plan, roomy, stageOf, stations } from "./estate.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 import { scenery } from "./models.js";
-import { mast, topOfHouse, wings } from "./wings.js";
+import { wings } from "./wings.js";
 import { ARRIVE, SHEDS, WINGS } from "./plot.js";
 import { nookOf, wallOf } from "./bay.js";
 import { WALLS } from "./bikewall.js";
@@ -48,7 +48,6 @@ export function drawPart(W, id, estate, folk = {}) {
   const st = { ...estate, folk }, stage = stageOf(estate), l = st[id], put = (m, x, z, rot = 0) => { m.position.x = x; m.position.z = z; m.rotation.y = rot; W.root.add(m); };
   if (id === "farm") back({ W, b: W.batch, st, stage, put: W.put });
   else if (id === "fence") fence({ W, b: W.batch, st, stage, put: W.put }, true);
-  else if (id === "mast") mast(W.batch.at(0, 0), l, topOfHouse(st.house));
   else if (id !== "mine") wings(W, st, [id]);
   // With a good deal in it, as it will look one day.
   if (id === "store") return void W.root.add(showroom(l));

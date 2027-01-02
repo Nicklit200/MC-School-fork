@@ -57,8 +57,7 @@ describe('Sever siege: when they come, how many and who', () => {
     s.roads = { bor: { dead: road.groups.flatMap(foesOf) } }
     expect(S.comes(s)).toBe(true)
   })
-  it('never while a horde is there, and never at all where it is turned off', () => {
-    expect(S.comes(fresh({ wave: 2 }))).toBe(false)
+  it('never at all where it is turned off', () => {
     const s = fresh({ siege: false })
     S.leaves(s)
     expect([S.comes(s), s.siege]).toEqual([false, false])
@@ -69,18 +68,22 @@ describe('Sever siege: when they come, how many and who', () => {
     expect([lo(first), hi(first)]).toEqual([2, 3])
     expect(mid(many({ step: 33 }, 900))).toBeGreaterThan(mid(many({ step: 33 }, 130)) + 1)
     expect(mid(many({ step: S.LATE }, 600))).toBeGreaterThan(mid(first) + 3.5)
-    const last = many({ step: STEPS.length, hordes: 9 }, 5000)
+    const last = many({ step: STEPS.length, siege: { won: 30 } }, 5000)
     expect([lo(last) > 10, hi(last)]).toEqual([true, S.MOST])
   })
-  it('mixes them: slow ones and runners at first, a strong one now and then, later those of the horde as well', () => {
+  it('mixes them: slow ones and runners at first, a strong one now and then, and new ones the more of them have fallen at his fence', () => {
     const teams = (more: object, n: number) => Array.from({ length: 300 }, (_, i) => S.team(fresh(more), n, dice(i + 7)))
     for (const t of teams({}, 3)) expect([...t].sort()).toEqual(['runner', 'walker', 'walker'])
-    const late = teams({ step: S.LATE, hordes: 0 }, 9), strong = late.filter((t) => t.some((k: string) => FOES[k].hp > 100)).length / 300
+    const late = teams({ step: S.LATE }, 9), strong = late.filter((t) => t.some((k: string) => FOES[k].hp > 100)).length / 300
     expect(strong).toBeGreaterThan(0.4)
     expect(strong).toBeLessThan(0.95)
     for (const t of late) expect(t.filter((k: string) => FOES[k].hp > 100).length).toBeLessThan(3)
-    expect(teams({ step: 99, hordes: 3 }, 12).flat()).toEqual(expect.arrayContaining(['bloater', 'leaper', 'screamer', 'walker', 'runner']))
-    for (const t of teams({ step: 99, hordes: 5 }, 12)) for (const k of t) expect(FOES[k], k).toBeTruthy()
+    // For every three crowds somebody new comes along, and one more of them: first who bursts, then who leaps and who spits, at last who calls.
+    const NEW = ['bloater', 'leaper', 'spitter', 'screamer'], who = (won: number) => { const all = teams({ step: 99, siege: { won } }, 12).flat(); for (const k of all) expect(FOES[k], k).toBeTruthy(); return NEW.filter((k) => all.includes(k)) }
+    expect([0, 2, 3, 5, 6, 8, 9, 50].map(who)).toEqual([[], [], NEW.slice(0, 1), NEW.slice(0, 1), NEW.slice(0, 3), NEW.slice(0, 3), NEW, NEW])
+    expect([0, 3, 6, 9, 50].map((won) => S.strength(fresh({ step: 30, siege: { won } }), 300, () => 0) - S.strength(fresh({ step: 30 }), 300, () => 0))).toEqual([0, 1, 2, 3, 3])
+    // They are larger, and the slow ones and the runners are still most of them.
+    for (const t of teams({ step: 99, siege: { won: 9 } }, 12)) expect(t.filter((k: string) => !NEW.includes(k)).length).toBeGreaterThan(6)
   })
   it('sends nobody new when he comes straight back, or so shortly after the last one has fallen', () => {
     const s = fresh(), go = (sec: number) => { S.leaves(s); s.time += sec; return S.comes(s) }
@@ -171,7 +174,7 @@ describe('Sever siege in the game', () => {
   // His yard at these levels, and who lives there.
   const yard = (estate: object = {}, folk: string[] = [], more: object = {}) => {
     clean()
-    Object.assign(s, { zone: 0, l: 0, hp: 100, step: S.LATE + 3, wave: 0, raid: null, hordes: 0, riding: '', follow: null, siege: {}, ruins: [], estate: { ...E.START, house: 1, ...estate }, folk: Object.fromEntries(folk.map((k) => [k, { x: 0, z: 9, t: 0, rot: 0 }])), ...more })
+    Object.assign(s, { zone: 0, l: 0, hp: 100, step: S.LATE + 1, riding: '', follow: null, siege: {}, ruins: [], estate: { ...E.START, house: 1, ...estate }, folk: Object.fromEntries(folk.map((k) => [k, { x: 0, z: 9, t: 0, rot: 0 }])), ...more })
     s.built.length = 0
     E.sync(s)
     for (const k of folk) Object.assign(s.count, { ['own:' + k]: 1, ['met:' + k]: 1, ['out:' + k]: 1 })
@@ -478,13 +481,23 @@ describe('Sever siege in the game', () => {
     }
   })
 
-  it('goes with the horde when he calls one', () => {
+  it('counts every crowd that has fallen at his fence, none in an open yard, and none before which he has fainted', () => {
+    for (const [fence, won] of [[1, 1], [0, 0]]) {
+      yard({ ...home, fence })
+      come(['walker', 'walker', 'walker'])
+      for (const f of mine().slice(1)) g.kill(f)
+      run(1)
+      expect([s.siege.won || 0, mine().length], 'one is left').toEqual([0, 1])
+      g.kill(mine()[0])
+      run(1)
+      expect([g.siege.on, s.siege.won || 0]).toEqual([false, won])
+    }
     yard({ ...home, fence: 1 })
     come(['walker', 'walker', 'walker'])
-    const list = mine()
-    g.startRaid('horde'); run(0.2)
-    expect([list.every((f: any) => g.foes.includes(f) && !f.siege), g.siege.on, s.siege.list]).toEqual([true, false, []])
-    Object.assign(s, { wave: 0, raid: null })
+    s.hp = 1
+    g.hurtHero(50)
+    expect([g.siege.on, s.siege.won]).toEqual([false, undefined])
+    if (g.panel.mode) g.panel.close(true)
   })
 
   it('has gone when he comes to after he has fainted in his own yard', () => {

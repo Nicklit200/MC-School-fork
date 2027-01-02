@@ -243,8 +243,7 @@ function clear(s, o) {
 const has1 = (o) => o.jobs.length || o.extra || o.ready;
 // So many seconds at his bench. What becomes ready goes to got, see work().
 function bench(s, o, w, sec, got) {
-  // As long as the yard is attacked they hide behind their doors.
-  const speed = s.wave ? 0 : speedOf(s, w);
+  const speed = speedOf(s, w);
   for (let i = 0; i < 999 && clear(s, o) && speed; i++) {
     const job = o.jobs.find((q) => q.now) || (sec > 0 && ordered(s, o)) || o.extra || (sec > 0 && stocks(s, o, w));
     if (!job) break;
@@ -355,7 +354,7 @@ export function waits(s, x) {
 // The station at which somebody has something in his hands right now, or nothing. Asked for every picture, so nothing is counted here.
 export function busyAt(s, w) {
   const o = s.orders?.[w], job = o && !o.out && (o.jobs.find((q) => q.now) || o.extra);
-  return job?.now && !o.ready && !s.wave && speedOf(s, w) > 0 ? seatAt(s, job) : null;
+  return job?.now && !o.ready && speedOf(s, w) > 0 ? seatAt(s, job) : null;
 }
 export const active = (s, t) => busyAt(s, WHO[t]) === t;
 export const hands = (s, w) => { const o = dutyOf(s, w); return (!o.out && (o.jobs.find((q) => q.now) || o.extra)) || null; };

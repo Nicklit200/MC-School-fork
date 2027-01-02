@@ -184,9 +184,9 @@ const PARTS = {
     if (l) W.smokes.push(l > 2 ? [-0.6, H + 6.6, -10.2] : [-0.6, H + (l > 1 ? 3.9 : 3.4), -10.3]);
     if (l === 2) c.plan.after.push(() => veranda(c, 0));
     if (l === 3) c.plan.after.push(() => veranda(c, 1));
-    if (l < 3) c.roof("house", R, (q) => { const up = l ? cottage(c, q, R, l) : ruined(q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
+    if (l < 3) c.roof("house", R, (q) => (l ? cottage(c, q, R, l) : ruined(q, R)));
     else {
-      c.roof("house", R, (q) => { const up = upper(c, q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
+      c.roof("house", R, (q) => upper(c, q, R));
       c.plan.stairs.push({ from: 0, at: [4.36, -5.2], go: "n", run: 2.9, w: 1.05, look: "grain", hex: 0xb98a5c });
       c.plan.above.push({ rooms: [{ name: "Спальня", r: [x0, z0, 1, z1], floor: ["herring", 0xd8b488], wall: ["plank", 0xd8b088], bare: true }, { name: "Кабинет", r: [1, z0, x1, z1], floor: ["herring", 0xd8b488], wall: ["plain", 0xe8dcc4], bare: true }], skin: WOODEN, trim: 0x33393d,
         h: { [z1]: [["shop", -1.5, 3.4, { sill: 0.1, top: 2.3, metal: true }], ["shop", 3, 2.4, { sill: 0.1, top: 2.3, metal: true }]], [z0]: [["window", -1.5, 1.6, { metal: true }]] }, v: { 1: [["arch", -8.4, 1.4]] },
@@ -201,8 +201,6 @@ const PARTS = {
       for (const [x, z, t] of [[1.8, -7.61, 0], [2.34, -7.61, 0.04], [1.8, -6.59, P], [2.34, -6.59, P - 0.04]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
       if (l) { put("boots", 1.7, -4.35, P); put("hooks", -0.7, z1, P); }
       put("easel", ...AT.board, { solid: 0 });
-      if (c.st.mast) put("sirenbox", AT.siren[0], z1, 0);
-      if (c.st.mast > 1) put("radiodesk", ...AT.radio, { solid: 0 });
       if (l > 2) put("ficus", 2.35, -4.37, 0);
       lamp(c, 0.4, -7.4, 2.1, l ? 20 : 9, 10);
     });
@@ -401,21 +399,6 @@ const PARTS = {
 };
 
 // ---------- pieces ----------
-// On the ridge: the horn of the siren, later a mast with wires, a dish and a red light that calls far and wide.
-export function mast(b, l, top) {
-  if (!l) return;
-  b.at(3.2, -7.5);
-  b.box("*metal", IRON, 0, top - 0.25, 0, 0.5, 0.3, 0.6).cyl("*metal", 0x59646b, 0, top, 0, 0.06, 0.8, 8);
-  for (const s of [-1, 1]) b.lathe("*plain", 0xd8402c, [[0.07, -0.26], [0.1, -0.1], [0.3, 0.26], [0.27, 0.26], [0, -0.05]], s * 0.26, top + 0.82, 0, 12, 0, 0, s * -E).box("*metal", IRON, 0, top + 0.72, 0, 0.22, 0.2, 0.2);
-  if (l < 2) return;
-  b.at(1.6, -7.5);
-  const h = 4.4, w = 0.26;
-  for (let i = 0; i < 3; i++) { const a = (i * 2 * P) / 3, B = a + (2 * P) / 3, x = Math.sin(a) * w, z = Math.cos(a) * w, X = Math.sin(B) * w, Z = Math.cos(B) * w; b.bar("*metal", 0xd8402c, x, top - 0.3, z, x * 0.3, top + h, z * 0.3, 0.05); for (let k = 0; k < 8; k++) { const u = k / 8, v = (k + 1) / 8, p = 1 - u * 0.7, q = 1 - v * 0.7; b.bar("*metal", k % 2 ? 0xf0ece4 : 0xd8402c, x * p, top - 0.3 + (h + 0.3) * u, z * p, X * q, top - 0.3 + (h + 0.3) * v, Z * q, 0.028); } }
-  for (const [y, r] of [[h * 0.62, 0.9], [h * 0.76, 0.7], [h * 0.9, 0.5]]) b.box("*metal", 0xc2cbd0, 0, top + y, 0, r * 2, 0.03, 0.03).box("*metal", 0xc2cbd0, 0, top + y, 0, 0.03, 0.03, r * 1.3);
-  b.ball("!plain", 0xe02818, 0, top + h + 0.1, 0, 0.09, 0.11, 0.09, 8, 6).frame(0.34, top + 1.35, 0.2, E * 0.7, 0.5, 0, () => b.lathe("*plain", 0xe8ece8, [[0, 0], [0.28, 0.06], [0.42, 0.19], [0.4, 0.2], [0.26, 0.09], [0, 0.04]], 0, 0, 0, 14).rod("*metal", IRON, 0, 0, 0, 0, 0.34, 0, 0.016, 5));
-  for (const [x, z] of [[2.6, 2.2], [-2.6, 2.2], [0, -2.6]]) b.rod("*metal", 0x8c979c, 0, top + h * 0.8, 0, x, top - 1.5, z, 0.008, 3);
-}
-export const topOfHouse = (l) => H + [2, 2.36, 2.72, 5.26][l];
 // A bed under the roof, for whoever works there: until his wing has walls it has to do.
 function camp(c, k) {
   if (!c.lives(k)) return;

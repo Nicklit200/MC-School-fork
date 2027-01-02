@@ -41,7 +41,7 @@ vi.hoisted(() => {
 const ALL = Object.keys(PLACES).map(Number), WILD = Object.keys(LANDS).map(Number), BIG = ALL.filter((z) => PLACES[z].n)
 const dice = (seed: number) => { let n = seed; return () => (n = (n * 16807) % 2147483647) / 2147483647 }
 // He leaves his door for this place. The same game goes on and on, so what he found last time is remembered.
-const game = () => { const s = Object.assign(fresh(), { step: 60 }); s.count['build:radio'] = 1; return s }
+const game = () => { const s = Object.assign(fresh(), { step: 60 }); s.count['get:chip'] = 3; return s }
 function leave(s: any, zone: number, r: () => number) {
   s.zone = 0; setOut(s, 0, r)
   s.trips++; s.time += 1900; s.zone = zone; s.bound = spotsOf(zone)[0]?.id
@@ -215,9 +215,14 @@ describe('Sever: what an outing brings', () => {
     expect(n.home / n.ever).toBeLessThan(0.6)
     expect(Math.abs(n.dead - n.ever) / N).toBeLessThan(0.06)
   })
-  it('gives the boards for the radio in one red box, as long as the story asks for them', () => {
-    const s = fresh(), r = dice(21)
-    for (let i = 0; i < 30; i++) { leave(s, 3, r); const h = haul(s, 3, 4, 4), with3 = h.reds.filter((l: any[]) => l.some((o) => o?.k === 'chip')); expect(with3.length).toBe(1); expect(sums(h.reds).chip).toBe(3); note(s, 'get:chip', 3) }
+  it('gives the boards in one red box, as long as the story asks for them', () => {
+    const s = fresh(), r = dice(21), chips = () => { leave(s, 3, r); const { reds } = haul(s, 3, 4, 4); return [reds.filter((l: any[]) => l.some((o) => o?.k === 'chip')).length, sums(reds).chip || 0] }
+    for (let i = 0; i < 30; i++) expect(chips()).toEqual([1, 3])
+    // He has found as many: from now on they are a rare thing like the others, and never more than two.
+    note(s, 'get:chip', 3)
+    const later = Array.from({ length: 60 }, () => { const [boxes, n] = chips(); if (n) note(s, 'get:chip', n); return [boxes, n] })
+    expect(later.every(([boxes, n]) => boxes < 2 && n < 3)).toBe(true)
+    expect([later.some(([, n]) => n > 0), later.some(([, n]) => !n)]).toEqual([true, true])
   })
   it('is the same after a new start of the page, and other games lose nothing by it', () => {
     for (const z of [1, 3, 9]) {

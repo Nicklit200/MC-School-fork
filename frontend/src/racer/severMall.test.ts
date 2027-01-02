@@ -66,7 +66,7 @@ const whole = (road: any) => road.groups.flatMap(foesOf)
 // A trip there with an empty memory of it, unless it says otherwise.
 function arrive(o: any = {}, keep = false) {
   if (g.panel.mode) g.panel.close(true)
-  Object.assign(s, { zone: 8, l: 0, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, buff: null, follow: null, dead: [], open: {}, trips: s.trips + 1, built: [], bag: Array(35).fill(null), gear: { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'bigpack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null } })
+  Object.assign(s, { zone: 8, l: 0, hp: 100, food: 100, water: 100, step: 99, buff: null, follow: null, dead: [], open: {}, trips: s.trips + 1, built: [], bag: Array(35).fill(null), gear: { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'bigpack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null } })
   if (!keep) { delete s.places[8]; for (const k of Object.values(DID8) as string[]) delete s.count[k]; for (const k of Object.keys(SAYS8)) delete s.count['said8:' + k]; delete s.count['once:book8']; s.count[(DID8 as any).call] = 1 }
   Object.assign(s.count, { 'equip:weapon': 1, 'zone:8': 1, 'once:smoke': 1, 'open:chest': 1, 'met:storekeeper': 1 }, o.count)
   g.load(true)

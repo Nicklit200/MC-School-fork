@@ -221,7 +221,7 @@ describe('Sever automatic mode with what he has come on near by', () => {
   let crate: any, trees: any[]
   async function stage(by: string, more: Thing[] = TEN.map((k) => one(k, 2)), hold: Thing[] = HOME()) {
     if (s.zone) await go(0)
-    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, roads: Object.fromEntries((Object.values(ROADS) as any[]).filter(isRun).map((r) => [r.id, { v: 2, dead: r.groups.flatMap(foesOf) }])), rests: {}, taken: {}, built: [{ t: 'bike', x: 0, z: 0, rot: 0, grade: 1, store: Array(15).fill(null) }, { t: 'moto', x: 3, z: 6, rot: 0, store: Array(45).fill(null) }] })
+    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, buff: null, roads: Object.fromEntries((Object.values(ROADS) as any[]).filter(isRun).map((r) => [r.id, { v: 2, dead: r.groups.flatMap(foesOf) }])), rests: {}, taken: {}, built: [{ t: 'bike', x: 0, z: 0, rot: 0, grade: 1, store: Array(15).fill(null) }, { t: 'moto', x: 3, z: 6, rot: 0, store: Array(45).fill(null) }] })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, call: 1, 'open:chest': 1, 'open:truck': 1, 'kill:boss': 1 })
     Object.assign(s.grom, { on: { bigwheel: 1, v8: 1, carb: 1, radiator: 1, gearbox: 1, pump: 1, battery: 1 }, hp: 100, left: 0, tank: 0 })
     s.truck = Array(60).fill(null)

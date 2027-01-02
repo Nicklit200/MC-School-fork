@@ -31,7 +31,7 @@ export function hangNo(s, k) {
   if (hung(s, k)) return "Уже стоит";
   if (!mine(s)) return "Сначала соберите мотоцикл";
   if (!built(s, "garage")) return "Сначала гараж";
-  return s.zone ? "Сначала вернитесь домой" : s.wave ? "Сначала отбейте атаку" : "";
+  return s.zone ? "Сначала вернитесь домой" : "";
 }
 export const canHang = (s, k) => !hangNo(s, k) && !missing(s, KIT[k].cost).length;
 export function hang(s, k) {

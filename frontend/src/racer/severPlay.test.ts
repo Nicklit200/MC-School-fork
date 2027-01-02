@@ -52,7 +52,7 @@ function stage(o = {}) {
   if (g.base.on) { g.base.close(); for (let i = 0; i < 30; i++) g.animate(1 / 30) }
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) press(k, 'keyup')
-  Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: { roll: 1 } }, o)
+  Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, buff: null, skills: { roll: 1 } }, o)
   // Nobody calls for help in the middle of it.
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
@@ -545,7 +545,7 @@ describe('Sever border in the game', () => {
     if (g.panel.mode) g.panel.close(true)
   })
 
-  it('but not out of a fight, not while the yard is attacked, and out there only over the border', () => {
+  it('but not out of a fight, and out there only over the border', () => {
     const line = () => $('#toast').textContent
     stage({ x: 6, z: 9 })
     const f = g.spawn('walker', 9, 9, { alert: true })
@@ -561,10 +561,6 @@ describe('Sever border in the game', () => {
     $('#map').click()
     expect(g.panel.mode).toBe('map')
     g.panel.close(true)
-    s.wave = 1
-    $('#map').click()
-    expect([g.panel.mode || null, line()]).toEqual([null, 'Сначала отбейте атаку'])
-    s.wave = 0
     s.zone = 1
     $('#map').click()
     s.zone = 0

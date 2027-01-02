@@ -137,7 +137,7 @@ describe('Sever talks in the game', () => {
     if (g.base.on) g.base.close()
     empty()
     if (s.zone) { s.follow = null; g.load(); await go(0) }
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { trailer9: 'carpenter', wagon10: 'smelter', cell: 'gunsmith' }, hordes: 0, risen: false })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { trailer9: 'carpenter', wagon10: 'smelter', cell: 'gunsmith' }, risen: false })
     for (const k of Object.keys(s.count)) if (/^(out|met|way|own|craft|once|part|parts):/.test(k)) delete s.count[k]
     // What he thinks when he has no gun comes on a clock of its own, and would lie among the words that are looked at here. So does what he is told once
     // about the quiet blow, and about what he has lost out there.
@@ -147,7 +147,7 @@ describe('Sever talks in the game', () => {
     s.bag.fill(null)
     s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
     s.chest.fill(null)
-    // Nothing but them in the wood: no part of a motorcycle, nothing that has happened, and no word on the radio at home.
+    // Nothing but them in the wood: no part of a motorcycle, and nothing that has happened.
     s.chest[20] = inv.make('frame'); s.chest[21] = inv.make('tyre', 2)
     s.wild = { trips: 0 }
     // Always the same wood and the same mine, with the trailer and the wagon in it.
@@ -377,7 +377,7 @@ describe('Sever talks in the game', () => {
     expect(windows).toEqual([])
   })
 
-  it('a new trace, news of an older game, a beaten horde and the first gun open no window either', async () => {
+  it('a new trace, news of an older game and the first gun open no window either', async () => {
     delete s.count['call:trailer9']
     // The bunker has called him before, and nobody else is heard just now: one voice after the other.
     s.count['call:bunker'] = 1
@@ -407,13 +407,7 @@ describe('Sever talks in the game', () => {
     expect($('.brought').className).toContain('kept')
     $('.brought').click()
     expect($('.brought')).toBeNull()
-    Object.assign(s, { raid: 'horde', wave: 3, folk: {} })
-    g.reserve.length = 0
-    const f = g.spawn('walker', s.x + 1, s.z, { id: 'wave3x', alert: true })
-    Object.assign(f, { hp: 1, wait: 99 })
-    run(5, () => { g.attack(); return !s.wave })
-    await sleep(1700)
-    expect([text('#banner'), text('.brought h3'), document.querySelectorAll('.brought i b').length]).toEqual(['Побед над Ордой: 1Орда отбита', 'Награда', 5])
+    s.folk = {}
     // The first gun is in his hand at once, and he is told how often it fires.
     run(1, empty)
     s.count['once:gate'] = 0

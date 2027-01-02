@@ -76,7 +76,7 @@ export function createChart({ g, s, btn, art, at }) {
     const word = stay ? "Остаться здесь" : packs(place, spot) ? "Собраться" : !place ? "Домой" : mountOf(s, place) ? "Ехать" : "Перейти";
     // The way to the other wood leads through his yard, and somebody still waits on it: first he goes home.
     return head(place, name) + (place ? finds(place) : "") + told(spot) + whoIn(place, spot) + (t.wait ? why(glyph("lock"), "Сначала домой вдвоём") : stay ? "" : big(t.road ? cleared(s, t.road) : 100)) +
-      "<footer>" + (past ? btn("place:0", "Домой", "gold wide") : btn("go", word, "gold wide", (!!s.wave || !!t.wait) && !stay)) + "</footer></section>";
+      "<footer>" + (past ? btn("place:0", "Домой", "gold wide") : btn("go", word, "gold wide", !!t.wait && !stay)) + "</footer></section>";
   }
 
   // Of the many woods and mines the one to show first: where he is, where somebody has been heard, where something has happened,

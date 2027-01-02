@@ -60,7 +60,7 @@ export const STONES = [[-12.5, -10.6], [2.6, 20.2], [-13.4, 20.2], [20.4, 7.4], 
 // ---------- where everything stands ----------
 // Everything he can use, by part and level: [thing, x, z, turn]. A quarter turn looks east.
 export const AT = {
-  chest: [-3.3, -10.58, 0], sofa: [-3.45, -8.2, E], board: [-3.5, -4.52, 2.3], radio: [-2.42, -4.55, P], siren: [2.05, -3.72, 0],
+  chest: [-3.3, -10.58, 0], sofa: [-3.45, -8.2, E], board: [-3.5, -4.52, 2.3],
   stove: [[4.39, -10.5, 0], [10.38, -7.82, 0], [10.38, -7.82, 0]],
   shelves: { smallbox: [[-2.25, -10.64, 0], [-0.75, -14.62, 0]], chest: [[-3.3, -10.58, 0], [0.4, -14.6, 0]], box: [[0, 0, 0], [1.75, -14.6, 0]], wardrobe: [[0, 0, 0], [3.7, -14.58, 0]] },
   bench: [[-6.75, -8.22, 0], [-9.51, -7.29, E]], gunbench: [-6.38, -9.86, E],
@@ -87,7 +87,7 @@ export const CHAMBERS = {
 // By the fire, for whoever has no wing yet: a sleeping bag each.
 export const BAGS = Object.fromEntries(Object.keys(CHAMBERS).map((k, i) => { const a = 2.5 + i * 0.78; return [k, [FIRE[0] + Math.cos(a) * 3.1, FIRE[1] + Math.sin(a) * 2.9, Math.atan2(Math.cos(a), Math.sin(a))]]; }));
 
-// Into this corner of the hall whoever has no chamber yet runs when the horde comes.
+// Into this corner of the hall whoever has no chamber yet runs when the dead are in the yard.
 export const SHELTER = [-2.6, -9.2];
 // Here in the hall he comes to himself after a fall.
 export const RECOVER = [-2.6, -8.6];

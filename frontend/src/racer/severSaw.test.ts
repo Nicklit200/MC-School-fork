@@ -181,7 +181,7 @@ describe('Sever saw in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     empty()
     free('KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'KeyQ')
-    Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, sheath: null }, o)
+    Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, buff: null, skills: {}, sheath: null }, o)
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:chainsaw': 1, 'open:chest': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
     s.gear = { weapon: weapon && inv.make(weapon), gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
