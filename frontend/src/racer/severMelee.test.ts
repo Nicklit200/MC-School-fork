@@ -184,7 +184,8 @@ describe('Sever blows', () => {
 
   it('out of the dark there is only one thrust, and his other hand lies on the shoulder before him', () => {
     const me = man('knife', { dark: true }); expect(me.list.length).toBe(1)
-    me.blow((u: number) => { if (Math.abs(u - 0.5) < 0.03) { const h = new T.Vector3(0, -0.05, 0.03).applyMatrix4(me.r.arms[0].hand.matrixWorld); expect([h.y > 1.2, h.z > 0.45, me.end().z > 0.8]).toEqual([true, true, true]) } })
+    // Whoever stands within reach of the real knife: it is half as long as its drawing, so he comes nearer by what is missing.
+    me.blow((u: number) => { if (Math.abs(u - 0.5) < 0.03) { const h = new T.Vector3(0, -0.05, 0.03).applyMatrix4(me.r.arms[0].hand.matrixWorld); expect([h.y > 1.2, h.z > 0.45, me.end().z > 0.8]).toEqual([true, true, true]) } }, { gap: 0.7 })
   })
 
   it('when his hands are needed for something else, or he stands at ease, nothing of it is left on him', () => {
