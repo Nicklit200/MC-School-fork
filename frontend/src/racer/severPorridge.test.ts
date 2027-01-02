@@ -28,6 +28,14 @@ describe('Sever: the porridge, the rules', () => {
     const good = stirs(), some = stirs({ rests: 99, leads: false }), much = stirs({ leads: false, wide: 35 }), left = stirs({ rests: 4.2, most: 90 }), list = [good, some, much, left].map((v) => R.brown(v.q)); expect(list[0]).toBe(0); expect(list[1]).toBeGreaterThan(0.04)
     for (let i = 1; i < 4; i++) expect(list[i]).toBeGreaterThan(list[i - 1]! * 1.8); expect(R.gone(left.q)).toBe(true); expect(list[3]).toBeGreaterThan(0.6)
   })
+  it('is done when it is done: bubbles that still swell as the spoon stands only sink, and spoil nothing any more', () => {
+    // He goes round well, and rests shortly before the end: so some of them are still there when it is thick.
+    let seen = 0; for (const [seed, rest] of [[5, 0.85], [901, 0.85], [4242, 0.85], [5, 0.92]] as const) {
+      const q = R.begin({ dice: die(seed) }); let a = 0; for (let t = 0; t < 40 && !q.ready; t += 1 / 60) { a += 0.13; R.stir(q, 1 / 60, q.thick > rest ? [Math.cos(a) * 40, Math.sin(a) * 40] : R.leads(q, a)) }
+      const had = q.burnt, left = q.domes.filter((o: any) => !(o.gone > 0)).length, on: string[] = []; for (let t = 0; t < 4; t += 1 / 60) on.push(...R.stir(q, 1 / 60)); seen += left; expect([seed, rest, q.ready, on.includes('bursts'), q.burnt, q.domes.length]).toEqual([seed, rest, true, false, had, 0])
+    }
+    expect(seen).toBeGreaterThan(4)
+  })
   it('leaves him time for every bubble: more than a second from the first sign until it bursts', () => {
     const q = R.begin({ dice: die(5) }), born = new Map<any, number>(), ages: number[] = []; for (let t = 0, a = 0; t < 14; t += 1 / 60) { a += 0.13; R.stir(q, 1 / 60, [Math.cos(a) * 30, Math.sin(a) * 30]); for (const o of q.domes) { if (!born.has(o)) born.set(o, t); if (o.u > 1 && !o.hit && !o.told) { o.told = true; ages.push(t - born.get(o)!) } } }
     expect(ages.length).toBeGreaterThan(2); expect(Math.min(...ages)).toBeGreaterThan(1.2)

@@ -140,7 +140,8 @@ export function stir(q, dt, to = null) {
     if (was <= 1 && o.u > 1) { o.u = 2; on.push("bursts"); q.burst = o; const r = o.r * 0.8 + 8; q.burnt += CATCH.scorch; for (const n of IN) { const l = hypot(X[n] - o.x, Z[n] - o.z); if (l < r) { const v = 1 - (l / r) ** 2; b[n] = min(1, b[n] + 0.75 * v); f[n] += 0.5 * v; } if (l < 48) q.s[n] *= 0.35; } }
   }
   q.domes = q.domes.filter((o) => !(o.gone > 0.7));
-  if (!q.ready && q.thick >= 1) { q.ready = true; on.push("ready"); }
+  // It is done: what still swells there only sinks. He has his spoon out of it by now, so nothing may go wrong any more.
+  if (!q.ready && q.thick >= 1) { q.ready = true; on.push("ready"); for (const o of q.domes) if (o.u <= 1) { o.w = o.u; o.u = 2; o.hit = true; } }
   return on;
 }
 // So much brown there is in every bowl: what swims in it, and most of what still lies at the bottom, for the ladle goes down there.
