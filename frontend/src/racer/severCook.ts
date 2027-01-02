@@ -260,11 +260,11 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
     })
     it('has nothing hanging in the air when it stands on his table', () => {
       home(for2(9), 2); starts(7); play(good, 90, () => pan()?.phase === 'table'); play(idle, 1.9); const { dish } = pan(), ray = new Raycaster(), M = new Matrix4(), all: any[] = []; dish.g.updateWorldMatrix(true, true); dish.g.traverseVisible((m: any) => { if (m.isMesh) all.push(m) })
-      // Whatever is small and lies on the food, a berry, a grain, a leaf: close under it there is something, straight down or a little aside: it may lie in a hollow.
+      // Whatever is small and lies on the food, a berry, a grain, a leaf: close under it there is something, straight down or a little aside: it may lie in a hollow. What swims has the soup around its middle, so it is looked for from a little above.
       const down = Array.from({ length: 9 }, (_, j) => (j ? [Math.cos(j * 0.785) * 0.75, -0.66, Math.sin(j * 0.785) * 0.75] : [0, -1, 0])) as [number, number, number][]
       const far: string[] = []; let small = 0
       for (const m of all) { if (!m.isInstancedMesh) continue; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); m.boundingSphere = null
-        for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); const r = m.geometry.boundingSphere.radius * M.getMaxScaleOnAxis(); if (r < 1e-5 || r > 0.014) continue; small++; const p = m.geometry.boundingSphere.center.clone().applyMatrix4(M).applyMatrix4(m.matrixWorld); const under = Math.min(...down.map((v) => { ray.set(p, p.clone().set(...v).normalize()); return ray.intersectObjects(all, false).find((h: any) => h.object !== m || h.instanceId !== i)?.distance ?? 9 })); if (under > r + 0.012) far.push([m.geometry.type, i, 'of', m.count, 'hangs', Math.round(under * 1000)].join(' ')) } }
+        for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); const r = m.geometry.boundingSphere.radius * M.getMaxScaleOnAxis(); if (r < 1e-5 || r > 0.014) continue; small++; const p = m.geometry.boundingSphere.center.clone().applyMatrix4(M).applyMatrix4(m.matrixWorld); const under = Math.min(...down.map((v, j) => { const up = j ? 0 : 0.012; ray.set(p.clone().setY(p.y + up), p.clone().set(...v).normalize()); const hit = ray.intersectObjects(all, false).find((h: any) => h.object !== m || h.instanceId !== i); return hit ? Math.abs(hit.distance - up) : 9 })); if (under > r + 0.012) far.push([m.geometry.type, i, 'of', m.count, 'hangs', Math.round(under * 1000)].join(' ')) } }
       expect(far.join('; ')).toBe(''); expect(shouts).toEqual([]); if (k !== 'pie') expect(small).toBeGreaterThan(3)
     })
     it('can go in the middle of the last picture, by one tap', () => {
