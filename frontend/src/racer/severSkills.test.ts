@@ -97,6 +97,20 @@ beforeAll(async () => {
 }, 60000)
 beforeEach(() => stage())
 
+// What stands on the plate over his finger when that rests on the first thing in his backpack.
+const plate = () => {
+  g.panel.open('bag')
+  const cell = document.querySelector('[data-slot="bag:0"]')!, finger = (type: string, on: Element | Window) => on.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 5, clientY: 5 }), { pointerId: 3, pointerType: 'touch' }))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  finger('pointerdown', cell)
+  vi.advanceTimersByTime(260)
+  const text = document.querySelector('.about')!.textContent as string
+  finger('pointerup', window)
+  vi.useRealTimers()
+  g.panel.close(true)
+  return text
+}
+
 describe('Sever skills: the game does what their page says', () => {
   // Before a tree, a stone or a bush: what falls out of it, and how long he takes.
   function fell(t: string, luckOf = 0.999) {
@@ -321,8 +335,8 @@ describe('Sever skills: the game does what their page says', () => {
     expect(skill.tend(know('health', 0), 2)).toBe(2)
     expect(skill.tend(know('health', 10), 2)).toBeCloseTo(0.96)
     // The bandage in his backpack says the same about itself.
-    const says = (n: number) => { know('health', n); s.bag[0] = { k: 'bandage', n: 1 }; g.panel.open('bag'); const cell = $('[data-slot="bag:0"]'); for (const type of ['pointerdown', 'pointerup']) cell.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 5, clientY: 5 }), { pointerId: 3 })); const text = $('#overlay').textContent as string; g.panel.close(true); return text }
-    expect([says(0).includes('Восстанавливает 25 здоровья'), says(10).includes('Восстанавливает 38 здоровья')]).toEqual([true, true])
+    const says = (n: number) => { know('health', n); s.bag[0] = { k: 'bandage', n: 1 }; return plate() }
+    expect([says(0).includes('+25 здоровья'), says(10).includes('+38 здоровья')]).toEqual([true, true])
     // What a strong house gives him is in that number as well: it is the one he has before his eyes.
     const { house } = s.estate
     s.estate.house = 2
@@ -484,9 +498,9 @@ describe('Sever sledge', () => {
   })
 
   it('says so on its page in one line, with the numbers he really pays', () => {
-    const line = (skills: object) => { stage({ skills }); s.bag[0] = inv.make('sledge'); g.panel.open('bag'); const cell = $('[data-slot="bag:0"]'); for (const type of ['pointerdown', 'pointerup']) cell.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 5, clientY: 5 }), { pointerId: 3 })); const text = $('#overlay').textContent as string; g.panel.close(true); return text }
-    expect(line({})).toContain('Удар стоит 3 воды и 2 еды.')
-    expect(line({ stamina: 2 })).toContain('Удар стоит 2,4 воды и 1,6 еды.')
+    const line = (skills: object) => { stage({ skills }); s.bag[0] = inv.make('sledge'); return plate() }
+    expect(line({})).toContain('удар стоит 3 воды и 2 еды.')
+    expect(line({ stamina: 2 })).toContain(', удар стоит 2,4 воды и 1,6 еды.')
     expect(ITEMS.sledge.note).toBe('Каждый третий удар оглушает, и громилу тоже. Без воды и еды бьёт слабо и медленно.')
   })
 

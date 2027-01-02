@@ -77,39 +77,55 @@ describe('Sever ride: who stands there', () => {
     expect(end()).toBe(end())
   })
 
-  it('stands in groups with room between them, nearly all of them fast, and nobody waits in the last sixty metres', () => {
+  it('stands there alone or with one or two others, never more than two on a side, everybody he sees comes, and nobody waits in the last sixty metres', () => {
     for (const [road, by] of RIDES) for (const back of [false, true]) for (let seed = 1; seed <= 8; seed++) {
-      const run = startRun({}, road, back, seed, { by }), { waves } = run.chase, name = [road.id, by, back, seed].join(), all = run.foes, slow = all.filter((f: any) => f.slow)
+      const run = startRun({}, road, back, seed, { by }), { waves } = run.chase, name = [road.id, by, back, seed].join(), all = run.foes, slow = all.filter((f: any) => f.slow), of = (i: number) => all.filter((f: any) => f.wave === i && !f.slow)
       expect(all.map((f: any) => f.n)).toEqual(all.map((_: any, i: number) => i))
       expect(waves.length, name).toBeGreaterThanOrEqual(2)
-      for (const w of waves) { const n = all.filter((f: any) => f.wave === w.i && !f.slow).length; expect(n, name + w.kind).toBeGreaterThanOrEqual(3); expect(n, name + w.kind).toBeLessThanOrEqual(8) }
-      // The first one comes in peace, the last one is the largest.
+      for (const w of waves) { const l = of(w.i), on = (s: number) => l.filter((f: any) => f.x * s > 0).length; expect(l.length, name + w.kind).toBeGreaterThanOrEqual(1); expect(max(on(-1), on(1)), name + w.kind).toBeLessThanOrEqual(2) }
+      // The first one comes alone, at the end there are more of them.
+      expect([of(0).length, of(waves.length - 1).length > 1], name).toEqual([1, true])
       expect(min(...all.map((f: any) => f.z)), name).toBeGreaterThan(70)
       expect(max(...all.map((f: any) => f.z)), name).toBeLessThan(road.length - 60)
-      expect(all.filter((f: any) => f.wave === waves.length - 1 && !f.slow).length, name).toBeGreaterThanOrEqual(all.filter((f: any) => f.wave === 0).length)
       for (let i = 1; i < waves.length; i++) expect(waves[i].at - waves[i - 1].at, name).toBeGreaterThan(70)
-      expect(slow.length, name).toBeLessThanOrEqual(all.length * 0.3)
       for (const f of all) if (!f.slow) expect(['sprinter', 'runner', 'patient', 'leaper'], name).toContain(f.look)
-      // With an engine only the big ones stand in the way.
-      if (by === 'moto') for (const f of slow) expect(f.look, name).toBe('heavy')
+      // Who only stands in the way can be told from afar: a red giant for the motorcycle, somebody full of gas for the bicycle.
+      for (const f of slow) expect(f.look, name).toBe(by === 'moto' ? 'heavy' : 'bloater')
     }
     // On the motorcycle there are more of them for every second of the way.
     const often = (road: any, by: string) => { let n = 0; for (let seed = 1; seed < 9; seed++) { const r = startRun({}, road, false, seed, { by }); n += (r.foes.length * r.feel.speed) / road.length / 8 } return n }
     for (const road of [depot, deep]) expect(often(road, 'moto')).toBeGreaterThan(often(road, 'bike') * 1.15)
   })
 
-  it('finds something high along both edges all the way, something in the way now and then, and nobody stands inside of it', () => {
+  it('finds something high along both edges all the way: what is slim stands behind the edge, where he never runs into it, what is wide stands out into the way', () => {
     for (const [road, by] of RIDES) for (let seed = 1; seed <= 6; seed++) {
       const run = startRun({}, road, false, seed, { by }), { feel } = run
+      let slim = 0, wide = 0
       for (const s of [-1, 1]) {
-        const edge = run.things.filter((o: any) => o.high && o.x * s > 2.5).map((o: any) => o.z)
-        // At least every two and a half seconds something he can press them against.
-        for (let i = 1; i < edge.length; i++) expect(edge[i] - edge[i - 1], road.id).toBeLessThan(feel.speed * 3.6)
-        expect(edge.length, road.id).toBeGreaterThan(road.length / 30)
+        const edge = run.things.filter((o: any) => o.high && o.x * s > 2.6), z = edge.map((o: any) => o.z)
+        // At least every three and a half seconds something he can press them against.
+        for (let i = 1; i < z.length; i++) expect(z[i] - z[i - 1], road.id).toBeLessThan(feel.speed * 3.6)
+        expect(z.length, road.id).toBeGreaterThan(road.length / 30)
+        for (const o of edge) {
+          const free = abs(o.x) - o.w - widthAt(road, o.z, feel.side)
+          if (o.w < 0.4) { slim++; expect(free, road.id + o.k).toBeGreaterThan(0.4); expect(free, road.id + o.k).toBeLessThan(0.7) } else if (free < 0) wide++
+        }
       }
-      for (const o of run.things) expect(abs(o.x), road.id + o.k).toBeLessThan(widthAt(road, o.z, feel.side) + 0.5)
+      expect([slim > wide, wide > 2], road.id).toEqual([true, true])
       for (const f of run.foes) for (const o of run.things) expect(abs(f.x - o.x) > o.w || abs(f.z - o.z) > o.d, road.id).toBe(true)
       expect(run.things.filter((o: any) => abs(o.x) < 2.6).length, road.id).toBeGreaterThan(0)
+    }
+  })
+
+  it('whoever rides along the edge has nobody left on that side as soon as the next tree comes, and nothing happens to him', () => {
+    for (const s of [-1, 1]) {
+      const run = empty('bike', { knife: 0 }), { feel } = run, W = widthAt(depot, run.m + 20, feel.side)
+      const tree = thing(run, 'tree', s * (W + 0.46 + 0.3), 20), f = behind(run, s, { z: 0.4, x: 1.4, breath: 30 })
+      Object.assign(f, { do: 'hang', state: 'grab', hit: true, t: 0, gnaw: 9, bites: 0, side: s })
+      run.chase.hang[s] = f
+      run.x = s * (W - 0.2)
+      const hp = run.hp, log = until(run, () => run.m > tree.z + 2, { dir: s }, 6)
+      expect([names(log).includes('wrecked'), names(log).includes('trip'), run.chase.hang[s], run.hp, run.state]).toEqual([true, false, null, hp, 'run'])
     }
   })
 
@@ -294,15 +310,25 @@ describe('Sever ride: beside him', () => {
 describe('Sever ride: tipping over', () => {
   const hung = (side = 1, more: object = {}, by = 'bike', hero: object = {}) => { const run = empty(by, hero), f = behind(run, side, { n: 1, ...more }); until(run, () => f.do === 'hang'); return { run, f } }
 
-  it('who scrapes along one post after the other until he has no strength left falls off his bicycle as well', () => {
-    const run = empty('bike', { hp: 24, knife: 0 })
-    const log: any[] = []
-    // Always the next one right before him.
-    for (let i = 0; i < 6 && !run.off; i++) { const o = thing(run, 'pole', run.x + 0.05, 9); log.push(...until(run, () => run.off || run.m > o.z + 1.5, {}, 4)); run.vx = 0 }
-    expect([names(log).filter((t) => t === 'trip').length, names(log).at(-1), run.hp, run.state]).toEqual([2, 'thrown', 1, 'run'])
-    // Nobody is near: he gets up and rides on.
-    until(run, () => !run.off, { tap: true }, 5)
-    expect(run.state).toBe('run')
+  it('whoever rides straight into something is dead, whoever catches it with his shoulder stumbles, and iron health gets him up once', () => {
+    for (const by of ['bike', 'moto']) {
+      const into = (k: string, off: number, more: object = {}, sec = 3) => { const run = empty(by, { knife: 0, ...more }); const o = thing(run, k, 0, 12); o.x = run.x + off; return { run, log: names(steps(run, sec)) } }
+      const dead = into('tree', 0.1)
+      expect([dead.log, dead.run.state, dead.run.hp, dead.run.taken || null, !!dead.run.off], by).toEqual([['thrown', 'lost'], 'lost', 0, null, true])
+      // No armour and no health helps against that, and a wide thing is no better than a slim one.
+      expect(into('crates', -0.5, { armor: 60, hp: 200, max: 200 }).run.state, by).toBe('lost')
+      const brushed = into('tree', 0.3 + 0.14)
+      expect([brushed.log, brushed.run.state, brushed.run.hp < 100 && brushed.run.hp > 60], by).toEqual([['trip'], 'run', true])
+      // Over something low he only stumbles.
+      expect([into('log', 0.1).log, into('log', 0.1).run.state], by).toEqual([['trip'], 'run'])
+      const iron = into('tree', 0.1, { rise: true }, 4)
+      expect([iron.log.slice(0, 2), iron.log.includes('lost'), iron.run.state, iron.run.hp, iron.run.rise], by).toEqual([['thrown', 'rise'], false, 'run', 50, false])
+    }
+    // With his last strength his shoulder is enough.
+    const weak = empty('bike', { hp: 8, knife: 0 }), o = thing(weak, 'pole', 0, 9)
+    o.x = weak.x + 0.3
+    steps(weak, 2)
+    expect(weak.state).toBe('lost')
   })
 
   it('takes six to nine seconds and costs twenty to twenty five, and whoever did it has him: without a knife that is the end', () => {
@@ -362,14 +388,15 @@ describe('Sever ride: tipping over', () => {
   it('whoever comes running gets to him while he lies there, and whoever is far enough away is too late', () => {
     const fallen = (away: number, more: object = {}, tap = true) => {
       const run = empty('moto', { knife: 0, ...more }, farm)
-      thing(run, 'tree', 0, 8)
-      if (away) behind(run, 1, { z: -away, x: 3.5, breath: 30 })
+      steps(run, 0.8)
+      if (away) behind(run, 1, { z: run.m - away, x: 3.5, breath: 30 })
       run.chase.gap = 99
-      until(run, () => run.off)
+      // He lies there, whatever it was.
+      Object.assign(run, { off: { t: 0, id: null }, vx: 0 })
       const log = until(run, () => !run.off || run.state !== 'run', { tap }, 5)
       return [names(log).filter((t) => !['bump', 'early'].includes(t)), run.state]
     }
-    // Over a tree with nobody near: he gets up as he always did.
+    // With nobody near he gets up as he always did.
     expect(fallen(0)).toEqual([['mount'], 'run'])
     expect(fallen(6)).toEqual([['caught', 'lost'], 'lost'])
     expect(fallen(13)).toEqual([['caught', 'lost'], 'lost'])
@@ -574,8 +601,8 @@ describe('Sever ride: how it goes on', () => {
   })
 
   it('counts who was shot, torn off or run over, and nobody who only lost his hold', () => {
-    const s: any = {}, { run } = go(depot, { by: 'bike', seed: 2, kind: 'good', shots: 12, rate: 0.5, hp: 1e4, max: 1e4 }), { stats } = run.chase
-    expect([run.state, stats.torn > 2, run.killed.length > stats.torn]).toEqual(['done', true, true])
+    const s: any = {}, { run } = go(depot, { by: 'bike', seed: 2, kind: 'good', shots: 3, rate: 0.5, hp: 1e4, max: 1e4 }), { stats } = run.chase
+    expect([run.state, stats.torn > 1, run.killed.length > stats.torn]).toEqual(['done', true, true])
     for (const id of run.killed) expect(run.foes.find((f: any) => f.id === id).state).toBe('down')
     expect(run.foes.filter((f: any) => f.do === 'fly').every((f: any) => !run.killed.includes(f.id))).toBe(true)
     expect(finishRun(s, run).killed).toBe(run.killed.length)
@@ -793,7 +820,7 @@ describe('Sever ride: his thumbs', () => {
         r.frame(1 / 60)
         expect(Number.isFinite(run.x + run.m + run.hp + run.chase.tilt + r.view.cam.position.y + r.view.cam.rotation.z)).toBe(true)
       }
-      expect([road.id, run.state, run.chase.stats.torn > 1]).toEqual([road.id, 'done', true])
+      expect([road.id, run.state, run.killed.length > 0]).toEqual([road.id, 'done', true])
       r.end(true)
       expect(document.getElementById('run')).toBe(null)
     }
