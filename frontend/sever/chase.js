@@ -8,7 +8,7 @@
 // Rules without a picture: chaseview.js draws them, runner.js reads his thumbs, roads.js hands every step of such a ride over to stepChase().
 import { THINGS, widthAt } from "./crowd.js";
 import { ROADS, RUN, blast, canShoot, drop, fall, gap, gripped, ram, say, seize } from "./roads.js";
-import { break8 } from "./ramming.js";
+import { BREAKS, break8 } from "./ramming.js";
 import { grabs } from "./wayside.js";
 
 const { abs, min, max, sign, hypot, round, floor, sqrt, sin, cos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, smooth = (t) => t * t * (3 - 2 * t);
@@ -35,7 +35,7 @@ export const MOTORCYCLE = {
   side: 8.4, range: 56, strafe: 9.5, ease: 0.6, brake: 0.5,
   start: 100, span: 170, tail: 84, quiet: 60, ear: 52, aside: 3.3, turn: 0.3, meet: 5.4, wide: 1.9, dash: 11.5, dodge: 3.5,
   along: 1, claw: 0, fall: 25,
-  pull: 0.1, over: 0.1, drift: 1.2, scrape: 2.1, near: 6, legs: 15, breath: [3, 4.5], beat: [2.5, 1.7], more: 1, gates: [26, 36], posts: [60, 90],
+  pull: 0.1, over: 0.1, drift: 1.2, scrape: 2.1, near: 6, legs: 15, breath: [3, 4.5], beat: [2.5, 1.7], more: 1, gates: [26, 36], posts: [54, 80],
 };
 // He lies there for so long before he can get up with a tap, and not longer than this in any case. up: then nobody touches him for a moment.
 // Whoever gets to him before that has him. bend: so long it takes until one who is there already bends down to him, arm: so near he has to be, run: so
@@ -113,15 +113,16 @@ export function beginChase(run, road, feel, gentle = false) {
   }
   run.foes.sort((a, b) => a.z - b.z).forEach((f, i) => Object.assign(f, { n: i, id: "f" + i }));
   // Most of what tears them off stands in the middle of his way, now and then a little beside it, or one on each side with the way between them. Here and there
-  // something lies there over which one only stumbles.
+  // something lies there over which one only stumbles, never twice in a row: whoever has one of them on him does not wait for long.
   const field = (m, high) => { const at = run.back ? L - m : m, kinds = (road.field.find(([a, b]) => at >= a && at <= b) || road.field[at < L / 2 ? 0 : road.field.length - 1])[3].filter((k) => !!THINGS[k].high === high); return kinds.length ? pick(kinds) : pick(high ? road.field.flatMap((v) => v[3]).filter((k) => THINGS[k].high) : ["log", "tyres", "stump"]); };
   run.things = [];
   const lay = (k, x, m) => { const o = THINGS[k]; if (run.things.some((q) => abs(q.z - m) < q.d + o.d + 1 && abs(q.x - x) < q.w + o.w + 1.2)) return; run.things.push({ k, x, z: m, w: o.w, d: o.d, high: o.high || 0, hit: false, bumped: false, turn: k === "tree" || k === "rock" || k === "bale" ? rnd() * 6.3 : (rnd() - 0.5) * 0.24 }); };
   const slim = (k) => THINGS[k].w < 0.4, tall = [...new Set(road.field.flatMap((v) => v[3]))].filter((k) => THINGS[k].high), one = (l, k) => (l.length ? pick(l) : k);
   // In the middle stands what is wide: a car that has been left there, crates, whatever this part of the road has.
   const broad = (m) => { const k = field(m, true); return rnd() < 0.3 ? "wreck" : slim(k) ? one(tall.filter((q) => !slim(q)), "crates") : k; };
-  for (let m = 34 + rnd() * 8, q = rnd() < 0.5 ? -1 : 1, j = 0; m < L - 40; m += mix(...feel.gates, rnd()), j++) {
-    const u = rnd(), k = broad(m), w = THINGS[k].w;
+  for (let m = 34 + rnd() * 8, q = rnd() < 0.5 ? -1 : 1, j = 0, u = 0; m < L - 40; m += mix(...feel.gates, rnd()), j++) {
+    u = j && u < 0.9 ? rnd() : rnd() * 0.9;
+    const k = broad(m), w = THINGS[k].w;
     // Never the same side twice, and the first one is an easy one: right before him, with all the time he needs.
     if (!j || u < 0.5) lay(k, (rnd() - 0.5) * 2.2, m);
     else if (u < 0.74) { q = -q; lay(k, q * (1.7 + rnd() * 1.3), m); }
@@ -129,12 +130,12 @@ export function beginChase(run, road, feel, gentle = false) {
     else lay(field(m, false), (rnd() - 0.5) * 3, m);
   }
   // Along the edges there is less of it. What is slim stands right behind the edge: whoever rides along there passes it so closely that nobody stays on that
-  // side, and never runs into it. Every third of them is wide and stands out into the way, so nobody rides along the edge for ever.
-  for (const s of [-1, 1]) for (let m = 30 + rnd() * 12, j = floor(rnd() * 3); m < L - 34; m += mix(...feel.posts, rnd()), j++) {
+  // side, and never runs into it. Every second one is wide and stands right on the edge, so nobody gets there with one thumb held down.
+  for (const s of [-1, 1]) for (let m = 30 + rnd() * 12, j = floor(rnd() * 2); m < L - 34; m += mix(...feel.posts, rnd()), j++) {
     let k = field(m, true);
-    if (slim(k) !== !!(j % 3)) k = j % 3 ? one(tall.filter(slim), "pole") : one(tall.filter((q) => !slim(q)), "crates");
+    if (slim(k) !== !!(j % 2)) k = j % 2 ? one(tall.filter(slim), "pole") : one(tall.filter((q) => !slim(q)), "crates");
     const w = THINGS[k].w, edge = widthAt(road, m, W);
-    lay(k, s * (slim(k) ? edge + 0.46 + w + rnd() * 0.15 : edge - 0.2 - w * 0.55), m);
+    lay(k, s * (slim(k) ? edge + 0.46 + w + rnd() * 0.15 : edge - w * 0.3), m);
   }
   run.things.sort((a, b) => a.z - b.z).forEach((o, i) => (o.n = i));
   for (const f of run.foes) for (const o of run.things) if (abs(o.z - f.z) < o.d + 0.6 && abs(o.x - f.x) < o.w + 0.6) f.x = clamp(o.x + (sign(f.x - o.x) || 1) * (o.w + 0.75), 0.6 - W, W - 0.6);
@@ -515,10 +516,15 @@ function beside(run, out, tell, feel, m0, x0, dt) {
     // Past it on the side where there is room: outside, along the edge, nobody gets through.
     const by = abs(o.x + (sign(dx) || 1) * (o.w + 0.45)) > feel.side ? -sign(o.x) : sign(dx) || 1;
     if (o.high && m0 > in0 + 0.25) { run.x = o.x + by * (o.w + 0.29); run.vx = 0; continue; }
+    // Behind a ram, and as long as the fire burns, he goes right through what is light: boards, straw and drums fly, and he is only a little slower.
+    if (o.high && !o.bumped && (run.trim?.kit.ram || run.trim?.boost > 0) && BREAKS.includes(o.k)) { o.hit = o.burst = true; run.pace *= run.trim.boost > 0 ? 0.97 : 0.82; tell("through", null, { o, thing: o.k, side: -(sign(dx) || 1) }); continue; }
     if (!o.bumped) {
       o.bumped = true;
       // Straight into it: that is the end. Whoever only catches the edge of it stumbles: he has to get near it, so that much is forgiven.
-      if (o.high && run.mercy <= 0 && abs(dx) < max(0.2, o.w * 0.6)) { crash(run, tell, o, by, in0); return true; }
+      // In the fire it only costs him the fire.
+      const burns = run.trim?.boost > 0;
+      if (burns) run.trim.boost = 0;
+      if (o.high && run.mercy <= 0 && !burns && abs(dx) < max(0.2, o.w * 0.6)) { crash(run, tell, o, by, in0); return true; }
       const n = max(1, round(feel.knock * (feel.hurt || 1) * (1 - run.armor / 100)));
       if (o.high && run.mercy <= 0 && run.hp <= n) { crash(run, tell, o, by, in0); return true; }
       run.slow = feel.stumble;

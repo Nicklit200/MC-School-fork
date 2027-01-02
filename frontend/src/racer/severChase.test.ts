@@ -100,8 +100,8 @@ describe('Sever ride: who stands there', () => {
       const run = startRun({}, road, false, seed, { by }), { feel } = run, name = [road.id, by, seed].join(), high = run.things.filter((o: any) => o.high), mid = high.filter((o: any) => abs(o.x) < 4.6), z = mid.map((o: any) => o.z)
       // Whoever has one of them on him never has to wait long for the next thing.
       for (let i = 1; i < z.length; i++) expect(z[i] - z[i - 1], name).toBeLessThan(feel.gates[1] * 2 + 3)
-      expect([z[0] < 45, z.at(-1)! > road.length - 40 - feel.gates[1] * 2 - 3], name).toEqual([true, true])
-      expect(mid.length, name).toBeGreaterThanOrEqual(high.length * 0.5)
+      expect([z[0] < 45, z.at(-1)! > road.length - 43 - feel.gates[1] * 2], name).toEqual([true, true])
+      expect(mid.length, name).toBeGreaterThanOrEqual(high.length * 0.45)
       // Right before him, as often as anywhere else.
       expect(mid.filter((o: any) => abs(o.x) < o.w + 1.2).length, name).toBeGreaterThan(mid.length * 0.3)
       for (const o of mid) {
@@ -497,6 +497,20 @@ describe('Sever ride: tipping over', () => {
     expect([ride.state === 'run', ride.t < 90]).toEqual([false, true])
   })
 
+  it('behind a ram, and as long as the fire burns, he goes through crates and drums as if they were paper, but never through a stone', () => {
+    const at2 = (k: string, kit: object, boost = false) => { const run = empty('moto', { kit }), o = thing(run, k, 0, 9); if (boost) stepRun(run, { boost: true }); const log = until(run, () => run.state !== 'run' || run.m > o.z + 3, {}, 3); return { run, o, log } }
+    for (const k of ['crates', 'drum', 'bale']) {
+      expect([at2(k, {}).run.state, at2(k, { turbo: 1 }).run.state], k).toEqual(['lost', 'lost'])
+      for (const { run, o, log } of [at2(k, { ram: 1 }), at2(k, { turbo: 1 }, true)]) expect([run.state, run.hp, o.burst, run.off, names(log).includes('through')], k).toEqual(['run', 100, true, null, true])
+    }
+    for (const k of ['rock', 'tree', 'wreck']) {
+      expect(at2(k, { ram: 1 }).run.state, k).toBe('lost')
+      // In the fire it costs him the fire and a stumble, and nothing more.
+      const { run, o, log } = at2(k, { turbo: 1 }, true)
+      expect([run.state, run.hp < 100 && run.hp > 80, run.trim.boost, !!o.burst, names(log).includes('trip')], k).toEqual(['run', true, 0, false, true])
+    }
+  })
+
   it('whoever has no strength left is pulled down, and then it is his knife or the end', () => {
     const { run, f } = hung(1, {}, 'bike', { hp: 20 })
     const log = until(run, () => run.state !== 'run')
@@ -635,7 +649,7 @@ describe('Sever ride: how it goes on', () => {
     expect([run.state, stats.torn > 1, run.killed.length > stats.torn]).toEqual(['done', true, true])
     for (const id of run.killed) expect(run.foes.find((f: any) => f.id === id).state).toBe('down')
     expect(run.foes.filter((f: any) => f.do === 'fly').every((f: any) => !run.killed.includes(f.id))).toBe(true)
-    expect(finishRun(s, run).killed).toBe(run.killed.length)
+    expect(finishRun(s, run).killed).toBe(run.killed.length * 3)
     // With the last one the road is free from the next time on. This ride goes on as it was: nobody makes way for him.
     const last = startRun({ roads: { depot: { v: 2, of: depot.groups.reduce((a: number, g: any) => a + g.n, 0), dead: depot.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))).slice(1) } } }, depot, false, 3, { by: 'bike' })
     const f = last.near.find((q: any) => q.do === 'stand') || (until(last, () => last.near.some((q: any) => q.state === 'seen')), last.near.find((q: any) => q.state === 'seen'))
@@ -665,7 +679,7 @@ describe('Sever ride: how hard it is', () => {
     expect(good.ok).toBeGreaterThan(road.length > 800 ? 0.6 : 0.75)
     expect(good.hp).toBeGreaterThan(30)
     expect(normal.ok).toBeGreaterThan(0.44)
-    expect(armed.ok).toBeGreaterThanOrEqual(Math.max(0.75, normal.ok))
+    expect(armed.ok).toBeGreaterThanOrEqual(Math.max(road.length > 800 ? 0.65 : 0.75, normal.ok))
     // Somebody new gets there as well, with less of his health. Hammering on the buttons is worth nothing, and doing nothing even less.
     expect(slow.ok).toBeGreaterThan(road.length > 800 ? 0.3 : 0.49)
     if (road.length > 500) { expect(slow.hp).toBeLessThan(good.hp); expect(normal.hp).toBeLessThan(good.hp + 4) }

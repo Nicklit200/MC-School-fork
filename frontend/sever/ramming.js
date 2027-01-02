@@ -6,7 +6,8 @@ const { abs, min, max, sign } = Math;
 // can do so again, FAST: how much faster it is then.
 export const break8 = { OUT: 2.2, FIRE: 3, COOL: 8, FAST: 1.45 };
 // What is so soft that a car goes through it, and what the ram throws aside as well.
-export const SOFT = ["bale", "crates", "pallets"], LIGHT = [...SOFT, "drum", "tub", "wreck", "stump"];
+// BREAKS: what goes to pieces before the ram of a motorcycle, and before its fire. A wreck and a stump stay where they are.
+export const SOFT = ["bale", "crates", "pallets"], BREAKS = [...SOFT, "drum", "tub"], LIGHT = [...BREAKS, "wreck", "stump"];
 // How much of a blow the car feels. On a road that is free it is only for fun.
 const share = (run) => (run.tour ? 0 : run.car.kit.plates ? 0.5 : 1);
 // Takes it from the car. True when that was the end of it.

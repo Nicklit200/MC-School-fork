@@ -207,6 +207,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     else if (e.t === "pounce") play("leap", 1, undefined, pan);
     else if (e.t === "blast") { view.blast(f); play("splat", 0.9, undefined, pan * 0.6); }
     else if (e.t === "trip") { view.trip(e.high); play("thud"); onHurt?.(run.hp); }
+    else if (e.t === "through") { view.smash(e.o, e.side); play("break", 1); play("bonk", 0.6); }
     // The car: whoever is small flies over the bonnet, the others stop it, and in the end it stands.
     else if (e.t === "bonk" || e.t === "slam8") {
       const big = e.t === "slam8", d = view.dash;
