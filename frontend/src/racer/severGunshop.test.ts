@@ -132,6 +132,20 @@ describe('Sever: he works on his guns', () => {
     expect([t().gun.k, t().told]).toEqual(['pistol', 'Попадает чаще, но луч вас выдаёт'])
   })
 
+  it('is the same in the smithy that stands in the place of the bench: his guns first, the parts among the weapons', () => {
+    Object.assign(s, { town: { day: 0 }, built: [{ t: 'smithy', x: 6, z: 6, rot: 0, grade: 1 }], folk: { gunsmith: { x: -11, z: 0, rot: 0 } } })
+    g.panel.open('craft', { tab: 'smithy', recipe: 'pistol' })
+    expect([!!$('.hall .card.yours'), !!$('.plan .yours button')]).toEqual([true, true])
+    const names = [...document.querySelectorAll('.hall .list > *')].map((e) => (e.tagName === 'H3' ? '# ' + e.textContent : (e as HTMLElement).dataset.op)), from = names.indexOf('# Оружие'), to = names.findIndex((v, i) => i > from && v?.startsWith('# '))
+    expect(from).toBeGreaterThanOrEqual(0)
+    for (const id of IDS) expect(names.slice(from, to < 0 ? undefined : to), id).toContain('recipe:' + id)
+    ;($('.plan .yours button') as HTMLButtonElement).click()
+    expect(g.gunshop.on).toBe(true)
+    g.gunshop.close()
+    expect(g.panel.mode).toBe('craft')
+    Object.assign(s, { town: undefined, folk: {} })
+  })
+
   it('puts on everything that fits with his own hand, and counts it only when it sits', () => {
     for (const k of ['pistol', 'smg', 'rifle', 'shotgun', 'crossbow', 'minigun', 'carbine']) {
       s.gear.gun = gun(k, 100)

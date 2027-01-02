@@ -7,6 +7,7 @@ import { PARTS as GUNPARTS, has as tabled, mastered, skillLine, stateOf as onTab
 import { BUILDS, FOLK, ITEMS, RECIPES, forged, madeAt } from "./data.js";
 import { built, count, replaced, sumOf } from "./inventory.js";
 import { glyph } from "./icons.js";
+import { isMod } from "./gunmods.js";
 import { isGun } from "./guns.js";
 import { form, lives } from "./people.js";
 import { most } from "./stock.js";
@@ -20,7 +21,7 @@ const arrow = glyph("next");
 // A thing of which nobody needs more than one is ordered one by one.
 const single = (k) => !!ITEMS[k].one || ITEMS[k].slot === "gun" || (ITEMS[k].max || 1) < 2;
 // The cards of a building in groups, where it makes many things.
-const GROUPS = { smithy: [["Только на заказ", (k) => RECIPES[k]?.order], ["Оружие", (k) => ["weapon", "gun"].includes(ITEMS[k]?.slot) || k === "powder"], ["Броня и вещи", (k) => !!ITEMS[k]], ["Для двора", (k) => !!BUILDS[k]]] };
+const GROUPS = { smithy: [["Только на заказ", (k) => RECIPES[k]?.order], ["Оружие", (k) => ["weapon", "gun"].includes(ITEMS[k]?.slot) || isMod(k) || k === "powder"], ["Броня и вещи", (k) => !!ITEMS[k]], ["Для двора", (k) => !!BUILDS[k]]] };
 export const LOGO = { barn: "shelf", smeltery: "fire", smithy: "craft", sawmill: "logs" };
 // What his own button says, and where something is made: "to the furnace".
 const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить", sawmill: "Распилить", smeltery: "Выплавить" };
