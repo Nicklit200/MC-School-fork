@@ -58,12 +58,13 @@ function wrong(w: any) {
     ...blockedTables(w, map, list).map((q) => `no way around the ${q.name} in ${q.room || 'outside'} (${q.l}) ${q.x.toFixed(1)}, ${q.z.toFixed(1)}`),
   ]
 }
-// Every level of every part by itself and with all the others finished, and the whole house step by step. One gets into the weaving room
-// only through the workshop, and nobody can build it before that one: so it never stands alone, but every level of both meets.
-const THROUGH: Record<string, string> = { tailor: 'workshop' }
+// Every level of every part with all the others finished, the first one by itself as well, and the whole house step by step. One gets into the
+// weaving room only through the workshop, and nobody can build it before that one: so it never stands alone. Whoever moves something in the
+// house lets all of it be measured: with ROOM=all every level stands by itself, and the weaving room behind every level of the workshop.
+const THROUGH: Record<string, string> = { tailor: 'workshop' }, WIDE = process.env.ROOM === 'all'
 const STATES: [string, Estate, boolean][] = [
   ['nothing', {}, false],
-  ...E.IDS.flatMap((id: string) => Array.from({ length: TOP[id] }, (_, i) => [...(THROUGH[id] ? Array.from({ length: TOP[THROUGH[id]] }, (_, k) => [`${THROUGH[id]} ${k + 1} with ${id} ${i + 1}`, { house: 1, [THROUGH[id]]: k + 1, [id]: i + 1 }, false]) : [[`${id} ${i + 1} alone`, { house: 1, [id]: i + 1 }, false]]), [`${id} ${i + 1}, all the rest finished`, { ...TOP, [id]: i + 1 }, true]]).flat()),
+  ...E.IDS.flatMap((id: string) => Array.from({ length: TOP[id] }, (_, i) => [...(THROUGH[id] ? Array.from({ length: WIDE ? TOP[THROUGH[id]] : 1 }, (_, k) => [`${THROUGH[id]} ${k + 1} with ${id} ${i + 1}`, { house: 1, [THROUGH[id]]: k + 1, [id]: i + 1 }, false]) : WIDE || !i ? [[`${id} ${i + 1} alone`, { house: 1, [id]: i + 1 }, false]] : []), [`${id} ${i + 1}, all the rest finished`, { ...TOP, [id]: i + 1 }, true]]).flat()),
   ...[1, 2, 3, 4].map((k) => [`everything on level ${k}`, Object.fromEntries(E.IDS.map((id: string) => [id, Math.min(k, TOP[id])])), true]),
 ] as [string, Estate, boolean][]
 
@@ -126,7 +127,8 @@ describe('Sever room: where people used to live', () => {
     for (const [x, z] of KITS[zone]?.at || []) {
       const [box] = things({ objects: [{ t: 'crate', x, z, l: 0, r: 0.5 }] }), near = list.filter((t) => !t.l && t.box[0] < x + 2.5 && t.box[2] > x - 2.5 && t.box[1] < z + 2.5 && t.box[3] > z - 2.5)
       bad.push(...gaps(w, { list: [...near, box] }).filter((g) => g.a === box || g.b === box).map(tell))
-      if (near.some((t) => t.inside(x, z, 0.3))) bad.push(`a box in something at ${x}, ${z}`)
+      // The game leaves out where a box does not fit, see world.js: none of them may be one of those.
+      if (near.some((t) => t.inside(x, z, 0.3)) || w.place.hits(x, z, 0.5, null, 0)) bad.push(`a box in something at ${x}, ${z}`)
     }
     expect(bad).toEqual([])
   })
