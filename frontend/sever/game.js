@@ -2625,11 +2625,12 @@ const rigs = createRig({
 });
 const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0 });
 // He smelts, saws, cooks and roasts himself, see crafts.js. An old fire and the masters go on afterwards for as long as he was busy.
-let spilt = false;
+let spilt = false, sore = 0;
 const crafts = createCrafts({
-  R, scene, s, play, resize, resume() { paused = away || s.hp <= 0; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0, fail, say, nowhere, keep: () => save(),
+  R, scene, s, play, resize, resume() { paused = away || !!grave; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0, fail, say, nowhere, keep: () => save(),
   // In a camp he sits among the trees, and everything around him goes on: he only stands where he stood. Hurt, dead, or called away: then he is there again at once.
-  rest: () => (s.zone ? helpers.still() : rest()), peril, lay(k, n) { dropped.lay([[k, n]]); spilt = true; }, live(dt) { const had = hurt; update(Math.min(dt, 0.05)); return hurt <= had && !paused && !moment.on && !panel.mode; },
+  rest() { sore = hurt; if (s.zone) helpers.still(); else rest(); }, peril, lay(k, n) { dropped.lay([[k, n]]); spilt = true; },
+  live(dt) { update(Math.min(dt, 0.05)); const hit = hurt > sore; sore = hurt; return !hit && !paused && !moment.on && !panel.mode; },
   // Meat over the campfire counts as it did before there was a game for it, the story asks for it.
   made(k, n) { if (k === "roast") { gainXp(3 * n); note(s, k, n); } else { gainXp(taught(k, n)); note(s, "craft:" + k, n); } },
   // Whatever goes wrong with the picture: metal melts and a dish cooks by itself, at the saw he stands as before, and the meat turns on the spit.

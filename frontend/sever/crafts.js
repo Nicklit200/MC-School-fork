@@ -27,6 +27,8 @@ const FIRE = "fire", MEAT = "roast", HOME = -0.47;
 const HOT = 90, READS = 2, DEFT = 4;
 // Somebody has seen him while he sits in a camp.
 const COMING = "Сюда кто-то идёт";
+// The two lamps of a place that are nearest to its fire, without the glow of the fire itself.
+const lanterns = (all, o) => all.filter((q) => q !== o.lamp).map((q) => [Math.hypot(q.x - o.x, q.z - o.z), q]).filter(([d]) => d < 8).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, q]) => q);
 
 // g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, top, spent, end, goes, sure, line, lost }), and
 // alone(t, n): this device cannot show it, so it is made as it was before there was a game for it. keep(): writes the game down. lay(k, n): what he has no room for out there. At home the
@@ -131,11 +133,12 @@ export function createCrafts(g) {
       },
     };
     if (!o) { g.alone(t, all); return false; }
-    const world = g.world(), at = [o.x, o.g?.position.y || 0, o.z], glade = { open: { at, turn: o.sits ?? (s.zone ? Math.atan2(s.x - o.x, s.z - o.z) : HOME), not: [FIRE] }, sun: [0, 20, 0, 12], from: 0.94 };
-    // In a camp it is as light as it is there, the lanterns burn, and the fire burns up as soon as he sits down.
-    if (o.camp) { Object.assign(glade.open, { far: FAR }); Object.assign(glade, { light: (scene) => openair(scene, world.mood, [o.x, o.z]), lamps: world.place.W.lamps.filter((q) => q !== o.lamp).map((q) => [Math.hypot(q.x - o.x, q.z - o.z), q]).filter(([d]) => d < 8).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, q]) => q) }); pit.tend(s); }
+    const world = g.world(), at = [o.x, o.g?.position.y || 0, o.z], not = [FIRE];
+    // In a camp it is as light as it is there, the nearest lanterns burn, and the fire burns up as soon as he sits down.
+    const place = o.camp ? { open: { at, turn: o.sits, not, far: FAR }, light: (scene) => openair(scene, world.mood, [o.x, o.z]), lamps: lanterns(world.place.W.lamps, o) } : { open: { at, turn: s.zone ? Math.atan2(s.x - o.x, s.z - o.z) : HOME, not }, sun: [0, 20, 0, 12], from: 0.94 };
+    pit.tend(s);
     out = !!o.camp; seen = 0;
-    return shows("campfire", 1, k, { ...glade, deeds: { job: (k2) => roasting(k2, job) } },
+    return shows("campfire", 1, k, { ...place, deeds: { job: (k2) => roasting(k2, job) } },
       () => { out = false; g.after({ t, k, n, top: 0, spent, end: "", sure, line, lost, goes: s.count[key] || 0 }); }, () => { out = false; g.alone(t, all); });
   }
   return { open, get on() { return eyes.on; }, get now() { return eyes.now; },

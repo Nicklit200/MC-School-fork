@@ -19,7 +19,7 @@ export const KINDS = {
     guard: { 1: ["walker", "walker"], 2: ["runner", "farmer", "leaper"], 3: ["leaper", "leaper", "citizen"] },
   },
   camp: {
-    name: "Лагерь выживших", icon: "camp", hint: "Здесь ставили палатки", often: { 1: 3, 2: 1.5, 9: 3, 10: 1, 11: 1 }, worth: 1,
+    name: "Лагерь выживших", icon: "camp", hint: "Палатки и тёплый костёр", often: { 1: 3, 2: 1.5, 9: 3, 10: 1, 11: 1 }, worth: 1,
     line: ["Нас шестеро, палатки % от старого дома. Приём!", "Лагерь % от вас замолчал ещё вчера."],
     spy: ["Палатки. Костёр ещё дымит. Эй, кто живой?", "Тут жили люди. Где же они?"],
     guard: { 1: ["walker", "walker", "runner", "walker"], 2: ["citizen", "citizen", "runner", "citizen"], 3: ["citizen", "citizen", "screamer", "citizen", "leaper"] },

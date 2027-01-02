@@ -144,6 +144,8 @@ describe('Sever: the fire in a camp, in the game', () => {
   // He stands at the fire of a camp, with this in his backpack. times: so often he has done it. D: how far from it.
   function go(things: Record<string, number>, { times = 0, wild = camp(1, 4711, 'glade'), slots, d = 1.5 }: any = {}) {
     if (g.panel.mode) g.panel.close(true)
+    // What he has lost or laid down in another test would lie before his hand.
+    if (s.fallen || g.world.objects.some((o: any) => o.fell)) { delete s.fallen; s.zone = -1 }
     if (JSON.stringify(s.wild && [s.wild.seed, s.wild.zone, s.wild.sky, s.zone]) !== JSON.stringify([wild.seed, wild.zone, wild.sky, wild.zone])) { Object.assign(s, { zone: wild.zone, l: 0, wild: { ...wild, seen: 1, warm: 1 }, dead: [], taken: {}, rests: {}, places: {}, open: {}, follow: null }); g.load(true) }
     Object.assign(s.wild, { seen: 1, warm: 1 }); delete s.wild.fire
     empty(); quiet(); read.clear(); fresh(7)
@@ -178,27 +180,26 @@ describe('Sever: the fire in a camp, in the game', () => {
       expect($('#overlay').textContent).not.toMatch(/склад|двор|дома/i); g.panel.close(true)
     }
   })
-  it('he roasts there with his own hands what he carries: it is in his backpack, and at home nothing has moved', () => {
-    for (const [zone, sky] of [[1, 'day'], [2, 'dust'], [9, 'rain'], [11, 'snow'], [10, 'night'], [1, 'mist'], [11, 'storm']] as const) {
-      const o = go({ meat: 7, log: 2, birchlog: 1 }, { wild: camp(zone, 4711 + zone, undefined, sky), times: 2 }), home = JSON.stringify([s.chest, s.fire]), made = s.count.roast || 0
-      sit(5); expect([sky, g.crafts.on, g.panel.mode, has()]).toEqual([sky, true, null, [7, 2, 0]])
-      play(0.3, null)
-      // Through his own eyes: the light, the fog and the weather of that place, the ground where it lies, and no second ring of stones through the large one.
-      const { scene, k } = now(), lent = new Set<any>(), small = new Set<any>(), mood = SKIES[sky]; scene.traverse((m: any) => m.isMesh && lent.add(m.geometry)); o.g.traverse((m: any) => m.isMesh && small.add(m.geometry))
-      expect([scene.fog.color.getHex(), k.light.sun.color.getHex(), k.light.sun.intensity, scene.fog.far < g.scene.fog.far]).toEqual([mood.fog, mood.sun, mood.power, true])
-      expect([small.size > 0, [...small].some((q) => lent.has(q)), g.world.place.root.children.some((m: any) => m.userData.square && lent.has(m.geometry)), k.roast.F.at(0, 0, 0).y]).toEqual([true, false, true, o.g.position.y])
-      // He looks at the tents: the way he looks is the one from his side of the fire to the other.
-      expect([k.roast.F.h.x, k.roast.F.h.z].map((v: number) => +v.toFixed(3))).toEqual([Math.sin(o.sits), Math.cos(o.sits)].map((v) => +v.toFixed(3)))
-      const time = s.time, food = s.food; play(60)
-      const got = has('roast')[0]
-      expect([sky, g.crafts.on, has('meat', 'log', 'birchlog'), got]).toEqual([sky, false, [2, 0, 1], labor.yieldOf(5, 1)]); expect((s.count.roast || 0) - made).toBe(got)
-      expect([JSON.stringify([s.chest, s.fire]) === home, s.wild.fire.heat, s.time - time > 10, s.food < food]).toEqual([true, 1, true, true])
-    }
+  for (const [zone, sky] of [[1, 'day'], [2, 'dust'], [9, 'rain'], [11, 'snow'], [10, 'night'], [1, 'mist'], [11, 'storm']] as const)
+  it(['he roasts there with his own hands what he carries: it is in his backpack, and at home nothing has moved:', zone, sky].join(' '), () => {
+    const o = go({ meat: 7, log: 2, birchlog: 1 }, { wild: camp(zone, 4711 + zone, undefined, sky), times: 2 }), home = JSON.stringify([s.chest, s.fire]), made = s.count.roast || 0
+    sit(5); expect([sky, g.crafts.on, g.panel.mode, has()]).toEqual([sky, true, null, [7, 2, 0]])
+    play(0.3, null)
+    // Through his own eyes: the light, the fog and the weather of that place, the ground where it lies, and no second ring of stones through the large one.
+    const { scene, k } = now(), lent = new Set<any>(), small = new Set<any>(), mood = SKIES[sky]; scene.traverse((m: any) => m.isMesh && lent.add(m.geometry)); o.g.traverse((m: any) => m.isMesh && small.add(m.geometry))
+    expect([scene.fog.color.getHex(), k.light.sun.color.getHex(), k.light.sun.intensity, scene.fog.far < g.scene.fog.far]).toEqual([mood.fog, mood.sun, mood.power, true])
+    expect([small.size > 0, [...small].some((q) => lent.has(q)), g.world.place.root.children.some((m: any) => m.userData.square && lent.has(m.geometry)), k.roast.F.at(0, 0, 0).y]).toEqual([true, false, true, o.g.position.y])
+    // He looks at the tents: the way he looks is the one from his side of the fire to the other.
+    expect([k.roast.F.h.x, k.roast.F.h.z].map((v: number) => +v.toFixed(3))).toEqual([Math.sin(o.sits), Math.cos(o.sits)].map((v) => +v.toFixed(3)))
+    const time = s.time, food = s.food; play(60)
+    const got = has('roast')[0]
+    expect([sky, g.crafts.on, has('meat', 'log', 'birchlog'), got]).toEqual([sky, false, [2, 0, 1], labor.yieldOf(5, 1)]); expect((s.count.roast || 0) - made).toBe(got)
+    expect([JSON.stringify([s.chest, s.fire]) === home, s.wild.fire.heat, s.time - time > 10, s.food < food]).toEqual([true, 1, true, true])
   })
   it('the fire burns on when he gets up, and after a while it only glows again', () => {
     const o = go({ meat: 3, log: 1 }, { times: 2 }), flames = () => g.scene.children.filter((m: any) => m.isSprite && m.visible && far(m.position, o) < 0.5).length
     step(0.1); expect([flames(), o.lamp.power, o.lamp.far]).toEqual([0, 9, 6])
-    sit(3); play(60); expect([has(), s.wild.fire.heat]).toEqual([[0, 0, 4], 0])
+    sit(3); play(60); expect([has(), s.wild.fire.heat]).toEqual([[0, 0, labor.yieldOf(3, 1)], 0])
     for (let i = 0; i < 90; i++) step(1 / 30)
     expect([flames(), o.lamp.power > 22, o.lamp.far > 8.5]).toEqual([12, true, true])
     s.time += pit.BURNS - 12; step(1 / 30); const low = g.scene.children.filter((m: any) => m.isSprite && m.visible && far(m.position, o) < 0.5).reduce((a: number, m: any) => Math.max(a, m.position.y), 0); expect(low).toBeGreaterThan(0); expect(low).toBeLessThan(0.75)
@@ -214,5 +215,87 @@ describe('Sever: the fire in a camp, in the game', () => {
       // What he had heaped up burns on, but not one piece more can be had of it.
       expect([pit.blaze(s), pit.heat(s)]).toEqual([1, 0])
     }
+  })
+  it('nobody sits down with one of them beside him, whatever his hands know', () => {
+    for (const [kind, x, alert] of [['walker', 5.5, true], ['walker', 3, false], ['wolf', 4, false]] as const) for (const times of [0, 9]) {
+      go({ meat: 6, log: 2 }, { times }); const had = has(), f = g.spawn(kind, s.x + x, s.z, { alert })
+      sit(6); expect([kind, x, g.crafts.on, g.panel.mode, has(), $('#toast').textContent]).toEqual([kind, x, false, 'fire', had, 'Здесь пока опасно. Сначала отбейтесь'])
+      // A deer is no danger, and neither is somebody far away who has not seen him.
+      g.panel.close(true); f.g.removeFromParent(); empty(); if (times) continue
+      g.spawn('deer', s.x + 3, s.z); g.spawn('walker', s.x + 9, s.z + 3); sit(6); expect(g.crafts.on).toBe(true); now().drop()
+    }
+  })
+  it('the world goes on while he sits there: whoever comes is heard, and before he is there he is on his feet again', () => {
+    go({ meat: 6, log: 2 }, { times: 2 }); const had = has(); sit(6); play(3); expect([...read]).toEqual([])
+    const f = g.spawn('runner', s.x + 13.5, s.z, { alert: true }), at = { x: s.x, z: s.z }
+    play(0.2, null); expect([g.crafts.on, [...read]]).toEqual([true, ['Сюда кто-то идёт']])
+    const t = play(12, null, () => !g.crafts.on); expect(t).toBeGreaterThan(0.5); expect(t).toBeLessThan(8)
+    // He stands where he stood, nothing is lost, and there is still some air between them.
+    expect([g.crafts.on, has(), s.x, s.z, s.hp > 89, g.paused]).toEqual([false, had, at.x, at.z, true, false]); expect(far(f, s)).toBeGreaterThan(3.5)
+    for (let i = 0; i < 90; i++) step(1 / 30); expect(far(f, s)).toBeLessThan(3.5)
+  })
+  it('a blow brings him to his feet in the same moment, hunger does not, and who dies there dies as anywhere', async () => {
+    go({ meat: 6, log: 2 }, { times: 2 }); const had = has(); sit(6); play(3); g.hurtHero(8); play(0.05, null); expect([g.crafts.on, has(), document.querySelector('#hands')]).toEqual([false, had, null])
+    // He is starving, and that is why he sits there.
+    go({ meat: 6, log: 2 }, { times: 2 }); Object.assign(s, { food: 0, hp: 60 }); sit(6); play(60); expect([g.crafts.on, has('meat', 'roast')]).toEqual([false, [0, labor.yieldOf(6, 1)]]); expect(s.hp).toBeLessThan(58)
+    go({ meat: 6, log: 2 }, { times: 2 }); Object.assign(s, { food: 0, hp: 1 }); s.risen = true; sit(6); play(9, good, () => !g.crafts.on)
+    expect([g.crafts.on, g.panel.mode, $('#overlay').textContent!.includes('Домой'), document.querySelector('#hands'), document.body.classList.contains('handmade'), has('roast')]).toEqual([false, 'dialog', true, null, false, [0]])
+    // And comes to at home, where he can go on.
+    vi.mocked(Math.random).mockRestore(); [...document.querySelectorAll<HTMLButtonElement>('#overlay button')].find((b) => b.textContent === 'Домой')!.click(); for (let i = 0; i < 600 && (s.zone || g.paused); i++) await new Promise((r) => setTimeout(r, 10))
+    expect([s.zone, g.paused, s.hp > 0]).toEqual([0, false, true])
+  })
+  it('what has no room lies beside him, and he is told', () => {
+    go({ meat: 10, log: 4 }, { times: 2, slots: 0 }); sit(10); play(60)
+    // The place of the meat and that of the wood are free: ten and one.
+    const got = labor.yieldOf(10, 1), lie = g.world.objects.filter((o: any) => o.fell); expect([got, has('meat', 'roast'), lie.length]).toEqual([11, [0, got - lie.reduce((a: number, o: any) => a + o.loot[0].n, 0)], +(has('roast')[0] < got)])
+    go({ meat: 10, log: 5 }, { times: 2, slots: 0 }); s.bag[1] = inv.make('log', 5); sit(10); play(60)
+    const down = g.world.objects.filter((o: any) => o.fell).flatMap((o: any) => o.loot.map((v: any) => [v.k, v.n])); expect([has('meat', 'log', 'roast'), down, $('#toast').textContent]).toEqual([[0, 1, 10], [['roast', 1]], 'Рюкзак полон, остальное лежит рядом'])
+    // Three of ten: the meat stays where it is, and there is no place for the roast.
+    go({ meat: 10, log: 5 }, { times: 2, slots: 0 }); const had = has(); sit(3); expect([g.crafts.on, g.panel.mode, has(), $('#toast').textContent]).toEqual([false, 'fire', had, 'Ваш инвентарь полон'])
+  })
+  it('what his hands know is there at once, in his backpack, and the spit turns over that fire', () => {
+    const o = go({ meat: 9, log: 3 }, { times: 2 }); s.count['clean:roast'] = table.CLEANS; sit(5)
+    expect([g.crafts.on, g.panel.mode, has(), $('.hearth .won').textContent, [...document.querySelectorAll('.hearth .have .new')].map((e) => e.getAttribute('aria-label'))]).toEqual([false, 'fire', [4, 1, 5], 'Готово, 5: в рюкзаке', ['в рюкзаке: 5']])
+    g.panel.close(true); step(1 / 30); expect([o.g.children.some((m: any) => m.visible && m.children?.some((v: any) => v.visible)), pit.blaze(s)]).toEqual([true, 1])
+  })
+  it('the log beside it is a seat: the hand means the one he looks at', () => {
+    const o = go({ meat: 3, log: 1 }), logs = g.world.place.W.seats.filter((q: any) => q.kind === 'log' && far(q, o) < 2.4), q = logs[0]
+    Object.assign(s, { x: q.x + Math.sin(q.dir) * 0.62, z: q.z + Math.cos(q.dir) * 0.62 }); g.face(q.dir + Math.PI); for (let i = 0; i < 8; i++) step(1 / 30); expect(g.nearest()).toMatchObject({ t: 'seat', kind: 'log' })
+    g.use(); for (let i = 0; i < 90 && !g.sitting.sits; i++) step(1 / 30); expect([g.sitting.sits, g.nearest().up]).toEqual([true, true])
+    g.use(); for (let i = 0; i < 60; i++) step(1 / 30); g.face(Math.atan2(o.x - s.x, o.z - s.z)); step(1 / 30); expect([g.sitting.on, g.nearest().t]).toEqual([false, 'fire'])
+    // Out of the picture he comes as he went into it: on his feet, and nobody has moved him.
+    const at = [s.x, s.z]; sit(3); play(60); expect([[s.x, s.z], g.sitting.on, has('roast')]).toEqual([at, false, [labor.yieldOf(3, 1)]])
+  })
+  it('he thinks of his meat as soon as he is near, once, and not while they are after him', () => {
+    const say = vi.spyOn(g.bubble, 'say'), said = () => say.mock.calls.filter(([who]: any) => who === s).map(([, text]: any) => text), wait = (sec: number) => { for (let i = 0; i < sec * 10; i++) step(1 / 10) }
+    for (const [things, line] of [[{}, 'Костёр ещё тёплый. Мяса бы сюда.'], [{ meat: 2 }, 'Костёр ещё тёплый. Найти бы бревно.'], [{ meat: 2, log: 1 }, 'Костёр ещё тёплый. Можно пожарить мясо.']] as const) {
+      const o = go(things as any, { d: 9 }); for (const k of ['seen', 'warm']) delete s.wild[k]; g.happening.enter(); say.mockClear(); wait(2)
+      // First he sees the tents, and from afar not more than that.
+      expect(said()).toEqual([KINDS.camp.spy[s.wild.seed % 2]]); wait(4); say.mockClear(); Object.assign(s, { x: o.x + 2.4, z: o.z }); g.hurtHero(1); wait(3); expect(said()).toEqual([])
+      wait(5); expect(said()).toEqual([line]); wait(9); expect(said()).toEqual([line])
+      // Not once more when the page is loaded again, but on the next trip.
+      g.happening.enter(); wait(3); expect(said()).toEqual([line])
+    }
+  })
+  it('the wish of the story leads to it when he has on him what it takes, and counts there', () => {
+    const o = go({ meat: 4, log: 2 }, { times: 2 }); s.step = g.STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'roast')); s.base = {}; s.count.roast = 0; g.hud()
+    expect([g.goal().at === o, g.goal().tip]).toEqual([true, 'Пожарьте мясо на костре'])
+    sit(2); play(60); expect([s.count.roast, inv.progress(s, g.STEPS[s.step].tasks.find((t: any) => t.key === 'roast'))]).toEqual([2, 2])
+    // With nothing to roast on him it leads to the deer, or home where the meat lies.
+    go({}); s.count.roast = 0; expect(g.goal().at === fire()).toBe(false); s.step = 99
+  })
+  it('told to work by himself he leaves it alone', () => {
+    go({ meat: 4, log: 2 }); const open = vi.spyOn(g.panel, 'open'); g.setAuto(true); for (let i = 0; i < 240; i++) step(1 / 30); g.setAuto(false)
+    expect([open.mock.calls.filter(([k]: any) => k === 'fire').length, g.crafts.on, has('roast')]).toEqual([0, false, [0]])
+  })
+  it('leaves nothing behind: no drawing, no drop of rain, and what the wood has lent is whole', () => {
+    for (const sky of ['storm', 'snow']) {
+      go({ meat: 6, log: 2 }, { wild: camp(11, 4711 + 11, undefined, sky), times: 2 }); const lent = new Set<any>(); g.scene.traverse((m: any) => m.geometry && lent.add(m.geometry)); const lost = vi.fn(); lent.forEach((q: any) => q.addEventListener('dispose', lost)); const all = g.scene.children.length
+      sit(6); const own = new Set<any>(), gone = new Set<any>(), look = () => now()?.scene.traverse((m: any) => { if (m.geometry && !lent.has(m.geometry) && !m.geometry.userData.shared && !own.has(m.geometry)) { own.add(m.geometry); m.geometry.addEventListener('dispose', () => gone.add(m.geometry)) } })
+      look(); play(60, good, () => { look(); return false }); expect([g.crafts.on, document.querySelector('#hands'), g.scene.children.length]).toEqual([false, null, all]); expect(own.size).toBeGreaterThan(20); expect(own.size - gone.size).toBeLessThanOrEqual(2); expect(lost).not.toHaveBeenCalled()
+    }
+  })
+  it('the help says where there is one', () => {
+    go({}); g.panel.open('help'); const list = [...document.querySelectorAll('.help dt')], at = list.find((e) => e.textContent === 'Костёр')!; expect(at.nextElementSibling!.textContent).toMatch(/Костёр есть у дома и в каждом лагере выживших/); g.panel.close(true)
   })
 })
