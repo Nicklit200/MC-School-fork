@@ -227,6 +227,13 @@ describe('Sever: he roasts it himself, in the game', () => {
     expect([burnt(0), burnt(2)]).toEqual([[0, 7, 1], [0, 6, 3]])
     camp({ meat: 9, log: 9 }); g.crafts.open('fire', 7); play(good); expect(s.count['clean:roast']).toBe(1)
   })
+  it('shows him his piece from tip to tip at both ends of the iron, on a small phone and on a squarer glass as well', () => {
+    for (const glass of [...SIZES, [1024, 768]] as At[]) {
+      size(glass); camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 3); play(good, 20, () => fire()?.lies); const { q, L, F } = fire(); q.left = 0; fresh(); touch(now().el, 'pointercancel', [0, 0], 3); steps(0.6)
+      for (const x of [-1, 0, 1]) { q.x = x; q.a = [0.5, 0]; steps(0.7); for (const tip of [-1, 1]) { const [px, py] = now().k.pixels(L.p.clone().addScaledVector(F.u, tip * 0.188)), said = [glass, x, tip].join(' '); expect(px, said).toBeGreaterThan(4); expect(px, said).toBeLessThan(W - 4); expect(py, said).toBeGreaterThan(60); expect(py, said).toBeLessThan(H - 60) } }
+      g.crafts.close(); quit()
+    }
+  })
   it('draws his arms before whatever they would touch: no iron goes through his sleeve', () => {
     camp({ meat: 9, log: 9 }, 2); g.crafts.open('fire', 7); steps(0.5)
     for (const h of now().k.hands) { const seen: number[][] = [], gl = { depthRange: (...a: number[]) => seen.push(a) }, R = { getContext: () => gl }; h.mesh.onBeforeRender(R); h.mesh.onAfterRender(R); expect(seen).toEqual([[0, expect.any(Number)], [0, 1]]); expect(seen[0][1]).toBeLessThan(0.5) }

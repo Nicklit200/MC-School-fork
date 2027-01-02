@@ -231,11 +231,11 @@ function between(list, lo, hi) {
 // tells how deep it lies under the skin.
 function face(list, z, s) {
   const seen = new Map();
-  for (const t of list) for (let i = 0; i < 3; i++) { const A = t[i], B = t[(i + 1) % 3], a = A[2] - z, b = B[2] - z; if (a > 0 === b > 0) continue; const [x, y, , h] = A.map((v, k) => v + ((B[k] - v) * a) / (a - b)), key = Math.round(x * 800) + ":" + Math.round(y * 800); if (!seen.has(key)) seen.set(key, [x, y, h]); }
+  for (const t of list) for (let i = 0; i < 3; i++) { const A = t[i], B = t[(i + 1) % 3], a = A[2] - z, b = B[2] - z; if (a > 0 === b > 0) continue; const [x, y, , h] = A.map((v, k) => v + ((B[k] - v) * a) / (a - b)), key = Math.round(x * 360) + ":" + Math.round(y * 360); if (!seen.has(key)) seen.set(key, [x, y, h]); }
   const all = [...seen.values()], span = (k) => [min(...all.map((q) => q[k])), max(...all.map((q) => q[k]))], [x0, x1] = span(0), [y0, y1] = span(1), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, r = (y1 - y0) / 2, turn = (q) => atan2((q[1] - my) / r, (q[0] - mx) / (x1 - mx)), edge = all.sort((a, b) => turn(a) - turn(b)), n = edge.length;
   const far = (x, y) => edge.reduce((d, [ax, ay], i) => { const [bx, by] = edge[(i + 1) % n], u = bx - ax, v = by - ay, w = clamp(((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1)); return min(d, hypot(x - ax - u * w, y - ay - v * w)); }, 9);
   // From its edge inwards, ring by ring, to a line in its middle.
-  const rings = [0, 0.07, 0.15, 0.3, 0.6, 1].map((t) => edge.map(([x, y, h]) => { const a = x + (clamp(x, x0 + r, x1 - r) - x) * t, b = y + (my - y) * t; return [a, b, z, h + (0.5 - h) * t, 0, 0, s, t ? far(a, b) : 0]; })), out = [], same = (a, b) => hypot(a[0] - b[0], a[1] - b[1]) < 1e-6, add = (...t) => { if (!same(t[0], t[1]) && !same(t[1], t[2]) && !same(t[0], t[2])) out.push(s > 0 ? t : [t[0], t[2], t[1]]); };
+  const rings = [0, 0.08, 0.2, 0.5, 1].map((t) => edge.map(([x, y, h]) => { const a = x + (clamp(x, x0 + r, x1 - r) - x) * t, b = y + (my - y) * t; return [a, b, z, h + (0.5 - h) * t, 0, 0, s, t ? far(a, b) : 0]; })), out = [], same = (a, b) => hypot(a[0] - b[0], a[1] - b[1]) < 1e-6, add = (...t) => { if (!same(t[0], t[1]) && !same(t[1], t[2]) && !same(t[0], t[2])) out.push(s > 0 ? t : [t[0], t[2], t[1]]); };
   for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, A = rings[k][i], B = rings[k][j], C = rings[k + 1][j], D = rings[k + 1][i]; add(A, B, C); add(A, C, D); }
   return out;
 }
