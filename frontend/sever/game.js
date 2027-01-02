@@ -4279,7 +4279,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, skills: anew8, store, rail, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died, roll: rolled } = s.news, list = [];
+  const { guns, skills: anew8, store, rail, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died, roll: rolled, tune } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
@@ -4294,6 +4294,7 @@ function news() {
   if (guns) list.push(["gun", "Патронов нет: у оружия свой запас выстрелов."]);
   if (anew8) list.push(["skills", "Навыки стали понятнее. Очки вернулись."]);
   if (rolled) list.push(["skills", "Кувырок теперь отдельный навык. Выучите его."]);
+  if (tune) list.push(["gun", "На оружие теперь ставят глушитель, лазер и другое. Это на оружейном верстаке."]);
   if (allies) list.push(["friend", "Спасённые теперь дерутся рядом с вами."]);
   if (car) list.push(["car", "Во дворе стоит «Гром». Его можно толкать, а в «Базе» для него есть гараж."]);
   if (district) list.push(["print", "Оружие собирают по целым чертежам. Их ищут в сейфах и ящиках военных."], ["map", "Карта стала больше: лес и рудники вокруг дома, ферма и городок дальше."]);

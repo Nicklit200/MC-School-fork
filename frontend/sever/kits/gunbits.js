@@ -34,8 +34,8 @@ export const KIT = {
       {
         id: "rings", name: "Шайбы", at: [176, 112, 0], from: [0.14, 0], sound: "click",
         draw(o) { for (let i = 0; i < 5; i++) { const a = -0.066 + i * 0.033; o.own("r" + i, [a, 0, 0]).lathe("plain", i % 2 ? RUBBER : 0x7d4a30, [[0.0145, a - 0.0115], [0.034, a - 0.0115], [0.0375, a - 0.0075], [0.0375, a + 0.0075], [0.034, a + 0.0115], [0.0145, a + 0.0115]], 0, { seg: 20 }); } },
-        // One after the other they slide along the pipe to their places.
-        act: { sec: 0.62, show(u, c) { for (let i = 0; i < 5; i++) { const v = soft(span(u, i * 0.13, i * 0.13 + 0.42)); c.slide(c.own("r" + i), (0.19 - i * 0.03) * (1 - v), 0); beat(c, "r" + i, v >= 1, () => c.play("desk-click", 0.45)); } } },
+        // They lie close together, and one after the other they slide along the pipe to their places.
+        act: { sec: 0.62, show(u, c) { for (let i = 0; i < 5; i++) { const v = soft(span(u, i * 0.13, i * 0.13 + 0.42)); c.slide(c.own("r" + i), (2 - i) * 0.0095 * (1 - v), 0); beat(c, "r" + i, v >= 1, () => c.play("desk-click", 0.45)); } } },
       },
       {
         id: "tube", name: "Трубка", at: [16, -112, 1.5], from: [0.2, 0], sound: "steel", act: "slip",
@@ -96,7 +96,7 @@ export const KIT = {
           for (const a of [-0.168, -0.156, -0.144]) q.lathe("shiny", 0xa8823a, [[0.0342, a], [0.0352, a + 0.001], [0.0352, a + 0.004], [0.0342, a + 0.005]], 0, { seg: 8 });
         },
         // It runs up its thread by itself.
-        act: { sec: 0.46, sound: ["desk-screw", 0.9], show(u, c) { const v = out(u); c.slide(c.own("nut"), -0.03 * (1 - v), 0); c.spin(c.own("nut"), -(1 - v) * 4 * P, "along"); } },
+        act: { sec: 0.46, sound: ["desk-screw", 0.9], show(u, c) { const v = out(u); c.slide(c.own("nut"), -0.012 * (1 - v), 0); c.spin(c.own("nut"), -(1 - v) * 4 * P, "along"); } },
       },
       {
         id: "brake", name: "Насадка", at: [190, 104, 0], from: [0.1, 0], sound: "steel",
@@ -247,7 +247,7 @@ export const KIT = {
       {
         id: "rounds", name: "Заряды", at: [-196, 96, 0], from: [-0.12, 0], sound: "shells",
         draw(o) { for (let i = 0; i < 3; i++) { const b = -0.03 + i * 0.019, q = o.own("b" + i, [-0.17, b, 0]); q.rod("shiny", BRASS, -0.166, -0.12, b, 0.0088, { seg: 12 }).lathe("shiny", COPPER, [[0.0083, -0.165], [0.0068, -0.18], [0.003, -0.192], [0, -0.193]], b, { seg: 12 }); } },
-        act: { sec: 0.5, show(u, c) { for (let i = 0; i < 3; i++) { const v = hard(span(u, i * 0.28, i * 0.28 + 0.36)); c.slide(c.own("b" + i), -0.07 * (1 - v), 0); beat(c, "b" + i, v >= 1, () => c.play("desk-click", 0.6)); } } },
+        act: { sec: 0.5, show(u, c) { for (let i = 0; i < 3; i++) { const v = hard(span(u, i * 0.28, i * 0.28 + 0.36)); c.slide(c.own("b" + i), -0.012 * (1 - v), 0); beat(c, "b" + i, v >= 1, () => c.play("desk-click", 0.6)); } } },
       },
       {
         id: "base", name: "Донышко", at: [196, 100, 10], from: [0.09, 0.02], sound: "lid",

@@ -59,7 +59,7 @@ export function fresh() {
     v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 4, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     // Which skills these are: since the second edition there are eight, see retrain().
-    learns: 2, rolls: 1,
+    learns: 2, rolls: 1, tunes: 1,
     // Every time he makes something is counted from the beginning, see table.js.
     tenth: 1,
     // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
@@ -596,6 +596,8 @@ export function restore(raw, oldRaw) {
       s.nodes ??= 0;
       // From before the roll had to be learnt: whoever has used it is told once.
       if (!s.rolls) { if (s.count?.roll > 0) s.news = { ...s.news, roll: true }; s.rolls = 1; }
+      // From before a gun could be made better at the bench: whoever has such a bench is told once.
+      if (!s.tunes) { if (s.built?.some((b) => b?.t === "gunbench" || b?.t === "smithy")) s.news = { ...s.news, tune: true }; s.tunes = 1; }
       // From before he could really die out there: he is told once what it costs him now.
       if (!s.mortal) { if (s.trips) s.news = { ...s.news, death: true }; s.mortal = 1; }
       // From before the wide fields: once, everybody on the roads has come back.

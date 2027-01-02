@@ -147,6 +147,14 @@ function onIt(look) {
   return s;
 }
 
+// How long it is from one end to the other. With a longer barrel it is drawn a little smaller on its pegs, so that it does not reach over to
+// the next shelf.
+const LONG = new Map();
+function longOf(look) {
+  if (!LONG.has(look)) { const { p } = ready(look); let a = 1e9, z = -1e9; for (let i = 1; i < p.length; i += 3) { a = min(a, p[i]); z = max(z, p[i]); } LONG.set(look, z - a); }
+  return LONG.get(look);
+}
+
 // ---------- how it hangs ----------
 // Every handle points up along y, what is sharp looks to z. So the turns of a thing: on its side against the wall, its head up; lying on
 // pegs with the muzzle to the right; a bow with its back to the wall; in a crate on its side. Rows: along the wall, up, away from it.
@@ -318,7 +326,7 @@ const seed = (k, i) => 11 + ORDER.indexOf(k) * 97 + i * 13;
 export function draw(b, k, i, p, look = k) {
   apart(seed(k, i), () => {
     rand(); rand();
-    b.at(p.x, p.z, p.turn, p.y, p.k || 1);
+    b.at(p.x, p.z, p.turn, p.y, (p.k || 1) * (look !== k && p.form === "along" && k !== "carbine" ? min(1, (1.03 * longOf(k)) / longOf(look)) : 1));
     // Folded, one on the other. Also when his pictures could not be loaded.
     if (isCloth(k)) {
       const c = CLOTH[k] || 0x8a8a70;
