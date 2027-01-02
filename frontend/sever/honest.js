@@ -109,7 +109,7 @@ const SHAPE = {
   orders: each(shaped({ at: num(), jobs: list(shaped({ k: id, n: num(), done: num(), keep: num(), now: work })), ready: things, made: count, extra: shaped({ k: id, n: num(), done: num(), keep: num(), now: work }) })),
   spots: each(list(num())), mended: list(id), ruins: list(shaped({ t: id, x: spot, z: spot, rot: num(), g: num(), i: num(), mod: id })),
   sound: shaped({ music: num(0, 1), sfx: num(0, 1) }),
-  knock: shaped({ trip: num(), zone: num(), was: id, list: list(shaped({ id, what: id, lock: id, seed: num(), who: one(FOLK), team: list(id) }, { must: ["id", "what"] })), bag: list(plain), met: list(plain) }),
+  knock: or(nothing, shaped({ trip: num(), zone: num(), was: id, list: list(shaped({ id, what: id, lock: id, seed: num(), who: one(FOLK), team: list(id) }, { must: ["id", "what"] })), bag: list(plain), met: list(plain) })),
   // Which wood it is, see wild.js.
   wild: shaped({ zone: num(), seed: num(), trips: num(), dry: num(), seen: num(), ground: id, sky: id, spot: id, event: or(nothing, id), last: list(id), past: list(id) }),
   roads: each(shaped({ v: num(), of: num(), dead: list(id), been: flag, open: flag })),
