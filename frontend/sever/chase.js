@@ -26,14 +26,14 @@ const { abs, min, max, sign, hypot, round, floor, sqrt, sin, cos } = Math, clamp
 // beat: from one who comes beside him to the next, in the first group and in the last. gates: from one of the things in his way to the next, posts: the same
 // along the edges.
 export const BICYCLE = {
-  side: 7.8, appear: 56, clear: 37, range: 45, lay: 96, strafe: 9, ease: 0.5, brake: 0.45, gear: 2.2, drag: 0.5,
-  start: 60, span: 46, tail: 40, quiet: 60, ear: 34, aside: 3, turn: 0.35, meet: 4.4, wide: 1.5, dash: 8, dodge: 3.1,
+  side: 7.8, appear: 56, clear: 37, range: 50, lay: 96, strafe: 9, ease: 0.5, brake: 0.45, gear: 2.2, drag: 0.5,
+  start: 60, span: 46, tail: 40, quiet: 60, ear: 42, aside: 3, turn: 0.3, meet: 5.4, wide: 1.5, dash: 8, dodge: 4.3,
   along: 1.15, claw: 0, fall: 22,
   pull: 0.08, over: 0.09, drift: 1, scrape: 1.9, near: 4, legs: 9, breath: [3.5, 5.5], beat: [3, 2], more: 0, gates: [17, 24], posts: [44, 66],
 };
 export const MOTORCYCLE = {
-  side: 8.4, range: 56, strafe: 9.5, ease: 0.6, brake: 0.5,
-  start: 86, span: 74, tail: 58, quiet: 60, ear: 52, aside: 3.3, turn: 0.3, meet: 5.4, wide: 1.9, dash: 11.5, dodge: 3.5,
+  side: 8.4, range: 66, strafe: 9.5, ease: 0.6, brake: 0.5,
+  start: 86, span: 74, tail: 58, quiet: 60, ear: 64, aside: 3.3, turn: 0.25, meet: 6.6, wide: 1.9, dash: 11.5, dodge: 4.7,
   along: 1, claw: 0, fall: 25,
   pull: 0.1, over: 0.1, drift: 1.2, scrape: 2.1, near: 6, legs: 15, breath: [3, 4.5], beat: [2.5, 1.7], more: 1, gates: [26, 36], posts: [54, 80],
 };
@@ -99,7 +99,7 @@ export function beginChase(run, road, feel, gentle = false) {
     c.waves.push(w);
     if (kind === "jump") put("leaper", side * (5 + rnd() * 1.6), at, i, { do: "perch", side });
     else if (kind === "block") put("heavy", (rnd() - 0.5) * 2, at, i, { slow: true, deaf: true });
-    else put(pick(quick), side * (3 + rnd() * 2), at, i);
+    else put(pick(quick), side * (2.2 + rnd() * 1.8), at, i);
     // Somebody full of gas stands right beside one of them now and then: one shot, and both of them lie there.
     if (burst && i && !gentle && kind === "side" && rnd() < 0.15) put("bloater", side * 3.6, at + 2.4, i, { slow: true, deaf: true });
     // Between two of them he can breathe for a moment, and there is something to see.

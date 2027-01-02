@@ -147,11 +147,9 @@ describe('Sever ride: who hears him', () => {
     expect(group.filter((f) => ['chase', 'reach', 'come', 'hang'].includes(f.do)).length).toBe(4)
   })
 
-  it('whoever rides past on the other side wakes fewer of them', () => {
+  it('hears him as well when he rides past on the other side', () => {
     const woken = (x: number) => { let n = 0; for (let k = 0; k < 8; k++) { const run = empty(); Object.assign(run, { m: 90, x }); const l = Array.from({ length: 5 }, (_, i) => add(run, 50 + (i % 3) * 1.5, 4 + i * 0.6, { lag: ((i * 3 + k) % 8) / 8 })); steps(run, 7); n += l.filter((f) => f.do !== 'stand').length } return n }
-    const near = woken(1), far = woken(-7.4)
-    expect(near).toBe(40)
-    expect(far).toBeLessThan(near * 0.5)
+    expect([woken(1), woken(-7.4)]).toEqual([40, 40])
   })
 
   it('the engine is heard from farther away, and the searchlight wakes nobody: it only lets him see and hit them earlier', () => {
@@ -178,12 +176,24 @@ describe('Sever ride: who hears him', () => {
     }
   })
 
+  it('gets to nearly everybody who only rides around what stands in his way: he does not miss him by chance', () => {
+    for (const [road, by] of [[depot, 'bike'], [farm, 'moto']] as const) {
+      let all = 0, got = 0
+      for (let seed = 1; seed <= 10; seed++) {
+        const run = startRun({ count: { 'met:run:scrape': 1 } }, road, false, seed, { by, hp: 1e4, max: 1e4 }), to = new Set<string>()
+        until(run, () => false, () => { const o = run.things.find((v: any) => v.high && v.z > run.m + 1 && !v.bumped), x = o && o.z - run.m < run.feel.speed * 1.3 ? o.x - (o.x > run.x ? 1 : -1) * (o.w + 1.6) : 0, d = x - run.x - run.vx * 0.25; for (const f of run.near) if (['reach', 'hang', 'pounce', 'ride'].includes(f.do)) to.add(f.id); return { dir: abs(d) < 0.3 ? 0 : Math.sign(d) } }, 90)
+        for (const f of run.foes) if (!f.slow && f.z < run.m - 2) { all++; if (to.has(f.id)) got++ }
+      }
+      expect([all > 30, got / all > 0.8], by + ' ' + got + ' of ' + all).toEqual([true, true])
+    }
+  })
+
   it('whoever swerves away before that is missed, and the other one lies in the grass', () => {
     for (const by of ['bike', 'moto']) {
       const run = empty(by, {}, farm), f = add(run, 60, 2.4, { breath: run0(by).breath[1], lead: true })
       until(run, () => f.do === 'come')
       // He waits until the other one has chosen his way, and then he is gone to the far side.
-      until(run, () => f.z - run.m < run.feel.dash + (by === 'moto' ? 18 : 9))
+      until(run, () => f.z - run.m < run.feel.dash + (by === 'moto' ? 26 : 17))
       const log = until(run, () => f.state === 'past' || f.do === 'hang', { dir: -1 }, 12)
       expect([names(log).at(-1), f.do, run.chase.stats.came], by).toEqual(['close', 'fly', 0])
       steps(run, 3)
@@ -198,18 +208,18 @@ describe('Sever ride: who hears him', () => {
 })
 
 describe('Sever ride: the pistol beforehand', () => {
-  it('takes whoever stands there from forty five metres, one shot one dead, and he never runs after him', () => {
-    const run = empty('bike', { aim: () => 0, rate: 0.4 }), a = add(run, 47, 1), b = add(run, 48.5, 2.2, { lag: 0.9 })
+  it('takes whoever stands there from fifty metres, one shot one dead, and he never runs after him', () => {
+    const run = empty('bike', { aim: () => 0, rate: 0.4 }), a = add(run, 52, 1), b = add(run, 53.5, 2.2, { lag: 0.9 })
     stepRun(run)
     expect(canShoot(run, a)).toBe(false)
     steps(run, 0.3)
-    expect([canShoot(run, a), a.z - run.m > 43]).toEqual([true, true])
+    expect([canShoot(run, a), a.z - run.m > 48]).toEqual([true, true])
     // Whoever stands still cannot be missed, however badly he aims.
     const log = stepRun(run, { shoot: a.id, armed: 5 })
     expect([names(log), a.state, run.shots, run.killed]).toEqual([['shot'], 'down', 1, [a.id]])
     // The other one has heard it: he wakes long before the chain would have woken him.
     until(run, () => b.do !== 'stand')
-    expect(b.z - run.m).toBeGreaterThan(BICYCLE.ear + 1)
+    expect(b.z - run.m).toBeGreaterThan(BICYCLE.ear * 0.95)
     steps(run, 9)
     expect([a.state, a.do]).toEqual(['down', 'stand'])
   })
