@@ -125,6 +125,32 @@ describe('Sever people who work by themselves', () => {
     expect(of(next, 'birchplank')).toBe(20)
   })
 
+  it('is never just free: it is told what he waits for, and only by the name of something the hero has found before', () => {
+    const s = house({ carpentry: 2 }, ['carpenter'], { log: 9 }), why = () => Object.values(works.waits(s, 'carpenter'))
+    expect(why()).toEqual(['done'])
+    s.count['get:log'] = 9
+    expect(why()).toEqual(['lack', 'log'])
+    lay(s, { log: 90 })
+    pass(s, 1200)
+    expect([of(s, 'plank'), why()]).toEqual([60, ['done']])
+    s.count['get:birchlog'] = 1
+    expect(why()).toEqual(['lack', 'birchlog'])
+    s.estate.carpentry = 1
+    expect(why()).toEqual([''])
+    // Whoever goes out fetches it himself.
+    s.estate.carpentry = 3
+    expect(why()).toEqual(['walk'])
+    s.siege = { list: [{ n: 1, k: 'walker', v: 0 }], spots: [], doors: {} }
+    expect(why()).toEqual(['dead'])
+    for (const carpentry of [2, 3]) {
+      const full = house({ store: 2, carpentry }, ['carpenter'], { log: 40 })
+      lay(full, { stone: 20 * 62 })
+      expect([stock.used(full), works.waits(full, 'carpenter').why]).toEqual([64, 'full'])
+      pass(full, 300)
+      expect([of(full, 'log'), of(full, 'plank')]).toEqual([40, 0])
+    }
+  })
+
   it('leaves each other what both of them need, and food as long as it does not last them for two days', () => {
     const s = house({ carpentry: 2, smeltery: 2 }, ['carpenter', 'smelter'], { log: 60, iron: 40, coal: 40 })
     pass(s, 1500)

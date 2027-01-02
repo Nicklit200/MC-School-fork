@@ -151,6 +151,23 @@ describe('Sever people who go out and come home, in the game', () => {
     expect(run(60, () => of('log') === 5)).toBeLessThan(59)
   }, 60000)
 
+  it('goes on from where he is when the yard is laid out anew around him', () => {
+    home(['carpenter'], {}, { log: 12 })
+    const on = (trip: string) => { const p = him(); return p.trip === trip && !p.off && !p.come && p.o.z > 6 && p.o.z < 12 }
+    for (const trip of ['out', 'back']) {
+      expect(run(200, () => on(trip))).toBeLessThan(199)
+      const { x, z } = him().o, { load } = works.outOf(s, 'carpenter')
+      g.relay()
+      run(0.3)
+      const p = him()
+      expect([p.trip, p.gone, p.o.g.visible, Math.hypot(p.o.x - x, p.o.z - z) < 1, works.outOf(s, 'carpenter')?.load]).toEqual([trip, false, true, true, load])
+      expect(Object.entries(p.tools).filter(([k, m]: any) => /^(shoulder|logs)/.test(k) && m.visible).map(([k]) => k.split('_')[0])).toEqual([trip === 'out' ? 'shoulder' : 'logs'])
+    }
+    const p = him()
+    expect(run(60, () => !p.trip)).toBeLessThan(59)
+    expect([of('log') + of('plank') + (works.dutyOf(s, 'carpenter').extra?.now?.took?.log || 0), works.dutyOf(s, 'carpenter').walk]).toEqual([17, 1])
+  }, 60000)
+
   it('tells on the card what each of them has brought, one line for everybody', async () => {
     home(ALL, { mine: 1 }, { log: 60, iron: 20, coal: 20 })
     s.count['get:titan'] = 1
@@ -182,23 +199,42 @@ describe('Sever people who go out and come home, in the game', () => {
     said.mockRestore()
   }, 60000)
 
+  it('says as well what he needs when there is nothing to begin with, and the windows say it in pictures', () => {
+    home(['carpenter'], { carpentry: 2 }, { log: 9 })
+    delete s.count['self:carpenter']
+    s.count['get:log'] = 9
+    const p = him(), said = vi.spyOn(g.bubble, 'say'), heard = () => said.mock.calls.map((c: any[]) => c[1]).filter((v: any) => forage.BEGINS.carpenter.includes(v) || /Мне бы|Нужно:/.test(v))
+    run(60, () => { Object.assign(s, { x: p.o.x + 1.5, z: p.o.z + 1 }) })
+    expect(heard()).toEqual([forage.BEGINS.carpenter[0], 'Стою. Мне бы: сосновое бревно'])
+    said.mockRestore()
+    g.panel.open('craft', { tab: 'saw', recipe: 'plank' })
+    expect([text($('.queue p')), !!$('.queue p .miss .art')]).toEqual(['ЕгорЖдёт:', true])
+    g.panel.open('village')
+    ;($('[data-op="town:page:work"]') as HTMLButtonElement).click()
+    expect([text($('.works li .has')), !!$('.works li .has .art'), $('.works li button').className]).toEqual(['Ждёт материалСосновое бревно', true, 'free'])
+    g.panel.close()
+    lay({ log: 40 })
+    expect(run(40, () => of('plank') > 1)).toBeLessThan(39)
+  }, 60000)
+
   it('leaves room for him in the windows: who is out, what he keeps ready, and that an order calls him home', () => {
     home(['carpenter'], {}, { log: 40, birchlog: 20 })
     const p = him()
     run(60, () => p.gone)
+    const page = () => { g.panel.open('village'); ($('[data-op="town:page:work"]') as HTMLButtonElement).click(); return text($('.works li')) }
+    expect(page()).toMatch(/^Егор, плотник ?Ушёл за брёвнами ?Скоро вернётся ?Находки отнесёт на склад$/)
     g.panel.open('craft', { tab: 'sawmill', recipe: 'plank' })
     expect([text($('.queue p')), text($('.card.on .keeps')), text($('.keep'))]).toEqual(['ЕгорУшёл за брёвнами', '60', '60держит'])
     expect(works.label(s, 'sawmill')).toBe('Лесопилка: Егор ушёл за брёвнами')
     ;($('[data-op="order:keep"]') as HTMLButtonElement).click()
     expect([s.keep, $('.card.on .keeps')]).toEqual([{ plank: 0 }, null])
     ;($('[data-op="order:keep"]') as HTMLButtonElement).click()
-    expect(s.keep.plank).toBe(20)
+    expect([s.keep.plank, text($('.keep'))]).toEqual([60, '60держит'])
     ;($('[data-op="order:put"]') as HTMLButtonElement).click()
     expect(works.outOf(s, 'carpenter').till - s.time).toBeLessThanOrEqual(forage.HOME)
     expect($('#overlay').textContent).not.toMatch(/[–—]|undefined|NaN/)
-    g.panel.open('village')
-    ;($('[data-op="town:page:work"]') as HTMLButtonElement).click()
-    expect(text($('.works li'))).toMatch(/Ушёл за брёвнами.*Скоро вернётся/)
+    // With an order it says how far he is with that.
+    expect(page()).toMatch(/^Егор, плотник ?Ушёл за брёвнами.*0 \/ 1/)
     g.panel.close()
     run(60, () => !works.outOf(s, 'carpenter'))
     expect(works.outOf(s, 'carpenter')).toBeNull()

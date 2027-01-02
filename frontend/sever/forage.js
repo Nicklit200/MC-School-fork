@@ -55,8 +55,9 @@ const lasts = (s) => (asked.s === s && asked.at === s.time ? asked.days : (asked
 // So many of it this one may take for what nobody has asked him for.
 export const spare = (s, k, w) => (ITEMS[k].food && !(lasts(s) >= DAYS) ? 0 : Math.max(0, sumOf(s.chest, k) - leave(s, k) - others(s, k, w)));
 // So many of a thing still find a place, and the last ones on the shelves are kept free for what the hero brings himself.
-const FREE = 12;
-export const place = (s, k) => { const most = ITEMS[k].max || 1; return s.chest.reduce((n, o) => n + (o?.k === k ? Math.max(0, most - o.n) : 0), 0) + Math.max(0, room(s) - used(s) - Math.ceil(room(s) / FREE)) * most; };
+const FREE = 12, spaces = (s) => Math.max(0, room(s) - used(s) - Math.ceil(room(s) / FREE));
+export const tight = (s) => !spaces(s);
+export const place = (s, k) => { const most = ITEMS[k].max || 1; return s.chest.reduce((n, o) => n + (o?.k === k ? Math.max(0, most - o.n) : 0), 0) + spaces(s) * most; };
 
 // ---------- the way out and home ----------
 // Seconds of play: from his bench out there and back to the storehouse, and how long he is at home between two ways at least. HOME: from the
@@ -89,7 +90,7 @@ const fitting = (s, n) => { const all = [...new Set(["moto", "grom"].flatMap((k)
 // out, lacks: what an order of his waits for. First a load with something of that, then one of which nothing is missing, then one of which there
 // is at least something. Titanium he only ever finds by luck.
 export function find(s, w, n = 0, lacks = []) {
-  const row = LOADS[w] || [], lies = tally(s.chest), free = Math.max(0, room(s) - used(s) - Math.ceil(room(s) / FREE));
+  const row = LOADS[w] || [], lies = tally(s.chest), free = spaces(s);
   // So many of it still find a place, and are wanted.
   const fits = (k) => { const most = ITEMS[k].max || 1, had = lies[k] || 0; return Math.max(0, Math.min(Math.ceil(had / most) * most - had + free * most, k in ENOUGH ? ENOUGH[k] - had : Infinity)); };
   let whole = null, some = null;

@@ -871,6 +871,8 @@ export function createLife(g) {
     many: () => list.filter((p) => !guest(p) && !p.inside).length,
     // His master has something to do now: he leaves what he does and goes there.
     hurry(k) { const p = list.find((v) => v.k === k); if (!p || p.inside || p.out || p.seat || p.trip || alarm || council || (p.at?.id === "work" && (p.at.duty || null) === busy(k))) return; if (p.pal) p.pal = p.pal.pal = null; Object.assign(p, { rush: true, look: 0, again: 0, at: null, way: null, aside: null, was: null }); },
+    // The yard is laid out anew while somebody is on his way out or home: he goes on from where he was. Out in the grass nobody looks at him.
+    resume(p, was) { if (!p.gone || alarm || !was.trip || was.gone || was.off || was.come) return; Object.assign(p, { gone: false, inside: false, trip: was.trip === "back" ? "back" : "" }); p.o.empty = false; p.o.g.visible = true; if (p.trip) trip(p).here = 1; },
     // Somebody comes through this gate.
     near: (o, r = 1.3) => list.some((p) => !p.inside && far(p.o, o) < r),
     // The one the hero could talk to, if there is nothing else for his hand.

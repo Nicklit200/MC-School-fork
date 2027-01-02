@@ -2360,13 +2360,13 @@ function lend() {
 }
 // The yard is laid out anew while he looks at it: everybody and everything stays where it is.
 function relay() {
-  const { x, y, z } = camAt, at = cam.position.clone(), way = cam.quaternion.clone(), stood = new Map(life.list.map((p) => [p.k, [p.o.x, p.o.z, p.dir]]));
+  const { x, y, z } = camAt, at = cam.position.clone(), way = cam.quaternion.clone(), stood = new Map(life.list.map((p) => [p.k, [p.o.x, p.o.z, p.dir, p]]));
   load(false, true);
   // Whoever lies where a wall stands now lies beside it.
   for (const c of corpses) if (world.blocked(c.x, c.z, 0.2)) { unstick(c); for (const m of [c.g, c.stain]) if (m) Object.assign(m.position, { x: c.x, z: c.z }); }
   const free = (x, z) => !world.blocked(x, z, 0.2) && !shutIn({ x, z });
   // Everybody is still where he was, unless a wall stands there now.
-  for (const p of life.list) { const q = stood.get(p.k); if (q && free(q[0], q[1])) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); } }
+  for (const p of life.list) { const q = stood.get(p.k); if (q && free(q[0], q[1])) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); life.resume(p, q[3]); } }
   camAt.set(x, y, z);
   cam.position.copy(at);
   cam.quaternion.copy(way);

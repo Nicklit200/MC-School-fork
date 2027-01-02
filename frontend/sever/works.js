@@ -13,7 +13,7 @@ import { shotsOf, isGun } from "./guns.js";
 import { burns, all as mines, played, reach, sane as sound, shelve, batch } from "./labor.js";
 import { TIMES, learned } from "./table.js";
 import { knows, seek } from "./prints.js";
-import { AGAIN, APART, AWAY, HOME, LATE, SMALL, STAY, USUAL, besieged, find, gone, place, self, spare, walks } from "./forage.js";
+import { AGAIN, APART, AWAY, HOME, LATE, SMALL, STAY, USUAL, besieged, find, gone, place, self, spare, tight, walks } from "./forage.js";
 
 // ---------- the numbers ----------
 // So many have to live here, and so far the border of the yard lies then: a third more room than before.
@@ -170,7 +170,7 @@ export function cancel(s, x, i) {
 // Always so many of it on the shelves: only of what piles up, and as long as its master lives here.
 export const piles = (k) => !!RECIPES[k]?.at && (ITEMS[k].max || 1) > 1 && (isLoot(k) || !!ITEMS[k].buff);
 // What the hero has said counts, and only without a word from him what is usual. 0: he has said that there is to be none.
-const usual = (s, k) => { const w = WHO[standOf(s, k)]; return self(s, w) ? USUAL[w][k] || 0 : 0; };
+export const usual = (s, k) => { const w = WHO[standOf(s, k)]; return self(s, w) ? USUAL[w][k] || 0 : 0; };
 export const kept = (s, k) => s.keep?.[k] ?? usual(s, k);
 export function hoard(s, k, n) {
   if (!piles(k)) return false;
@@ -320,6 +320,16 @@ export function stateOf(s, x) {
   const lacks = jobs.map((job) => { const { lack } = job === at ? { lack: {} } : piece(s, standOf(s, job.k), job); return Object.keys(lack).length ? lack : null; });
   const first = !at && jobs.length && !lacks.some((v) => !v) ? lacks[0] : null;
   return { who: w, home: lives(s, w), jobs, at, extra, lacks, stuck: o.ready || o.out ? null : first, full: !!o.ready, out: o.out || null, free: lives(s, w) && !jobs.length && !o.ready && !o.out, off, sum: jobs.reduce((a, q) => a + rest(s, q), jobs.length && o.out ? Math.max(0, o.out.till - s.time) : 0) };
+}
+// Somebody who works by himself has neither an order nor anything in his hands: what he waits for. "dead": they stand at the house and he would
+// go out, "walk": he is about to, "lack": k is missing for what he keeps ready, something the hero has found before, "full": there is hardly any
+// room, "done": enough of everything lies there. "": he is just free.
+export function waits(s, x) {
+  const w = who(x), met = (k) => k && (s.count["get:" + k] || s.count["craft:" + k]) > 0;
+  if (!self(s, w)) return { why: "" };
+  if (walks(s, w) && find(s, w, dutyOf(s, w).walk || 0)) return { why: besieged(s) ? "dead" : "walk" };
+  const row = Object.keys(USUAL[w]), low = low1(s, w).sort((a, b) => row.indexOf(a.k) - row.indexOf(b.k)), k = low.map((job) => Object.keys(piece(s, seatAt(s, job), { ...job, done: 0 }).lack)[0]).find(met);
+  return k ? { why: "lack", k } : { why: tight(s) && (low.length || walks(s, w)) ? "full" : "done" };
 }
 // The station at which somebody has something in his hands right now, or nothing. Asked for every picture, so nothing is counted here.
 export function busyAt(s, w) {
