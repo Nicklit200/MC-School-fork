@@ -64,12 +64,13 @@
 .pin .who svg { display: block; width: 100%; height: 100%; }
 /* What has been announced: it glows, over the place where it has happened. */
 .news { position: absolute; left: 0; top: 0; pointer-events: auto; z-index: 2; gap: 5px; height: 28px; padding: 0 10px 0 2px; border-radius: 15px; background: linear-gradient(#4b3509f2, #33240af2); box-shadow: 0 0 0 1.5px #ffcf63, 0 0 16px 3px #ffb83c8c; color: #ffe9ae; font-size: clamp(11.5px, calc(var(--k) * 11.8), 15px); line-height: 1; white-space: nowrap; will-change: transform; }
-.news:before { content: ""; position: absolute; left: 14px; top: 50%; width: 32px; height: 32px; margin: -16px; border-radius: 50%; border: 2px solid #ffd36a; animation: glow 1.9s ease-out infinite; }
+.news:before { content: ""; position: absolute; left: 14px; top: 50%; width: 32px; height: 32px; margin: -16px; border-radius: 50%; border: 2px solid #ffd36a; animation: news 1.9s ease-out infinite; }
 .news:after { content: ""; position: absolute; inset: -9px -4px; border-radius: 22px; }
 .news i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #ffdc80, #d8961f 74%); color: #2a1a04; }
 .news i svg { width: 17px; height: 17px; }
 .small .news { padding: 0 2px; } .small .news span { display: none; }
-@keyframes glow { 0% { opacity: 0.95; transform: scale(0.82); } 100% { opacity: 0; transform: scale(1.75); } }
+/* A name of its own: "glow" is what a button does that is on, see style.css. */
+@keyframes news { 0% { opacity: 0.95; transform: scale(0.82); } 100% { opacity: 0; transform: scale(1.75); } }
 /* Smoke from a chimney in the wood: somebody makes fire there. */
 .plume { position: absolute; left: 50%; top: 0; width: 0; height: 0; pointer-events: none; z-index: -1; }
 .plume b { position: absolute; left: -9px; bottom: 0; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #ebe7ddd9, #b9bab6a8 38%, #8f949200 70%); opacity: 0; animation: plume 6s linear infinite; }

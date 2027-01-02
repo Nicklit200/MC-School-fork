@@ -272,6 +272,9 @@ describe('Sever: the boxes in the big places', () => {
       }
     }
   })
+  it('have many more corners in every place than boxes, so that they stand elsewhere every time', () => {
+    for (const zone of BIG) { const w = createWorld(new Group(), Object.assign(game(), { zone }), true) as any; expect(PLACES[zone].at.filter(([x, z]: any) => !w.place.hits(x, z, 0.5)).length, ZONES[zone].name).toBeGreaterThanOrEqual(PLACES[zone].n + 4) }
+  })
   it('put a part of it into workbenches, boots and shelves, and altogether it is what the place is good for', () => {
     for (const z of [4, 5]) {
       const s = game(), r = dice(z + 60)

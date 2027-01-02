@@ -10,7 +10,7 @@ import { carry, clamp, ease, out, over, pull, span } from "./deeds.js";
 import { apart, rand } from "./dice.js";
 import { EU, frame, mesh } from "./layers.js";
 import { V, around } from "./palms.js";
-import { COAL, GOLD, OFF, begin, calls, fault, gone, grip, heatAt, hold, inside, push, raw, sear, turn, way, worth } from "./sear.js";
+import { COAL, GOLD, OFF, SOOT, begin, calls, fault, gone, grip, heatAt, hold, inside, push, raw, sear, turn, way, worth } from "./sear.js";
 import { CUT, HIGH, LONG, PITCH, grains, mix, piece, loaf, pool, steak, wipe } from "./steak.js";
 import { flames, motes } from "./worksite.js";
 
@@ -145,14 +145,15 @@ export function roasting(k, o) {
     set0(0.94);
     light.dir.copy(F.u).multiplyScalar(-0.72).addScaledVector(UP, 0.66).addScaledVector(F.h, 0.42).normalize();
     sun.target.position.copy(F.at(0, G, 0.3)); sun.target.updateMatrixWorld(); sun.position.copy(sun.target.position).addScaledVector(light.dir, 3);
-    sun.color.setHex(0xffc08a); sun.intensity = 1.55; sky.color.setHex(0x8f93b4); sky.groundColor.setHex(0x5e4030); sky.intensity = 0.95;
-    k.scene.fog.color.multiplyScalar(0.62); k.scene.fog.near = 9; k.scene.fog.far = 46;
+    sun.color.setHex(0xffc08a); sun.intensity = 1.65; sky.color.setHex(0x8f93b4); sky.groundColor.setHex(0x5e4030); sky.intensity = 1.8;
+    k.scene.fog.color.multiplyScalar(0.92); k.scene.fog.near = 9; k.scene.fog.far = 46;
     U.air.value.setRGB(0.3, 0.2, 0.15);
     return light.state;
   };
   k.day(1);
-  const seen = V();
-  k.alive.push(() => { for (const h of k.hands) { seen.copy(h.p).applyMatrix4(k.cam.matrixWorldInverse); h.shown = seen.y > seen.z * 0.62 - 0.05; } });
+  // One hand is enough for all of it. The other one never comes into the picture, not even on its way to its place.
+  const seen = V(), { right } = k; k.left.shown = false;
+  k.alive.push(() => { seen.copy(right.p).applyMatrix4(k.cam.matrixWorldInverse); right.shown = seen.y > seen.z * 0.62 - 0.05; });
 
   // ---------- the fire ----------
   const coals = embers(apart(131, () => Array.from({ length: 140 }, () => {
@@ -182,10 +183,12 @@ export function roasting(k, o) {
   pose();
 
   // ---------- his hands ----------
-  const HOLD = { u: 0, open: 1, tip: F.at(0.34, G + 0.1, 0.1), dir: V() }, grab = (h, p, ax, stiff = 30) => { k.busy(h); h.stiff = stiff; h.aim(...around(p, ax, h.elbow, h.side, 0.028, 0.03), "fist"); };
+  // Nothing is nearer to his eyes than his own arm: whatever it would touch on its way, the iron or the board, lies behind it.
+  right.mesh.onBeforeRender = (R) => R.getContext().depthRange(0, 0.3); right.mesh.onAfterRender = (R) => R.getContext().depthRange(0, 1);
+  const grab = (h, p, ax, stiff = 30) => { k.busy(h); h.stiff = stiff; h.aim(...around(p, ax, h.elbow, h.side, 0.028, 0.03), "fist"); };
   // tip: where the tongs take hold, lean: the way they point. open: how far.
   function pinch(tip, dir, open, stiff = 34) {
-    const d = HOLD.dir.copy(dir).normalize(), p = V().copy(tip).addScaledVector(d, -ARM), x = V().crossVectors(d, UP).normalize(), y = V().crossVectors(x, d), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, V().copy(d).negate()));
+    const d = V().copy(dir).normalize(), p = V().copy(tip).addScaledVector(d, -ARM), x = V().crossVectors(d, UP).normalize(), y = V().crossVectors(x, d), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, V().copy(d).negate()));
     tool.set(open); k.show(tool.g, k.right, p, q); grab(k.right, p, d, stiff);
   }
   const SIDE = V().copy(F.u).multiplyScalar(-0.86).addScaledVector(UP, -0.3).addScaledVector(F.h, -0.34);
@@ -208,7 +211,7 @@ export function roasting(k, o) {
     if (q) {
       // Where the iron is hotter it hisses louder and more fat jumps: he hears and sees it as soon as he pushes it there.
       const v = q.a[q.down], wet = lies ? 1 : 0, heat = heatAt(q, q.x);
-      meat.show(q, t); fry += (wet * clamp(0.35 + v * 0.7) * (0.5 + 0.5 * heat) * (v < GOLD[1] + 0.3 ? 1 : 0.5) - fry) * (1 - exp(-dt * 6)); uni.fry.value = min(1, fry); steam.u.thin.value += ((lies || S.calm > 1 ? 1 : 0.25) - steam.u.thin.value) * (1 - exp(-dt * 11));
+      meat.show(q, t); uni.low.value += (q.down - uni.low.value) * (1 - exp(-dt * 9)); fry += (wet * clamp(0.35 + v * 0.7) * (0.5 + 0.5 * heat) * (v < GOLD[1] + 0.3 ? 1 : 0.5) - fry) * (1 - exp(-dt * 6)); uni.fry.value = min(1, fry); steam.u.thin.value += ((lies || S.calm > 1 ? 1 : 0.25) - steam.u.thin.value) * (1 - exp(-dt * 11));
       // White and thick as long as it is wet, thin when it is golden, dark when it burns.
       const thick = lies ? max(0.62 * (1 - span(v, 0.35, 1)), 0.1, 1.15 * span(v, GOLD[1] - 0.05, 1.75)) : 0.16 * S.calm, dark = max(span(v, GOLD[1] - 0.08, 1.7), 0.7 * clamp(q.soot[q.down]));
       sizzle += (thick - sizzle) * (1 - exp(-dt * 3)); smoke += (dark - smoke) * (1 - exp(-dt * 2));
@@ -222,7 +225,9 @@ export function roasting(k, o) {
   });
 
   // Where he sits, and how he looks at the board.
-  const view = { fire: { p: F.at(0.01, G + 0.222, 0.445), at: F.at(0, G + 0.004, 0.0), n: F.h }, hang: { p: F.at(0.02, G + 0.34, 0.66), at: F.at(0.03, G + 0.1, 0), n: F.h }, board: { p: F.at(0.02, BOARD[1] + 0.27, BOARD[2] + 0.43), at: F.at(0, BOARD[1] + 0.035, BOARD[2] - 0.02), n: F.h }, end: { p: F.at(0.0, BOARD[1] + 0.2, BOARD[2] + 0.4), at: F.at(0, BOARD[1] + 0.055, BOARD[2] - 0.05), n: F.h } };
+  const view = { fire: { p: F.at(0.01, G + 0.18, 0.42), at: F.at(0, G + 0.012, 0), n: F.h }, hang: { p: F.at(0.02, G + 0.34, 0.66), at: F.at(0.03, G + 0.1, 0), n: F.h }, board: { p: F.at(0.02, BOARD[1] + 0.27, BOARD[2] + 0.43), at: F.at(0, BOARD[1] + 0.035, BOARD[2] - 0.02), n: F.h }, end: { p: F.at(0.0, BOARD[1] + 0.2, BOARD[2] + 0.4), at: F.at(0, BOARD[1] + 0.055, BOARD[2] - 0.05), n: F.h } };
+  // A glass that is not so wide shows less to both sides: then he sits farther back, so that he sees his piece at both ends of the iron. at: what he looks at instead.
+  const back = V(), sits = ({ p, at }, sec, to = at) => k.stand(back.copy(at).lerp(p, clamp((1.95 * k.H) / k.W, 1, 1.6)), to, sec);
   const glimpse = halo(k, (b) => b.cyl("plain", 0xffffff, 0, 0, 0, LONG * K * 0.86, 0.004, 30, LONG * K * 0.86));
   glimpse.position.copy(F.at(0, G + 0.006, 0)); glimpse.quaternion.copy(F.q); glimpse.scale.z = 0.72;
 
@@ -243,7 +248,7 @@ export function roasting(k, o) {
       const skill = worth(q);
       k.log = [{ all: o.all, a: [...q.a], soot: [...q.soot], turns: q.turns, inside: inside(q), skill, lay: +(t1 - t0).toFixed(1), roast: +(k.clock() - t1).toFixed(1) }];
       // All of it is his before it is shown: he may leave at any moment from now on.
-      const r = o.rest(skill);
+      const r = o.rest(skill, fault(q, 0) + fault(q, 1) < 1);
       now.phase = "cut";
       yield* taken();
       yield* cuts();
@@ -258,7 +263,7 @@ export function roasting(k, o) {
     const from = { p: F.at(0.2, G + 0.2, 0.06), q: new T.Quaternion() }, to = { p: F.at(0, G, 0).add(half), q: new T.Quaternion() };
     // u: from hanging, 0, to lying, 1.
     const hang = (p, u, t = k.clock()) => { const s = 1 - u; L.p.copy(p); L.tip = 1.16 * s + 0.05 * s * sin(t * 2.4); L.roll = -0.5 * s + 0.06 * s * sin(t * 1.9 + 1); L.yaw = YAW * u - 0.12 * s; pose(); pinch(on(LONG * 0.93, 0, 0.0), SIDE, 0.3); };
-    k.stand(view.hang.p, view.hang.at, 5);
+    sits(view.hang, 5);
     meat.show(q, 0);
     if (!o.deft) {
       say("Положите мясо на решётку");
@@ -267,7 +272,7 @@ export function roasting(k, o) {
     } else yield* over(0.5, (u) => hang(at.lerpVectors(from.p, to.p, ease(u)), ease(u)));
     L.p.copy(to.p); L.tip = L.roll = 0; L.yaw = YAW; pose();
     lands(1);
-    k.stand(view.fire.p, view.fire.at, 4.5);
+    sits(view.fire, 4.5);
     yield* over(0.3, (u) => { pinch(on(LONG * 0.97, 0, 0.02).addScaledVector(F.u, 0.09 * ease(u)).addScaledVector(UP, 0.05 * ease(u)), SIDE, 0.3 + 0.5 * u); });
   }
   // The raw side meets the iron: it hisses, steam shoots up, fat jumps.
@@ -279,9 +284,9 @@ export function roasting(k, o) {
   }
   // As long as it lies on the iron. Everything he knows he sees.
   function* roasts(h) {
-    let told = "", x = 0, z = 0, vx = 0, idle = 0, reach = 0, held = 0, ask = 0;
+    let told = "", x = 0, z = 0, vx = 0, held = 0, ask = 0;
     k.swap = "both";
-    say("Смотрите, как оно румянится");
+    say("Смотрите на край мяса: он румянится");
     for (;;) {
       const dt = yield, { thumb } = k, a = k.pixels(F.at(0, G, 0)), b = k.pixels(F.at(REACH, G, 0)), c = k.pixels(F.at(0, G, NEAR)), w = max(60, (b[0] - a[0]) * 0.82), d = max(16, c[1] - a[1]), was = q.x;
       hold(h, dt, thumb);
@@ -298,16 +303,16 @@ export function roasting(k, o) {
       // Soot where the flame stands.
       for (const s of [0, 1]) { const m = s ? uni.soot1.value : uni.soot0.value; if (s === i && q.soot[i] > m.w && fl) m.set(((fl.x - q.x) * REACH) / K, 0.02, 0.07 + 0.06 * clamp(q.soot[i]), 0); m.w = q.soot[s] * 0.9; }
       // His tongs hold it as long as his thumb is down, and wait beside it when it is not.
-      held += ((h.held && !h.spent ? 1 : 0) - held) * (1 - exp(-dt * 13)); reach += (1 - reach) * (1 - exp(-dt * 6));
+      held += ((h.held && !h.spent ? 1 : 0) - held) * (1 - exp(-dt * 13));
       const far = 1 - held; pinch(on(LONG * 0.95, 0, 0.0).addScaledVector(F.u, 0.035 * far).addScaledVector(UP, 0.02 * far + 0.003 * sin(k.clock() * 1.6) * far).addScaledVector(F.h, 0.02 * far), SIDE, 0.27 + 0.22 * far, 40);
       if (q.fell) { k.play("roast-drip"); const p = F.at(W(q.flare.x), G - 0.02, 0.06); for (let j = 0; j < 7; j++) fat.add({ x: p.x + rnd(-0.01, 0.01), y: p.y - j * 0.012, z: p.z + rnd(-0.01, 0.01), vx: 0, vy: -0.4, vz: 0, life: 0.34, s: 0.005, r: 1, g: 0.8, b: 0.4, fall: 7 }); S.gust = max(S.gust, 0.35); }
       if (fl && fl.u > 0.3 && !fl.heard) { fl.heard = true; k.play("roast-flare"); k.jolt(0.3, F.h); k.buzz(16); }
       // ---------- what he is told, the first two times ----------
-      const does = calls(q); idle = h.held ? 0 : idle + dt;
+      const does = calls(q);
       if (does === "aside" && told !== "fire") { told = "fire"; if (o.talk && !now.burnt) { now.burnt = 1; k.line("Вспыхнул жир, отодвиньте мясо"); } }
-      else if (does && does !== "aside" && told !== does + q.turns) { told = does + q.turns; if (does === "turn" && q.turns < 2) say("Пора перевернуть: смахните вверх"); else if (does === "off") say("Готово, тяните к себе"); }
+      else if (does && does !== "aside" && told !== does + q.turns) { told = does + q.turns; if (does === "turn" && q.turns < 2) say("Пора перевернуть: смахните вверх"); else if (does === "off") say(fault(q, 0) + fault(q, 1) < 1 ? "Готово, тяните к себе" : "Хватит, тяните к себе"); }
       wants(does, h, w);
-      if (h.flick) { yield* tossed(h); x = q.x; z = q.z; vx = 0; idle = 0; }
+      if (h.flick) { yield* tossed(h); x = q.x; z = q.z; vx = 0; }
       if (off || gone(q)) break;
     }
     k.want = null; k.swap = false;
@@ -329,13 +334,13 @@ export function roasting(k, o) {
       sear(q, k.dt);
       // In the middle it goes slower: there its done side looks at him.
       const w = clamp(u + 0.115 * sin(2 * P * u)), y = 4 * u * (1 - u);
-      k.stand(view.fire.p, eye.copy(view.fire.at).addScaledVector(UP, 0.085 * sin(u * P)), 9); S.show = sin(u * P); L.p.lerpVectors(from, to, u).addScaledVector(UP, high * y).addScaledVector(F.h, -0.05 * y); L.over = side + w; L.tip = 0.16 * sin(u * P); L.roll = 0.08 * sin(u * P * 2); pose();
+      sits(view.fire, 9, eye.copy(view.fire.at).addScaledVector(UP, 0.085 * sin(u * P))); S.show = sin(u * P); L.p.lerpVectors(from, to, u).addScaledVector(UP, high * y).addScaledVector(F.h, -0.05 * y); L.over = side + w; L.tip = 0.16 * sin(u * P); L.roll = 0.08 * sin(u * P * 2); pose();
       if (!half2 && u > 0.5) { half2 = true; turn(q); }
       const r = ease(min(1, t * 9)) * (1 - ease(clamp(u * 1.4 - 0.4)));
       pinch(F.at(W(q.x) + LONG * K * 0.95 + 0.1, G + 0.085 + 0.11 * r, 0.06), SIDE, 0.55 + 0.3 * r, 26);
       hold(h, k.dt, k.thumb); S.flash = max(S.flash, 0.1);
     });
-    k.stand(view.fire.p, view.fire.at, 6); S.show = 0; L.over = (side + 1) % 2; L.tip = L.roll = 0; q.on = true; q.z = 0; L.p.copy(to); pose(); lands(0.9);
+    sits(view.fire, 6); S.show = 0; L.over = (side + 1) % 2; L.tip = L.roll = 0; q.on = true; q.z = 0; L.p.copy(to); pose(); lands(0.9);
     k.play("roast-slap");
     const v = fault(q, 1 - q.down), pale = q.a[1 - q.down] < GOLD[0];
     if (q.turns < 3) say(!v ? "Отличная корочка" : pale ? "Ещё бледное, потом переверните" : "Корочка подгорела");
@@ -345,31 +350,32 @@ export function roasting(k, o) {
   function* taken() {
     lies = false; q.on = false; q.flare = null;
     const from = V().copy(L.p), to = F.at(0, BOARD[1] + 0.001, BOARD[2] - 0.055).add(half), t = L.tip;
-    k.play("roast-off"); k.stand(view.board.p, view.board.at, 4.2);
+    k.play("roast-off"); sits(view.board, 4.2);
     yield* over(0.62, (u) => { const w = ease(u); L.p.lerpVectors(from, to, w).addScaledVector(UP, 0.13 * sin(w * P)); L.tip = t * (1 - w) - 0.3 * sin(w * P); L.yaw = YAW * (1 - w) + 0.03 * w; L.roll = 0; pose(); pinch(on(LONG * 0.95, 0, 0), SIDE, 0.27, 50); S.board = w; });
     L.p.copy(to); L.tip = L.roll = 0; L.yaw = 0.03; pose();
     k.play("roast-slap", 0.8); k.play("hand-board", 0.7); k.jolt(0.3, UP); S.calm = 1.6;
     yield* over(0.24, (u) => pinch(on(LONG * 0.97, 0, 0.02).addScaledVector(F.u, 0.16 * u).addScaledVector(UP, 0.08 * u), SIDE, 0.3 + 0.5 * u));
   }
-  // One stroke across, and it lies open.
+  // One stroke, whichever way he likes, and it lies open: the knife goes along with his thumb and sinks.
   function* cuts() {
-    const line = V().copy(L.p).addScaledVector(F.h, CUT * K), top = L.p.y + half.y, low = L.p.y - half.y; let cut = 0;
-    const blade = (u) => { const deep2 = clamp(u * 1.12 - 0.06), p = V().copy(line).addScaledVector(F.u, 0.2 + 0.16 * u); p.y = top + 0.034 - (top - low + 0.01) * deep2; carve(p, 0.1 * (1 - deep2)); };
+    const line = V().copy(L.p).addScaledVector(F.h, CUT * K), top = L.p.y + half.y, low = L.p.y - half.y; let cut = 0, drawn = 0, from = null;
+    const blade = (u) => { const deep2 = clamp(u * 1.12 - 0.06), p = V().copy(line).addScaledVector(F.u, 0.26 + drawn * u); p.y = top + 0.034 - (top - low + 0.01) * deep2; carve(p, 0.1 * (1 - deep2)); };
     k.rest(9); blade(0);
-    say("Разрежьте поперёк");
-    yield* pull(k, { at: V().copy(line).addScaledVector(F.u, -0.13), dir: [1, 0], pulls: 1, long: 150, sound: "roast-saw", grab: "hand-none", notch: 5, step(u) { blade(u); if (u > 0.2) meat.open(0, L.over > 0.5, SLIT * span(u, 0.2, 1) ** 1.3); if (u - cut > 0.12) { cut = u; spit(V().copy(line).addScaledVector(F.u, -0.1 + 0.2 * u).setY(top), 1, 0.5); } uni.fry.value = 0.2; } });
+    say("Разрежьте: проведите пальцем");
+    yield* pull(k, { at: V().copy(line).addScaledVector(F.u, -0.13), dir: [1, 0], any: true, pulls: 1, long: 150, sound: "roast-saw", grab: "hand-none", notch: 5, step(u, dt, down) { const { thumb } = k; if (!down) from = null; else { if (from === null || thumb.hit) from = thumb.x; const x = clamp((thumb.x - from) / 70, -1, 1); drawn += (x * (x > 0 ? 0.12 : 0.07) - drawn) * (1 - exp(-dt * 14)); } blade(u); if (u > 0.2) meat.open(0, L.over > 0.5, SLIT * span(u, 0.2, 1) ** 1.3); if (u - cut > 0.12) { cut = u; spit(V().copy(line).addScaledVector(F.u, -0.1 + 0.2 * u).setY(top), 1, 0.5); } uni.fry.value = 0.2; } });
     yield* over(0.1, (u) => blade(1 + 0.1 * u));
   }
   // What has become of it, and of the rest of his order: that lies on the iron behind it, done as well as this one.
   function* ends(r, skill) {
     const kind = inside(q), other = L.over > 0.5;
-    k.play(kind === "juicy" ? "roast-open" : kind === "raw" ? "hand-slap" : "roast-dry"); k.rest(7); k.stand(view.end.p, view.end.at, 3.4); k.line(r.line);
+    k.play(kind === "juicy" ? "roast-open" : kind === "raw" ? "hand-slap" : "roast-dry"); k.rest(7); sits(view.end, 3.4); k.line(r.line);
     juice.m.position.copy(F.at(0, BOARD[1] + 0.0022, BOARD[2] + 0.095)); juice.m.quaternion.copy(F.q);
     yield* over(0.62, (u) => { const e = u < 0.72 ? ease(u / 0.72) : 1 + 0.05 * sin(((u - 0.72) / 0.28) * P); meat.open(e, other, SLIT); if (kind !== "dry") juice.set((kind === "juicy" ? 0.182 : 0.165) * ease(u)); uni.open.value = ease(u); S.calm = 1.4 + 1.8 * sin(min(1, u * 1.4) * P); });
-    const n = min(13, max(0, r.good + r.more - 1)), bad = min(3, r.bad), geo = piece(), black = mix(0.2), rest = [];
-    k.drops.push(() => { geo.dispose(); wipe(black); });
-    { const u = black.userData.uni; u.done.value.set(COAL * 0.9, COAL * 0.86); u.bars.value.copy(uni.bars.value); u.shrink.value = 1; u.glowing.value = 0.6; }
-    for (let i = 0; i < n + bad; i++) { const m = loaf(geo, i < n ? meat.mat : black); m.scale.setScalar(K * 0.72); m.visible = false; put(m); rest.push({ m, bad: i >= n, gold: i >= n - r.more && i < n }); }
+    const n = min(13, max(0, r.good + r.more - 1)), bad = min(3, r.bad), geo = piece(), lost = mix(0.2), rest = [], pale = max(...q.a) <= GOLD[1] && max(...q.soot) < SOOT[1];
+    k.drops.push(() => { geo.dispose(); wipe(lost); });
+    // What is spoilt is so as he has spoilt this one: gone to coal, or as raw as it came.
+    { const u = lost.userData.uni; if (!pale) { u.done.value.set(COAL * 0.9, COAL * 0.86); u.shrink.value = 1; u.glowing.value = 0.6; } u.bars.value.copy(uni.bars.value); }
+    for (let i = 0; i < n + bad; i++) { const m = loaf(geo, i < n ? meat.mat : lost); m.scale.setScalar(K * 0.72); m.visible = false; put(m); rest.push({ m, bad: i >= n, gold: i >= n - r.more && i < n }); }
     const heap = (i) => { const col = i % 4, row = floor(i / 4) % 2, high = floor(i / 8); return { p: F.at((col - 1.5) * 0.205 + (row ? 0.03 : -0.02), G + high * HIGH * K * 0.84, (row ? 0.095 : -0.12) + 0.012 * sin(i * 5.1)), q: new T.Quaternion().copy(F.q).multiply(EU(0, 0.5 + 0.35 * sin(i * 3.7), 0)) }; };
     if (rest.length) {
       const sec = clamp(0.3 + rest.length * 0.06, 0.4, 1.15), one = 0.3;
@@ -382,6 +388,6 @@ export function roasting(k, o) {
     }
     if (skill > 0) k.play("craft-gold"); else if (skill < 0) k.play("craft-lost");
     // He bends over it once more.
-    yield* over(1.4, (u) => k.stand(at.copy(view.end.p).lerp(view.end.at, 0.13 * ease(u)), view.end.at, 3));
+    yield* over(1.4, (u) => sits({ p: at.copy(view.end.p).lerp(view.end.at, 0.13 * ease(u)), at: view.end.at }, 3));
   }
 }

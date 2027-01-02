@@ -7,7 +7,7 @@ import { WINGS } from "./plot.js";
 // From its middle to the gate, and where the car stands.
 export const D = 3.6, BERTH = { x: 0, z: 0 };
 // The chest with the tools at the right wall: what the hand button means in here.
-export const DESK = { x: 2.75, z: -1.55, hw: 0.28, hd: 0.48 };
+export const DESK = { x: 2.75, z: -1.75, hw: 0.28, hd: 0.48 };
 export const partsOf = (at) => [inYard(at, DESK)];
 export const deskOf = (at) => inYard(at, DESK);
 // Is this point in the hall, or before its gate?

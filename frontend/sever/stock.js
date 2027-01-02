@@ -2,7 +2,7 @@
 // there can be. Whatever a station needs comes from there. How long it takes: labor.js and works.js.
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
-import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
+import { STORE, count, give, hasOne, make, missing, note, pour, put, slotCount, staffed, take, tidy } from "./inventory.js";
 import { runs } from "./grom.js";
 import { atHome } from "./fallen.js";
 import { knows as drawn } from "./prints.js";
@@ -64,7 +64,7 @@ export function grant(s, k, n = 1, w) {
 }
 
 // What he has in his hands and on his belt. Clothes are no part of it: what he takes off goes home.
-const held = (s) => Object.values(s.gear).filter((o) => o && !WEARS.includes(ITEMS[o.k].slot));
+export const held = (s) => Object.values(s.gear).filter((o) => o && !WEARS.includes(ITEMS[o.k].slot));
 export const tally = (list) => { const m = {}; for (const o of list) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
 // What he takes along when he leaves his door: so much of it stays with him when he comes back.
 export function pack(s) {
@@ -145,6 +145,11 @@ export function unload(s, all = false) {
   return { moved: Object.entries(moved), lack: [...lack] };
 }
 export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в сумках мотоцикла" : lack[0] === "grom" ? "в багажнике «Грома»" : "в рюкзаке");
+
+// ---------- the box of what he rides, out there ----------
+// What he carries goes into this box: one button, see panel.js, and by himself when he has no room left, see ferry.js. stays: what he keeps, and
+// if nothing else is said all he strikes and shoots with. True when everything else has found a place.
+export const putAll = (s, list, stays = (o) => ["weapon", "gun"].includes(ITEMS[o.k].slot)) => pour(s.bag, slotCount(s), list, list.length, stays);
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.
