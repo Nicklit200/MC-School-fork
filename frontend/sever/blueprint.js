@@ -3,6 +3,7 @@
 // book. The lines come from the same drawings as the parts themselves, see gunparts.js, only the pen is another one here.
 import { ITEMS } from "./data.js";
 import { cord, partOf, partsOf, round } from "./gunparts.js";
+import { gunwords } from "./gunforge.js";
 import { pens, remains } from "./brushes.js";
 import { KITS } from "./kits.js";
 import { mask, rings } from "./chalk.js";
@@ -21,14 +22,17 @@ function pen(out, belly, own) {
   // Something turned: its edge above, and the same again below.
   const turned = (pts, z, x) => { const l = pts, most = Math.max(...l.map(([r]) => r)); return add(most - x, [...l.map(([r, a]) => [a, z - r]), ...[...l].reverse().map(([r, a]) => [a, z + r])]); };
   const t = {
-    slab: (kind, hex, pts, thick, { x = 0, hole = [] } = {}) => add(thick / 2 - x, round(pts), { holes: hole.map(round) }),
+    // What is cut into its faces is a thin line, on the side from which one looks at it.
+    slab: (kind, hex, pts, thick, { x = 0, hole = [], pocket = [] } = {}) => { add(thick / 2 - x, round(pts), { holes: hole.map(round) }); for (const q of pocket) if (!(q.side > 0)) add(thick / 2 - x + 0.0004, round(q.pts || q), { thin: true }); return t; },
+    // Something that runs along the barrel: its upper edge, and the lower one back again.
+    bar: (kind, hex, from, to, cut, { x = 0 } = {}) => { const rows = Array.isArray(from) ? from : [[from, cut], [to, cut]], most = (l, k) => Math.max(...l.map((v) => k * v[1])); return add(Math.max(...rows[0][1].map((v) => -v[0])) - x, [...rows.map(([y, l]) => [y, -most(l, -1)]), ...[...rows].reverse().map(([y, l]) => [y, most(l, 1)])]); },
     rod: (kind, hex, from, to, z, r, { x = 0, r2 = r } = {}) => turned([[r, from], [r2, to]], z, x),
     lathe: (kind, hex, pts, z, { x = 0 } = {}) => turned(pts, z, x),
     bore: () => t,
     pin: (kind, hex, y, z, r, thick, { x = 0 } = {}) => add(thick / 2 - x, ring(y, z, r), { thin: true }),
     screw: (y, z, r, thick) => add(thick / 2, ring(y, z, r), { thin: true }).line(0, [y - r * 0.6, z - r * 0.35], [y + r * 0.6, z + r * 0.35], 0, thick + 0.001),
     // Light leaves no line on paper.
-    mark: (hex, pts, thick, { x = 0, kind } = {}) => (kind === "glow" ? t : add(thick / 2 - x + 0.0005, round(pts), { thin: true })),
+    mark: (hex, pts, thick, { x = 0, kind, one = 0 } = {}) => (kind === "glow" || one > 0 ? t : add(thick / 2 - x + 0.0005, round(pts), { thin: true })),
     line: (hex, a, b, w, thick, { x = 0 } = {}) => add(thick / 2 - x + 0.0005, [a, b], { thin: true, open: true }),
     coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => add(R - x, Array.from({ length: turns * 2 + 1 }, (_, i) => [from + ((to - from) * i) / (turns * 2), z + (i % 2 ? R : -R)]), { open: true }),
     wire: (kind, hex, pts) => (kind === "glow" ? t : add(0.02, pts.map(([x, y, z]) => (belly ? [y, -x] : [y, z])), { open: true })),
@@ -37,7 +41,8 @@ function pen(out, belly, own) {
     garb(pos) { const flat = []; let top = -1e9; for (let i = 0; i < pos.length; i += 3) { flat.push(pos[i + 1], pos[i + 2]); top = Math.max(top, -pos[i]); } for (const path of rings(mask(flat, 0.007))) add(top, path); return t; },
     own, top: () => (belly ? pen(belly, belly, own) : t),
   };
-  return Object.assign(t, pens({ add, ring, round, self: () => t }));
+  // Screws and rails are drawn with the same lines, and nobody copies every letter.
+  return Object.assign(t, pens({ add, ring, round, self: () => t }), gunwords(() => t), { stamp: () => t });
 }
 // The lines of one part. loose: as it lies on the table before it is in.
 function lines(k, id, loose) {
