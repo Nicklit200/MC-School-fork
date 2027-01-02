@@ -1,10 +1,10 @@
 // What he does with his guns at the bench: which of them he has and where they lie, what he puts on and takes off again, and how one that has
-// jammed is as good as new. Rules with his things, without a picture: what each part does is in gunmods.js, the scene is gunshop.js.
+// jammed shoots again. Rules with his things, without a picture: what each part does is in gunmods.js, the scene is gunshop.js.
 import { built, count, missing, note, slotCount, take } from "./inventory.js";
 import { arrange, boxes, grant } from "./stock.js";
 import { rank, solid } from "./skills.js";
 import { HANDS } from "./inhand.js";
-import { CARE, MODS, canTune, equipped, fitsOn, fullOf, has, inPlace, jammed, looks, modsOf, wantsCare } from "./gunmods.js";
+import { CARE, MODS, SCRAP, canTune, equipped, fitsOn, fullOf, has, inPlace, jammed, looks, modsOf, nextOf, spent, timesOf, wantsCare } from "./gunmods.js";
 
 // Only at his own gun bench, or in the smithy that stands in its place.
 export const atBench = (s) => !s.zone && !!built(s, "gunbench");
@@ -26,7 +26,7 @@ export const waiting = (s) => { const o = gunAt(pick(s)); return jammed(o) ? o.k
 // The one for a part that lies ready: what has it already needs no second one.
 export const pickFor = (s, id) => guns(s).find((at) => fitsOn(gunAt(at).k, id) && !has(gunAt(at), id)) || null;
 // Two guns of the same kind, equally worn and with the same things on them, are one as good as the other.
-const twin = (a, b) => a?.k === b.k && a.w === b.w && looks(a) === looks(b);
+const twin = (a, b) => a?.k === b.k && a.w === b.w && timesOf(a) === timesOf(b) && looks(a) === looks(b);
 // Another gun lies where this one was. off: what came off it, that goes to the shelves. Returns where the gun is now.
 function put(s, { list, i }, q, off) {
   list[i] = q;
@@ -56,7 +56,7 @@ export const QUICK = 2;
 export const knowsFit = (s) => (s.count?.fit || 0) >= QUICK;
 export const knowsCare = (s) => (s.count?.care || 0) >= QUICK;
 
-// ---------- as good as new ----------
+// ---------- once more ----------
 // What it takes. A master needs nothing but the rag.
 export const careOf = (s, k) => (rank(s, "smith") >= 10 ? { cloth: CARE[k].cloth } : CARE[k]);
 export const canCare = (s, o) => wantsCare(o) && !missing(s, careOf(s, o.k)).length;
@@ -65,5 +65,17 @@ export function care(s, at) {
   if (!o || !canCare(s, o)) return null;
   for (const [k, n] of Object.entries(careOf(s, o.k))) take(s, k, n);
   note(s, "care");
-  return put(s, at, { ...o, w: Math.round(fullOf(o) * solid(s)) });
+  return put(s, at, { ...o, w: Math.round(fullOf(o) * nextOf(o) * solid(s)), fix: timesOf(o) + 1 });
+}
+// One that has served he takes apart: everything on it goes to the shelves, and with it what is still good. Returns what that was, { thing: how many }.
+export const partsOf = (o) => ({ ...Object.fromEntries(modsOf(o).map((id) => [id, 1])), ...SCRAP[o.k] });
+export function strip(s, { list, i }) {
+  const o = list[i];
+  if (!spent(o)) return null;
+  const all = partsOf(o);
+  list[i] = null;
+  for (const [k, n] of Object.entries(all)) grant(s, k, n);
+  note(s, "strip");
+  if (list === s.chest) arrange(s);
+  return all;
 }

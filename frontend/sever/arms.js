@@ -1,5 +1,6 @@
 // What those who have been freed fight with, one line for each of them: how he carries it, how he strikes, and what can be
 // seen and heard of it. The first moment (moment.js) and the way out (ally.js) both use it.
+import { fitted } from "./inhand.js";
 import { item, pose } from "./models.js";
 import { FOLK } from "./data.js";
 import { lance, rest, second } from "./folk3d.js";
@@ -28,7 +29,7 @@ export const BLOOD = [0x6b1010, 0x861a14, 0x450a0a], SPARK = [0xffd060, 0xff9030
 // Puts it into his hand. Returns the line of his weapon, with everything that changes while he uses it.
 export function arm(m) {
   if (m.tool) return m.tool;
-  const a = armsOf(m.k), mesh = item(a.k).mesh(m.hold);
+  const a = armsOf(m.k), mesh = fitted(item(a.k).mesh(m.hold), a.k);
   mesh.rotation.x = a.way === "gun" ? P : P / 2 - 0.25;
   // up: how ready he is, from 0 to 1, kick: the recoil, on: what his motor does, look: how saw.js wants to hold it.
   return (m.tool = { ...a, mesh, up: 0, kick: 0, on: "off", t: 0, far: 0, smoke: 0, look: { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 } });
