@@ -124,12 +124,16 @@ describe('Sever sentries in the real game: what his thumbs do', () => {
   })
   it('one of them has fallen and the next one is still far away: the button stays pressed, and no word of it', () => {
     stage([wall])
-    const a = post(0, 7.5, { alert: true }), b = post(0, 19, {})
+    const a = post(0, 7.5, { alert: true })
+    post(0, 19)
     run(1)
     g.kill(a)
     g.firing = true
     run(2)
-    expect([g.firing, $('#toast').className, b.hp > 0]).toEqual([true, '', true])
+    expect($('#toast').className).toBe('')
+    // Somebody comes up before him: it goes off, and his thumb has never left the glass.
+    const c = post(0, 7.5, { alert: true })
+    expect(run(4, () => c.hp < c.spec.hp)).toBeTruthy()
   })
   it('without a sentry the button says as ever that there is nobody, and lets go', () => {
     g.firing = true
@@ -204,6 +208,18 @@ describe('Sever sentries in the real game: what they do', () => {
     run(0.3)
     expect(s.hp).toBe(had)
     expect(words().filter((t) => t === 'Мимо').length).toBeLessThan(2)
+  })
+  it('a bullet does not move him from his bags, and after a blow he goes back to them', () => {
+    stage([bags])
+    const f = post(0, 7.5, { alert: true }), off = () => Math.hypot(f.x - f.home.x, f.z - f.home.z)
+    let most = 0
+    g.firing = true
+    run(6, () => { most = Math.max(most, off()); return f.hp < 60 })
+    expect([f.hp < 90, most < 0.05], f.hp + ' ' + most).toEqual([true, true])
+    g.firing = false
+    // He takes the step as soon as he is not firing.
+    f.x += 0.6
+    expect(run(7, () => off() < 0.15)).toBeTruthy()
   })
   it('he bears what he should, falls to one stab from behind, and nobody else does', () => {
     expect([FOES.sentry.hp, POST.hp]).toEqual([120, 120])
