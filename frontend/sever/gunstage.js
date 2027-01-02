@@ -121,7 +121,7 @@ export function createStage(g, air = null) {
   scene.add(key, key.target, sky);
   // near: a lamp at the place he looks at. gleam: one that runs along the steel once. level: how bright everything is, and how bright it shall be.
   // light: how bright the lamp, the air, the room that steel reflects and the lamp at a place are, and how much of them stays when everything steps back.
-  const [near, gleam] = lamps, level = { all: 0, dark: 0, goal: 1, step: 0 }, light = { key: 2.2, sky: 0.55, room: 1.15, near: 4.8, stay: 0.5 };
+  const [near, gleam] = lamps, level = { all: 0, dark: 0, goal: 1, step: 0 }, light = { key: 2.2, sky: 0.55, room: 1.15, near: 7.5, stay: 0.5 };
   // The darker a gun is painted the more light it gets, as a photographer would do it. gain: so many times as much.
   const open = { gain: 1, goal: 1 };
   let run = 0, blaze = 0;
@@ -275,7 +275,7 @@ export function createStage(g, air = null) {
       // The lamp at the place, or the flash of a shot.
       blaze = max(0, blaze - dt * 16 * max(1, blaze));
       if (blaze > 0.02) { near.position.copy(near.userData.at); near.color.setHex(0xffc27a); near.intensity = 9 * blaze; near.distance = 7; }
-      else { near.color.setHex(0xfff2e2); near.distance = 2.6; near.intensity = light.near * level.dark * k; v.set(eye.ax - eye.mx, eye.ay - eye.my, eye.az - eye.mz).multiplyScalar(scale).applyQuaternion(sit.quaternion); near.position.set(v.x - 0.35, v.y + 0.62, v.z + 0.95); }
+      else { near.color.setHex(0xfff2e2); near.distance = 4; near.intensity = light.near * level.dark * all * Math.sqrt(open.gain); v.set(eye.ax - eye.mx, eye.ay - eye.my, eye.az - eye.mz).multiplyScalar(scale).applyQuaternion(sit.quaternion); near.position.set(v.x - 0.3, v.y + 0.5, v.z + 1.5); }
       haze[0].material.opacity = 0.1 * all + 0.16 * blaze; haze[1].material.opacity = 0.05 * all * (1 - level.dark) + 0.05 * blaze;
       if (run > 0) { run = max(0, run - dt); const u = 1 - run / gleam.userData.all; gleam.intensity = 3 * sin(u * P) * k; gleam.position.set(-3.2 + 6.4 * soft(u), 0.7, 1.1); } else gleam.intensity = 0;
       // Dust comes in again at the other side.

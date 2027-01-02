@@ -65,6 +65,7 @@
 #gunshop .field span { position: absolute; left: -40%; right: -40%; top: 100%; margin-top: calc(var(--p) * 2); font-size: calc(var(--p) * 11); line-height: 1.1; text-align: center; color: #b9c8c1; text-shadow: 0 1px 3px #000, 0 0 2px #000; pointer-events: none; }
 #gunshop .field.open { border-color: var(--teal); background: #0f2b27c8; box-shadow: 0 0 0 1px var(--teal), 0 0 calc(var(--p) * 16) #3fd0bb40; }
 #gunshop .field.open span { color: #8fe6d8; }
+#gunshop .field.aside span { font-size: calc(var(--p) * 14.5); }
 #gunshop .field.down .pic { transform: scale(0.9); }
 #gunshop .field.down { border-color: #fff; }
 

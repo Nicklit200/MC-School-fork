@@ -55,7 +55,7 @@ describe('Sever: he works on his guns', () => {
   const field = (at: string) => $('#gunshop .field[data-at="' + at + '"]')
   const touch1 = (e: Element, at: At = [50, 50]) => { finger('pointerdown', at, 0, e); finger('pointerup', at); run(0.05) }
   // The card of a part lies in the row of its place: first he goes near that.
-  const near = (at: string) => { if (t().place !== at) { if (t().place) { t().leave(); run(0.1) } touch1(field(at)); run(0.5) } }
+  const near = (at: string) => { if (t().place !== at) { touch1(field(at)); run(0.5) } }
   const card = (id: string) => { near(MODS[id].at); return $('#gunshop .part[data-id="' + id + '"]') }
   const tap = (id: string) => touch1(card(id)), golden = () => $('#gunshop .do') as HTMLButtonElement
   const off = (id: string) => { near(MODS[id].at); if (t().picked !== id) tap(id); golden().click(); run(1.5) }
@@ -756,6 +756,33 @@ describe('Sever: he works on his guns', () => {
     expect([g.gunshop.on, t()?.place]).toEqual([true, ''])
     window.dispatchEvent(Object.assign(new KeyboardEvent('keydown', { code: 'Escape' })))
     expect(g.gunshop.on).toBe(false)
+  })
+
+  it('goes from one place straight to the next one', () => {
+    g.gunshop.open('smg') || g.gunshop.open('pistol')
+    touch1(field('muzzle'))
+    run(0.5)
+    for (const at of ['rail', 'mag', 'muzzle']) {
+      // Beside the open field the others stand small, and one can touch them.
+      expect([field(at).className.includes('aside'), field(at).style.pointerEvents]).toEqual([true, 'auto'])
+      touch1(field(at))
+      run(0.5)
+      expect([t().place, MODS[t().ghost].at, t().turn.f > 0.9]).toEqual([at, at, true])
+    }
+  })
+
+  it('takes him at his word when he touches the next place while a part still glides home', () => {
+    s.gear.gun = gun('smg', 900, 'silencer')
+    g.gunshop.open('smg')
+    near('muzzle')
+    tap('longbarrel')
+    tap('longbarrel')
+    run(0.3)
+    expect(t().phase).toBe('seat')
+    touch1(field('mag'))
+    expect([t().phase, t().place]).toEqual(['seat', 'muzzle'])
+    run(2)
+    expect([s.gear.gun.mods, has('silencer'), t().place, t().ghost]).toEqual([['longbarrel'], 2, 'mag', 'bigmag'])
   })
 
   it('comes closer under two fingers, and hangs from the side again when nobody has touched it for a while', () => {

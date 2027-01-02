@@ -91,8 +91,8 @@ export function createGunshop(g) {
   function show(at) {
     const stage = createStage(g), { scene, gun } = stage, lines = createLines(scene), ghost = ghosts(), moves = [], hushAir = breath();
     // phase: "free", "seat": something glides by itself, "fasten": his finger turns it home, "care": he has the rag in his hand, "try": it fires.
-    // place: the one his eye is at, picked: the part he has touched there.
-    let phase = "free", o = gunAt(at), place = "", picked = "", clock = 0, told = 0, over = false, hand = null, work = null, rag = null, idle = 0, shown = 0, stay = 0, ready = false;
+    // place: the one his eye is at, picked: the part he has touched there. wish: where he wants to go as soon as his hands are free.
+    let phase = "free", o = gunAt(at), place = "", picked = "", clock = 0, told = 0, over = false, hand = null, work = null, rag = null, idle = 0, shown = 0, stay = 0, ready = false, wish = "";
 
     // ---------- above the picture ----------
     const el = document.createElement("div");
@@ -243,7 +243,7 @@ export function createGunshop(g) {
       S = stage.scale * UNIT;
       spots = Object.fromEntries(placesOf(o.k).map((where) => [where, see(endOf(where))]));
       const map = shade(seen, { w, h, at: mine, S: k }), worn = wantsCare(o) || spent(o), taken = [[0, 0, FREE.left - 6, h], [w - 164, 0, w, 196], [w - 58, 0, w, 52], [0, 0, 158, 46], [0, h - 84, 116, h], worn ? [w - 206, h - 104, w, h] : [w - 78, h - 72, w, h]], found = arrange(map, { w, h, spots, taken });
-      fields = Object.entries(found).map(([where, [tx, ty]]) => { const old = fields.find((q) => q.at === where && q.k === o.k); return Object.assign(old || { at: where, k: o.k, x: tx, y: ty, a: 0, from: [0, 0], to: [0, 0], end: V() }, { tx, ty }); });
+      fields = Object.entries(found).map(([where, [tx, ty]]) => { const old = fields.find((q) => q.at === where && q.k === o.k); return Object.assign(old || { at: where, k: o.k, x: tx, y: ty, a: 0, see: 0, size: 1, from: [0, 0], to: [0, 0], end: V() }, { tx, ty }); });
     }
     // The field of the open place stands at the right below it, out of the way of the gun and near his thumb.
     const beside = () => [safeW() - FREE.right - 46, safeH() - 152];
@@ -252,13 +252,16 @@ export function createGunshop(g) {
     function placeFields(dt) {
       const way = cos(stage.eye.yaw), mirror = ((stage.middle[0] - stage.box.l) / stage.f) * 2, busy = phase !== "free" && phase !== "seat" && !work?.fast, turned = stage.loose && !place, close = stage.eye.near > 1.35, k = 1 - exp(-dt * 15);
       if (abs(way) > 0.16) other2 = way < 0;
+      let n = 0;
       for (const q of fields) {
-        const own = q.at === place, a = busy || close ? 0 : place ? (own ? 1 : 0) : turned ? 0.72 : 1;
-        // The field of the open place stands at the right below it, out of the way of the gun and near his thumb.
-        q.x += ((own ? safeW() - FREE.right - 46 : other2 ? mirror - q.tx : q.tx) - q.x) * k; q.y += ((own ? safeH() - 152 : q.ty) - q.y) * k; q.a += (a - q.a) * (1 - exp(-dt * (a > q.a ? 9 : 16)));
-        const e = q.el, x = round(q.x * 20) / 20, y = round(q.y * 20) / 20, see = round(q.a * 50) / 50;
-        if (e && (q.sx !== x || q.sy !== y)) { q.sx = x; q.sy = y; e.style.transform = "translate(calc(var(--p) * " + x + "), calc(var(--p) * " + y + "))"; }
-        if (e && q.see !== see) { q.see = see; e.style.opacity = see; e.style.pointerEvents = see > 0.5 ? "auto" : "none"; }
+        const own = q.at === place, a = busy || close ? 0 : turned ? 0.72 : 1, aside = place && !own;
+        // The field of the open place stands at the right below it, out of the way of the gun and near his thumb, and the others small beside it: one touch, and he
+        // is there.
+        const x = own ? safeW() - FREE.right - 46 : aside ? safeW() - FREE.right + 17 + 50 * n++ : other2 ? mirror - q.tx : q.tx, y = own ? safeH() - 152 : aside ? safeH() - 145 : q.ty;
+        q.x += (x - q.x) * k; q.y += (y - q.y) * k; q.size += ((aside ? 0.72 : 1) - q.size) * k; q.see += (a - q.see) * (1 - exp(-dt * (a > q.see ? 9 : 16))); q.a += ((aside ? 0 : a) - q.a) * (1 - exp(-dt * (aside ? 22 : 11)));
+        const e = q.el, u = round(q.x * 20) / 20, w = round(q.y * 20) / 20, big = round(q.size * 100) / 100, see = round(q.see * 50) / 50;
+        if (e && (q.sx !== u || q.sy !== w || q.sb !== big)) { q.sx = u; q.sy = w; q.sb = big; e.style.transform = "translate(calc(var(--p) * " + u + "), calc(var(--p) * " + w + ")) scale(" + big + ")"; }
+        if (e && q.saw !== see) { q.saw = see; e.style.opacity = see; e.style.pointerEvents = see > 0.5 ? "auto" : "none"; }
         // Its line: from the field to the steel.
         stage.spot(q.x, q.y, q.from);
         stage.glass(gun.localToWorld(v2.copy(q.end)), q.to);
@@ -286,7 +289,7 @@ export function createGunshop(g) {
       if (fieldsEl.dataset.k !== o.k) { fieldsEl.dataset.k = o.k; fieldsEl.innerHTML = fields.map(({ at: where }) => '<button class="field" data-at="' + where + '"><i class="pic"></i><u></u><span>' + PLACES[where] + "</span></button>").join(""); }
       for (const q of fields) {
         const e = (q.el = fieldsEl.querySelector('[data-at="' + q.at + '"]')), id = inPlace(o, q.at), can = (q.can = !id && fitsAt(q.at).some((k) => count(s, k) > 0)), pic = e.firstChild, want = id || "plus";
-        e.className = "field" + (id ? " r" + rareOf(id) + " full" : can ? " ready" : "") + (q.at === place ? " open" : "");
+        e.className = "field" + (id ? " r" + rareOf(id) + " full" : can ? " ready" : "") + (q.at === place ? " open" : place ? " aside" : "");
         e.setAttribute("aria-label", PLACES[q.at] + ": " + (id ? low(id) : "пусто"));
         if (pic.dataset.id !== want) { pic.dataset.id = want; pic.innerHTML = id ? g.art(id) : "<b></b>"; }
       }
@@ -345,6 +348,7 @@ export function createGunshop(g) {
       if (phase !== "free" || hand) return;
       const all = fitsAt(where);
       place = where;
+      wish = "";
       stay = 0;
       hush();
       // What is on it comes first, then what he has: so he sees at once what can be done here.
@@ -668,7 +672,9 @@ export function createGunshop(g) {
         e.preventDefault();
         // A thumb that rests somewhere on the glass or turns the gun is no hindrance for the other hand. While something is being fastened the cards are only
         // glass like everything else: a magazine is pushed in from below, and that is where they lie.
-        if ((c || q) && phase === "free" && !hand && !grip?.id && !grip?.field) { two = null; grip = { pid: e.pointerId, id: c?.dataset.id, field: q?.dataset.at, x0: e.clientX, y0: e.clientY }; (c || q).classList.add("down"); return grab(e); }
+        // By itself something may still glide into its place: then he is taken at his word a moment later.
+        const soon = q && (phase === "seat" || work?.fast);
+        if ((c || q) && (phase === "free" || soon) && !hand && !grip?.id && !grip?.field) { two = null; grip = { pid: e.pointerId, id: c?.dataset.id, field: q?.dataset.at, x0: e.clientX, y0: e.clientY }; (c || q).classList.add("down"); return grab(e); }
         // Whichever finger comes last has it, wherever the others are.
         if (phase === "fasten" && work && !work.fast) { work.pid = e.pointerId; work.last = [e.clientX, e.clientY]; work.a = null; }
         else if (phase === "care" && rag) Object.assign(rag, { pid: e.pointerId, at: [e.clientX, e.clientY], touch: e.pointerType !== "mouse" });
@@ -712,7 +718,9 @@ export function createGunshop(g) {
         let_();
         told2 = performance.now();
         if (q.turns) { stage.let(performance.now() - q.t > 90); if (!q.how && phase === "free") aimed(e.clientX, e.clientY); return; }
-        if (!tap || phase !== "free") return;
+        if (!tap) return;
+        if (q.field && phase !== "free") { wish = q.field === place ? "" : q.field; return g.play("smith-touch", 0.7); }
+        if (phase !== "free") return;
         if (q.field) toggle(q.field); else if (q.id) choose(q.id);
       },
       pointercancel(e) { touches.delete(e.pointerId); if (hand?.pid === e.pointerId) drop(); if (work && work.pid === e.pointerId) { work.pid = undefined; work.last = null; } if (rag?.pid === e.pointerId) rag.pid = null; if (two && (two.a === e.pointerId || two.b === e.pointerId)) { two = grip = null; stage.let(true); } if (grip?.pid === e.pointerId) { if (grip.turns) stage.let(true); let_(); } },
@@ -758,6 +766,7 @@ export function createGunshop(g) {
       idle += dt;
       // Nobody touches it any more: it hangs from the side again, and after something has been put on he sees all of it.
       if (stage.loose && phase === "free" && !grip && !two && idle > IDLE) home(3.6);
+      if (wish && phase === "free" && !hand) enter(wish);
       if (stay > 0 && phase === "free" && !hand && !grip && (stay -= dt) <= 0) leave(false);
       stage.step(dt, phase === "free" && !hand ? 1 : 0.3);
       if (moves.length) for (const m of moves.splice(0)) { m.t += dt; const u = min(1, m.t / m.sec); m.fn(u); if (over) return; if (u < 1) moves.push(m); else m.then?.(); if (over) return; }
@@ -849,7 +858,7 @@ export function createGunshop(g) {
       get phase() { return phase; }, get at() { return at; }, get gun() { return o; }, get place() { return place; }, get shots() { return tryer.left; }, get picked() { return picked; }, get ready() { return ready; },
       get told() { return told > 0 ? $(".line span").textContent : place && picked ? says(picked) : ""; }, get held() { return hand?.id || ""; }, get turn() { return { ...stage.eye }; }, get fitted() { return [...fitted.keys()]; }, get ghost() { return spectre?.id || ""; }, get lanes() { return lanes; }, get wide() { return S; },
       // For a robot: where on the glass a part belongs, where its card is, where the barrel begins and ends, where the fields stand, and what stands there.
-      spot: placeOf, card: cardAt, barrel: () => [worldOf([box.min.y, axisOf(o.k)]), worldOf([box.max.y, axisOf(o.k)])].map((p) => stage.glass(p)), fields: () => fields.map((q) => ({ at: q.at, x: q.tx, y: q.ty, a: q.a })), box, group: gun,
+      spot: placeOf, card: cardAt, barrel: () => [worldOf([box.min.y, axisOf(o.k)]), worldOf([box.max.y, axisOf(o.k)])].map((p) => stage.glass(p)), fields: () => fields.map((q) => ({ at: q.at, x: q.tx, y: q.ty, a: q.see })), box, group: gun,
     };
   }
   return { open, get on() { return !!on; }, get now() { return on; }, frame(dt) { on?.frame(dt); }, close() { on?.shut(); } };
