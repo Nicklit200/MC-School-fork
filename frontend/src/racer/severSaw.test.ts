@@ -63,7 +63,8 @@ describe('Sever saw, the rules', () => {
   })
 
   it('is the strongest thing in a crowd at arm\'s length, and a single cut is small', () => {
-    const s = inv.fresh(), perSecond = (k: string, n = 1) => (n * ITEMS[k].dmg) / ITEMS[k].rate
+    // What a gun does in the long run: until its magazine is empty, and the time he needs for a new one. It fires a little faster than it did before it had to be loaded.
+    const s = inv.fresh(), perSecond = (k: string, n = 1) => { const { dmg, rate, mag = 1, fill = 0 } = ITEMS[k]; return (n * mag * dmg) / (mag * rate + fill) }
     expect(SAW.dmg).toBeLessThan(ITEMS.machete.dmg * 0.6)
     expect(rules.might('chainsaw')).toBe(70)
     expect(rules.might('machete')).toBe(ITEMS.machete.dmg)
