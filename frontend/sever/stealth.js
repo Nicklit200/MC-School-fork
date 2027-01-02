@@ -11,7 +11,8 @@ const { sin, cos, atan2, hypot, min, max, random, round, ceil } = Math, turned =
 // BARE: with nothing but his hands half of it. NEAR: whoever stands so near to him notices, nobody else. MORE: so much more he learns by
 // it. LONG: how long it takes him, whatever he holds. DAZED: whoever survives it reels for so long.
 export const SHARE = [1, 0.6, 1 / 3, 0.1], BARE = 0.5, NEAR = 1.5, MORE = 1.5, LONG = 0.5, DAZED = 1;
-export const share = (f, bare = false, boss = !!f.spec.boss) => SHARE[boss ? 3 : classOf(f.spec)] * (bare ? BARE : 1);
+// lone: he keeps his post by himself and looks the other way, see sentry.js.
+export const share = (f, bare = false, boss = !!f.spec.boss) => (f.spec.lone ? 1 : SHARE[boss ? 3 : classOf(f.spec)]) * (bare ? BARE : 1);
 export const takes = (f, bare, boss) => max(1, ceil(f.spec.hp * share(f, bare, boss) - 1e-6));
 // Can he be taken like this from there? o: who wants to. A deer runs from everybody, so with a deer it does not matter where he comes from.
 export const ready = (f, o) => !f.alert && !f.act && !f.sleep && f.hp > 0 && !(f.stand < 1) && (!!f.spec.timid || flank(f, o));
@@ -30,7 +31,7 @@ export function eyes(f, o, low) {
 // from: in the first places nobody stands in a ring in which everybody sees what happens behind the back of the other.
 export const KNOT = 4.5;
 export function muster(list, from, dice = random) {
-  const free = list.filter((f) => !f.spec.animal && !f.alert && !f.gaze && !f.lured && !f.siege && !f.post), seen = new Set();
+  const free = list.filter((f) => !f.spec.animal && !f.alert && !f.gaze && !f.lured && !f.siege && !f.post && !f.keeps), seen = new Set();
   for (const f of free) {
     if (seen.has(f)) continue;
     const knot = [f];

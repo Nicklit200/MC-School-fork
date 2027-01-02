@@ -599,6 +599,8 @@ export const FOES = {
   patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.35 } },
   medic: { name: "Санитар", hp: 170, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
   soldier: { name: "Солдат", hp: 260, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4], nightglass: [1, 1, 0.03], laser: [1, 1, 0.03], bigmag: [1, 1, 0.03] } },
+  // A soldier whose relief never came: he keeps his post and shoots, see sentry.js.
+  sentry: { name: "Часовой", hp: 120, speed: 1.6, hit: 20, sight: 9.5, delay: 1.35, size: 1.06, xp: 60, armor: 0, lone: true, hue: "#ff4a34", loot: { powder: [1, 2, 0.5], lead: [1, 3, 0.4], spring: [1, 1, 0.35], receiver: [1, 1, 0.12], kevlar: [1, 1, 0.3], bandage: [1, 1, 0.3] } },
   // The one who gave the orders under the ground, see commandant.js.
   commandant: { name: "Комендант", hp: 900, speed: 2.5, hit: 56, sight: 13, delay: 1.5, size: 1.6, xp: 420, big: true, boss: true, armor: 0.75, hue: "#b7e04a", loot: { kit: [1, 2, 1], kevlar: [3, 5, 1], chip: [2, 3, 1], titanbar: [2, 3, 1], smg: [1, 1, 1, 0.7, 0.9], berets: [1, 1, 0.6] } },
   // The one with the trolleys in the hall of the trading city, see storekeeper.js.

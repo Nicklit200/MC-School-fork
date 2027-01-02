@@ -168,6 +168,8 @@ export function carries(s, spec, odd, r = Math.random) {
     put(list, list.length, k, a + Math.floor(r() * (b - a + 1)), wear ? Math.max(1, Math.round(wear * (from + r() * (to - from)))) : undefined);
     if (special(k)) { not.push(k); odd?.add(k); }
   };
+  // What he holds in his hands is there, whatever the dice say: [thing, how much is left of it, how often it has been mended], see posts.js.
+  for (const [k, w, fix] of spec.gives || []) put(list, list.length, k, 1, { w, fix });
   piece(own, HAS[c]);
   piece(PARTS, PART[c]);
   piece(BELT, ARMED[c]);

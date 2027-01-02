@@ -96,7 +96,8 @@ export function createChart({ g, s, btn, art, at }) {
   };
   const pins = () => PINS.map(pin).join("");
   // What has been announced: it glows, and everybody sees how long it is still there.
-  const news = () => PINS.filter((p) => p.spot).flatMap((p) => signsAt(s, p.spot).map((q) => '<button data-op="place:' + p.key + '" data-news="' + p.spot + '" class="news ' + q.kind + '" aria-label="' + p.name + ": " + (kindOf(q.kind).name || "") + ", " + trips(q.left) + '">' + "<i>" + happenedSign(q.kind) + "</i><span>" + trips(q.left) + "</span></button>")).join("");
+  const stays = (q) => (q.waits ? "ждёт вас" : trips(q.left));
+  const news = () => PINS.filter((p) => p.spot).flatMap((p) => signsAt(s, p.spot).map((q) => '<button data-op="place:' + p.key + '" data-news="' + p.spot + '" class="news ' + q.kind + '" aria-label="' + p.name + ": " + (kindOf(q.kind).name || "") + ", " + stays(q) + '">' + "<i>" + happenedSign(q.kind) + "</i><span>" + stays(q) + "</span></button>")).join("");
   // Whoever has a bicycle goes nowhere on foot any more.
   const rings = () => RINGS.map(({ by }, i) => (by === "foot" && owns(s, "bike") ? "" : '<em class="ring" data-ring="' + i + '">' + BY[by][0]() + BY[by][1] + "</em>")).join("");
   // What he has chosen shines: a ring around it, a sign above it, and the way from him to there. mapview.js lays them over the land.
