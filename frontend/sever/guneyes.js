@@ -165,7 +165,7 @@ export function createEyes(cam, { guns = [], steady = false, soft = null, play =
       if (!all.visible) { m.heard.length = 0; return; }
       const r = EYES[s.k], h = HOLD[s.k], size = s.mesh.scale.x, { run, aim } = r, up = m.up, w = m.work, kc = m.kicks, long = !!h.butt;
       // ---------- where the gun is ----------
-      const beat = sin(step), fall = abs(cos(step)), go = on * (1 - up * 0.55), busy = m.does && m.wait <= 0 && m.does !== "cycle" ? ease(m.u * 8) * (1 - ease((m.u - 0.88) * 9)) : 0;
+      const beat = sin(step), fall = abs(cos(step)), go = on * (1 - up * 0.55) * (steady ? 0.4 : 1), busy = m.does && m.wait <= 0 && m.does !== "cycle" ? ease(m.u * 8) * (1 - ease((m.u - 0.88) * 9)) : 0;
       let x = mix(run.at[0], aim.at[0], up) * wide + beat * r.step[0] * go + sway * 0.016, y = mix(run.at[1], aim.at[1], up) - (1 - fall) * r.step[1] * go * 1.6 + sin(m.t * 1.7) * 0.0015, z = mix(run.at[2], aim.at[2], up) - (1 - fall) * 0.006 * go;
       let yaw = mix(run.to[0], aim.to[0], up) + beat * 0.03 * go + sway * 0.05 - turned * (1 - busy), pitch = mix(run.to[1], aim.to[1], up) + sin(step * 2 + 0.5) * r.step[2] * 0.3 * go, roll = mix(run.to[2], aim.to[2], up) - beat * r.step[2] * go - sway * 0.06;
       // What his hands do he does where he can see it: a little higher, and nearer to the middle.
