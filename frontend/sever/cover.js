@@ -45,11 +45,11 @@ function at(world, x, z, l) {
 // The first thing that stops a bullet from a to b, or nothing. up: whoever stands at b shows himself over what he is behind, or beside it when it is a trunk. to: what becomes of it:
 // x, z: where it is stopped, far: so many metres from a, high, of: the thing, own: b is right behind it, down: and has to go down for it, hard: it stops them also when he shows himself.
 export const blank = () => ({ x: 0, z: 0, far: 0, high: 0, of: null, own: false, down: false, hard: false });
-const spare = blank();
+const spare = blank(), STOREY = { t: "storey" };
 export function stop(world, a, b, up = false, to = spare) {
   const l = a.l || 0, all = hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / (all || 1), uz = (b.z - a.z) / (all || 1), n = ceil(all / STEP);
   // Nobody shoots from one storey to another.
-  if ((b.l || 0) !== l) return Object.assign(to, { x: a.x, z: a.z, far: 0, high: 9, of: null, own: false, down: false, hard: true });
+  if ((b.l || 0) !== l) return Object.assign(to, { x: a.x, z: a.z, far: 0, high: 9, of: STOREY, own: false, down: false, hard: true });
   gather(world, a, ux, uz, all, l);
   // Where the line went into something, what that is, and how high it is at its highest.
   let from = -1, of = null, high = 0, tree = false;

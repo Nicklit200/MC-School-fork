@@ -66,7 +66,7 @@ beforeAll(async () => {
   s = g.s
   s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   Object.assign(s, { step: 99, trips: 5 })
-  Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, kill: 1, house: 1, 'once:roll': 1, 'once:sly': 1, 'once:zipgun': 1, 'once:two': 1, 'open:chest': 1, 'kill:sentry': 1, 'once:beam': 1, 'told:loads': 9, 'met:sentry': 1, 'once:heals': 1, 'once:noroll': 1 })
+  Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, kill: 1, house: 1, 'once:roll': 1, 'once:sly': 1, 'once:zipgun': 1, 'once:two': 1, 'open:chest': 1, 'kill:sentry': 1, 'once:fire': 1, 'told:loads': 9, 'met:sentry': 1, 'once:heals': 1, 'once:noroll': 1 })
   g.arrive(1)
   if (g.panel.mode) g.panel.close(true)
 }, 180000)
@@ -113,7 +113,7 @@ describe('Sever sentries in the real game: what his thumbs do', () => {
     // He is down behind his bags: nobody to shoot at, and no word of it. The button stays pressed, he stands ready.
     expect(run(0.25, () => f.hp < f.spec.hp)).toBeNull()
     expect([f.sits, posts.kneels, $('#toast').className]).toEqual([true, false, ''])
-    expect(run(3, () => f.do === 'hold')).toBeTruthy()
+    expect(run(3, () => f.do === 'lift')).toBeTruthy()
     expect(run(1.3, () => f.hp < f.spec.hp), 'his shots reach him over the bags').toBeTruthy()
     // It bangs, he lets go: nothing reaches him.
     expect(run(2, () => f.do === 'burst')).toBeTruthy()
@@ -163,24 +163,24 @@ describe('Sever sentries in the real game: what his thumbs do', () => {
     stage([bags])
     const f = post(0, 7.5, { alert: true })
     g.face(Math.PI)
-    run(2.2, () => f.do === 'hold')
+    run(2.2, () => f.do === 'lift')
     run(0.5)
     const turn = g.hero().g.rotation.y
     expect(Math.cos(turn - Math.atan2(f.x - s.x, f.z - s.z))).toBeGreaterThan(0.9)
   })
-  it('by himself he works no longer as soon as somebody aims at him', () => {
+  it('by himself he works no longer as soon as somebody fires at him', () => {
     post(0, 7.8, { alert: true })
     g.setAuto(true)
     // He is on his way to something.
     g.walkTo({ x: 9, z: 1, l: 0 })
-    run(2.5, () => !g.auto)
+    run(4, () => !g.auto)
     expect([g.auto, words().join()]).toEqual([false, expect.stringContaining('Стреляют! Дальше сами')])
   })
   it('the picture leans over to them and is a little wider, and comes back', () => {
     const wide = () => g.kinds.posts.wide
     expect(wide()).toBeCloseTo(1, 3)
     const f = post(0, 8, { alert: true }); run(3)
-    expect([wide() > 1.14, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) > 2.8, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) < 3.3]).toEqual([true, true, true])
+    expect([wide() > 1.14, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) > 2.8, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) < 3.9]).toEqual([true, true, true])
     f.g.removeFromParent(); g.foes.length = 0; run(3)
     expect([wide() < 1.01, Math.hypot(g.kinds.posts.lean.x, g.kinds.posts.lean.z) < 0.1]).toEqual([true, true])
   })
@@ -213,11 +213,11 @@ describe('Sever sentries in the real game: what they do', () => {
     expect(g.corpses.length).toBe(Math.min(14, had + 1))
     expect(c.store.list.find((o: any) => o?.k === 'smg')).toMatchObject({ w: 45, fix: 3 })
   })
-  it('nearer than two metres he strikes with the butt, and no beam begins', () => {
+  it('nearer than two metres he strikes with the butt and does not fire', () => {
     const f = post(0, 1.6, { alert: true })
-    let beam = false
-    run(3, () => { beam ||= f.do === 'hold'; return s.hp < inv.maxHp(s) })
-    expect([beam, s.hp < inv.maxHp(s)]).toEqual([false, true])
+    let fires = false
+    run(3, () => { fires ||= f.do === 'lift' || f.do === 'burst'; return s.hp < inv.maxHp(s) })
+    expect([fires, s.hp < inv.maxHp(s)]).toEqual([false, true])
   })
   it('nobody fires from outside the picture', () => {
     stage([])
@@ -225,9 +225,33 @@ describe('Sever sentries in the real game: what they do', () => {
     let bad = 0
     for (const a of [0, 1, 2, 3, 4, 5, 6]) {
       Object.assign(f, { x: Math.sin(a) * 9, z: Math.cos(a) * 9, do: '', alert: true, woke: false, glass: 0 }); g.kinds.posts.clear()
-      run(4, () => { if (f.do === 'hold' && f.n < 0.05) for (const h of [0.1, 1.75]) { const [x, y] = g.project(f.x, h, f.z); if (x < 10 || x > 842 || y < 10 || y > 383) bad++ } s.hp = inv.maxHp(s); return false })
+      run(4, () => { if (f.do === 'lift' && f.n < 0.05) for (const h of [0.1, 1.75]) { const [x, y] = g.project(f.x, h, f.z); if (x < 10 || x > 842 || y < 10 || y > 383) bad++ } s.hp = inv.maxHp(s); return false })
     }
     expect(bad).toBe(0)
+  })
+  it('in the dark his lamp finds whoever stands in it, whatever he wears, and nobody who is down behind something', () => {
+    const was = g.world.mood.dark
+    g.world.mood.dark = true
+    stage([wall])
+    const f = post(0, 8.6)
+    g.setSneak(true)
+    expect(run(16, () => f.alert), 'crouched behind the block').toBeNull()
+    g.setSneak(false)
+    expect(run(16, () => f.alert), 'upright behind it').toBeTruthy()
+    g.world.mood.dark = was
+  })
+  it('the first one of his life finds him early, and has less in him', () => {
+    delete s.count['kill:sentry']
+    const f = post(0, 13, { keeps: { dir: Math.PI + 0.8, first: true } })
+    expect(run(2.5, () => f.alert)).toBeTruthy()
+    run(0.2)
+    expect([f.spec.hp, f.hp, f.sits]).toEqual([90, 90, false])
+    s.count['kill:sentry'] = 1
+  })
+  it('he keeps looking where he looks, whoever else is put up around him', () => {
+    const f = post(4, 9, { keeps: { dir: 1, first: false } })
+    run(1)
+    expect(Math.abs(f.dir - 1)).toBeLessThan(0.9)
   })
   it('whoever hides too long is looked for, slowly and around what stands in the way', () => {
     stage([[0, 0.75, 1.6, 0.28, 0, 0.86], bags])

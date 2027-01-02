@@ -1455,7 +1455,7 @@ function tracer(x, z, o = s, dir = facing) {
   const from = o === s && guns.mouth(v3), m = sparks.reduce((a, b) => (b.life < a.life ? b : a)), ox = from ? from.x : o.x + Math.sin(dir) * 0.95, oz = from ? from.z : o.z + Math.cos(dir) * 0.95, l = Math.hypot(x - ox, z - oz);
   m.position.set((x + ox) / 2, from ? from.y * 0.7 + (1.2 + floorY) * 0.3 : 1.3 + floorY, (z + oz) / 2);
   m.rotation.set(0, Math.atan2(x - ox, z - oz), 0, "YXZ");
-  m.scale.z = l;
+  m.scale.set(1, 1, l);
   m.life = 0.07;
   m.visible = true;
 }
@@ -1464,8 +1464,8 @@ function streak(f, x, y, z, long = false) {
   const a = mouthOf(f, v3), m = sparks.reduce((b, c) => (c.life < b.life ? c : b)), dx = x - a.x, dy = y - a.y, dz = z - a.z, l = Math.hypot(dx, dy, dz);
   m.position.set(a.x + dx / 2, a.y + dy / 2, a.z + dz / 2);
   m.rotation.set(-Math.asin(dy / (l || 1)), Math.atan2(dx, dz), 0, "YXZ");
-  m.scale.z = l;
-  m.life = long ? 0.16 : 0.075;
+  m.scale.set(1.5, 1.5, l);
+  m.life = long ? 0.16 : 0.085;
   m.visible = true;
 }
 function muzzle(o, dir) { flash.position.set(o.x + Math.sin(dir), 1.32 + foot(o), o.z + Math.cos(dir)); flash.scale.setScalar(1); flash.life = 0.045; }
@@ -1601,7 +1601,7 @@ function fire() {
   // What goes past somebody behind his bags goes into the bags, and no word is needed for it.
   if (!hits.length && !kinds.posts.graze(f)) wide(f, it);
   for (const o of hits) {
-    const far = it.spread ? Math.max(0.35, 1 - dist(o) / (it.range * 1.35)) : 1, sly = it.quiet && !o.alert ? 2 : 1, n = kinds.takes(o, Math.round(it.dmg * far * fresh1 * sly * (it.pierce || sly > 1 ? 1 : 1 - (o.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), g.k), d = Math.max(0.2, dist(o)), k = it.auto ? 0.6 : isBoss(o) ? 0.5 : it.spread ? 5 : 1.6;
+    const far = it.spread ? Math.max(0.35, 1 - dist(o) / (it.range * 1.35)) : 1, sly = it.quiet && !o.alert ? 2 : 1, n = kinds.takes(o, Math.round(it.dmg * far * fresh1 * sly * (it.pierce || sly > 1 ? 1 : 1 - (o.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), g.k), d = Math.max(0.2, dist(o)), k = o.keeps ? 0 : it.auto ? 0.6 : isBoss(o) ? 0.5 : it.spread ? 5 : 1.6;
     tracer(o.x, o.z);
     if (!n) continue;
     o.hp -= n;
@@ -2751,8 +2751,8 @@ const patrol = createPatrol(Object.setPrototypeOf({
 }, helpers));
 // Those who ask for another answer than a blow, see kinds.js.
 const kinds = createKinds(Object.setPrototypeOf({
-  // up: his thumb lies on the fire button and his gun can go off, so he shows himself to those who keep a post. night: how dark it is there. See sentry.js.
-  get up() { return (firing || keys.has("KeyQ")) && !!gunOf(s) && !loader.empty && loader.share === null && swing <= 0 && !roll && !taken2(); }, get night() { return world.mood.dark ? 1 : dark; },
+  // up: his thumb lies on the fire button and his gun can go off, so he shows himself to those who keep a post, or he sits on something and cannot make himself small. night: how dark it is there. See sentry.js.
+  get up() { return taken2() || ((firing || keys.has("KeyQ")) && !!gunOf(s) && !loader.empty && loader.share === null && swing <= 0 && !roll); }, get night() { return world.mood.dark ? 1 : dark; },
   eyes: (f) => quiet.eyes(f, s, sneaking) * attire.seenOf(s) * (beam?.on ? GLARE : 1), streak, slow(sec) { slowed = Math.max(slowed, sec); }, halt(text) { if (auto) { setAuto(false); fail(text); } }, cleared: relieved,
   host: $("floats"), damage, hitWall, straight, isFort, hurtMate: (m, n) => ally.hurt(m, n), puff: puffs.add, project2: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
   smoke: (...a) => circuit.smoke(...a), muster: () => circuit.muster(), meet: (f) => circuit.meet(f),

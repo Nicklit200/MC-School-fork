@@ -1,28 +1,29 @@
 // The sentry: a dead soldier whose relief never came. His hands still know what to do: he stands behind his bags, looks along the road and fires at whoever comes. Only one of
-// them has the hero at a time, however many they are: a red beam lies on him, then one long burst runs after him until the magazine is empty, then that one goes down and loads.
+// them has the hero at a time, however many they are: he comes up and brings his automatic to his shoulder, then one long burst runs after him until the magazine is empty, then that one
+// goes down and loads. Nothing on the ground says so beforehand: the first bullets fall beside him and come nearer, a row of dust, and whoever sees it looks for something to get behind.
 // First the numbers, then what he does. There is no picture in here, so that thousands of fights can be played without one (severPost.test.ts): how he stands and holds his gun is
 // in sentrybody.js, how it sounds in sentrysounds.js, what stops a bullet in cover.js. kinds.js takes it from here.
 import { TALL, blank, stop, stuffOf } from "./cover.js";
 
 const { PI, abs, atan2, cos, exp, hypot, max, min, random, round, sign, sin, sqrt } = Math;
 // Metres and seconds. near, far: between these he fires, close: nearer than that he strikes with the butt of his gun. show: so long he has to be whole in the picture before he may begin.
-// hold: so long the beam lies on him. every, n: a bullet every so many seconds, and how many there are in it. beside: so long they fall beside him and come nearer, open: from so far away.
+// lift: so long he brings it up to his shoulder. every, n: a bullet every so many seconds, and how many there are in it. beside: so long they fall beside him and come nearer, open: from so
+// far away: that is all the warning there is.
 // lag: they land where he was so long ago, bold: the same as long as he has fired in the last `shown` seconds. wide: so far they go astray, body: so near they hit. hurt: what it takes
 // from the hero, once in a burst, half: so often behind something and up, daze: so long it throws him off his aim. crowd: what one bullet takes from the dead who walk into it.
 // load: so long he kneels and loads, gap: from the end of one burst until the next of them may begin. seek: whoever has not seen him for so long comes to look for him, stare: and looks around
 // there for so long. tell: how often in his life he reads that one of them loads.
-export const POST = { near: 2.2, far: 10, close: 1.7, show: 0.3, hold: 0.7, every: 0.12, n: 13, beside: 0.65, open: 1.8, lag: 0.4, bold: 0.1, shown: 0.4, wide: 0.45, body: 0.5, hurt: 36, half: 0.5, daze: 0.7, crowd: 14, load: 2.2, gap: 0.5, seek: 5, stare: 3, hp: 120, tell: 3 };
+export const POST = { near: 2.2, far: 10, close: 1.7, show: 0.3, lift: 0.45, every: 0.12, n: 14, beside: 0.8, open: 2.2, lag: 0.4, bold: 0.1, shown: 0.4, wide: 0.45, body: 0.5, hurt: 36, half: 0.5, daze: 0.7, crowd: 14, load: 2.2, gap: 0.5, seek: 5, stare: 3, hp: 120, tell: 3 };
 // The first one of his life takes more time for everything, and nobody says so.
-export const FIRST = { ...POST, hp: 90, hold: 1, beside: 0.9, load: 3 };
+export const FIRST = { ...POST, far: 12, hp: 90, lift: 0.7, n: 15, beside: 1.1, load: 3 };
 export const TOLD_SENTRY = ["Часовой", "Стреляет: прячьтесь. Заряжает: бегите"];
-export const RED = 0xff2a22, PALE = 0xfff0c8;
 // The picture leans over to them by so much, but never more than half of the way, and gets so much wider. AWAY: whoever is farther than that has nothing to do with him any more.
-export const LEAN = 3.2, WIDE = 1.15, AWAY = 15;
+export const LEAN = 3.8, WIDE = 1.15, AWAY = 15;
 // So far he may look out from behind something before they see him.
 const EDGE = 0.18;
-// So far his lamp reaches in the dark.
-const LIGHT = 9.5;
-const STAY = { go: null, speed: 0 }, KIND = "sentry";
+// So far his lamp reaches in the dark, and that of the first one of his life, who finds him before he is near.
+const LIGHT = 9.5, EARLY = 14;
+const STAY = { go: null, speed: 0 }, KIND = "sentry", PALE = 0xfff0c8;
 // What flies when something is hit.
 const CHIPS = { stone: [0xd6d0c4, 0xa8a298, 0x8c867c], sand: [0xdcc89e, 0xbda87e, 0xe6d8b0], wood: [0xc89a68, 0x8f6843, 0xdcb88c], iron: [0xffe2a4, 0xffb454, 0xfff4d8] }, SOIL = [0x9a8a70, 0x7a6c56, 0xb5a78c];
 
@@ -51,8 +52,8 @@ export function createSentries(g) {
   // Whoever has the turn gives it back, and half a second later it is somebody else's.
   function drop(f, rest = 0) { if (turn.who === f) { turn.who = null; turn.at = clock + kit(f).gap; } f.do = ""; f.n = f.u = 0; f.rest = rest; }
 
-  // What he is behind, seen from this one, or nothing. For the one who has the turn it is looked at in every step, see tick(): what one sees of it, where the beam ends and where the bullets
-  // end is one and the same.
+  // What he is behind, seen from this one, or nothing. For the one who has the turn it is looked at in every step, see tick(): how he kneels and where the bullets end is one and the
+  // same.
   const hid = (f, prey) => (prey === s && f === eye ? (mine.of && (mine.hard || !up(s)) ? mine : null) : stop(g.world, f, prey, up(prey), cut));
 
   // ---------- what he sees ----------
@@ -64,7 +65,8 @@ export function createSentries(g) {
       const K = kit(f), d = far(f, prey), bold = prey === s && clock - shotAt < K.shown;
       // Right before them he looks down over the bags. Whom he sees he keeps in his eyes much farther than from where he finds him.
       const wall = hid(f, prey);
-      f.sees = d < (f.sees || bold ? K.far + 3 : prey === s ? g.eyes(f) : f.spec.sight) && (!wall || (d < K.close && wall.high <= TALL));
+      // A bullet goes through the cloth of a tent, and his eyes do not.
+      f.sees = !g.world.between(f, prey, true) && d < (f.sees || bold ? K.far + 3 : prey === s ? g.eyes(f) : f.spec.sight) && (!wall || (d < K.close && wall.high <= TALL));
     }
     if (f.sees) { f.spot = Object.assign(f.spot || {}, { x: prey.x, z: prey.z, l: flat(prey) }); f.blind = 0; } else f.blind = (f.blind || 0) + dt;
   }
@@ -158,12 +160,12 @@ export function createSentries(g) {
     // He has been away to look for somebody: back to where he belongs.
     if (back > 0.5 && !(f.lost7 > 3)) return stride(f, f.home, dt, 0.6);
     const d = far(f, s), first = !!f.keeps?.first, a = atan2(s.x - f.x, s.z - f.z);
-    if ((f.peek = (f.peek || 0) - dt) <= 0) { f.peek = 0.12; f.seen7 = d < (first ? 14 : LIGHT) && !g.hides && !stop(g.world, f, s, !g.sneaking, cut); }
+    if ((f.peek = (f.peek || 0) - dt) <= 0) { f.peek = 0.12; f.seen7 = d < (first && !g.sneaking ? EARLY : LIGHT) && !g.hides && !stop(g.world, f, s, !g.sneaking, cut) && !g.world.between(f, s, true); }
     const to = first && f.seen7 ? a : f.watch7 + 0.85 * max(-1, min(1, 1.5 * sin(f.idle * 0.42))), pace = first && f.seen7 ? 2.4 : 1.1;
     f.face = (f.face ?? f.dir) + max(-pace * dt, min(pace * dt, turned(to - (f.face ?? f.dir))));
     f.dir = f.face;
     f.lit7 = f.seen7 && (first || g.night > 0.2) && abs(turned(a - f.dir)) < 0.1 + 0.45 / max(1, d) ? (f.lit7 || 0) + dt : 0;
-    if (f.lit7 > 0.3) { f.alert = true; f.lit7 = 0; g.cry("attack", f, 1.4); g.float(f, "!", "spot"); }
+    if (f.lit7 > 0.3) { f.alert = f.sees = true; f.lit7 = 0; g.cry("attack", f, 1.4); g.float(f, "!", "spot"); }
     return STAY;
   }
   // On his own feet to a place, around whatever stands in the way.
@@ -198,22 +200,23 @@ export function createSentries(g) {
     f.rest = (f.rest || 0) - dt;
     f.prey8 = prey;
     look(f, dt, prey);
-    if (f.stun > 0) { if (f.do === "hold" || f.do === "burst") drop(f, 0.4); f.sits = false; f.face = undefined; return; }
+    if (f.stun > 0) { if (f.do === "lift" || f.do === "burst") drop(f, 0.4); f.sits = false; f.face = undefined; return; }
     if (d < AWAY) g.fight(1.5);
-    const fires = f.do === "hold" || f.do === "burst", loads = f.do === "load";
+    const fires = f.do === "lift" || f.do === "burst", loads = f.do === "load";
     // Somebody stands right before him: that is what the butt is for. Who has his magazine in his hand finishes that first.
     if (!loads && d < (fires ? K.close : K.near) && f.sees) { if (fires || f.do) drop(f); f.sits = false; f.face = undefined; return; }
-    if (f.do === "hold") {
-      f.u = min(1, (f.n += dt) / K.hold);
+    if (f.do === "lift") {
+      f.u = min(1, (f.n += dt) / K.lift);
       f.sits = false;
       face(f, goal(f, prey, 0.1), dt);
-      if (f.n < K.hold) return STAY;
+      if (f.n < K.lift) return STAY;
       // The row comes from that side from which he is running away, or from any: first beside him and a little too short.
       const at = goal(f, prey, 0), was = (prey === s ? trail : other).was(clock - 0.3), a = atan2(at.x - f.x, at.z - f.z), by = f.sees ? (prey.x - was.x) * cos(a) - (prey.z - was.z) * sin(a) : 0;
       begin(f, "burst");
       Object.assign(f, { fired: 0, hit: false, past: false, over: false, luck: random() < K.half, row: a + PI - (abs(by) > 0.25 ? -sign(by) : random() < 0.5 ? 1 : -1) * 1.15 });
-      // Somebody near wakes up from it, but not when it is the first time.
+      // Somebody near wakes up from it, but not when it is the first time. By himself he works no longer now, and the very first bullet of his life he sees coming.
       if (!f.mild) g.noise(10, f);
+      if (prey === s) { g.halt("Стреляют! Дальше сами"); if (!s.count["once:fire"]) { s.count["once:fire"] = 1; g.slow(1.5); } }
     }
     if (f.do === "burst") {
       f.u = min(1, (f.n += dt) / (K.n * K.every));
@@ -252,15 +255,17 @@ export function createSentries(g) {
       return STAY;
     }
     if (f.blind > K.seek && f.rest <= 0 && !g.foes.some((o) => o !== f && live(o) && (o.do === "seek" || o.do === "stare"))) { begin(f, "seek"); f.lost7 = 0; f.think = 0; return STAY; }
-    // Down behind his bags, until it is his turn. Only as long as nobody has fired yet he stands there and looks for him.
-    f.sits = post.begun;
+    // Down behind his bags, until it is his turn. Only the first one of his life stands there and looks at him until he aims: so one sees who that is.
+    f.sits = post.begun || !f.mild;
     face(f, f.spot || prey, dt, 5);
-    return STAY;
+    // A blow has pushed him away from his bags: back to them, one step is enough.
+    const off = far(f, f.home);
+    return off > 0.12 && off < 1.6 && f.keeps ? { go: [(f.home.x - f.x) / off, (f.home.z - f.z) / off], speed: 0.9 } : STAY;
   }
 
   // How far somebody looks who has noticed nothing: to the next thing in his way.
   function glance(f) {
-    if ((f.glimpse = (f.glimpse || 0) - 1) <= 0) { f.glimpse = 6; const c = cos(f.dir), n = sin(f.dir), e = stop(g.world, f, at3(f.x + n * LIGHT, f.z + c * LIGHT, flat(f)), true, cut); f.glow = e ? max(1.4, e.far) : LIGHT; f.hits7 = !!e; }
+    if ((f.glimpse = (f.glimpse || 0) - 1) <= 0) { f.glimpse = 6; const c = cos(f.dir), n = sin(f.dir), all = f.keeps?.first ? EARLY : LIGHT, e = stop(g.world, f, at3(f.x + n * all, f.z + c * all, flat(f)), true, cut); f.glow = e ? max(1.4, e.far) : all; f.hits7 = !!e; }
     return f.glow;
   }
 
@@ -289,7 +294,7 @@ export function createSentries(g) {
     trail.put(clock, s.x, s.z);
     if (g.mate) other.put(clock, g.mate.x, g.mate.z);
     const t = turn.who;
-    if (t && (!live(t) || !(t.do === "hold" || t.do === "burst"))) { turn.who = null; turn.at = max(turn.at, clock + kit(t).gap); }
+    if (t && (!live(t) || !(t.do === "lift" || t.do === "burst"))) { turn.who = null; turn.at = max(turn.at, clock + kit(t).gap); }
     some = g.foes.some(wakes);
     if (!some) { eye = null; kneels = false; covered = 0; if (post.on && (waits += dt) > 8) Object.assign(post, { on: false, begun: false, hits: 0, xp: 0, n: 0 }); return; }
     waits = 0;
@@ -300,10 +305,8 @@ export function createSentries(g) {
         turn.who = f;
         post.begun = true;
         f.had = clock;
-        begin(f, "hold");
+        begin(f, "lift");
         g.cry("sentry-bolt", f, 1.4);
-        if (f.sees || f.blind < 1) g.halt("Стреляют! Дальше сами");
-        if (!s.count["once:beam"]) { s.count["once:beam"] = 1; g.slow(1.5); }
       }
     }
     // He looks at whoever has the turn, or will have it, and hides from that one. Something between them, right before him: he goes down, as soon as he has been behind it for a moment.
@@ -338,8 +341,8 @@ export function createSentries(g) {
     // Something has hit him: he knows from where. A blow, and the shotgun from near, tear him away from what he was doing.
     takes(f, n, gun, by) {
       if (!f.woke && f.alert) rouse(f);
-      if (f.alert) { spot(f, by); if (f.do === "seek" || f.do === "stare") f.do = ""; }
-      if ((!gun || (gun === "shotgun" && far(f, by) < 4)) && (f.do === "hold" || f.do === "burst")) drop(f, 0.8);
+      if (f.alert && by?.kind !== KIND) { spot(f, by); if (f.do === "seek" || f.do === "stare") f.do = ""; }
+      if ((!gun || (gun === "shotgun" && far(f, by) < 4)) && (f.do === "lift" || f.do === "burst")) drop(f, 0.8);
       return n;
     },
     // He is dead. The one who was behind him comes out, and when there is nobody left that is a thing to be proud of.
@@ -358,13 +361,12 @@ export function createSentries(g) {
     clear() { trail.clear(); other.clear(); Object.assign(turn, { who: null, at: 0 }); Object.assign(post, { on: false, begun: false, hits: 0, xp: 0, n: 0 }); eye = null; kneels = some = false; covered = 0; dazed = shotAt = -9; lean.x = lean.z = lean.k = 0; mine.of = null; },
     // ---------- the picture ----------
     show(omens, dt) { for (const q of holes) if (q.t < 2.2) { q.t += dt; omens.put(omens.SPOT, 0x120c06, q.x, q.y, q.z, 0.27, { light: 0.95 * min(1, (2.2 - q.t) * 1.4) }); } },
-    // The beam lies on the ground from his barrel to where his bullets would end: on the hero, or on what he is behind. In the dark a pale one shows where somebody looks who has noticed nothing.
+    // In the dark a pale light shows where somebody looks who has noticed nothing. It goes out when he has.
     marks(f, y, omens) {
-      const on = f.do === "hold";
-      if (!on && !(g.night > 0.2 && !f.alert && f.hp > 0)) return;
-      const to = on ? f.sees && f.prey8 ? f.prey8 : f.spot : null, end = to && (f.sees && f.prey8 ? hid(f, to) : stop(g.world, f, to, false, cut)), d = end ? end.far : to ? far(f, to) : glance(f), from = min(1.05, d * 0.5), a = to ? atan2(to.x - f.x, to.z - f.z) : f.dir, u = (from + d) / 2, light = on ? min(1, f.n / 0.12) : 0.5 * g.night;
-      omens.put(omens.BEAM, on ? RED : PALE, f.x + sin(a) * u, y, f.z + cos(a) * u, on ? 0.6 : 1.3, { light, long: (d - from) / 2, turn: a, own: d - from, fill: on ? 0 : 1 });
-      if (on || f.hits7) omens.put(omens.SPOT, on ? RED : PALE, f.x + sin(a) * d, y, f.z + cos(a) * d, on ? (end ? 0.6 : 0.95) : 1.4, { light: light * (on ? 1 : 0.55) });
+      if (f.alert || !(g.night > 0.2) || !(f.hp > 0)) return;
+      const d = glance(f), from = min(1.05, d * 0.5), c = cos(f.dir), n = sin(f.dir), u = (from + d) / 2, light = 0.5 * g.night;
+      omens.put(omens.BEAM, PALE, f.x + n * u, y, f.z + c * u, 1.3, { light, long: (d - from) / 2, turn: f.dir, own: d - from });
+      if (f.hits7) omens.put(omens.SPOT, PALE, f.x + n * d, y, f.z + c * d, 1.4, { light: light * 0.55 });
     },
     // Once for every picture: it leans over to all of them who are awake, softly, and softly back.
     sway(dt) {

@@ -74,40 +74,40 @@ describe('Sever: where somebody was a moment ago', () => {
 describe('Sever: the beat of a shoot-out', () => {
   // Everything that happens in a fight, with its time.
   const heard = (o: any, H: any = HEROES.his) => {
-    const list: [number, number, string][] = [], was = new Map(), two = { beams: 0 }
+    const list: [number, number, string][] = [], was = new Map(), two = { turns: 0 }
     let hp = H.hp
     const r = duel(H, { ...o, watch(_: any, foes: any[], t: number, s: any) {
       foes.forEach((f, i) => { if (was.get(i) !== f.do && f.hp > 0) { was.set(i, f.do); list.push([+t.toFixed(3), i, f.do || 'waits']) } })
-      two.beams = Math.max(two.beams, foes.filter((f) => f.hp > 0 && (f.do === 'hold' || f.do === 'burst')).length)
+      two.turns = Math.max(two.turns, foes.filter((f) => f.hp > 0 && (f.do === 'lift' || f.do === 'burst')).length)
       if (s.hp < hp) { list.push([+t.toFixed(3), -1, 'hit']); hp = s.hp }
     } })
     return { r, list, two }
   }
   const only = (list: any[], what: string, i?: number) => list.filter((v) => v[2] === what && (i === undefined || v[1] === i)).map((v) => v[0])
-  it('beam, one long burst, then he goes down and loads; half a second later it is the turn of the next one', () => {
-    const { list } = heard({ n: 2, manner: 'hides', cover: true, long: 8, seed: 5 }), beams = only(list, 'hold'), bursts = only(list, 'burst'), loads = only(list, 'load')
-    expect(bursts[0] - beams[0]).toBeCloseTo(POST.hold, 1)
+  it('he comes up, one long burst, then he goes down and loads; half a second later it is the turn of the next one', () => {
+    const { list } = heard({ n: 2, manner: 'hides', cover: true, long: 8, seed: 5 }), ups = only(list, 'lift'), bursts = only(list, 'burst'), loads = only(list, 'load')
+    expect(bursts[0] - ups[0]).toBeCloseTo(POST.lift, 1)
     expect(loads[0] - bursts[0]).toBeCloseTo(POST.n * POST.every, 1)
-    expect(beams[1] - loads[0]).toBeCloseTo(POST.gap, 1)
-    expect(new Set(list.filter((v) => v[2] === 'hold').slice(0, 2).map((v) => v[1])).size).toBe(2)
-    expect(POST.n * POST.every).toBeCloseTo(1.56, 2)
+    expect(ups[1] - loads[0]).toBeCloseTo(POST.gap, 1)
+    expect(new Set(list.filter((v) => v[2] === 'lift').slice(0, 2).map((v) => v[1])).size).toBe(2)
+    expect(POST.n * POST.every).toBeCloseTo(1.68, 2)
   })
   it('never two of them have him at once, no burst hits him twice, and none before the row has come up to him', () => {
     for (const n of [1, 2, 3]) for (const [manner, cover] of [['stand', false], ['strafe', false], ['stand', true], ['charge', true]] as [string, boolean][]) for (let seed = 1; seed < 14; seed++) {
       const { list, two } = heard({ n, manner, cover, seed, long: 40 }), name = [n, manner, seed].join(' ')
-      expect(two.beams, name).toBeLessThan(2)
+      expect(two.turns, name).toBeLessThan(2)
       let since = -9, hits = 0
-      for (const [t, , what] of list) { if (what === 'burst') { since = t; hits = 0 } else if (what === 'hit' && t - since < 1.7) { hits++; expect(t - since, name).toBeGreaterThanOrEqual(POST.beside) } }
+      for (const [t, , what] of list) { if (what === 'burst') { since = t; hits = 0 } else if (what === 'hit' && t - since < 1.8) { hits++; expect(t - since, name).toBeGreaterThanOrEqual(POST.beside) } }
       expect(hits, name).toBeLessThan(2)
     }
   })
   it('the first one of his life takes more time for everything', () => {
     const { list } = heard({ n: 1, first: true, manner: 'hides', cover: true, long: 7, seed: 5 })
-    expect(only(list, 'burst')[0] - only(list, 'hold')[0]).toBeCloseTo(1, 1)
-    expect([FIRST.hp, FIRST.beside, FIRST.load, FIRST.every * FIRST.n]).toEqual([90, 0.9, 3, POST.every * POST.n])
+    expect(only(list, 'burst')[0] - only(list, 'lift')[0]).toBeCloseTo(0.7, 1)
+    expect([FIRST.hp, FIRST.beside, FIRST.load, FIRST.every]).toEqual([90, 1.1, 3, POST.every])
     // And as long as he is there nobody else fires, whoever is awake.
-    const q = heard({ n: 3, first: true, manner: 'pre', cover: true, long: 9, seed: 5 })
-    expect(new Set(q.list.filter((v) => v[2] === 'hold' && v[0] < only(q.list, 'hold')[0] + 5).map((v) => v[1])).size).toBe(1)
+    const q = heard({ n: 3, first: true, manner: 'hides', cover: true, long: 9, seed: 5 })
+    expect(new Set(q.list.filter((v) => v[2] === 'lift' && v[0] < only(q.list, 'lift')[0] + 5).map((v) => v[1])).size).toBe(1)
   })
   it('whoever does not see him for five seconds comes to look for him, one of them and not all', () => {
     const { list } = heard({ n: 3, manner: 'hides', cover: true, long: 14, seed: 9 }), seeks = only(list, 'seek')
@@ -132,7 +132,7 @@ describe('Sever: the beat of a shoot-out', () => {
     for (const dt of [1 / 20, 1 / 30, 1 / 60, 1 / 120]) {
       let most = 0, from = 0, to = 0
       duel(HEROES.his, { n: 1, manner: 'hides', cover: true, long: 3.4, seed: 4, dt, watch(_: any, foes: any[], t: number) { if (foes[0].do === 'burst') { from ||= t; most = Math.max(most, foes[0].fired) } else if (foes[0].do === 'load') to ||= t } })
-      expect([most, Math.abs(to - from - 1.56) < dt * 2], 'at ' + dt).toEqual([POST.n, true])
+      expect([most, Math.abs(to - from - POST.n * POST.every) < dt * 2], 'at ' + dt).toEqual([POST.n, true])
     }
   })
   it('the first body stops the bullet, whoever it is', () => {
@@ -157,11 +157,20 @@ describe('Sever: shoot-outs by the thousand', () => {
   const N = 150, run = (H: any, o: any, seed = 21) => many(H, { long: 60, ...o }, N, seed), { his, legs5, green } = HEROES, open = { cover: false }, behind = { cover: true }
   it('behind something, with a thumb that lets go when it bangs, he loses next to nothing', () => {
     expect(run(his, { ...behind, n: 2 }).lost).toBeLessThan(5)
-    expect(run(his, { ...behind, n: 2, react: [0.35, 0.6] }).lost).toBeLessThan(35)
-    const slow = run(his, { ...behind, n: 2, react: [0.45, 0.75] })
-    expect([slow.lost > 4, slow.lost < 40], 'a slow thumb pays: ' + slow.lost).toEqual([true, true])
+    const slow = run(his, { ...behind, n: 2, react: [0.7, 1] })
+    expect([slow.lost > 8, slow.lost < 60], 'a slow thumb pays: ' + slow.lost).toEqual([true, true])
     // Somebody who has just begun, with a plain pistol and without the roll, beats two.
     expect(run(green, { ...behind, n: 2 }).won).toBeGreaterThan(0.95)
+  })
+  it('nothing but the first bullet tells him, and whoever runs for cover then gets there', () => {
+    // Every shot of four out of five has to go beside him, also when his own gun was still going off. away: metres to the block.
+    for (const H of [his, green]) for (const away of [1, 2, 3]) for (const shoots of [false, true]) {
+      let fine = 0
+      for (let i = 0; i < 60; i++) fine += +(duel(H, { manner: 'flees', cover: true, away, shoots, long: 3.2, seed: 100 + i }).hits === 0)
+      expect(fine / 60, [away, shoots].join(' ')).toBeGreaterThan(0.8)
+    }
+    // Out in the open it costs him no more than a third of his health, as long as he runs when they fall.
+    expect(run(his, { ...open, manner: 'rhythm', long: 30 }).lost).toBeLessThan(115 / 3)
   })
   it('in the open and with the button held it costs a third of his health against one, and walking sideways a fifth', () => {
     expect(run(his, { ...open, manner: 'stand' }).lost).toBeGreaterThan(115 / 3)

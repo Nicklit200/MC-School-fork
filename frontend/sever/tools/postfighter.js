@@ -10,7 +10,7 @@ export function field(g, blocks = []) {
   for (let x = -20; x <= 20; x += 4) for (let z = -20; z <= 20; z += 4) w.parked({ x, z, l: 0 });
 }
 // A new level would heal him, so he is far from the next one. far, spread: where they stand, in an arc before him, each behind his bags. cover: he has a block before him, towards each of them. Returns what it has cost him.
-export function shootout(g, { n = 1, manner = "pre", react = [0.25, 0.45], cover = false, far = 7.5, spread = 0.55, long = 60, dt = 1 / 30, hp = null, first = false, roll = false, each = null, turn = 0, blade = false } = {}) {
+export function shootout(g, { n = 1, manner = "pre", react = [0.35, 0.6], cover = false, far = 7.5, spread = 0.55, long = 60, dt = 1 / 30, hp = null, first = false, roll = false, each = null, turn = 0, blade = false } = {}) {
   const { s } = g, alive = s.hp, posts = g.kinds.posts, blocks = [], at = (a, r) => [sin(a + turn) * r, cos(a + turn) * r], arc = (i) => (i - (n - 1) / 2) * spread;
   for (const f of g.foes.splice(0)) f.g.removeFromParent();
   for (let i = 0; i < n; i++) { const a = arc(i); blocks.push([...at(a, far - 0.8), 1.1, 0.24, a + turn, 0.8, { stuff: "sand" }]); if (cover) blocks.push([...at(a, 0.75), 0.8, 0.28, a + turn, 0.86]); }
@@ -18,7 +18,7 @@ export function shootout(g, { n = 1, manner = "pre", react = [0.25, 0.45], cover
   g.kinds.clear();
   Object.assign(s, { x: 0, z: 0, l: 0, hp: 1e4, food: 90, water: 90, xp: 30000, dead: [] });
   Object.assign(s.count, { "met:sentry": 1, "once:noroll": 1 });
-  if (first) for (const k of ["kill:sentry", "once:beam"]) delete s.count[k]; else Object.assign(s.count, { "kill:sentry": 1, "once:beam": 1, "told:loads": 9 });
+  if (first) for (const k of ["kill:sentry", "once:fire"]) delete s.count[k]; else Object.assign(s.count, { "kill:sentry": 1, "once:fire": 1, "told:loads": 9 });
   g.firing = false; g.stick(0, 0); g.setSneak(false); g.setAuto(false); g.face(turn);
   const list = Array.from({ length: n }, (_, i) => { const a = arc(i), [x, z] = at(a, far), f = g.spawn("sentry", x, z, { guard: true, id: "post" + i, alert: true, keeps: { dir: a + turn + PI, first: false } }); return f; });
   // His life is without end, and what it costs him is counted: who falls in the real game wakes up at home.
@@ -27,7 +27,7 @@ export function shootout(g, { n = 1, manner = "pre", react = [0.25, 0.45], cover
   for (; t < long && lost < life && !g.paused; t += dt) {
     const live = list.filter((f) => f.hp > 0);
     if (!live.length) break;
-    const fire = live.some((f) => f.do === "burst"), what = fire ? "fire" : live.some((f) => f.do === "hold") ? "beam" : "calm";
+    const fire = live.some((f) => f.do === "burst"), what = fire ? "fire" : "calm";
     if (what !== sees) { sees = what; delay = U(...react); if (what === "fire") since = t; } else delay -= dt;
     if (delay <= 0 && (manner === "pre" || manner === "rhythm")) thumb = sees !== "fire";
     const near = live.reduce((a, f) => (hypot(f.x - s.x, f.z - s.z) < hypot(a.x - s.x, a.z - s.z) ? f : a)), d = max(0.01, hypot(near.x - s.x, near.z - s.z)), ux = (near.x - s.x) / d, uz = (near.z - s.z) / d;
@@ -51,7 +51,7 @@ export function shootout(g, { n = 1, manner = "pre", react = [0.25, 0.45], cover
     g.update(dt); g.animate(dt);
     s.food = s.water = 90;
     if (s.hp < 1e4) { hits++; lost += 1e4 - s.hp; if (fire) soon = min(soon, t - since); } s.hp = 1e4;
-    mostTwo = max(mostTwo, live.filter((f) => f.do === "hold" || f.do === "burst").length);
+    mostTwo = max(mostTwo, live.filter((f) => f.do === "lift" || f.do === "burst").length);
     each?.(t, list);
   }
   g.firing = false; g.stick(0, 0);

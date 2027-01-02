@@ -16,7 +16,7 @@ function armed(r, f) {
   if (r.arm7) return r.arm7;
   const fine = !!r.crowd && !!r.arms[0].hand;
   if (fine) { r.fists ??= () => {}; for (const { hand } of r.arms) hand.rotation.order = "YXZ"; }
-  const man = fine ? createGunman(r, GUN, { mag: POST.n, fill: (f.mild ? FIRST : POST).load }) : null, mesh = man ? man.mesh : fitted(item(GUN).mesh(r.hold), GUN);
+  const man = fine ? createGunman(r, GUN, { mag: FIRST.n }) : null, mesh = man ? man.mesh : fitted(item(GUN).mesh(r.hold), GUN);
   if (!man) mesh.rotation.x = P;
   mesh.traverse((o) => { o.castShadow = false; });
   return (r.arm7 = { man, mesh, free: { p: r.hold.position.clone(), q: r.hold.quaternion.clone(), u: mesh.scale.x }, kick: 0 });
@@ -26,14 +26,14 @@ export function mouthOf(f, to = at) { const a = f.rig?.arm7; return a?.man && f.
 
 // After the pose of everybody, in every picture. g: for the flash, the casings and the sounds of it.
 export function holdSentry(r, f, dt = 0, g = null) {
-  const a = armed(r, f), { man } = a, fires = f.do === "hold" || f.do === "burst", down = ease(f.down || 0), strikes = f.act > 0 || f.aim > 0;
+  const a = armed(r, f), { man } = a, fires = f.do === "lift" || f.do === "burst", down = ease(f.down || 0), strikes = f.act > 0 || f.aim > 0;
   if (!man) return stiff(r, f, a, dt, down, fires);
   // With the butt he strikes like all of them strike, and what he has in his hand comes along.
   if (strikes) { const { p, q, u } = a.free, h = HOLD[GUN]; r.hold.position.copy(p); r.hold.quaternion.copy(q); a.mesh.position.set(0, h.grip[0] * u, h.grip[1] * u); a.mesh.rotation.set(P, 0, 0); f.shot = false; return; }
   pose(r, { phase: f.phase, move: f.move, idle: f.idle, crouch: down });
-  if (f.do === "load" && !man.loads) man.reload();
-  if (f.shot) { f.shot = false; if (!man.shot(POST.every)) man.reload(); }
-  // At his post he carries it before his chest. As soon as he knows of somebody it is ready, and it comes up with the beam.
+  if (f.do === "load" && !man.loads) man.reload((f.mild ? FIRST : POST).load);
+  if (f.shot) { f.shot = false; man.shot(POST.every); }
+  // At his post he carries it before his chest. As soon as he knows of somebody it is ready, and when it is his turn it comes up to his shoulder.
   man.step(dt, { near: !!f.alert, aim: fires, move: f.move, phase: f.phase, crouch: down, kneel: 1, deep: down, calm: 0, steady: !!g?.s?.steady, fx: g?.fx || null, play: g ? (k, v) => g.cry(k, f, v * 1.6) : null });
   // He is dead all the same: his head hangs to one side, and now and then something goes through him.
   const jerk = max(0, sin(f.idle * 0.9 + 1)) ** 30;

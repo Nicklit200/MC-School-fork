@@ -27,13 +27,13 @@ export function dice(seed = 11) { return () => { seed = (Math.imul(seed, 1664525
 let R = Math.random;
 const U = (a, b) => a + R() * (b - a);
 
-// n: how many of them, first: the one that is milder. manner: what he does with his thumbs: "stand" and "strafe" never let go of the button, "pre" lets go when it bangs, "rhythm" does that in the open and runs, "hides" never shows himself, "charge" waits until
+// n: how many of them, first: the one that is milder. manner: what he does with his thumbs: "stand" and "strafe" never let go of the button, "pre" lets go when it bangs, "rhythm" does that in the open and runs, "hides" never shows himself, "flees" stands so far beside his block (away: metres) and runs behind it when the first bullet falls, with shoots: and has fired until then, "charge" waits until
 // one of them loads and runs around his bags. react: so late his thumb is. cover: he stands behind something. far: from so far, roll: he can. watch(S, f, t, s): is asked in every step, eyes: from so near they find him again.
-export function duel(H, { n = 1, hp = POST.hp, first = false, manner = "pre", react = [0.25, 0.45], cover = false, far = 7.5, long = 90, spread = 0.55, roll = false, dt = 1 / 30, watch = null, seed = null, crowd = [], eyes = 9.5 } = {}) {
+export function duel(H, { n = 1, hp = POST.hp, first = false, manner = "pre", react = [0.35, 0.6], cover = false, far = 7.5, long = 90, spread = 0.55, roll = false, dt = 1 / 30, watch = null, seed = null, crowd = [], eyes = 9.5, away = 3, shoots = false } = {}) {
   if (seed !== null) R = dice(seed);
   const real = Math.random; Math.random = R;
-  const s = { x: 0, z: 0, l: 0, hp: H.hp, count: first ? {} : { "kill:sentry": 1, "once:beam": 1, "told:loads": 9 } }, foes = [], boxes = [], h = { left: H.mag || 0, cd: 0, fill: 0, shotAt: -9, safe: 0, roll: 0 };
-  let t = 0, hits = 0, thumb = !["pre", "rhythm", "charge", "hides"].includes(manner), rolls = 0, shots = 0, at = null;
+  const s = { x: manner === "flees" ? away : 0, z: 0, l: 0, hp: H.hp, count: first ? {} : { "kill:sentry": 1, "once:fire": 1, "told:loads": 9 } }, foes = [], boxes = [], h = { left: H.mag || 0, cd: 0, fill: 0, shotAt: -9, safe: 0, roll: 0 };
+  let t = 0, hits = 0, thumb = !["pre", "rhythm", "charge", "hides", "flees"].includes(manner) || shoots, rolls = 0, shots = 0, at = null;
   const spec = { hp, speed: 1.6, size: 1.06, sight: 9.5, xp: 60, armor: 0, hit: 20, delay: 1.35 };
   for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * spread, x = sin(a) * far, z = cos(a) * far; foes.push({ kind: "sentry", spec, x, z, home: { x, z }, hp, dir: a + PI, idle: i * 3, think: 0, alert: true, act: 0, stun: 0, wait: 0.5, push: {} }); boxes.push(box(x - sin(a) * 0.8, z - cos(a) * 0.8, 1.1, 0.24, a, 0.8)); if (cover) boxes.push(box(sin(a) * 0.7, cos(a) * 0.7, 0.8, 0.28, a, 0.86)); }
   for (const c of crowd) foes.push({ kind: c.kind || "walker", spec: { hp: 60, size: 1, speed: 1.4, ...c }, x: c.x, z: c.z, hp: c.hp || 60, dir: PI, alert: true, push: {} });
@@ -48,8 +48,8 @@ export function duel(H, { n = 1, hp = POST.hp, first = false, manner = "pre", re
   for (; t < long && s.hp > 0; t += dt) {
     const mine = foes.filter((f) => f.hp > 0 && f.kind === "sentry");
     if (!mine.length) break;
-    // What he sees: somebody fires, a beam lies there, or nothing.
-    const what = mine.some((f) => f.do === "burst") ? "fire" : mine.some((f) => f.do === "hold") ? "beam" : "calm";
+    // What he sees: bullets fall beside him, or nothing does.
+    const what = mine.some((f) => f.do === "burst") ? "fire" : "calm";
     if (what !== sees) { sees = what; delay = U(...react); } else delay -= dt;
     if (delay <= 0 && (manner === "pre" || manner === "rhythm")) thumb = sees !== "fire";
     const near = mine.reduce((a, f) => (dist(f) < dist(a) ? f : a)), d = max(0.01, dist(near)), ux = (near.x - s.x) / d, uz = (near.z - s.z) / d;
@@ -60,6 +60,10 @@ export function duel(H, { n = 1, hp = POST.hp, first = false, manner = "pre", re
       if (goal && goal.hp <= 0) goal = null;
       thumb = false;
       if (goal) { const a = atan2(-goal.home.x, -goal.home.z), sx = goal.x + cos(a) * 1.35 * side, sz = goal.z - sin(a) * 1.35 * side, q = hypot(sx - s.x, sz - s.z), shut = S.half(goal) < 1; if (q > 0.3 && (shut || dist(goal) > (H.blow ? H.blow[2] * 0.9 : 2.6))) go = [(sx - s.x) / q, (sz - s.z) / q]; thumb = !shut; }
+    } else if (manner === "flees") {
+      if (sees === "fire" && delay <= 0) { thumb = false; goal = true; }
+      const q = hypot(s.x, s.z);
+      if (goal && q > 0.1) go = [-s.x / max(q, 0.3), -s.z / max(q, 0.3)];
     } else if (!cover && (manner === "strafe" || (manner === "rhythm" && !thumb))) go = [-uz * side, ux * side];
     h.safe -= dt; h.roll -= dt;
     if (roll && sees === "fire" && delay <= 0 && h.roll <= 0 && (!cover || goal)) { h.safe = 0.32; h.roll = 0.411 + 0.224; const q = go || [-uz * side, ux * side], l = max(0.01, hypot(...q)); s.x += (q[0] / l) * 1.5; s.z += (q[1] / l) * 1.5; rolls++; }

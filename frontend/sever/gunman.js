@@ -16,15 +16,15 @@ export function createGunman(r, look = "smg", own = {}) {
   r.hold.add(mesh);
   moves.take(k, mesh.scale.x);
   // load: so long he has been loading, or null. quiet: seconds since his last shot. fires: its flash is still to come.
-  let left = mag, load = null, quiet = 9, fires = false;
+  let left = mag, load = null, long = fill, quiet = 9, fires = false;
   const g = {
     mesh, moves,
     // So many are in it, whether he is loading and how far he is, and whether it can go off now.
-    get left() { return left; }, get loads() { return load !== null; }, get share() { return load === null ? null : Math.min(1, load / fill); }, get able() { return load === null && (!mag || left > 0); },
+    get left() { return left; }, get loads() { return load !== null; }, get share() { return load === null ? null : Math.min(1, load / long); }, get able() { return load === null && (!mag || left > 0); },
     // It goes off, if it can. gap: until the next one. Returns whether it did.
     shot(gap = 0.14) { if (!g.able) return false; if (mag) left--; quiet = 0; fires = true; moves.shot(gap, mag > 0 && !left); return true; },
-    // He loads now, for example when he has gone down behind something. By himself he does it when it is empty, and when he has not shot for a while.
-    reload() { if (load === null && left < mag) load = 0; },
+    // He loads now, for example when he has gone down behind something, and takes so many seconds for it. By himself he does it when it is empty, and when he has not shot for a while.
+    reload(sec = fill) { if (load === null && left < mag) { load = 0; long = sec; } },
     // Something has taken his hands: he begins anew.
     breaks() { load = null; quiet = 0; },
     // Where its muzzle is, in the world.
@@ -32,7 +32,7 @@ export function createGunman(r, look = "smg", own = {}) {
     // near: somebody is there, aim: he has him before his barrel. move, phase: how he walks. crouch: how low he is, from 0 to 1, kneel: then he goes down on one knee, deep: and lower than that, behind something. calm: how much he is at ease.
     step(dt, { near = true, aim = near, move = 0, phase = 0, crouch = 0, kneel = 0, deep = 0, calm = 0, steady = false, fx = null, play = null } = {}) {
       quiet += dt;
-      if (load === null) { if (left < mag && quiet > (left ? 2.2 : 0.3)) load = 0; } else if ((load += dt) >= fill) { load = null; left = mag; }
+      if (load === null) { if (left < mag && quiet > (left ? 2.2 : 0.3)) { load = 0; long = fill; } } else if ((load += dt) >= long) { load = null; left = mag; }
       moves.load(g.share);
       moves.step(dt, { aim: aim && load === null, near: near || load !== null, move, phase, crouch, empty: mag > 0 && !left, still: steady });
       wield(r, moves, mesh, { standing: Math.max(0, 1 - move * 5), crouch, kneel, deep, calm: near || load !== null ? 0 : calm });
