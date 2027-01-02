@@ -3,6 +3,7 @@
 // for a boy, a butcher and somebody with arms down to his knees. A body is put together once and shared by all who look alike.
 import * as T from "three";
 import list from "./crowd.json";
+import { finely, spare, sparely } from "./spare.js";
 import { FRAGMENT, Frame, HOLD, JOINTS, LOOK, MORE, SHADE, VERTEX, assemble, fits, half, tears } from "./people3d.js";
 
 const { max, min, round, sqrt } = Math, N = JOINTS.length;
@@ -51,7 +52,8 @@ const v = new T.Vector3(), n = new T.Vector3(), o = new T.Vector3(), c = new T.C
 // { body, legs, feet, head: 1 or 2 }, shirt: what is below, bend: how far he is bent forward, size: { torso: [across, up, deep], ... }: low for both arms,
 // low0 only for the one on the side of -x, more: { name: [joint, x, y, z] }: a joint of his own, on one of the usual ones or on one named before
 // it, hang: { head: [joint, x, y, z] }: his head sits somewhere else, on a long neck }.
-function make(who) {
+// Out in the world with few corners, before the eyes in a window or on a ride with all of them, see spare.js.
+function make(who, take) {
   const words = new Set([who.lady ? "sex:lady" : "sex:man", ...Object.entries(who.wear).flatMap(([slot, k]) => [k].flat().map((k) => slot + ":" + k))]);
   for (const slot of ["body", "legs", "feet", "head", "hair", "hands"]) if (!who.wear[slot]) words.add(slot + ":none");
   const worn = kit.list.filter((p) => fits(p.on, words)), pos = kit.pos[who.lady ? 1 : 0], nor = kit.nor[who.lady ? 1 : 0];
@@ -73,7 +75,7 @@ function make(who) {
     const [hex, glow] = [who.dye[p.tint] ?? 0xffffff].flat();
     c.setHex(hex);
     const dye = [sqrt(c.r) * 255, sqrt(c.g) * 255, sqrt(c.b) * 255, (glow || 0) * 255];
-    for (const i of p.corners) {
+    for (const i of p[take]) {
       let k = map.get(i);
       if (k === undefined) {
         map.set(i, (k = map.size));
@@ -102,8 +104,10 @@ export const count = () => bodies.size;
 // key: who looks alike. who: a function, it is asked once.
 export function figure(key, who) {
   if (!there()) return null;
+  const far = spare();
+  if (far) key += "~";
   let b = bodies.get(key);
-  if (!b) bodies.set(key, (b = make(who())));
+  if (!b) bodies.set(key, (b = make(who(), far ? "few" : "corners")));
   const g = new T.Group(), named = (name) => { const j = new T.Bone(); j.name = name; return j; }, bones = JOINTS.map(([name]) => named(name)), more = b.names.map(named), spot = (i) => (i < 0 ? [0, 0, 0] : i < N ? b.to[i] : b.extra[i - MORE].p);
   const put = (j, i, on) => { const p = spot(i), q = spot(on); j.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); (on < 0 ? g : bones[on] || more[on - MORE]).add(j); };
   JOINTS.forEach(([, on], i) => put(bones[i], i, b.hung[i] ?? on));
@@ -116,5 +120,5 @@ export function figure(key, who) {
   g.add(m);
   const of = (name) => bones[JOINTS.findIndex((j) => j[0] === name)], hold = new T.Group();
   hold.userData.joint = true; hold.position.set(...HOLD); of("hand1").add(hold);
-  return { g, bend: b.bend, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, crowd: m, more: Object.fromEntries(b.names.map((k, i) => [k, more[i]])) };
+  return { g, bend: b.bend, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, crowd: m, like: far ? sparely : finely, more: Object.fromEntries(b.names.map((k, i) => [k, more[i]])) };
 }

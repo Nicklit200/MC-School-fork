@@ -8,6 +8,7 @@ import list from "./people.json";
 import { sizeOf } from "./inhand.js";
 import { wholeOf } from "./sets.js";
 import { bears } from "./gunhold.js";
+import { spare } from "./spare.js";
 
 const { abs, acos, atan2, cos, exp, floor, hypot, max, min, PI: P, round, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); };
@@ -94,16 +95,17 @@ function near(w, lady) {
 
 // What was put on once stays ready: the list of corners of every set of pieces, the last ones he wore. All of them share the same
 // corners on the graphics chip, so nothing is sent there again but the list.
+// far: with few corners, for the world.
 const kept = new Map(), MOST = 16;
 export const sets = () => kept.size;
-function wear(w, lady) {
-  const list = kit.pieces.filter((p) => fits(p.on, w)), key = lady + ":" + list.map((p) => p.n).join();
+function wear(w, lady, far = false) {
+  const list = kit.pieces.filter((p) => fits(p.on, w)), key = lady + (far ? "~:" : ":") + list.map((p) => p.n).join(), take = far ? "few" : "corners";
   let g = kept.get(key);
   if (g) kept.delete(key);
   else {
-    const all = new kit.Corners(list.reduce((n, p) => n + p.corners.length, 0));
+    const all = new kit.Corners(list.reduce((n, p) => n + p[take].length, 0));
     let n = 0;
-    for (const p of list) { all.set(p.corners, n); n += p.corners.length; }
+    for (const p of list) { all.set(p[take], n); n += p[take].length; }
     g = new T.BufferGeometry();
     g.attributes = kit.bodies[lady];
     g.setIndex(new T.BufferAttribute(all, 1));
@@ -269,7 +271,7 @@ export function person(gear, look) {
   tone.setHex(LOOKS.tone[look.tone] ?? LOOKS.tone[0]).toArray(own, 4); own[7] = torn.legs;
   tone.setHex(BELOW[gear.body?.k] ?? SHIRT).toArray(own, 8); own[12] = gear.body?.k === "suit" ? 1 : 0; own[11] = torn.feet;
   own[15] = torn.head;
-  const mesh = new T.SkinnedMesh(wear(w, look.sex ? 1 : 0), fabric());
+  const far = spare(), mesh = new T.SkinnedMesh(wear(w, look.sex ? 1 : 0, far), fabric());
   // The bones in between hang on nothing: they are worked out just before he is drawn, see Frame.
   mesh.bind(new Frame([...bones, ...Array.from({ length: N }, () => { const o = new T.Bone(); o.matrixAutoUpdate = false; return o; })], own), new T.Matrix4());
   Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false, customDepthMaterial: SHADE });
@@ -282,7 +284,7 @@ export function person(gear, look) {
     if (now === closed) return;
     closed = now;
     for (const v of ["hold:yes", "hold:no", "grip:yes", "grip:no"]) w.delete(v);
-    mesh.geometry = wear(w.add("hold:" + (left ? "yes" : "no")).add("grip:" + (right ? "yes" : "no")), look.sex ? 1 : 0);
+    mesh.geometry = wear(w.add("hold:" + (left ? "yes" : "no")).add("grip:" + (right ? "yes" : "no")), look.sex ? 1 : 0, far);
   };
   // He puts his backpack down and takes it up again: another list of corners as well.
   let bare = false;
@@ -290,7 +292,7 @@ export function person(gear, look) {
     if (off === bare || !gear.back) return;
     bare = off;
     w.delete("back:" + (off ? gear.back.k : "none"));
-    mesh.geometry = wear(w.add("back:" + (off ? "none" : gear.back.k)), look.sex ? 1 : 0);
+    mesh.geometry = wear(w.add("back:" + (off ? "none" : gear.back.k)), look.sex ? 1 : 0, far);
   };
   const hold = new T.Group(), of = (name) => bones[BONES[name]];
   hold.userData.joint = true;
@@ -579,7 +581,8 @@ const SLOT = { body: 1, legs: 3, feet: 4, head: 5 };
 // A cage becomes facets: every field between four of its points is one, with four corners of its own. This is the arithmetic of facets() in
 // tools/people/cage.js, where the colours were painted for it. P: the points of a cage in metres, soft(i): how round it looks at a point,
 // like: what came out for the other one of them, so that both have the same corners. Returns { fields, pos, nor, uv, tris, points }.
-export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tall] }, size, P, soft, like) {
+// gu, gv: where its columns and rows lie in the picture, for a cage that has lost some of them.
+export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tall], gu: ownU, gv: ownV }, size, P, soft, like) {
   const cols = open ? W - 1 : W, at = (i, j) => (j * W + (i % W)) * 3, fields = like?.fields || [], flat = [], round3 = new Float64Array(W * H * 3), sign = turned & (like ? 2 : 1) ? -1 : 1, n = [0, 0, 0];
   const cross = (a, b, c, d) => { const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[d] - P[c], v = P[d + 1] - P[c + 1], w = P[d + 2] - P[c + 2]; n[0] = y * w - z * v; n[1] = z * u - x * w; n[2] = x * v - y * u; return sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); };
   const four = (i, j) => [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], add = (i, j) => { const q = four(i, j), l = cross(q[0], q[2], q[1], q[3]); if (l < 1e-9 && !like) return false; for (const a of q) for (let c = 0; c < 3; c++) round3[a + c] += sign * n[c]; const k = sign / (l || 1); flat.push(n[0] * k, n[1] * k, n[2] * k); return true; };
@@ -595,7 +598,7 @@ export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tal
   const pos = [], nor = [], uv = [], tris = [], points = [], far = (a, b) => sqrt((P[a] - P[b]) ** 2 + (P[a + 1] - P[b + 1]) ** 2 + (P[a + 2] - P[b + 2]) ** 2);
   // Columns and rows lie in the picture as far apart as they are on him.
   const steps = (count, len) => { const l = [0]; for (let i = 0; i < count; i++) l.push(l[i] + max(0.004, len(i))); return l.map((v) => v / l[count]); };
-  const gu = like ? null : steps(cols, (i) => { let m = 0; for (let j = 0; j < H; j++) m = max(m, far(at(i + 1, j), at(i, j))); return m; }), gv = like ? null : steps(H - 1, (j) => { let m = 0; for (let i = 0; i < W; i++) m += far(at(i, j + 1), at(i, j)) / W; return m; });
+  const gu = like ? null : ownU || steps(cols, (i) => { let m = 0; for (let j = 0; j < H; j++) m = max(m, far(at(i + 1, j), at(i, j))); return m; }), gv = like ? null : ownV || steps(H - 1, (j) => { let m = 0; for (let i = 0; i < W; i++) m += far(at(i, j + 1), at(i, j)) / W; return m; });
   for (let f = 0; f < fields.length / 2; f++) {
     const i = fields[f * 2], j = fields[f * 2 + 1], q = four(i, j);
     q.forEach((a, e) => {
@@ -606,7 +609,35 @@ export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tal
     // Two corners that lie on each other leave a triangle.
     if (!like) for (const [a, b] of [[1, 2], [2, 3]]) if (cross(q[0], q[a], q[0], q[b]) > 1e-9) tris.push(f * 4, f * 4 + (sign < 0 ? b : a), f * 4 + (sign < 0 ? a : b));
   }
-  return { fields, pos, nor, uv, tris, points };
+  return { fields, pos, nor, uv, tris, points, gu, gv };
+}
+// ---------- from far away ----------
+// The same cage with fewer rows and columns, for the camera of the game. One of them may go as long as nothing of him moves by more than SLACK, a dot of the finest picture, and as long as
+// what lies there bends with the same bones as what is left of it: his knees and his elbows stay. Every facet that is left covers several of the old ones and keeps their part of the picture.
+const SLACK = 0.013, BEND = 0.3;
+function fewer({ w: W, h: H, open }, cages, joints, weights) {
+  const many = 1 + joints.reduce((a, b) => max(a, b), 0), pull = new Float32Array(W * H * many);
+  for (let i = 0; i < W * H; i++) for (let j = 0; j < 3; j++) pull[i * many + joints[i * 3 + j]] += weights[i * 3 + j] / 255;
+  const pick = (rows) => {
+    const n = rows ? H : open ? W : W + 1, m = rows ? W : H, at = (a, b) => (rows ? a * W + b : b * W + (a % W)), keep = new Set([0, n - 1]);
+    // How far line r lies away from what there is when only a and b are left.
+    const off = (a, b, r) => {
+      let worst = 0;
+      for (const P of cages) for (let c = 0; c < m; c++) {
+        const i = at(a, c), j = at(b, c), k = at(r, c), dx = P[j * 3] - P[i * 3], dy = P[j * 3 + 1] - P[i * 3 + 1], dz = P[j * 3 + 2] - P[i * 3 + 2], ex = P[k * 3] - P[i * 3], ey = P[k * 3 + 1] - P[i * 3 + 1], ez = P[k * 3 + 2] - P[i * 3 + 2], l = dx * dx + dy * dy + dz * dz, u = l > 1e-12 ? clamp((ex * dx + ey * dy + ez * dz) / l, 0, 1) : 0;
+        let q = 0;
+        // Most of him hangs on one bone only.
+        if (!(weights[i * 3] === 255 && weights[j * 3] === 255 && weights[k * 3] === 255 && joints[i * 3] === joints[k * 3] && joints[j * 3] === joints[k * 3])) for (let t = 0; t < many; t++) q += abs(pull[k * many + t] - pull[i * many + t] * (1 - u) - pull[j * many + t] * u);
+        worst = max(worst, hypot(ex - u * dx, ey - u * dy, ez - u * dz), (q / 2 / BEND) * SLACK);
+      }
+      return worst;
+    };
+    const go = (a, b) => { let far = SLACK, k = -1; for (let r = a + 1; r < b; r++) { const d = off(a, b, r); if (d > far) { far = d; k = r; } } if (k > 0) { keep.add(k); go(a, k); go(k, b); } };
+    if (rows || open) go(0, n - 1); else { const k = W >> 1; keep.add(k); go(0, k); go(k, n - 1); }
+    return [...keep].sort((a, b) => a - b);
+  };
+  const rows = pick(true), all = pick(false), cols = open ? all : all.slice(0, -1);
+  return rows.length === H && cols.length === W ? null : { rows, all, cols, list: rows.flatMap((j) => cols.map((i) => j * W + i)) };
 }
 // All pieces become one long list of corners, for him and for her. What has two sides is in the file once: the other one is its mirror.
 export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
@@ -614,12 +645,17 @@ export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
   const name = bones.map(ours), known = new Set(), list = [], both = pieces.map((p) => {
     let o = p.at;
     const n = p.w * p.h, part = (Kind, many) => { const v = new Kind(buffer, o, n * many); o += v.byteLength; return v; }, metres = () => Float64Array.from(part(Int16Array, 3), (v) => v / unit), his = metres(), hers = p.lady ? metres() : null, joints = part(Uint8Array, 3), weights = part(Uint8Array, 3), round1 = p.soft === undefined ? part(Uint8Array, 1) : null, soft = round1 ? (i) => round1[i] / 255 : () => p.soft;
-    const a = unfold(p, size, his, soft);
-    return { p, a, b: hers ? unfold(p, size, hers, soft, a) : a, joints, weights };
-  }), total = both.reduce((n, { p, a }) => n + a.points.length * (p.sides ? 2 : 1), 0), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2);
+    const a = unfold(p, size, his, soft), less = fewer(p, hers ? [his, hers] : [his], joints, weights), sets = [{ a, b: hers ? unfold(p, size, hers, soft, a) : a }];
+    if (less) {
+      const { rows, all, cols, list } = less, q = { ...p, w: cols.length, h: rows.length, gu: all.map((i) => a.gu[i]), gv: rows.map((j) => a.gv[j]) }, some = (P) => Float64Array.from({ length: list.length * 3 }, (_, i) => P[list[(i / 3) | 0] * 3 + (i % 3)]), softer = (i) => soft(list[i]), c = unfold(q, size, some(his), softer), d = hers ? unfold(q, size, some(hers), softer, c) : c;
+      for (const o of new Set([c, d])) o.points = o.points.map((i) => list[i]);
+      sets.push({ a: c, b: d });
+    }
+    return { p, sets, joints, weights };
+  }), total = both.reduce((n, { p, sets }) => n + sets.reduce((v, { a }) => v + a.points.length, 0) * (p.sides ? 2 : 1), 0), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2);
   let at = 0;
-  for (const { p, a, b, joints, weights } of both) {
-    const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = { skin: 1, hair: 2, stubble: 4, glow: 5 }[p.tint] || 0;
+  for (const { p, sets, joints, weights } of both) {
+    const on = [p.for].flat().map((v) => v.split(/[&+]/)), lists = sets.map(() => []), dye = { skin: 1, hair: 2, stubble: 4, glow: 5 }[p.tint] || 0;
     // His skin and his hair look out of something, that does not mean that it has been made.
     if (!dye) for (const v of on.flat()) known.add(v);
     // Only what is a thing of its own can be torn, not what is seen without it as well.
@@ -637,6 +673,7 @@ export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
         l.sort((a, b) => b[1] - a[1]);
         return follow(l);
       });
+      sets.forEach(({ a, b }, far) => {
       [a, b].forEach(({ pos: v, nor: d }, k) => { const p1 = pos[k], n1 = nor[k]; for (let i = 0, c = at; i < v.length; i += 3, c++) { p1[c * 3] = side * v[i]; p1[c * 3 + 1] = v[i + 1]; p1[c * 3 + 2] = v[i + 2]; n1[c * 4] = side * d[i]; n1[c * 4 + 1] = d[i + 1]; n1[c * 4 + 2] = d[i + 2]; } });
       a.points.forEach((point, i) => {
         const c = at + i;
@@ -644,10 +681,13 @@ export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
         who[point].forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
         mark[c * 2] = dye || hard; mark[c * 2 + 1] = where;
       });
-      for (let i = 0; i < a.tris.length; i += 3) corners.push(at + a.tris[i], at + a.tris[i + (side < 0 ? 2 : 1)], at + a.tris[i + (side < 0 ? 1 : 2)]);
+      for (let i = 0; i < a.tris.length; i += 3) lists[far].push(at + a.tris[i], at + a.tris[i + (side < 0 ? 2 : 1)], at + a.tris[i + (side < 0 ? 1 : 2)]);
       at += a.points.length;
+      });
     }
-    list.push({ n: list.length, id: p.id, on, corners, bag: bag && !strap, strap, tint: p.tint });
+    // corners: all of them, few: what is enough in the world, see spare.js.
+    const [corners, few = corners] = lists;
+    list.push({ n: list.length, id: p.id, on, corners, few, bag: bag && !strap, strap, tint: p.tint });
   }
   return { list, known, total, pos, nor, uv, own, share, mark };
 }

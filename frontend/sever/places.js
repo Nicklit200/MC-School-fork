@@ -18,6 +18,8 @@ import { plan as wild } from "./grounds.js";
 import { isWild } from "./atlas.js";
 import { weather } from "./weather.js";
 import { createGrid } from "./grid.js";
+import { sparely } from "./spare.js";
+import { blade as leaf, nearby } from "./lawn.js";
 import { ROOMS, boxOf, doorAt } from "./rooms.js";
 import { SEATS, TOPS, pair, seatsOf, turnAway } from "./seats.js";
 
@@ -50,11 +52,14 @@ const storeyed = (W) => { const list = []; list.push = (...more) => Array.protot
 // draw: only this is drawn, without ground and light: a picture of one part of the house, or the pale shape of what will stand
 // there. Nothing of it sinks or fades.
 export const sketch = (zone, state, draw) => createPlace(zone, { root: new T.Group(), walls: [], openings: [], mood: {}, state, draw });
-export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive, draw, knocks = () => [] }) {
+// All of it is seen from above and from far away: with as few corners as that needs, see spare.js.
+export const createPlace = (...a) => sparely(() => laid(...a));
+function laid(zone, { root: scene, walls, openings, mood, state, arrive, draw, knocks = () => [] }) {
   const plan = isWild(zone) ? wild(zone, state, mood) : PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
   reseed(plan.seed ?? 4000 + zone * 77);
   // Where little stands bigger squares do: fewer of them have to be drawn.
   if (plan.square) batch.square = plan.square;
+  batch.shy = !draw;
   if (!draw) { U.cuts.value.forEach((v) => v.set(99, 99, 99, 99)); U.air.value.setHex(mood.sky).multiplyScalar(mood.air ?? 0.8); }
   // Cellars hang under a node of their own: down there the yard is out of sight.
   // What moves down there is kept apart as well.
@@ -317,7 +322,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     },
     openDoor: W.openDoor,
     // The cars that stand here, see cars.js. take: one of them leaves the big drawing, shift: what stops others goes along.
-    cars: W.cars, take(c) { for (const [k, a, b] of c.trace) { const i = sheets.get(k)?.geometry.index; if (!i) continue; i.array.fill(0, a, b); i.addUpdateRange?.(a, b - a); i.needsUpdate = true; } c.trace = []; }, shift: free.shift,
+    cars: W.cars, take(c) { for (const [k, a, b] of c.trace) { const { index: i, userData: { where } } = sheets.get(k)?.geometry || { userData: {} }; if (!i) continue; for (const [p, q] of where ? where(a, b) : [[a, b]]) { i.array.fill(0, p, q); i.addUpdateRange?.(p, q - p); } i.needsUpdate = true; } c.trace = []; }, shift: free.shift,
     onchange(fn) { W.changed = fn; },
     // Returns the doors that start to open.
     // by: everybody for whom a door opens by itself, at home.
@@ -471,9 +476,7 @@ function land(W, plan, paint, mood, hits) {
   const open = (x, z, r = 0.1) => !(paint.cuts.length && paint.at(x, z, 3) < 200) && paint.at(x, z, 0) < 70 && paint.at(x, z, 1) < 70 && paint.at(x, z, 2) < 95 && !hits(x, z, r) && !W.pits.some((q) => x > q[0] - 0.05 && x < q[2] + 0.05 && z > q[1] - 0.05 && z < q[3] + 0.05) && !W.floors.some((f) => x > f.box[0] - 0.1 && x < f.box[2] + 0.1 && z > f.box[1] - 0.1 && z < f.box[3] + 0.1) && !plan.bare?.(x, z);
   // Where people have sat and lain nothing grows, see tread() in layout.js. All the rest stands where it always stood.
   const trod = (x, z) => W.trod.some((q) => Math.hypot(x - q.x, z - q.z) < q.r), none = new T.Matrix4().makeScale(0, 0, 0);
-  const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
-  for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
-  const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
+  const blade = leaf(), grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
   // Every blade leans its own way and stays like that: the air is calm.
   grassMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .16 * sin(instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);"); };
   const total = plan.turf, turf = new T.InstancedMesh(blade, grassMat, total), high = [], m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color(), R = W.edge + 5;
@@ -492,7 +495,7 @@ function land(W, plan, paint, mood, hits) {
   turf.count = used;
   turf.receiveShadow = true;
   turf.frustumCulled = false;
-  W.root.add(turf);
+  W.root.add(nearby(turf));
   if (high.length) {
     const lawn = (W.lawn = new T.InstancedMesh(blade, grassMat, high.length));
     high.forEach(([m, c], i) => { lawn.setMatrixAt(i, m); lawn.setColorAt(i, c); });
