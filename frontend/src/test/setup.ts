@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { beforeEach } from 'vitest';
+import { afterAll, beforeEach } from 'vitest';
 
 // jsdom implements neither matchMedia nor the media-device APIs, both of which
 // the class UI queries on mount. Tests that care about device behaviour stub
@@ -37,4 +37,10 @@ if (/[\\/]racer[\\/]sever/.test(file)) {
     await new Promise((done) => breathe(done));
     seed(`${task.suite?.name ?? ''} ${task.name}`);
   });
+  // The hero often says something a second later. When the last test is over the page is gone by then, and that would count as a failure of
+  // everything: so what still waits is called off.
+  const { setTimeout: later, setInterval: every } = globalThis, waits = new Set<ReturnType<typeof setTimeout>>();
+  globalThis.setTimeout = Object.assign((...a: Parameters<typeof later>) => { const id = later(...a); waits.add(id); return id; }, later);
+  globalThis.setInterval = Object.assign((...a: Parameters<typeof every>) => { const id = every(...a); waits.add(id); return id; }, every) as typeof every;
+  afterAll(() => { for (const id of waits) { clearTimeout(id); clearInterval(id); } });
 }
