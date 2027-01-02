@@ -3,8 +3,9 @@
 import * as T from "three";
 import { HOLD as FIST, clasp } from "./people3d.js";
 import { C, HOLD, KICK, LEVER, createMoves } from "./gunmoves.js";
+import { trunkSoft } from "./takeover.js";
 
-const { PI: P, acos, cos, max, min, sin, sqrt } = Math;
+const { PI: P, abs, acos, atan2, cos, hypot, max, min, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
 const V = () => new T.Vector3(), Q = () => new T.Quaternion();
 const X = new T.Vector3(1, 0, 0), THIGH = 0.43, SOLE = 0.46, REACH = 0.562;
@@ -62,10 +63,13 @@ function between(r, m, p, to, line) {
 // From the world around him to how his trunk sees it.
 const inward = (v, r) => v.sub(r.hips.position).applyQuaternion(into);
 // How a thing lies that hangs somewhere on him: into hang, lay and size1.
-function hanging(r, node) {
+function hanging(r, node) { placed(r, node, hang, lay); }
+// Where something of him is and how it lies, in the world around him. Returns how large it is.
+export function placed(r, node, p, q) {
   chain.identity();
   for (let n = node; n && n !== r.g; n = n.parent) { n.updateMatrix(); chain.premultiply(n.matrix); }
-  chain.decompose(hang, lay, size1);
+  chain.decompose(p, q, size1);
+  return size1.x;
 }
 
 // ---------- how he gets it out ----------
@@ -78,8 +82,18 @@ const PATH = {
   back: { by: [0.4, 0.1, 0.2], out: [0.3, 0.2, -0.2], at: [0.31, 0.16, 0.03], to: [0.35, -0.55, 0], lift: 0.05, go: [0.22, 0.6], come: [0.44, 0.95], catch: [0.55, 0.88], bow: [0.55, 0.75, 0.3] },
   thigh: { at: [0.27, -0.3, 0.06], to: [0.12, -1.15, 0], lift: 0.15, go: [0.0, 0.5], come: [0.4, 0.95], catch: [0.5, 0.9], bow: [0.6, -0.5, -0.8] },
   chest: { at: [0.17, -0.2, 0.26], to: [-0.5, -0.45, 0], lift: 0.05, go: [0, 0.5], come: [0.3, 1], catch: [-0.3, 0], bow: null },
+  // Straight down to it, and nothing behind his shoulder.
+  belt: { at: [0.27, -0.3, 0.06], to: [0.12, -1.15, 0], lift: 0.1, go: [0.0, 0.5], come: [0.4, 0.95], catch: [0.5, 0.9], bow: null },
 };
 export const ways = (place) => PATH[place] || PATH.back;
+// Everything else than a gun goes around him and not through him: so far from the middle of him, and past his front if it has the choice. u: how far from a to p, which becomes where it is.
+function around(r, a, p, u) {
+  const { x, z } = r.hips.position, from = atan2(a.x - x, a.z - z), full = atan2(p.x - x, p.z - z) - from;
+  let way = atan2(sin(full), cos(full));
+  if (abs(way) > 2.2 && cos(from + way / 2) < 0) way -= Math.sign(way) * 2 * P;
+  const w = from + way * u, far = max(mix(hypot(a.x - x, a.z - z), hypot(p.x - x, p.z - z), u), 0.36 * sin(u * P));
+  p.set(x + sin(w) * far, mix(a.y, p.y, u) + sin(u * P) * 0.06, z + cos(w) * far);
+}
 // On its way from where it hangs to where it belongs. v: 1 he has it, 0 it hangs. side: where it hangs, 1 is the side of his first hand. p, q: where the thing is in the end and how it
 // lies, they become where it is now. s1: how large it is then, hold: the place of his fist on it, in its own numbers. Returns how large it is now. Everything else than a gun goes straight.
 export function carried(r, { v, node, place, side: s }, p, q, s1, hold, gun = true) {
@@ -95,8 +109,9 @@ export function carried(r, { v, node, place, side: s }, p, q, s1, hold, gun = tr
     a.copy(hang); a.y += sin(u1 * P) * w.lift; turn.copy(lay);
     if (w.out) { const u0 = ease(v / 0.36); e.set(P / 2, 0, 0); b.fromArray(w.out); b.x *= s < 0 ? -0.9 : 1; b.add(neck).sub(off.copy(hold).multiplyScalar(grown).applyQuaternion(back.setFromEuler(e).multiply(base))); a.lerp(b, u0); turn.slerp(back, u0); }
     a.lerp(over, u1); turn.slerp(lie, u1);
-  } else { a.copy(hang); a.y += sin(u2 * P) * 0.06; turn.copy(lay); }
-  p.copy(a.lerp(p, u2)); q.copy(turn.slerp(q, u2));
+    p.copy(a.lerp(p, u2));
+  } else { around(r, hang, p, u2); turn.copy(lay); }
+  q.copy(turn.slerp(q, u2));
   return mix(grown, s1, u2);
 }
 // How his trunk is turned right now, for whoever moves his arms after that.
@@ -160,6 +175,7 @@ export function wield(r, m, mesh, { draw = null, standing = 1, crouch = 0, calm 
       plant(r, i, x, (i ? 0.045 * low : 0) + sin(clamp(k) * P) * 0.05, z, k);
     }
   }
+  trunkSoft(r);
   // ---------- where the gun is ----------
   twisted(r);
   e.set(-q[C.pitch], q[C.yaw], q[C.roll]); g.setFromEuler(e).multiply(base);
