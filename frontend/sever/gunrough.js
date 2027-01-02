@@ -70,6 +70,7 @@ function coarse(s, to = (v) => v, lost = false) {
     face(A, mid, hex, k); face(B, mid, hex, k);
   };
   const o = {
+    far: true,
     slab(kind, hex, pts, thick, { x = 0, hole = [], pocket = [] } = {}) {
       const line = corners(pts), [[a0, a1], [b0, b1]] = bounds(line);
       if (max(a1 - a0, b1 - b0) < 0.05 || (a1 - a0) * (b1 - b0) < 0.0006) return o;
@@ -103,6 +104,8 @@ function coarse(s, to = (v) => v, lost = false) {
     rod(kind, hex, from, end, z, r, { x = 0, r2 = r } = {}) { if (r > 0.006 || abs(end - from) > 0.1) tube(kind, hex, [x, from, z], [x, end, z], max(r, 0.01), max(r2, 0.01), r > 0.03 ? 7 : 5); return o; },
     lathe(kind, hex, pts, z, { x = 0 } = {}) {
       const r = max(...pts.map((p) => p[0])), ys = pts.map((p) => p[1]), a = min(...ys), c = max(...ys);
+      // A slim one is a stick.
+      if (r <= 0.017 && c - a > 0.1) return o.rod(kind, hex, a, c, z, r, { x });
       if (r > 0.017 && (c - a > 0.03 || r > 0.05)) { const near = (y) => max(...pts.filter((p) => abs(p[1] - y) < (c - a) * 0.3 + 0.004).map((p) => p[0])); tube(kind, hex, [x, a, z], [x, c, z], near(a), near(c), r > 0.04 ? 8 : 6); }
       return o;
     },
@@ -123,7 +126,7 @@ function coarse(s, to = (v) => v, lost = false) {
     top: () => coarse(s, ([x, y, z]) => to([-z, y, x]), lost),
   };
   // A rail is a bar from there, and nobody reads what is stamped on it or sees its screws.
-  return Object.assign(o, gunwords(() => o), { bolt: () => o, seam: () => o, stamp: () => o });
+  return Object.assign(o, gunwords(() => o, true), { bolt: () => o, seam: () => o, stamp: () => o });
 }
 const ROUGH = new Map(), SPAN = new Map();
 // look: what it is, and what is on it if he has worked on it.

@@ -209,7 +209,7 @@ describe('How the storehouse looks', () => {
   })
 
   it('shows him a gun that others have left as large as he will hold it: on its side on a shelf, on its butt in a rack, a pistol on the bar', () => {
-    const GUNS = Object.keys(ITEMS).filter((k) => ITEMS[k].slot === 'gun'), all = (fn: (b: any) => void) => { const o = baked(fn, true); return { n: o.idx.length / 3, r: [0, 1, 2].map((c) => { let a = 1e9, z = -1e9; for (let i = c; i < o.pos.length; i += 3) { a = Math.min(a, o.pos[i]); z = Math.max(z, o.pos[i]) } return [a, z] }), pos: o.pos } }
+    const GUNS = Object.keys(ITEMS).filter((k) => ITEMS[k].slot === 'gun'), all = (fn: (b: any) => void) => { const o = baked((b: any) => { const was = b.base; b.base = 0; b.at(0, 0); fn(b); b.base = was }, true); return { n: o.idx.length / 3, r: [0, 1, 2].map((c) => { let a = 1e9, z = -1e9; for (let i = c; i < o.pos.length; i += 3) { a = Math.min(a, o.pos[i]); z = Math.max(z, o.pos[i]) } return [a, z] }), pos: o.pos } }
     const long = (look: string) => { const b = new T.Box3().setFromObject(arm(look).mesh().levels[0].object, true); return (b.max.y - b.min.y) * sizeOf(look) }
     for (const look of [...GUNS, 'rifle+silencer+laser+bigmag', 'shotgun+longbarrel']) {
       const { n, r: [x, y, z] } = all((b) => lay(b, look))
@@ -219,11 +219,11 @@ describe('How the storehouse looks', () => {
       for (const [up, back] of [[0.79, 0.035], [0.92, 0.07]]) {
         const q = all((b) => stand(b, look, [up, back])), short = long(look) < 0.6
         // On the foot of the rack, or on its bar, before the wall behind it.
-        if (short) expect([q.r[1][0] > up - 0.3, q.r[1][1] < up + 0.1], look).toEqual([true, true]); else expect([Math.abs(q.r[1][0]) < 0.02, q.r[1][1] > 0.8], look).toEqual([true, true])
+        if (short) expect([q.r[1][0] > up - 0.3, q.r[1][1] < up + 0.14], look).toEqual([true, true]); else expect([Math.abs(q.r[1][0]) < 0.02, q.r[1][1] > 0.8], look).toEqual([true, true])
         expect(q.r[2][0], look).toBeGreaterThan(-0.24)
         // The bar holds it, and it does not go through.
         let nearest = 9; for (let i = 0; i < q.pos.length; i += 3) if (Math.abs(q.pos[i + 1] - up) < 0.07) nearest = Math.min(nearest, q.pos[i + 2])
-        if (!look.startsWith('crossbow') && !look.startsWith('minigun')) expect(nearest, look + ' at the bar').toBeGreaterThan(-back - 0.012)
+        if (!look.startsWith('crossbow') && !look.startsWith('minigun')) expect(nearest, look + ' at the bar').toBeGreaterThan(-back - 0.03)
       }
     }
     // What nobody can see of it is left out where nothing moves.

@@ -135,7 +135,8 @@ export function hewer(k, own, top, bent, far = false) {
     return o;
   };
   const size = (g) => { const p = g.attributes.position.array; let a = 0; for (let i = 0; i < p.length; i += 9) a += hypot(...cross([p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]], [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]])) / 2; return a; };
-  const web = (kind, hex, rows, { round, crease, out, wear, lie, ...more } = {}) => { const g = woven(rows, { round, crease, out, wear, lie, eps }); return far && size(g) < SMALL ? o : put(kind, g, hex, more); };
+  // From far away its corners stand so wide apart that what is rubbed at the edge would run over all of it.
+  const web = (kind, hex, rows, { round, crease, out, wear, lie, ...more } = {}) => { const g = woven(rows, { round, crease, out, wear, lie, eps }); return far && size(g) < SMALL ? o : put(kind, g, hex, far && kind !== "bare" ? { ...more, rub: 0.55 * (more.rub ?? 1) } : more); };
   // Struck from a stone, flake by flake: the brush for kits knows how, here it is of the stuff that weapons are made of. The ridges between the flakes are pale.
   const split = brushes({ shape, area, round: (l) => l, self: () => o, put(kind, g, hex, { hue, rub, dirt } = {}) { const n = g.attributes.position.count; g.userData = { edge: Float32Array.from({ length: n }, (_, i) => span(hue[i * 3], 1.02, 1.3)), dirt: new Float32Array(n) }; let i = 0; return put("flint", g, hex, { rub, dirt, tone: () => hue[3 * i++] }); } });
   // So many sides something round has. He sees it from half a metre at the table, and from twenty in the yard.
@@ -171,7 +172,7 @@ export function hewer(k, own, top, bent, far = false) {
     // Rope, wire, a strap: something round along a line of points [x, y, z]. flat: how thick it is the other way, r may change: (u) => r.
     cable(kind, hex, pts, r, { n = 7, flat = 1, twist = 0, ends = true, ...more } = {}) {
       if (far && typeof r === "number" && r < 0.0022) return o;
-      const m = pts.length, q = far ? pts.filter((_, i) => !(i % 3) || i === m - 1) : pts, seg = far ? 4 : n, R = typeof r === "function" ? r : () => r;
+      const m = pts.length, q = far ? pts.filter((_, i) => !(i % 3) || i === m - 1) : pts, seg = far ? 3 : n, R = typeof r === "function" ? r : () => r;
       let a = null;
       const rows = q.map((p, i) => { const d = unit(sub(q[min(q.length - 1, i + 1)], q[max(0, i - 1)])); a = unit(a ? sub(a, d.map((v) => v * dot(a, d))) : cross(d, abs(d[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0])); const b = cross(d, a), u = i / (q.length - 1); return Array.from({ length: seg }, (_, j) => { const w = (j / seg) * 2 * P + twist * u, x = R(u) * cos(w), y = R(u) * flat * sin(w); return [0, 1, 2].map((c) => p[c] + a[c] * x + b[c] * y); }); });
       if (ends) { rows.unshift(rows[0].map(() => middle(rows[0]))); rows.push(rows.at(-1).map(() => middle(rows.at(-1)))); }
@@ -234,7 +235,9 @@ export const penned = ({ add, self }) => {
   const turns = (line, from, to, pitch, more, lean) => { const n = min(14, max(2, floor((to - from) / pitch))), high = (y) => on(line, y)[3] ?? on(line, y)[2]; add(on(line, from)[2] + more, sides(line, from, to, more)); for (let i = 1; i < n; i++) { const y = mix(from, to, i / n), z = on(line, y)[1], h = high(y) + more; add(on(line, y)[2] + more + 0.001, [[y - lean, z - h], [y + lean, z + h]], { thin: true, open: true }); } return self(); };
   const around2 = (rows) => { const low = rows.map((r) => r.reduce((a, p) => (p[1] < a[1] ? p : a))), top = rows.map((r) => r.reduce((a, p) => (p[1] > a[1] ? p : a))); return [...low.map((p) => [p[1], p[2]]), ...top.reverse().map((p) => [p[1], p[2]])]; };
   return {
-    web: () => self(), both: () => self(), onto: () => self(),
+    // What goes all around something has two sides, seen from above: on every cut the two corners that lie farthest from its middle line.
+    web(kind, hex, rows, { round } = {}) { if (!round || rows.length < 3) return self(); const mid = rows.map(middle), pick = (r, i, s) => { const a = mid[max(0, i - 1)], b = mid[min(rows.length - 1, i + 1)], n = [-(b[2] - a[2]), b[1] - a[1]]; return r.reduce((p, q) => (s * (q[1] * n[0] + q[2] * n[1]) > s * (p[1] * n[0] + p[2] * n[1]) ? q : p)).slice(1, 3); }; return add(0.02, [...rows.map((r, i) => pick(r, i, 1)), ...rows.map((r, i) => pick(r, i, -1)).reverse()]); },
+    both: () => self(), onto: () => self(),
     haft: (kind, hex, line, { from = line[0][0], to = line.at(-1)[0] } = {}) => add(0.02, sides(line, from, to)),
     strip: (kind, hex, line, from, to, { wide = 0.021, high = 0.0028, hand = 1 } = {}) => turns(line, from, to, wide, high, 0.005 * hand),
     cord: (hex, line, from, to, { r = 0.0042, hand = 1 } = {}) => turns(line, from, to, r * 3, r, 0.002 * hand),

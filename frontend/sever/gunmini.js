@@ -85,7 +85,8 @@ export const MINIGUN = {
       o.slab("paint", PAINT, line, 0.0215, { x, side: -1, bevel: 0.0054, steps: 1, hole: [disc(-0.136, 0.034, 0.0135, 9), ...slots(5, -0.04, 0.0265, -0.074, -0.014, 0.0125, 0.008, 0.004)], pocket: [{ pts: [[-0.226, -0.0565, 0.008], [-0.2, -0.084, 0.008], [-0.062, -0.084, 0.008], [-0.066, 0.006, 0.008], [-0.226, 0.006, 0.008]], deep: 0.0026, rim: 0.0024, side: -1 }] });
       o.hull("steel", TONE.black, shaft([x - 0.0125, -0.136, 0.034], [x + 0.1, -0.136, 0.034], [[0.0138, 0.003], [0.0138, 0], [0.0195, 0, 0.7], [0.0205, 0.0012, 0.8], [0.0205, 0.0032]], 20), { open: true, crease: 0.5 });
       o.stamp("МОЛОТИЛКА", -0.212, -0.0505, 0.0162, 0.0166, { x, kind: "paint", hex: 0x8a8262, fat: 0.17 });
-      // Yellow and black, most of it rubbed off.
+      // Yellow and black, most of it rubbed off. From far away it is one yellow stroke.
+      if (o.far) o.mark(TONE.ochre, plate(-0.214, 0.083, -0.04, 0.099), 0.0215, { x, kind: "paint", one: -1 });
       for (let i = 0; i < 9; i++) o.mark(i % 2 ? 0x15181a : TONE.ochre, [[-0.214 + i * 0.0205, 0.084], [-0.1935 + i * 0.0205, 0.084], [-0.2035 + i * 0.0205, 0.0985], [-0.224 + i * 0.0205, 0.0985]], 0.0215, { x, kind: "paint", one: -1 });
       for (const [a, b] of [[-0.236, -0.064], [-0.206, -0.103], [0.146, -0.1], [0.15, 0.02], [-0.036, 0.105], [-0.236, 0.064]]) o.bolt(a, b, 0.0066, 0.0215, { x, side: -1, turn: a * 40, high: 0.0024, kind: "bare", hex: 0x5d6264 });
       // The handle: a bent tube, and rubber where his other hand lies.
@@ -133,6 +134,8 @@ export const MINIGUN = {
       for (const y of [-0.172, 0.088]) o.slab("steel", TONE.graphite, b(y - 0.01, 0.296, y + 0.01, 0.345, 0.004), 0.156, { bevel: 0.003 });
       // The belt: round beside round in links of steel, out of the box at the side, up, and into the mouth of the case.
       const way = flowing([[-0.062, 0, 0.156], [-0.092, 0, 0.1485], [-0.1145, 0, 0.1285], [-0.1225, 0, 0.1], [-0.1165, 0, 0.072], [-0.099, 0, 0.0545], [-0.077, 0, 0.0475]], 8), long = way.slice(1).reduce((l, p, i) => [...l, l.at(-1) + Math.hypot(p[0] - way[i][0], p[2] - way[i][2])], [0]), at = (d) => { const i = max(1, long.findIndex((v) => v >= d)), u = (d - long[i - 1]) / (long[i] - long[i - 1]); return [0, 2].map((c) => way[i - 1][c] + (way[i][c] - way[i - 1][c]) * u); }, many = 9, step = (long.at(-1) - 0.004) / (many - 1);
+      // From far away all of it is a patch of brass.
+      if (o.far) return void o.slab("brass", TONE.brass, plate(-0.012, 0.052, 0.064, 0.142), 0.018, { x: -0.1165 });
       for (let i = 0; i < many; i++) {
         const [x, z] = at(0.002 + i * step);
         o.lathe("brass", TONE.brass, [[0, -0.014], [0.0083, -0.014], [0.0081, 0.052], [0.0056, 0.0605], [0.0056, 0.0685]], z, { x, seg: 7, cut: 0.0008 }).lathe("brass", TONE.copper, [[0.0054, 0.068], [0.0026, 0.091], [0, 0.097]], z, { x, seg: 7 });

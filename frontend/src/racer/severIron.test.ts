@@ -73,7 +73,7 @@ describe('Sever: what weapons are made of', () => {
     for (const k of ['black', 'graphite', 'slate', 'dark']) expect(light((TONE as any)[k]), k).toBeLessThan(0.07)
   })
   // The drawings measure while they are being loaded, and the brush, the drawings and the list of guns know each other: the workshop could not be opened when the brush came first.
-  it.each(['gunforge', 'gunpistol', 'gunsmg', 'gunshotgun', 'gunrifle', 'guncrossbow', 'guncarbine', 'gunzip', 'gunmini', 'gunextras', 'gunparts', 'bladeforge', 'bladeaxe', 'bladeknife', 'blademachete', 'bladebat', 'blades', 'heldtools'])('can be loaded whichever comes first: %s', async (first) => {
+  it.each(['gunforge', 'gunpistol', 'gunsmg', 'gunshotgun', 'gunrifle', 'guncrossbow', 'guncarbine', 'gunzip', 'gunmini', 'gunextras', 'gunparts', 'bladeforge', 'bladeaxe', 'bladeknife', 'blademachete', 'bladebat', 'blades', 'heldtools', 'gunrough', 'finds', 'bladecrowbar', 'bladesledge', 'bladespear', 'bladesaw'])('can be loaded whichever comes first: %s', async (first) => {
     vi.resetModules()
     await import(`../../sever/${first}.js`)
     const { arm: again } = await import('../../sever/gunparts.js' as string)
@@ -167,7 +167,7 @@ describe('Sever: near and far', () => {
       expect(g.isLOD, k).toBe(true)
       // His phone has to draw all of it again for every shadow: these numbers are a promise, whoever draws a weapon anew keeps to them.
       expect(near, k).toBeLessThanOrEqual(9000)
-      expect(far, k).toBeLessThanOrEqual(k === 'minigun' ? 2500 : 1500)
+      expect(far, k).toBeLessThanOrEqual(['pistol', 'zipgun'].includes(k) ? 750 : 1500)
       // In the yard the camera is farther away than that, on the road and at the bench it is nearer.
       expect(g.levels[1].distance).toBe(11)
       // It is the same thing: as long, as high.
@@ -232,7 +232,8 @@ describe('Sever: the pistol', () => {
     for (const id of ['grip', 'barrel', 'latch', 'mag']) for (const g of pieces('pistol', id).main.parts.arms) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) < Z(23) && p.getY(i) < back - 0.001) expect.fail(id + ' stands out behind the slide') }
   })
   it('has a grip that leans by 22 degrees, and its heel stands farther back than the slide', () => {
-    const g = pieces('pistol', 'grip').main.parts.arms[0], p = g.attributes.position, front = (b: number) => { let y = -9; for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i) - Z(b)) < 3 * M) y = Math.max(y, p.getY(i)); return y }
+    // Where its front edge is at so many millimetres below the barrel, wherever its corners are.
+    const g = pieces('pistol', 'grip').main.parts.arms[0], p = g.attributes.position, front = (b: number) => { let y = -9; for (let t = 0; t < p.count; t += 3) for (let j = 0; j < 3; j++) { const u = t + j, v = t + ((j + 1) % 3), a = p.getZ(u) - Z(b), c = p.getZ(v) - Z(b); if (a * c <= 0 && a !== c) y = Math.max(y, p.getY(u) + ((p.getY(v) - p.getY(u)) * a) / (a - c)) } return y }
     expect((Math.atan2(front(66) - front(120), Z(120) - Z(66)) * 180) / Math.PI).toBeGreaterThan(18)
     expect((Math.atan2(front(66) - front(120), Z(120) - Z(66)) * 180) / Math.PI).toBeLessThan(26)
     expect(part('grip').min.y).toBeLessThan(part('slide').min.y)

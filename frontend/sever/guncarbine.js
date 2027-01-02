@@ -83,7 +83,7 @@ export const CARBINE = {
     draw(o) {
       // One tube from here to the mouth. Where it is screwed on it is rough, then smooth, and three fine lines go around it before it ends.
       const ring = (a) => [[TUBE, a], [TUBE - 0.9, a + 0.5], [TUBE - 0.9, a + 2], [TUBE, a + 2.5]];
-      o.lathe("steel", STEEL, turn([[TUBE - 0.6, 166], [TUBE - 0.6, 342]]), AXIS, { seg: 30 }).lathe("steel", DEEP, turn([[TUBE - 0.6, 341], [TUBE + 0.9, 342.4], [TUBE + 0.9, 359.6], [TUBE - 0.2, 361]]), AXIS, { seg: 26, relief: "knurl" });
+      o.lathe("steel", STEEL, turn([[TUBE - 0.6, 166], [TUBE - 0.6, 361]]), AXIS, { seg: 30 }).lathe("steel", DEEP, turn([[TUBE - 0.6, 341], [TUBE + 0.9, 342.4], [TUBE + 0.9, 359.6], [TUBE - 0.2, 361]]), AXIS, { seg: 26, relief: "knurl" });
       o.lathe("steel", STEEL, turn([[TUBE - 0.6, 360.6], [TUBE, 361.4], ...ring(608), ...ring(614), ...ring(620), [TUBE, 651]]), AXIS, { seg: 32, soot: [Y(600), Y(LONG), 0.35], cut: 0 });
       o.lathe("brass", GOLD, turn([[TUBE - 0.3, 364], [TUBE + 0.35, 364.4], [TUBE + 0.35, 366.6], [TUBE - 0.3, 367]]), AXIS, { seg: 32 }).lathe("brass", GOLD, turn([[TUBE - 0.3, 650.6], [TUBE + 0.3, 651], [TUBE + 0.3, 653.4], [TUBE - 0.3, 653.8]]), AXIS, { seg: 32, soot: [Y(640), Y(LONG), 0.3] });
       o.lathe("steel", DEEP, turn([[TUBE - 0.3, 653.4], [TUBE - 0.3, 662], [TUBE - 3.4, LONG], [8.4, LONG], [6.4, LONG - 3]]), AXIS, { seg: 28, soot: [Y(640), Y(LONG), 0.55] }).bore(Y(LONG - 2.6), AXIS, 6.5 * M, 0, 0.03);
