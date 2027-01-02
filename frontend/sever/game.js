@@ -882,6 +882,8 @@ function homeMade() {
     if (more) Object.assign(e, { more, lack });
   };
   for (const v of [...town.home(), ...orders.told(), ...presents(s).map(([who, k, n]) => ({ who: FOLK[who].name, things: [[k, n]] })), ...[["mine", "Шахта"], ["pump", "Насос"]].filter(([id]) => got[id]).map(([id, who]) => ({ who, things: Object.entries(got[id]) }))]) if (v) add(Array.isArray(v) ? { who: v[0], more: v[1] } : v);
+  // With many of them on the card everybody has one line: the ore out of the mine is the miner's, and the harvest is hers.
+  for (const [what, k] of [["Шахта", "smelter"], ["Урожай", "farmer"]]) { const i = all.findIndex((v) => v.who === what); if (all.length > 4 && i >= 0 && lives(s, k)) { const [v] = all.splice(i, 1); add({ ...v, who: FOLK[k].name }); } }
   return all;
 }
 // What came home with him, on a card that goes away by itself. first: the shelves are new to him.
@@ -2539,6 +2541,8 @@ const circuit = createCircuits(Object.setPrototypeOf({
   veil(fn) { const v = $("fade"); v.firstElementChild.textContent = ""; v.className = "on"; rest(); setTimeout(() => { fn(); v.className = ""; paused = away; }, 480); },
 }, helpers));
 
+// Nobody chats into a fight, or into something he has to read.
+const quietly = () => !s.wave && combat <= 0 && !bubble.busy && !$("toast").className && !$("banner").className && !document.querySelector(".brought");
 // The people at home live their own day, see life.js.
 const life = createLife({
   s, scene, play, burst, get world() { return world; }, get foes() { return foes; }, clock: () => clock, called: () => bubble.speaker || way?.o, usable: actionable, take: (o) => plots.take(o),
@@ -2546,8 +2550,7 @@ const life = createLife({
   // The dead are in the yard: whoever does not fight hides. Behind a whole fence they go on with their work.
   danger: () => siege.alarm || foes.some((f) => f.alert && !f.sleep && !f.spec.timid && !f.siege),
   point: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
-  // Nobody chats into a fight, or into something he has to read.
-  calm: () => !s.wave && combat <= 0 && !bubble.busy && !$("toast").className && !$("banner").className && !document.querySelector(".brought"),
+  calm: () => quietly(),
   // What he has brought home lies on the shelves from now on, and whoever stands near sees what it is.
   lay(p) { works.lay(s, p.k); world.store?.hands(p.o); mastered(works.work(s)); },
 });
@@ -2563,7 +2566,7 @@ const siege = createSiege(Object.setPrototypeOf({
 const tells = (k, text) => { const p = life.list.find((v) => v.k === k); if (!text || !p || p.inside || dist(p.o) > 9) return false; bubble.say(p.o, text, 0, true); return true; };
 const orders = createOrders({
   s, views, play, say, get world() { return world; }, float: (at, text, k) => dist(at) < 14 && float(at, text, "", k), open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)), begin: () => mastered(works.work(s)), hurry: (k) => life.hurry(k), station: (t) => standing(t),
-  tell: tells, where: (k) => life.list.find((p) => p.k === k && !p.gone)?.o || null,
+  tell: tells, where: (k) => life.list.find((p) => p.k === k && !p.gone)?.o || null, sees: (k) => { const p = life.list.find((v) => v.k === k); if (!p || p.inside || !quietly()) return false; v3.set(p.o.x, foot(p.o) + 1, p.o.z).project(cam); return Math.max(Math.abs(v3.x), Math.abs(v3.y)) < 0.9; },
 });
 const town = createSettle({ works: orders, s, views, changed, puff: (...a) => puffs.add(...a), restyle: (o) => world.restyle(o), people: () => life.list, tell: life.tell, waits: () => life.waits, table: life.table, open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)) });
 

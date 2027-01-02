@@ -12,7 +12,8 @@ import { arrange, isShelf, pay, stow } from "./stock.js";
 
 // ---------- the parts ----------
 // levels: what each of them is. cost: what it takes, who: somebody of this trade has to live here, town: five of them, at: this
-// station has to stand already. gives: what he has of it, a sign and a few words. marks: what the story counts when it stands,
+// station has to stand already. gives: what he has of it, a sign and a few words; what the one who works there does by himself from then on
+// is a rule of its own, see ROOM in forage.js. marks: what the story counts when it stands,
 // goal: under which names the tasks ask for it, "up:" for a station that gets better.
 export const PARTS = {
   house: { name: "Дом", levels: [
@@ -22,8 +23,8 @@ export const PARTS = {
   ] },
   workshop: { name: "Мастерская", folk: "gunsmith", levels: [
     { name: "Верстак", say: "Навес и верстак для первых вещей", cost: { log: 6, stone: 4, nails: 4 }, gives: [["craft", "Бита, педали, багажник"]], marks: ["build:bench"], goal: ["build:bench"] },
-    { name: "Оружейная", say: "Четыре стены и оружейный верстак", at: "bench", cost: { ingot: 4, plank: 6, bolts: 4 }, gives: [["gun", "Порох и огнестрел"]], marks: ["build:gunbench"], goal: ["build:gunbench"] },
-    { name: "Большая оружейная", say: "Свет, тиски, стена с инструментом", who: "gunsmith", cost: { steel: 4, oakplank: 4, plastic: 4, bolts: 4 }, gives: [["gun", "Арбалет и автомат"]], goal: ["up:gunbench"] },
+    { name: "Оружейная", say: "Четыре стены и оружейный верстак", at: "bench", cost: { ingot: 4, plank: 6, bolts: 4 }, gives: [["gun", "Порох и огнестрел"], ["turn", "Оружейник сам делает гвозди"]], marks: ["build:gunbench"], goal: ["build:gunbench"] },
+    { name: "Большая оружейная", say: "Свет, тиски, стена с инструментом", who: "gunsmith", cost: { steel: 4, oakplank: 4, plastic: 4, bolts: 4 }, gives: [["gun", "Арбалет и автомат"], ["boot", "Сам ходит за железом"]], goal: ["up:gunbench"] },
     { name: "Цех оружейника", say: "Станки, вытяжка и стенд", who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: [["gun", "Миниган"]], goal: ["up:gunbench"] },
     { name: "Кузница", say: "Горн, молот и наковальня", who: "gunsmith", town: true, cost: { stone: 20, oakplank: 6, ingot: 8, coal: 8, steel: 4 }, gives: [["sword", "Титановая броня и броня машины"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smithy"], goal: ["build:smithy"] },
   ] },
@@ -35,13 +36,13 @@ export const PARTS = {
   ] },
   carpentry: { name: "Столярная", folk: "carpenter", levels: [
     { name: "Пила под навесом", say: "Столярный стол и крыша над ним", at: "bench", cost: { log: 8, iron: 2, nails: 4 }, gives: [["logs", "Доски из любого дерева"]], marks: ["build:saw"], goal: ["build:saw"] },
-    { name: "Столярная", say: "Тёплый цех, где пахнет смолой", who: "carpenter", cost: { steel: 4, birchplank: 14, bolts: 6, tape: 3 }, gives: [["logs", "Бензопила"]], goal: ["up:saw"] },
-    { name: "Лесопилка", say: "Рама с пилами, бревно идёт само", who: "carpenter", town: true, cost: { log: 16, plank: 14, ingot: 8, rope: 4 }, gives: [["logs", "Усиленные балки"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:sawmill"], goal: ["build:sawmill"] },
+    { name: "Столярная", say: "Тёплый цех, где пахнет смолой", who: "carpenter", cost: { steel: 4, birchplank: 14, bolts: 6, tape: 3 }, gives: [["turn", "Сам делает доски"], ["logs", "Бензопила"]], goal: ["up:saw"] },
+    { name: "Лесопилка", say: "Рама с пилами, бревно идёт само", who: "carpenter", town: true, cost: { log: 16, plank: 14, ingot: 8, rope: 4 }, gives: [["boot", "Сам ходит за брёвнами"], ["logs", "Усиленные балки"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:sawmill"], goal: ["build:sawmill"] },
   ] },
   smeltery: { name: "Плавильня", folk: "smelter", levels: [
     { name: "Печь", say: "Печь в кирпичной нише и наковальня", at: "bench", cost: { stone: 12, iron: 3 }, gives: [["fire", "Слитки, сталь, части оружия"], ["sword", "Мачете, лом, каска"]], marks: ["build:furnace"], goal: ["build:furnace"] },
-    { name: "Плавильня", say: "Кирпич, труба и новая печь", who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: [["fire", "Титан"], ["sword", "Армейский нож"]], goal: ["up:furnace"] },
-    { name: "Большая плавильня", say: "Печь до потолка, ковш и кран", who: "smelter", town: true, cost: { stone: 16, ingot: 12, plank: 12, bolts: 6, steel: 2 }, gives: [["fire", "Бронеплиты"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smeltery"], goal: ["build:smeltery"] },
+    { name: "Плавильня", say: "Кирпич, труба и новая печь", who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: [["turn", "Сам льёт слитки и сталь"], ["fire", "Титан"], ["sword", "Армейский нож"]], goal: ["up:furnace"] },
+    { name: "Большая плавильня", say: "Печь до потолка, ковш и кран", who: "smelter", town: true, cost: { stone: 16, ingot: 12, plank: 12, bolts: 6, steel: 2 }, gives: [["boot", "Сам ходит за рудой"], ["fire", "Бронеплиты"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smeltery"], goal: ["build:smeltery"] },
   ] },
   store: { name: "Склад", levels: [
     { name: "Полки в доме", say: "Ещё одна полка у стены", cost: { log: 4, nails: 2 }, gives: [["shelf", "25 мест"]], marks: ["build:smallbox"], goal: ["build:smallbox"] },
@@ -51,17 +52,17 @@ export const PARTS = {
   ] },
   garage: { name: "Гараж", folk: "mechanic", levels: [
     { name: "Навес", say: "Крыша для велосипеда и верстак", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, gives: [["bike", "Большой короб"], ["wheel", "Здесь собирают мотоцикл"]], marks: ["build:garage"], goal: ["build:garage"] },
-    { name: "Гараж", say: "Ворота, яма и место для «Грома»", who: "mechanic", cost: { plank: 20, ingot: 10, stone: 16, steel: 8, oakplank: 6, bolts: 20, plastic: 6 }, gives: [["gears", "«Гром» под крышей"], ["fuel", "Бензин"]], marks: ["build:carbay"], goal: ["up:garage", "build:carbay"] },
-    { name: "Автомастерская", say: "Подъёмник, краска и свет", who: "mechanic", cost: { steel: 12, mapleplank: 8, plastic: 8, bolts: 16, copperbar: 4 }, gives: [["gears", "Ремонт «Грома», обвес, краска"]], goal: ["up:garage"] },
+    { name: "Гараж", say: "Ворота, яма и место для «Грома»", who: "mechanic", cost: { plank: 20, ingot: 10, stone: 16, steel: 8, oakplank: 6, bolts: 20, plastic: 6 }, gives: [["gears", "«Гром» под крышей"], ["fuel", "Сам делает бензин"]], marks: ["build:carbay"], goal: ["up:garage", "build:carbay"] },
+    { name: "Автомастерская", say: "Подъёмник, краска и свет", who: "mechanic", cost: { steel: 12, mapleplank: 8, plastic: 8, bolts: 16, copperbar: 4 }, gives: [["gears", "Ремонт «Грома», обвес, краска"], ["boot", "Сам ходит за деталями"]], goal: ["up:garage"] },
   ] },
   kitchen: { name: "Кухня", folk: "farmer", levels: [
     { name: "Кухня", say: "Плита у окна и дверь на задний двор", cost: { plank: 10, stone: 10, nails: 6 }, gives: [["fire", "Своя кухня"], ["people", "Комната для фермера"]], marks: ["build:kitchen"], goal: ["build:kitchen"] },
-    { name: "Большая кухня", say: "Котёл и длинный стол на террасе", at: "bench", cost: { ingot: 3, log: 6, stone: 6, plank: 6 }, gives: [["food", "Общий котёл: еды уходит меньше"]], marks: ["build:pot"], goal: ["build:pot"] },
+    { name: "Большая кухня", say: "Котёл и длинный стол на террасе", at: "bench", cost: { ingot: 3, log: 6, stone: 6, plank: 6 }, gives: [["food", "Общий котёл: еды уходит меньше"], ["turn", "Фермер сама готовит обеды"]], marks: ["build:pot"], goal: ["build:pot"] },
   ] },
   farm: { name: "Задний двор", short: "Двор", folk: "farmer", levels: [
     { name: "Две грядки", say: "Земля за кухней", cost: { plank: 8, stone: 8 }, gives: [["sprout", "Своя еда"]], marks: ["build:field", "build:field"], goal: ["build:field"] },
     { name: "Огород и куры", say: "Четыре грядки и курятник", cost: { plank: 18, stone: 8, nails: 8, cloth: 2, corn: 4 }, gives: [["sprout", "Вдвое больше грядок"], ["egg", "Яйца"]], marks: ["build:field", "build:field", "build:coop"], goal: ["build:coop", "build:field"] },
-    { name: "Теплица", say: "Стекло, тепло и свет", who: "farmer", cost: { plank: 10, steel: 6, plastic: 10, copperbar: 3, bolts: 6 }, gives: [["sprout", "Всё созревает в полтора раза быстрее"]] },
+    { name: "Теплица", say: "Стекло, тепло и свет", who: "farmer", cost: { plank: 10, steel: 6, plastic: 10, copperbar: 3, bolts: 6 }, gives: [["sprout", "Всё созревает в полтора раза быстрее"], ["boot", "Сама ходит за ягодами"]] },
   ] },
   fence: { name: "Забор", levels: [
     { name: "Частокол", say: "Брёвна, заострённые сверху, и ворота", cost: { log: 24, plank: 4, nails: 8 }, gives: [["wall", "Орда останется снаружи"], ["gun", "Стрелять можно через щели"]], marks: ["build:fort", "build:wall", "build:loop", "build:gate"], goal: ["build:wall", "build:loop", "build:fort", "build:gate"] },

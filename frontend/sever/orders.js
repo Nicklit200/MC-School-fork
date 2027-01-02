@@ -29,7 +29,8 @@ const secs = (v) => (v < 100 ? labor.secs(v) : works.span(v));
 
 // g: what the game lends it. tell(k, text): this one says it over his head when the hero stands near, begin(): whoever has
 // something to do begins, hurry(k): he goes to his station now, open(id, o): a window, float(at, text, k): over a place in the yard,
-// station(t): where it stands, where(k): where this one is, or nothing when he is out.
+// station(t): where it stands, where(k): where this one is, or nothing when he is out, sees(k): the hero has him before his
+// eyes, and there is nothing else to read.
 export function createOrders(g) {
   const { s } = g;
   // sure: the order he has touched once, the second touch takes it back.
@@ -130,7 +131,7 @@ export function createOrders(g) {
     let more, cls = "", right, own = q && job ? works.seatAt(s, job) : seat;
     if (q) {
       cls = q.off || q.stuck || q.full ? "short" : q.free ? (q.extra ? "busy" : "free") : "busy";
-      more = q.out && !q.jobs.length ? '<span class="offer none">' + glyph("tree") + "<span><b>" + gone(k) + "</b>Скоро " + form(k, "вернётся сам", "вернётся сама") + "</span></span>" : q.free ? '<span class="offer none">' + (q.extra ? art(q.extra.k) : glyph("plus")) + "<span><b>" + (q.extra ? "Делает запас" : "Заказов нет") + "</b>" + (q.extra ? low(ITEMS[q.extra.k].name) : form(k, "Свободен, ждёт дела", "Свободна, ждёт дела")) + "</span></span>" : [0, 1, 2].map((i) => { const job = q.jobs[i], lack = q.lacks[i]; return job ? '<i class="job' + (job === q.at ? " now" : "") + (lack ? " lack" : "") + '">' + art(job.k) + "<span><b>" + ofJob(q, i)[0] + "</b>" + (lack ? "<small>" + missing(lack, art) + "</small>" : "<small>" + ofJob(q, i)[1] + "</small>") + '</span><i class="line"><i style="width:' + share(job).toFixed(1) + '%"></i></i></i>' : ""; }).join("");
+      more = q.out && !q.jobs.length ? '<span class="offer none">' + glyph("boot") + "<span><b>" + gone(k) + "</b>Скоро " + form(k, "вернётся сам", "вернётся сама") + "</span></span>" : q.free ? '<span class="offer none">' + (q.extra ? art(q.extra.k) : glyph("plus")) + "<span><b>" + (q.extra ? "Делает запас" : "Заказов нет") + "</b>" + (q.extra ? low(ITEMS[q.extra.k].name) : form(k, "Свободен, ждёт дела", "Свободна, ждёт дела")) + "</span></span>" : [0, 1, 2].map((i) => { const job = q.jobs[i], lack = q.lacks[i]; return job ? '<i class="job' + (job === q.at ? " now" : "") + (lack ? " lack" : "") + '">' + art(job.k) + "<span><b>" + ofJob(q, i)[0] + "</b>" + (lack ? "<small>" + missing(lack, art) + "</small>" : "<small>" + ofJob(q, i)[1] + "</small>") + '</span><i class="line"><i style="width:' + share(job).toFixed(1) + '%"></i></i></i>' : ""; }).join("");
       right = q.off ? "Голод" : q.full ? "Склад полон" : q.stuck ? "Не хватает" : q.sum ? works.span(q.sum) : "";
     } else if (WHERE[k]) {
       const [at, name] = WHERE[k], made = at === "field" ? village.madeOf(s).reduce((a, p) => a + p.units, 0) : 0, here = at === "field" ? s.built.some((v) => v.t === "field" || v.t === "coop") : !!built(s, at);
@@ -212,7 +213,7 @@ export function createOrders(g) {
   let spoke = -1e9;
   function begins() {
     if (Math.abs(s.time - spoke) < 9) return;
-    const k = village.souls(s).find((w) => news(s, w) && g.tell(w, news(s, w)));
+    const k = village.souls(s).find((w) => news(s, w) && (g.sees?.(w) ?? true) && g.tell(w, news(s, w)));
     if (k) { said(s, k); spoke = s.time; g.play("task"); }
   }
   // For the card at home: { who, things: [thing, how many], more: in words, lack: [thing, how many] }.

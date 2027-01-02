@@ -311,8 +311,8 @@ export function createLife(g) {
   const limit = (q) => ({ x: q.x, z: g.world.edge + BEYOND }), brink = (q) => { for (let z = q.z + 1.5; z < limit(q).z; z++) if (hidden({ x: q.x, z })) return { x: q.x, z }; return limit(q); };
   function leave(p) {
     const q = trip(p), gate = gateFor(p.o);
-    // Somebody has come to the house meanwhile, or no way leads out: he stays.
-    if (besieged(s) || !gate) { staysHome(s, p.k); p.trip = ""; return false; }
+    // Somebody has come to the house meanwhile, or no way leads out, or something has held him up again and again: he stays.
+    if (besieged(s) || !gate || (p.tries = (p.tries || 0) + 1) > 6) { staysHome(s, p.k); Object.assign(p, { trip: "", tries: 0 }); return false; }
     if (p.pal) p.pal = p.pal.pal = null;
     Object.assign(p, { aside: null, load: false, trip: "out", gate });
     go(p, { id: "gate", ...gate, tells: "Идёт " + AFTER[p.k] }, BRISK);
@@ -325,7 +325,7 @@ export function createLife(g) {
   function vanish(p, quiet) {
     const q = trip(p);
     p.gate ||= gateFor(own(p)) || ways()[0];
-    Object.assign(p, { gone: true, inside: true, trip: "", off: null, come: null, at: null, way: null, aside: null, pal: null, seat: null, carry: null, v: 0, w: 0 });
+    Object.assign(p, { gone: true, inside: true, trip: "", tries: 0, off: null, come: null, at: null, way: null, aside: null, pal: null, seat: null, carry: null, v: 0, w: 0 });
     Object.assign(p.o, limit(p.gate), { empty: true });
     p.o.g.visible = false;
     // So long it takes from there to the storehouse.
