@@ -77,7 +77,8 @@ function thing(v) {
   const counted = isObject(v) && v.n !== undefined, o = kind(v), most = (own(ITEMS, o?.k ?? "") && ITEMS[o.k].max) || 1, cells = Math.ceil((o?.n ?? 1) / most), free = Math.min(room, SHARE);
   // How many of them there are is nonsense: then there are none.
   if (!o || (counted && !own(o, "n"))) return undefined;
-  // One of them alone never takes the room of all others.
+  // What lies in one place, as the game writes everything down, always stays. And what says that it fills many of them never takes the room of all others.
+  if (cells <= 1) return o;
   if (cells > free) o.n = free * most;
   room -= Math.max(0, Math.min(cells, free));
   return o;

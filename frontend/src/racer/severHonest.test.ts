@@ -125,6 +125,9 @@ describe('Sever: a save from somebody else', () => {
     // And one entry with a million logs does not take the room of what lies behind it.
     const next = inv.restore(text({ ...inv.fresh(), chest: [{ k: 'log', n: 1e9 }, { k: 'axe', n: 1 }, { k: 'armypack', n: 1 }] }), null)
     expect(['axe', 'armypack'].map((k) => next.chest.filter((o: any) => o?.k === k).length)).toEqual([1, 1])
+    // However much there is before it: what lies in one place stays.
+    const last = inv.restore(text({ ...inv.fresh(), chest: [...Array.from({ length: 9 }, () => ({ k: 'engine', n: 1e6 })), { k: 'axe', n: 1, w: 7 }] }), null)
+    expect(last.chest.find((o: any) => o?.k === 'axe')).toEqual({ k: 'axe', n: 1, w: 7 })
   })
 })
 
