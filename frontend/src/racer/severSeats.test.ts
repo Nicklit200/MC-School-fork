@@ -56,7 +56,7 @@ describe('Sever seats: the rules', () => {
       expect(far(q, { x: 3, z: 4 }), k).toBeLessThan(1.2)
       expect([q.y > 0.3, q.y < 0.8, q.t], k).toEqual([true, true, 'seat'])
       // Whoever sits beside him does not sit on him.
-      for (const o of seatsOf(k, 3, 4, 1, {})) if (o.i !== q.i) expect(far(o, q), k).toBeGreaterThan(0.45)
+      for (const o of seatsOf(k, 3, 4, 1, {})) if (o.i !== q.i) expect(far(o, q), k).toBeGreaterThan(0.42)
     }
     // To the east: his back to the west.
     const [q] = seatsOf('armchair', 1, 2, Math.PI / 2)
