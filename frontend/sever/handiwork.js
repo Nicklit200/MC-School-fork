@@ -406,16 +406,18 @@ export function createHandiwork(g) {
 
     // ---------- fingers and keys ----------
     // A finger that is down stays the one. But when somebody rings, the glass may never tell that it has gone: the next first finger takes over.
+    // swap: every new finger takes over. "both": and when he lifts that one, the other one that still lies there goes on.
+    const spots = new Map(), lifts = (e) => { spots.delete(e.pointerId); if (thumb.id !== e.pointerId) return false; thumb.id = null; return true; }, passes = () => { const next = k.swap === "both" && [...spots].pop(); if (next) { thumb.id = next[0]; queue.push(["down", ...next[1]]); } };
     const touch = {
-      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0 || (thumb.id !== null && !k.swap && e.isPrimary !== true)) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
-      pointermove(e) { if (thumb.id === e.pointerId) queue.push(["move", e.clientX, e.clientY]); },
-      pointerup(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up", e.clientX, e.clientY]); } },
-      pointercancel(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up"]); } },
+      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0) return; if (e.isPrimary === true) spots.clear(); spots.set(e.pointerId, [e.clientX, e.clientY]); if (thumb.id !== null && !k.swap && e.isPrimary !== true) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
+      pointermove(e) { if (spots.has(e.pointerId)) spots.set(e.pointerId, [e.clientX, e.clientY]); if (thumb.id === e.pointerId) queue.push(["move", e.clientX, e.clientY]); },
+      pointerup(e) { if (lifts(e)) { queue.push(["up", e.clientX, e.clientY]); passes(); } },
+      pointercancel(e) { if (lifts(e)) { queue.push(["up"]); passes(); } },
       click(e) { if (e.target.closest?.(".shut")) { g.play("click"); leave(); } },
       contextmenu(e) { e.preventDefault(); },
     };
     const key = (e) => { if (e.type === "keydown" && e.code === "Escape") { g.play("click"); leave(); } e.stopImmediatePropagation(); if (e.code !== "F5" && !e.ctrlKey && !e.metaKey) e.preventDefault(); };
-    const away = () => { if (thumb.id !== null) { thumb.id = null; queue.push(["up"]); } };
+    const away = () => { spots.clear(); if (thumb.id !== null) { thumb.id = null; queue.push(["up"]); } };
 
     // ---------- one picture ----------
     // What the finger has done since the last picture. A tap that was shorter than a picture is still a tap.
