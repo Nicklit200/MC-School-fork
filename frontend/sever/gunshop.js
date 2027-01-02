@@ -1,7 +1,8 @@
 // He improves one of his guns. It hangs large in the dark under good light, from each of its places a thin line leads to a field beside it. A touch on
 // a field, and his eye glides there: below lies what fits, the part he touches stands on the gun as a ghost at once, and six bars show what it gives
 // and what it takes. He leads it to its place with his finger, it clicks in, a turn or two make it fast. Whoever touches twice has it done for him.
-// What he takes off again lies on his shelves. One that has jammed he wipes with a rag until it shines, and with any other he may shoot into the dark.
+// What he takes off again lies on his shelves. One that has jammed he wipes with a rag until it shines, one that has served he takes apart, and with any
+// other he may shoot into the dark.
 // What fits and what it is good for: gunmods.js, what becomes of his things: gunwork.js, how it all looks: gunparts.js and gunextras.js, the stage:
 // gunstage.js, the fields and their lines: gunfields.js, the bars: gunbars.js, the shots: guntry.js. The world stands still meanwhile, the page is
 // drawn by the renderer of the game with a scene of its own, that is gone as soon as he goes, like the table.
@@ -13,12 +14,12 @@ import { Kit, item } from "./models.js";
 import { count, leftOf, missing } from "./inventory.js";
 import { added, bodyOf, partOf, partsOf, pieces } from "./gunparts.js";
 import { INSTEAD, SEATS, WAY, axisOf, spotOf } from "./gunextras.js";
-import { FITS, MODS, PLACES, has, inPlace, jammed, looks, modsOf, placesOf, wantsCare } from "./gunmods.js";
-import { atBench, canCare, care, careOf, gunAt, guns, knowsCare, knowsFit, mount, pick, pickFor, unmount } from "./gunwork.js";
+import { FITS, MODS, PLACES, bestOf, has, inPlace, jammed, looks, modsOf, nextOf, placesOf, spent, wantsCare } from "./gunmods.js";
+import { atBench, canCare, care, careOf, gunAt, guns, knowsCare, knowsFit, mount, partsOf as scrapOf, pick, pickFor, strip, unmount } from "./gunwork.js";
 import { createBeam } from "./gunbeam.js";
 import { FREE, REST, UNIT, createStage } from "./gunstage.js";
 import { FIELD, WORD, arrange, createLines, outline, shade } from "./gunfields.js";
-import { BARS, compare, other, told as tells } from "./gunbars.js";
+import { barsOf, compare, other, told as tells } from "./gunbars.js";
 import { WORKS, createTry } from "./guntry.js";
 import { FINGER } from "./gestures.js";
 import { rareOf } from "./rarity.js";
@@ -96,8 +97,8 @@ export function createGunshop(g) {
     // ---------- above the picture ----------
     const el = document.createElement("div");
     el.id = "gunshop";
-    el.innerHTML = '<i class="dim"></i><div class="safe"><header><h1></h1><em><i></i></em></header><div class="rack"></div><div class="bars">' + BARS.map(([k, name]) => '<div data-k="' + k + '"><span>' + name + "</span><i><b></b><u></u></i></div>").join("") + '</div><div class="fields"></div>' +
-      '<section class="row"><div class="parts"></div><p class="tell"><b></b><span></span></p><button class="do" data-r="do"></button></section><div class="care"></div><button class="try" data-r="try" aria-label="Выстрелить для пробы">' + AIM + '</button>' +
+    el.innerHTML = '<i class="dim"></i><div class="safe"><header><h1></h1><em><i></i></em></header><div class="rack"></div><div class="bars">' + barsOf().map(([k, name]) => '<div data-k="' + k + '"><span>' + name + "</span><i><b></b><u></u><s></s></i></div>").join("") + '</div><div class="fields"></div>' +
+      '<section class="row"><div class="parts"></div><p class="tell"><b></b><span></span></p><button class="do" data-r="do"></button></section><div class="care"></div><button class="try" data-r="try" aria-label="Пристрелять">' + AIM + '</button>' +
       '<p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button></div><i class="ring" hidden>' + TURN + '</i><i class="finger" hidden>' + FINGER + "</i>";
     const $ = (q) => el.querySelector(q), bar = $(".line"), ringEl = $(".ring"), finger = $(".finger"), safe = $(".safe"), row = $(".row"), fieldsEl = $(".fields");
     let wants = "";
@@ -239,7 +240,7 @@ export function createGunshop(g) {
       stage.frame(mid.toArray(), k, fresh);
       S = stage.scale * UNIT;
       spots = Object.fromEntries(placesOf(o.k).map((where) => [where, see(endOf(where))]));
-      const map = shade(seen, { w, h, at: mine, S: k }), worn = wantsCare(o), taken = [[0, 0, FREE.left - 6, h], [w - 164, 0, w, 196], [w - 58, 0, w, 52], [0, 0, 158, 46], [0, h - 84, 116, h], worn ? [w - 206, h - 104, w, h] : [w - 78, h - 72, w, h]], found = arrange(map, { w, h, spots, taken });
+      const map = shade(seen, { w, h, at: mine, S: k }), worn = wantsCare(o) || spent(o), taken = [[0, 0, FREE.left - 6, h], [w - 164, 0, w, 196], [w - 58, 0, w, 52], [0, 0, 158, 46], [0, h - 84, 116, h], worn ? [w - 206, h - 104, w, h] : [w - 78, h - 72, w, h]], found = arrange(map, { w, h, spots, taken });
       fields = Object.entries(found).map(([where, [tx, ty]]) => { const old = fields.find((q) => q.at === where && q.k === o.k); return Object.assign(old || { at: where, k: o.k, x: tx, y: ty, a: 0, speed: {} }, { tx, ty }); });
     }
     // The field of the open place stands at the right below it, out of the way of the gun and near his thumb.
@@ -260,14 +261,14 @@ export function createGunshop(g) {
     }
 
     // ---------- cards and words ----------
-    const toneAt = (q) => toneOf(leftOf(q)) + (jammed(q) ? " jam" : ""), lineOf = (q) => { const u = leftOf(q); return '<em class="' + toneAt(q) + '"><i style="width:' + max(jammed(q) ? 100 : 3, round(u * 100)) + '%"></i></em>'; };
+    const toneAt = (q) => toneOf(leftOf(q)) + (jammed(q) ? " jam" : ""), gone = (q) => "--best:" + round(bestOf(q) * 100) + "%", lineOf = (q) => { const u = leftOf(q); return '<em class="' + toneAt(q) + '" style="' + gone(q) + '"><i style="width:' + max(jammed(q) ? 100 : 3, round(u * 100)) + '%"></i></em>'; };
     // How a part is just now: on the gun, among his things, or nowhere.
     const stateOf = (id) => (has(o, id) ? "on" : count(s, id) > 0 ? "" : "none"), fitsAt = (where) => FITS[o.k].filter((id) => MODS[id].at === where);
     let list = [];
     function draw() {
       const it = ITEMS[o.k], u = leftOf(o), em = $("header em");
-      $("h1").innerHTML = it.name + (jammed(o) ? "<small>заклинило</small>" : "");
-      em.className = toneAt(o); em.firstChild.style.width = (jammed(o) ? 100 : max(3, round(u * 100))) + "%";
+      $("h1").innerHTML = it.name + (spent(o) ? "<small>" + (it.she ? "отслужила" : "отслужил") + "</small>" : jammed(o) ? "<small>заклинило</small>" : "");
+      em.className = toneAt(o); em.style.cssText = gone(o); em.firstChild.style.width = (jammed(o) ? 100 : max(3, round(u * 100))) + "%";
       const mine = guns(s), rack = $(".rack"), down = rack.scrollTop;
       list = mine;
       rack.hidden = mine.length < 2;
@@ -301,17 +302,21 @@ export function createGunshop(g) {
       }
       el.classList.toggle("near", !!place);
       bars();
-      const box2 = $(".care"), cost = careOf(s, o.k);
-      box2.hidden = !wantsCare(o) || phase === "care";
+      const box2 = $(".care"), done = spent(o), cost = done ? scrapOf(o) : careOf(s, o.k);
+      box2.hidden = !(wantsCare(o) || done) || phase === "care";
       box2.classList.toggle("jam", jammed(o));
-      if (!box2.hidden) box2.innerHTML = '<div class="cost">' + Object.entries(cost).map(([k, n]) => '<button data-r="need:' + k + '" class="need' + (count(s, k) < n ? " no" : "") + '" aria-label="' + ITEMS[k].name + ": есть " + count(s, k) + ", нужно " + n + '">' + g.art(k) + "<b>" + n + "</b></button>").join("") + '</div><button data-r="care" class="go' + (canCare(s, o) ? "" : " off") + '">Починить</button>';
+      // One that has served: what of it is his again.
+      if (done) box2.innerHTML = '<div class="cost">' + Object.entries(cost).map(([k, n]) => '<span class="need">' + g.art(k) + "<b>+" + n + "</b></span>").join("") + '</div><button data-r="strip" class="go">Разобрать</button>';
+      else if (!box2.hidden) box2.innerHTML = '<div class="cost">' + Object.entries(cost).map(([k, n]) => '<button data-r="need:' + k + '" class="need' + (count(s, k) < n ? " no" : "") + '" aria-label="' + ITEMS[k].name + ": есть " + count(s, k) + ", нужно " + n + '">' + g.art(k) + "<b>" + n + "</b></button>").join("") + '</div><button data-r="care" class="go' + (canCare(s, o) ? "" : " off") + '">Починить</button>';
       $(".try").hidden = jammed(o);
     }
     // What it is worth, and what it would be worth with the part he has touched.
     function bars() {
       const next = place && picked && stateOf(picked) !== "on" ? other(o, place, picked) : null, all = compare(s, o, next);
       for (const b of $(".bars").children) {
-        const { stay: keep, more, less } = all[b.dataset.k], [solid, piece] = b.lastChild.children, pc = (x) => (x * 100).toFixed(1) + "%";
+        const { stay: keep, more, less, gone: lost } = all[b.dataset.k], [solid, piece, dark] = b.lastChild.children, pc = (x) => (x * 100).toFixed(1) + "%";
+        // The end of it that no mending brings back.
+        dark.style.left = pc(keep + more + less); dark.style.width = pc(lost);
         solid.style.width = pc(keep);
         piece.className = more ? "more" : less ? "less" : "";
         piece.style.left = pc(keep); piece.style.width = pc(more || less);
@@ -571,8 +576,37 @@ export function createGunshop(g) {
       stage.look({}, 6);
       move(0.55, () => {}, () => {
         g.play("desk-back"); stage.kick(0.8, 0.2, -0.2);
-        move(0.16, () => {}, () => { g.play("desk-fore"); buzz(18); stage.kick(-1.2, -0.3, 0.3); stage.shake(0.8); stage.sparks(worldOf3([0, (box.min.y + box.max.y) / 2, box.min.z]), 10); phase = "free"; line(ITEMS[o.k].name + (ITEMS[o.k].she ? " как новая" : " как новый"), 3); load(); g.save(); });
+        move(0.16, () => {}, () => { g.play("desk-fore"); buzz(18); stage.kick(-1.2, -0.3, 0.3); stage.shake(0.8); stage.sparks(worldOf3([0, (box.min.y + box.max.y) / 2, box.min.z]), 10); phase = "free"; line(ITEMS[o.k].name + (nextOf(o) ? " снова в строю" : " в строю, но чинить больше нельзя"), 3); load(); g.save(); });
       });
+    }
+
+    // It has served. It goes into the dark, what is still good of it goes to the shelves, and the next one comes out of the dark.
+    function scrap() {
+      if (phase !== "free" || hand || !spent(o)) return;
+      leave(false);
+      phase = "seat";
+      g.play("desk-back"); g.play("smith-off", 0.9); buzz(18);
+      stage.kick(-0.8, 0.5, 0.6); stage.shake(0.6);
+      stage.sparks(worldOf3([0, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2]), 18, { far: 1.1 });
+      stage.look({ yaw: stage.rest.yaw + 0.5, roll: stage.rest.roll + 0.3, zoom: 0.8 }, 5);
+      stage.mood(0);
+      move(0.55, () => {}, () => {
+        phase = "free";
+        const all = strip(s, at), next = guns(s)[0];
+        g.play("smith-seat", 0.6); g.save();
+        if (!all || !next) return shut();
+        at = next;
+        load();
+        enters();
+        line("Детали на складе", 3);
+      });
+    }
+    // The gun that lies before him now comes out of the dark.
+    function enters() {
+      Object.assign(stage.eye, { yaw: stage.rest.yaw - 0.75, roll: stage.rest.roll + 0.16, zoom: 0.86 });
+      stage.look({}, 5.5);
+      stage.mood(1);
+      stage.gleam(0.9);
     }
 
     // ---------- three shots into the dark ----------
@@ -584,7 +618,7 @@ export function createGunshop(g) {
       hush();
       phase = "try";
       const q = fitted.get("silencer") || fitted.get("longbarrel"), works2 = works && { root: works.root, spins: works.spins };
-      tryer.begin(o, { box, mouth: q ? q.c.y + q.long.y / 2 : SEATS[kind]?.muzzle?.[0][0] ?? box.max.y, across: SEATS[kind]?.muzzle?.map((m) => m[3]) || [0], axis: axisOf(kind), works: works2, mid: [(stage.eye.mx), stage.eye.my, stage.eye.mz] });
+      tryer.begin(o, { box, mag: fitted.get("bigmag")?.root || small, mouth: q ? q.c.y + q.long.y / 2 : SEATS[kind]?.muzzle?.[0][0] ?? box.max.y, across: SEATS[kind]?.muzzle?.map((m) => m[3]) || [0], axis: axisOf(kind), works: works2, mid: [(stage.eye.mx), stage.eye.my, stage.eye.mz] });
       draw();
     }
     function tried() { phase = "free"; stage.look({}, 6); stage.mood(1, 0); draw(); }
@@ -599,7 +633,7 @@ export function createGunshop(g) {
       if (r === "make") { const p = wants; if (p) make(p); return; }
       if (r === "try" && phase === "try") return tryer.more();
       if (phase !== "free" || hand) return;
-      if (r === "do") act(); else if (r === "care") begin(); else if (r === "try") test(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) change(list[+r.slice(4)]);
+      if (r === "do") act(); else if (r === "care") begin(); else if (r === "strip") scrap(); else if (r === "try") test(); else if (r.startsWith("need:")) { g.play("click"); lacks(r.slice(5)); } else if (r.startsWith("gun:")) change(list[+r.slice(4)]);
     };
     // Another one of his guns: this one goes into the dark, that one comes out of it.
     function change(q) {
@@ -612,9 +646,7 @@ export function createGunshop(g) {
       grip = two = null;
       hush();
       load();
-      Object.assign(stage.eye, { yaw: stage.rest.yaw - 0.75, roll: stage.rest.roll + 0.16, zoom: 0.86 });
-      stage.look({}, 5.5);
-      stage.gleam(0.9);
+      enters();
       g.play("smith-touch", 0.8);
     }
     const touch = {
@@ -735,11 +767,8 @@ export function createGunshop(g) {
       // The ghost comes up quickly, and breathes as long as it waits for him.
       ghost.uniforms.t.value = clock;
       if (spectre) ghost.uniforms.k.value += ((hand ? 0.72 : 0.9) + 0.1 * sin(clock * 4) - ghost.uniforms.k.value) * (1 - exp(-dt * 11));
-      // A laser that is on it shines through the dark, and where the wall is one sees its dot.
-      if (has(o, "laser") && fitted.has("laser") && fitted.get("laser").root.visible && phase !== "care" && ready) {
-        const aim = tryer.goal, dir = v2.set(0, 1, 0).applyQuaternion(stage.hold.getWorldQuaternion(new T.Quaternion())), far = aim ? 0 : dir.z < -0.06 ? min(15, (-6.9 - beam.from.z) / dir.z) : 9;
-        beam.shine(gun, o.k, aim ? aim.toArray() : v.copy(beam.from).addScaledVector(dir, far).toArray(), dt, false);
-      } else beam.off(dt);
+      // A laser that is on it shines into the dark before it.
+      if (has(o, "laser") && fitted.get("laser")?.root.visible && phase !== "care" && ready) beam.shine(gun, o.k, dt); else beam.off(dt);
       placeFields(dt);
       // The ring around what he turns.
       ringEl.hidden = phase !== "fasten" || !work || work.slam || work.fast;
@@ -791,7 +820,7 @@ export function createGunshop(g) {
     }
 
     // ---------- it comes out of the dark ----------
-    const beam = createBeam(scene, { wide: 1.9, thick: 0.9, order: 8 });
+    const beam = createBeam(scene, { thick: 0.7, long: 3.4, order: 8 });
     document.body.classList.add("tuning");
     document.getElementById("toast")?.removeAttribute("class");
     document.body.append(el);

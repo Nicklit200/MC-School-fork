@@ -1,7 +1,7 @@
 // Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture. What he has put on
 // a gun counts everywhere here, see gunmods.js: wherever a gun is asked for it may be the gun itself, or only what it is.
 import { ITEMS, RECIPES } from "./data.js";
-import { EARLY, JAM, bare, fullOf, lasts, specOf } from "./gunmods.js";
+import { DONE, EARLY, JAM, bare, fullOf, lasts, specOf, spent } from "./gunmods.js";
 import { built, give, rank, slotCount } from "./inventory.js";
 import { steady } from "./sets.js";
 import { eye, solid } from "./skills.js";
@@ -35,9 +35,10 @@ export const worn = (k, worst = isGun(k) ? 0.15 : 0.4, best = isGun(k) ? 0.4 : 0
 // Less than a fifth is left.
 export const low = (o) => !!o && o.w < fullOf(o) / 5;
 // The last shot is gone. A real gun has jammed and can be mended, what he has nailed together is in pieces.
-export const broke = (k) => (lasts(k) ? (ITEMS[k].she ? ITEMS[k].name.replace(/а$/, "у") : ITEMS[k].name) + " заклинило" : ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался"));
-export const jamOf = (s) => (built(s, "gunbench") ? JAM : EARLY);
-export const wanted = (s, k) => (lasts(k) ? jamOf(s) : broke(k) + (ITEMS[k].she ? ". Нужна новая" : ". Нужен новый"));
+export const broke = (k, o = null) => (spent(o) ? ITEMS[k].name + (ITEMS[k].she ? " отслужила" : " отслужил") : lasts(k) ? (ITEMS[k].she ? ITEMS[k].name.replace(/а$/, "у") : ITEMS[k].name) + " заклинило" : ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался"));
+// o: that very gun. One that has served is not mended any more.
+export const jamOf = (s, o = null) => (spent(o) ? (ITEMS[o.k].she ? DONE.replace("служил", "служила").replace("новый", "новую") : DONE) : built(s, "gunbench") ? JAM : EARLY);
+export const wanted = (s, k, o = null) => (lasts(k) ? jamOf(s, o) : broke(k) + (ITEMS[k].she ? ". Нужна новая" : ". Нужен новый"));
 // The next gun in a list: the one that is good for the most hits, a dozen is enough for a fight. One that has jammed is none.
 export function bestGun(s, list) {
   let at = -1, best = 0;

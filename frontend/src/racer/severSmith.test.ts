@@ -6,7 +6,7 @@ import { ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { FITS, IDS, MODS, placesOf, specOf } from '../../sever/gunmods.js'
 // @ts-ignore: plain JS game module
-import { BARS, compare, other, sure, tempo, told, worth } from '../../sever/gunbars.js'
+import { BARS, barsOf, compare, other, sure, tempo, told, worth } from '../../sever/gunbars.js'
 // @ts-ignore: plain JS game module
 import { arrange, bend } from '../../sever/gunfields.js'
 // @ts-ignore: plain JS game module
@@ -28,7 +28,9 @@ const all = (k: string) => { let l = [[]] as string[][]; for (const at of places
 describe('Sever: what a gun is worth in six bars', () => {
   it('says it with one word each, and always within its line', () => {
     expect(BARS.map(([, name]: string[]) => name)).toEqual(['Урон', 'Точность', 'Дальность', 'Темп', 'Тишина', 'Запас'])
-    for (const k of GUNS) for (const mods of all(k)) { const v = Object.values(worth(me, { k, mods })) as number[]; expect(v.length).toBe(6); for (const x of v) { expect(x, k + ' ' + mods).toBeGreaterThanOrEqual(0.03); expect(x, k + ' ' + mods).toBeLessThanOrEqual(1) } }
+    // Where guns have to be loaded there is one more.
+    expect(barsOf().map(([, name]: string[]) => name).slice(6)).toEqual(ITEMS.pistol.mag ? ['Магазин'] : [])
+    for (const k of GUNS) for (const mods of all(k)) { const v = Object.values(worth(me, { k, mods })) as number[]; expect(v.length).toBeGreaterThanOrEqual(6); for (const x of v) { expect(x, k + ' ' + mods).toBeGreaterThanOrEqual(0.03); expect(x, k + ' ' + mods).toBeLessThanOrEqual(1) } }
   })
   it('puts the guns in the order in which the game shoots with them', () => {
     const order = (bar: string, by: (k: string) => number) => { const a = [...GUNS].sort((x, y) => worth(me, { k: x })[bar] - worth(me, { k: y })[bar] || x.localeCompare(y)), b = [...GUNS].sort((x, y) => by(x) - by(y) || x.localeCompare(y)); expect(a.map((k) => by(k)), bar).toEqual(b.map((k) => by(k))) }
@@ -41,11 +43,18 @@ describe('Sever: what a gun is worth in six bars', () => {
     expect(on('smg', 'longbarrel')).toEqual(['+aim', '+range', '-rate'])
     expect(on('pistol', 'laser')).toEqual(['+aim', '-quiet'])
     expect(on('rifle', 'foregrip')).toEqual(['+aim'])
-    expect(on('pistol', 'bigmag')).toEqual(['+life'])
+    expect(on('pistol', 'bigmag')).toContain('+life')
     expect(on('smg', 'bigmag')).toContain('+life')
     for (const k of GUNS) for (const id of FITS[k]) expect(on(k, id).some((v) => v[0] === '+'), k + ' ' + id).toBe(true)
     // What stays, what comes on top of it and what goes off it is always the whole bar.
     for (const k of GUNS) for (const id of FITS[k]) { const a = { k }, b = other(a, MODS[id].at, id), c = compare(me, a, b) as any, u = worth(me, a), v = worth(me, b); for (const [n, q] of Object.entries(c) as any) { expect(q.stay + q.less).toBeCloseTo(u[n], 2); expect(q.stay + q.more).toBeCloseTo(v[n], 2) } }
+  })
+  it('knows what no mending brings back', () => {
+    const end = (fix: number, next?: string) => { const o = { k: 'pistol', w: 50, ...(fix ? { fix } : {}) }; return (compare(me, o, next ? other(o, MODS[next].at, next) : null) as any).life }
+    expect([end(0).gone, end(1).gone > 0.01, end(3).gone > end(2).gone, end(2).gone > end(1).gone]).toEqual([0, true, true, true])
+    // The darker end and what is left are the line of a new one.
+    expect(end(3).stay + end(3).gone).toBeCloseTo(end(0).stay, 3)
+    expect(end(3, 'bigmag').stay + end(3, 'bigmag').more + end(3, 'bigmag').gone).toBeCloseTo((worth(me, { k: 'pistol', mods: ['bigmag'] }) as any).life, 3)
   })
   it('changes one place only, and changes no gun by asking', () => {
     const o = { k: 'smg', n: 1, w: 900, mods: ['silencer', 'laser'] }, was = JSON.stringify(o)

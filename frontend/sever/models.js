@@ -533,6 +533,9 @@ function wild({ y, head: at, body, face, eyes, legs, leg: [x, h, front, back, kn
   return { g, hips: trunk, torso: trunk, head, arms: [], legs: legs.map(([a, b], i) => { const up = joint(trunk, i % 2 ? x : -x, h, i < 2 ? front : back), low = joint(up, 0, knee); put(a, up); put(b, low); return { up, low }; }) };
 }
 
+// His chest looks at somebody and his legs go another way: from his hips down he is turned by so much, and from there up he is turned back again. After pose(),
+// in every frame. a: the angle from where he looks to where his feet go.
+export function sidle(r, a = 0) { r.hips.rotation.y = a; r.torso.rotation.y -= a; }
 // Walk cycle, crouch, swing. act runs 0..1 through one attack.
 export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, left = 0, idle = 0, undead = false, chop = false, aim = 0 }) {
   const s = Math.sin(phase), breath = Math.sin(idle * 1.7) * 0.02;

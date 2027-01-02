@@ -98,10 +98,9 @@ export function createTry(stage, { s, play, buzz, steady }) {
     b.m.quaternion.copy(q);
     b.life = 1.5; b.hits = 0; b.m.visible = true;
   }
-  const still = () => { life = 0; for (const f of [...fire, streak]) { f.visible = false; f.material.opacity = 0; } for (const b of shells) { b.life = 0; b.m.visible = false; } hang.visible = false; if (m?.works) { m.works.root.position.set(0, 0, 0); m.works.root.visible = true; } later.length = 0; };
+  const still = () => { life = 0; for (const f of [...fire, streak]) { f.visible = false; f.material.opacity = 0; } for (const b of shells) { b.life = 0; b.m.visible = false; } hang.visible = false; if (m?.works) { m.works.root.position.set(0, 0, 0); m.works.root.visible = true; } if (m?.mag) { m.mag.position.set(0, 0, 0); m.mag.visible = true; } later.length = 0; };
   return {
-    // Where the red light of a laser falls meanwhile.
-    get goal() { return m ? goal : null; }, get left() { return left; },
+    get left() { return left; },
     // parts: { box, mouth: how far along its barrel ends, across: where its barrels lie, axis: how far down, works: what moves, mid: its middle }.
     begin(gun0, parts) {
       o = gun0; it = specOf(o); m = parts; t = 0; over = 0; cycle = -1; swing = sway = 0; fume = 0; spin = 0; calm = false;
@@ -145,6 +144,8 @@ export function createTry(stage, { s, play, buzz, steady }) {
         if (!thrown && cycle >= (c ? c.at + c.back * 0.8 : 0.03)) eject();
       }
       if (life > 0 && (life -= dt) <= 0) for (const f of [...fire, streak]) { f.visible = false; f.material.opacity = 0; }
+      // And then another magazine, where it has one: out with the old one, in with the next.
+      if (over && m.mag && !calm) { const u = t - (over - AFTER) - 0.34; if (u > 0 && u - dt <= 0) play("reload"); const far = u < 0.3 ? soft(clamp(u / 0.16)) : 1 - soft(clamp((u - 0.3) / 0.14)); m.mag.position.set(0, -0.05 * far, 0.3 * far); m.mag.visible = far < 0.96; if (u > 0.44 && u - dt <= 0.44) stage.kick(0, 0.9, 0.2); }
       // The last breath of smoke out of its mouth.
       if (!left && !calm && o.k !== "crossbow" && t < over - 0.25 && (fume -= dt) < 0) { fume = 0.055; aimed(); stage.puff(mouth, 1, { way: v2.set(0, 0.42, 0), big: 0.045, grow: 0.16, a: 0.13, life: 0.9 }); }
       for (const b of shells) {

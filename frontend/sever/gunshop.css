@@ -28,6 +28,8 @@
 #gunshop header { position: absolute; left: calc(var(--p) * 13); top: calc(var(--p) * 8); text-shadow: 0 1px 4px #000; }
 #gunshop h1 { margin: 0; font-size: calc(var(--p) * 19); line-height: 1.1; font-weight: 500; white-space: nowrap; }
 #gunshop header em { display: block; position: relative; width: calc(var(--p) * 118); height: calc(var(--p) * 3); margin-top: calc(var(--p) * 6); background: #ffffff1c; overflow: hidden; }
+/* So much of it no mending brings back. */
+#gunshop :is(header, .rack button) em::after { content: ""; position: absolute; inset: 0 0 0 var(--best, 100%); background: repeating-linear-gradient(115deg, #ff6a4c5c 0 1.5px, #0000 1.5px 4px), #000c; }
 #gunshop header em i { position: absolute; inset: 0 auto 0 0; background: #62d37a; transition: width 0.5s, background 0.3s; }
 #gunshop header em.worn i { background: #f0c14a; }
 #gunshop header em.bad i { background: #ff6a4c; }
@@ -74,6 +76,7 @@
 #gunshop .bars b { background: #d5e2dc; }
 #gunshop .bars u.more { background: var(--teal); box-shadow: 0 0 calc(var(--p) * 7) #3fd0bb99; }
 #gunshop .bars u.less { background: #f2614a; opacity: 0.85; }
+#gunshop .bars s { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(115deg, #ff6a4c5c 0 1.5px, #0000 1.5px 4px), #000c; transition: width 0.42s, left 0.42s; }
 #gunshop .bars div.more { color: #86ecdc; }
 #gunshop .bars div.less { color: #ff9a84; }
 

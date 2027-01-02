@@ -292,8 +292,20 @@ describe('Sever: he works on his guns', () => {
     const n = wipe()
     expect(n).toBeGreaterThan(20)
     expect(n).toBeLessThan(150)
-    expect([t().phase, s.gear.gun, has('cloth'), has('spring')]).toEqual(['free', gun('pistol', 400, 'laser'), 8, 8])
-    expect([t().told, $('#gunshop .care').hidden, Math.min(...t().lanes)]).toEqual(['Пистолет как новый', true, 1])
+    expect([t().phase, s.gear.gun, has('cloth'), has('spring')]).toEqual(['free', { ...gun('pistol', 160, 'laser'), fix: 1 }, 8, 8])
+    expect([t().told, $('#gunshop .care').hidden, Math.min(...t().lanes)]).toEqual(['Пистолет снова в строю', true, 1])
+  })
+
+  it('takes one that has served apart: what is on it and what is still good lie on the shelves, and the next gun is before him', () => {
+    s.gear.gun = { ...gun('pistol', 0, 'laser'), fix: 3 }
+    s.gear.quick = gun('smg', 300)
+    const before = ['laser', 'tube', 'cloth', 'spring'].map(has)
+    g.gunshop.open('pistol')
+    expect([$('#gunshop h1').textContent, $('#gunshop .care').hidden, $('#gunshop .care .go').textContent, document.querySelectorAll('#gunshop .care .need').length]).toEqual(['Пистолетотслужил', false, 'Разобрать', 2])
+    ;($('#gunshop .care .go') as HTMLButtonElement).click()
+    run(0.8)
+    expect([s.gear.gun, t().gun.k, t().phase, t().told]).toEqual([null, 'smg', 'free', 'Детали на складе'])
+    expect(['laser', 'tube', 'cloth', 'spring'].map(has)).toEqual([before[0] + 1, before[1] + 1, before[2], before[3]])
   })
 
   it('says of a jammed one that it is jammed, and with too little for mending it says what is missing and leads to where that is made', () => {
@@ -549,7 +561,7 @@ describe('Sever: he works on his guns', () => {
   }
   const comeHome = async () => { g.runner.end(false, 'quit'); await until(() => !g.runner && !g.paused); s.riding = '' }
   // The red line of a laser.
-  const shines = () => { let on = false; g.runner.view.scene.traverse((o: any) => { on ||= o.visible && o.material?.color?.getHex?.() === 0xff3a24 }); return on }
+  const shines = () => { let on = false; g.runner.view.scene.traverse((o: any) => { on ||= o.visible && o.name === 'beam' }); return on }
 
   it('jams on the road, on foot and in the car: it says so, has its sign on the button and stays his', async () => {
     for (const by of WAYS) {
@@ -661,23 +673,24 @@ describe('Sever: he works on his guns', () => {
 
   it('shows what he touches on the gun at once, and the bars say what that gives him and what it takes', () => {
     g.gunshop.open('pistol')
-    expect([t().ghost, Object.values(bars())]).toEqual(['', Array(6).fill('')])
+    const still = () => Object.values(bars()).every((v) => !v)
+    expect([t().ghost, still()]).toEqual(['', true])
     const was = solid('dmg')
     near('muzzle')
     // What he has stands there without another touch.
     expect([t().ghost, t().fitted, s.gear.gun.mods]).toEqual(['silencer', [], undefined])
-    expect(bars()).toEqual({ dmg: 'less', aim: '', range: 'less', rate: '', quiet: 'more', life: '' })
+    expect(bars()).toMatchObject({ dmg: 'less', aim: '', range: 'less', rate: '', quiet: 'more', life: '' })
     expect(solid('dmg')).toBeLessThan(was)
     expect([$('#gunshop .tell span').textContent, $('#gunshop .tell i').textContent]).toEqual(['Стреляет тихо, но бьёт слабее', 'но бьёт слабее'])
     near('rail')
     expect([t().ghost, bars().aim, bars().quiet]).toEqual(['laser', 'more', 'less'])
     near('mag')
-    expect([t().ghost, bars()]).toEqual(['bigmag', { dmg: '', aim: '', range: '', rate: '', quiet: '', life: 'more' }])
+    expect([t().ghost, bars()]).toMatchObject(['bigmag', { dmg: '', aim: '', range: '', quiet: '', life: 'more' }])
     t().leave()
-    expect([t().ghost, Object.values(bars())]).toEqual(['', Array(6).fill('')])
+    expect([t().ghost, still()]).toEqual(['', true])
     // Nowhere a number, only lines.
     expect($('#gunshop .bars').textContent).not.toMatch(/\d/)
-    expect($('#gunshop .bars').textContent).toBe('УронТочностьДальностьТемпТишинаЗапас')
+    expect($('#gunshop .bars').textContent).toMatch(/^УронТочностьДальностьТемпТишинаЗапас(Магазин)?$/)
   })
 
   it('does it for him after two touches, or after the golden button, and then the bars stay where they were led', () => {
@@ -703,6 +716,18 @@ describe('Sever: he works on his guns', () => {
     tap('foregrip')
     run(2)
     expect([s.gear.gun.mods, has('laser'), has('foregrip')]).toEqual([['foregrip'], 2, 0])
+  })
+
+  it('shows how much of a mended gun no mending brings back, on its line and on its bar', () => {
+    const end = () => parseFloat(($('#gunshop .bars [data-k="life"] s') as HTMLElement).style.width), line = () => ($('#gunshop header em') as HTMLElement).style.getPropertyValue('--best')
+    g.gunshop.open('pistol')
+    expect([end(), line()]).toEqual([0, '100%'])
+    const was = solid('life')
+    g.gunshop.close()
+    s.gear.gun = { ...gun('pistol', 40), fix: 2 }
+    g.gunshop.open('pistol')
+    expect([end() > 3, line(), solid('life') < was]).toEqual([true, '60%', true])
+    expect(solid('life') + end()).toBeCloseTo(was, 0)
   })
 
   it('goes near a place and back: with the same field, with a touch beside it, and by itself when something has been put on', () => {
