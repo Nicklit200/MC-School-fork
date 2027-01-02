@@ -358,7 +358,8 @@ function dressHero() {
   const old = hero;
   hero = survivor(s);
   scene.add(hero.g);
-  if (old) { scene.remove(old.g); dispose(old.g); }
+  // In the middle of a fight he goes on where he was, whatever has just been torn off him.
+  if (old) { hero.bout = old.bout; scene.remove(old.g); dispose(old.g); }
   held = null;
   kitOut(hero, s);
   hold(atRest());
