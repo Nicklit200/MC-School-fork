@@ -856,8 +856,9 @@ export function createPanel(g) {
     if (!c || drag || e.button) return;
     const ref = c.dataset.slot.split(":");
     // In a long list a finger that moves up or down rolls it, always: also when it sets out a little slantwise, and also when it has rested on a
-    // thing first. Only what he leads clearly to the side goes with the finger, and what he has rested on as soon as he leads it out of its list.
-    const list = c.closest(".bin, .bags, .list, .own .cells"), long = !!list && list.scrollHeight > list.clientHeight + 4;
+    // thing first. Only what he leads clearly to the side goes with the finger, and what he has rested on as soon as he leads it out of its list,
+    // on whichever side. What he carries himself lies in one list with both his hands before an outing: what he has rested on there is his at once.
+    const list = c.closest(".bin, .bags, .list, .own .cells"), long = !!list && !list.matches(".bags") && list.scrollHeight > list.clientHeight + 4;
     const mine = (drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y", long, list });
     hush();
     if (mine.has) soon = setTimeout(() => drag === mine && describe(ref), 240);
@@ -908,7 +909,7 @@ export function createPanel(g) {
     list.scrollTop = want;
     if (!held) return true;
     const r = list.getBoundingClientRect();
-    return e.clientY > r.top - 4 && e.clientY < r.bottom + 4;
+    return e.clientY > r.top - 4 && e.clientY < r.bottom + 4 && e.clientX > r.left - 4 && e.clientX < r.right + 4;
   }
   window.addEventListener("pointermove", (e) => {
     if (!drag || drag.id !== e.pointerId || !drag.has) return;

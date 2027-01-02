@@ -293,6 +293,8 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     play(c || own ? "click" : "full");
     if (glow && c) turn(c);
   }
+  // What he has on him goes home with a tap, and with full shelves into his backpack: it is off him in any case.
+  const off = (side, i) => { const got = giveBack(s, side, side === "gear" ? i : +i); return got === "shelf" && side === "gear" ? giveBack(s, side, i, -1) : got; };
   // In his inventory at home the first tap shows what it is, and a second one on the same thing carries it over.
   function look(side, i, k) {
     if (!k) { chosen(null); if (side === "gear") show(i); else glow = ""; }
@@ -309,7 +311,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     if (!o) return;
     const pile = !mine(side) && high(o.k) > 1 && listing().find((v) => v.where === side && v.i === +i), p = slotOf(o.k), free = side !== "bag" || !p ? "" : kindOf(o.k) ? relief(s, o) || freeFor(s, o.k) : !s.gear[p] ? p : "";
     chosen(null);
-    if (mine(side)) act(id, () => (free ? grab(s, side, +i, ["gear", free], true) : giveBack(s, side, side === "gear" ? i : +i)));
+    if (mine(side)) act(id, () => (free ? grab(s, side, +i, ["gear", free], true) : off(side, i)));
     else act(id, () => grab(s, side, +i, [], true));
     const more = pile && listing().find((v) => v.id === pile.id);
     if (more) chosen([more.where, more.i]);
@@ -327,7 +329,7 @@ export function createPack({ g, s, root, art, tracked, render, trip, hero, chose
     else if (box) act(id, () => (side === box ? giveBack(s, side, +i) : stash(s, side, +i, box)));
     // Far from home one tap puts it on or takes it off.
     else if (s.zone && side === "bag") { if (slotOf(k)) act(id, () => grab(s, side, +i)); else said = '<b class="named ' + gradeOf(k) + '">' + ITEMS[k].name + "</b>"; }
-    else if (mine(side)) act(id, () => giveBack(s, side, side === "gear" ? i : +i));
+    else if (mine(side)) act(id, () => off(side, i));
     else {
       // What fits into the empty place he has touched before goes there. Without room in the backpack it goes into the box.
       const to = glow && fits(s, glow, k) ? ["gear", glow] : [], by = on();
