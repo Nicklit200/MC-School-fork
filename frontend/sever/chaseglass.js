@@ -1,7 +1,7 @@
 // What is on the glass while they are after him, what his thumbs do there, and what he hears. Nothing new to press: his thumbs only steer. The edge of
-// the glass glows on the side where somebody is, and the arrow there turns gold as long as something stands ahead that would tear him off.
+// the glass glows on the side where somebody is, and the arrow turns gold that leads him past the next thing so closely that he is torn off.
 // The rules: chase.js, the picture: chaseview.js, the clock: runner.js.
-import { LIE, at, closing, scraper } from "./chase.js";
+import { LIE, at, closing, lead } from "./chase.js";
 import { gravel } from "./fogsound.js";
 import { glyph } from "./icons.js";
 import "./chase.css";
@@ -51,8 +51,9 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, on
       case "reach": play("snarl", 0.9, undefined, pan); if (f.do === "reach") teachSide(s); return true;
       case "off": play("shed", 0.8, undefined, pan * 0.6); return true;
       case "grip":
-        ride.grip(s); play("bar", 1, undefined, pan * 0.6); play("hurt"); onHurt?.(run.hp); lose(e.n); slowly(0.12);
-        teach("hang", "Скиньте его о столб, пока не упали!");
+        ride.grip(s); play("bar", 1, undefined, pan * 0.6); slowly(0.12);
+        if (e.n) { play("hurt"); onHurt?.(run.hp); lose(e.n); }
+        teach("hang", "Скиньте его о преграду, пока не упали!");
         return true;
       case "claw": ride.grip(s); play("attack", 0.8, undefined, pan * 0.5); play("hurt"); onHurt?.(run.hp); lose(e.n); return true;
       case "wrecked":
@@ -69,14 +70,17 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, on
       default: return false;
     }
   }
-  function teachSide(s) { if (told) return; told = true; if (teach("scrape", "Прижмите его к столбу или дереву", 3.4)) { hint.hidden = false; hint.classList.toggle("r", s > 0); } }
+  function teachSide(s) { if (told) return; told = true; if (teach("scrape", "Проедьте впритирку к преграде: он слетит", 3.4)) { hint.hidden = false; hint.classList.toggle("r", s > 0); } }
 
   // ---------- for every picture ----------
   function hud(over) {
     const lies = !over && run.off && run.off.t >= LIE.least;
     if (lies && !rose) { rose = true; teach("up", "Коснитесь экрана, чтобы встать", 2); }
+    // Whoever hangs there comes first. way: where he has to steer to get rid of him.
+    const held = over || lies ? 0 : sides.find((s) => at(run, s)?.do === "hang") || sides.find((s) => at(run, s)?.do === "reach") || 0, way = held && lead(run, held);
+    if (!hint.hidden && way) hint.classList.toggle("r", way > 0);
     for (const s of sides) {
-      const q = el[s], f = over ? null : at(run, s), u = over ? null : closing(run, s), on = lies ? "rise" : f && (f.do === "reach" || f.do === "hang") && scraper(run, s) ? "lure" : "";
+      const q = el[s], f = over ? null : at(run, s), u = over ? null : closing(run, s), on = lies ? "rise" : way === s ? "lure" : "";
       if (q.on !== on) { q.on = on; q.pad.classList.remove("lure", "rise"); if (on) q.pad.classList.add(on); }
       const red = f ? (u === null ? 0.7 + 0.2 * sin(run.t * 9) : 0.2 + 0.45 * u) : 0;
       if (abs(q.red - red) > 0.02) { q.red = red; q.edge.style.opacity = red.toFixed(2); }

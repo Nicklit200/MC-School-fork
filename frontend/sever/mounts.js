@@ -32,9 +32,9 @@ function spokes(k, [x, y, z]) {
 // k: where each piece of it goes: { frame, bar, fore, rear, crank, stand }, all of them the same one when it only stands there.
 // grade: 1 with the big box from the garage. While he still puts it together, see rigstand.js, more of its pieces go where they are
 // told: fork, seat, rack, guard: [rear, front], hood: over the chain, lamp, and only then one sees chain and tape. wrap: the tape that is not on
-// the handlebar. mirrors: how far out they stand: whoever rides turns them out, at the wall they are turned in.
+// the handlebar.
 export function bicycle(k, grade = 0) {
-  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape, wrap = tape, mirrors = 0.17 } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
+  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape, wrap = tape } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
   spokes(rear, back);
   spokes(fore, AXLE.fore);
   // Two triangles, the way every one of them is built.
@@ -57,8 +57,6 @@ export function bicycle(k, grade = 0) {
   ahead.add("shiny", GUARDS[1], PAINT, AXLE.fore);
   lamp.add("shiny", cyl, 0xc8ced0, [0, 1.0, 0.5], [0.12, 0.1, 0.12], [P / 2, 0, 0]).add("glow", ball, 0xffe7a8, [0, 1.0, 0.555], [0.1, 0.1, 0.03]);
   b.add("shiny", ball, 0xe8c04a, [0.11, 1.15, 0.36], [0.085, 0.07, 0.085]);
-  // A small round mirror on each side, on a stalk as high as his shoulder.
-  for (const s of [-1, 1]) { rod(b, "shiny", [s * 0.19, 1.13, 0.335], [s * (mirrors - 0.02), 1.35, 0.33], 0.016, DARK); b.add("plain", cyl, SKIN, [s * mirrors, 1.41, 0.332], [0.14, 0.022, 0.14], [P / 2 - 0.12, s * -0.12, 0]).add("glow", cyl, 0x7f97a0, [s * (mirrors - 0.001), 1.41, 0.318], [0.118, 0.012, 0.118], [P / 2 - 0.12, s * -0.12, 0]); }
   // Two cranks, one up, one down, each with its pedal.
   c.add("shiny", cyl, 0x9aa2a5, [-0.06, low[1], low[2]], [0.21, 0.018, 0.21], [0, 0, P / 2]);
   for (const s of [-1, 1]) { rod(c, "shiny", [s * 0.09, low[1], low[2]], [s * 0.1, low[1] - s * ARM, low[2]], 0.03, 0x9aa2a5); c.add("plain", box, 0x26282a, [s * 0.16, low[1] - s * ARM, low[2]], [0.11, 0.035, 0.09]); }
@@ -109,7 +107,7 @@ export function mount(k, grade = 0, kit = {}) {
     return { k, g, body, bar, fore, rear, crank: null, stand: null, wide: 0.33, seat: [0, 0.89, -0.36], grips: [0.36, 1.07, 0.21], pegs: [0.24, 0.26, -0.12], bend: 0.3, lamp: kit.lamp ? [0, 0.9, 0.78] : [0, 0.88, 0.7] };
   }
   const kits = Object.fromEntries(["frame", "bar", "fore", "rear", "crank", "stand"].map((n) => [n, new Kit()])), crank = joint(body, AXLE.crank), stand = joint(body, LEGS);
-  bicycle({ ...kits, mirrors: 0.36 }, grade);
+  bicycle(kits, grade);
   body.add(kits.frame.mesh());
   hang(bar, kits.bar.mesh(), at.bar);
   hang(fore, kits.fore.mesh(), at.fore);
