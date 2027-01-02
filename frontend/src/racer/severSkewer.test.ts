@@ -87,7 +87,7 @@ describe('Sever: meat with berries, the rules', () => {
 inTheGame('skewer', { sec: [10, 26], lines: 6, more: ({ opens, play, good, idle, now, pan, put }) => {
   it('tells him before every throw why he throws, and the line is gone as soon as they fly', () => {
     opens(3); const said: string[] = []; let late = 0
-    play(good, 40, () => { const q = pan()?.q, l = now()?.line; if (q?.phase !== 'meat') return true; if (l && /росьте|раз/.test(l) && said.at(-1) !== l) said.push(l); if (q.flying && q.throws && l) late++; return false })
+    play(good, 40, () => { const q = pan()?.q, bar = now()?.el.querySelector('.line'), l = bar?.classList.contains('on') ? bar.textContent : ''; if (q?.phase !== 'meat') return true; if (l && /росьте|раз/.test(l) && said.at(-1) !== l) said.push(l); if (q.flying && q.throws && l) late++; return false })
     expect(said.slice(0, 2)).toEqual(['Пора! Подбросьте: смахните вверх', 'Ещё раз: бока пока сырые']); expect(said.length).toBeGreaterThanOrEqual(pan().q.throws); expect(new Set(said).size).toBe(said.length); expect(late).toBeLessThan(4)
   })
   it('crushes the berry that lies right under his thumb, and one tap is enough for each', () => {

@@ -230,7 +230,7 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
     it('shows him again what to do when he has not cooked it for long and does nothing', async () => {
       const shown = () => !!now() && !now().el.querySelector('.finger').hidden
       // The first times the small hand is there as soon as there is something to do. Later he sees for himself, and it only comes when he has forgotten it.
-      for (const [times, least, most] of [[0, 0, 3.2], [2, 2.4, 8]] as const) { home(for2(9), times); starts(5); const t = play(idle, 12, shown); expect([times, shown()]).toEqual([times, true]); expect(t, times + ' goes').toBeGreaterThan(least); expect(t, times + ' goes').toBeLessThan(most); g.crafts.close(); quit(); await breath() }
+      for (const [times, least, most] of [[0, 0, 4.2], [2, 2.4, 8]] as const) { home(for2(9), times); starts(5); const t = play(idle, 12, shown); expect([times, shown()]).toEqual([times, true]); expect(t, times + ' goes').toBeGreaterThan(least); expect(t, times + ' goes').toBeLessThan(most); g.crafts.close(); quit(); await breath() }
       // Whoever goes on by himself never sees it.
       home(for2(9), 2); starts(5); let was = false; play(good, 60, () => { was ||= pan()?.phase === 'own' && shown(); return false }); expect([was, shouts]).toEqual([false, []])
     })

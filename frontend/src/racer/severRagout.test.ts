@@ -77,8 +77,8 @@ describe('Sever: the ragout, the rules', () => {
 })
 inTheGame('ragout', { sec: [10, 27], lines: 6, more: ({ opens, play, good, idle, now, pan, put }) => {
   it('sweeps nothing as long as his thumb only lies there from cutting, and all of it as soon as he draws it aside', () => {
-    opens(3); play(good, 40, () => pan()?.q.phase !== 'cut'); const { thumb } = now().k; if (!thumb.down) put('pointerdown', [420, 220]); play(idle, 3); expect([pan().q.phase, pan().q.fallen, thumb.down]).toEqual(['sweep', 0, true])
-    const [x, y] = [thumb.x, thumb.y]; for (let i = 1; i <= 40; i++) { put('pointermove', [x + Math.min(330, i * 11), y]); play(idle, 1 / 60) } play(idle, 0.6); expect(pan().q.fallen).toBeGreaterThan(4)
+    opens(3); play(good, 40, () => pan()?.q.phase !== 'cut'); const { thumb } = now().k, off = () => pan().q.slices.filter((s: any) => s.gone).length; if (!thumb.down) put('pointerdown', [420, 220]); play(idle, 3); expect([pan().q.phase, off(), thumb.down]).toEqual(['sweep', 0, true])
+    const [x, y] = [thumb.x, thumb.y]; for (let i = 1; i <= 40; i++) { put('pointermove', [x + Math.min(330, i * 11), y]); play(idle, 1 / 60) } play(idle, 0.6); expect(off()).toBeGreaterThan(4)
   })
   it('shows him the bowl of the spoon while he stirs', () => {
     opens(3); play(good, 40, () => pan()?.q.phase === 'stew'); play(good, 1); const { spoon, brew } = pan(), at = new (spoon.g.position.constructor)(); let low = 0

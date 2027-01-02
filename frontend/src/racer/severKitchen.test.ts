@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+// A canvas of paper, before anything of the game is loaded.
+import './severCook'
 // @ts-ignore: plain JS game module
 import { anew } from '../../sever/kitchen.js'
 
