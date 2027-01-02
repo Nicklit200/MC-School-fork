@@ -3601,7 +3601,7 @@ const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; retu
 // Where a raw thing comes from: here before anywhere else, and a big source before the twigs as soon as he has the tool.
 // From elsewhere: where he can go now, else where he can go on foot one day soon.
 const placeOf = (v) => +v.split(":")[1] || 0, inReach = (v) => !grounded(s, placeOf(v));
-// What grows only where nothing of his gets him yet he sows himself, as soon as he has a bed for it.
+// What grows only where nothing of his gets him yet he sows himself, as soon as he has a bed for it: the corn for the hens.
 const sourceOf = (k) => { const all = SOURCE[k] || []; return all.filter(isHere).at(-1) || all.find((v) => inReach(v) && !firstLock(s, placeOf(v))) || all.find(inReach) || (CROPS[k] && built(s, "field") ? "field" : all[0]) || ""; };
 // What had not grown again yet when he came to a place. Until it has, everything else that is missing comes first.
 const bare = {}, dry = (v) => !isWild(placeOf(v)) && s.time - bare[v] < REGROW;

@@ -48,7 +48,7 @@ import { LOADS, ROOM, SMALL as FINE } from '../../sever/forage.js'
 // @ts-ignore: plain JS game module
 import { CROPS } from '../../sever/field.js'
 // @ts-ignore: plain JS game module
-import { PLANS, chance as sheet, learn } from '../../sever/prints.js'
+import { PLANS, chance as sheet, learn, seek } from '../../sever/prints.js'
 // @ts-ignore: plain JS game module
 import { lies } from '../../sever/village.js'
 // @ts-ignore: plain JS game module
@@ -89,9 +89,15 @@ vi.hoisted(() => {
 // of it comes out of the tables and out of the drawings of the game itself. He takes whatever he can get, then looks again, until nothing new comes
 // any more. What is left then he never gets: it lies nowhere, or behind a door whose key lies behind the same door.
 const { BUILDS, FOES, FOLK, ITEMS, NODES, RECIPES, SPOT, STEPS, CHAPTERS, ZONES } = data as Record<string, any>
-// What only game.js knows: where its golden mark leads, and how good a box is when it comes to blueprints.
-const page = (name: string) => readFileSync(resolve(__dirname, '../../sever/' + name), 'utf8'), own = (name: string, give: string, ...lines: string[]) => new Function(lines.map((q) => page(name).split('\n').find((l) => l.startsWith(q))!.replace(/^export /, '')).join('\n') + '\nreturn ' + give)()
-const { SOURCE, CHESTS, secret, leads } = own('game.js', '{ SOURCE, CHESTS, secret, leads: (isHere, inReach, CROPS) => { const s = {}, firstLock = () => null, built = () => ({}), placeOf = (v) => +v.split(":")[1] || 0; ' + page('game.js').split('\n').find((l) => l.startsWith('const sourceOf = ')) + ' return sourceOf; } }', 'const HOME = ', 'const CHESTS = ', 'const secret = ') as { SOURCE: Record<string, string[]>, CHESTS: Record<string, number>, secret: (f: any) => number, leads: (here: (v: string) => boolean, reach: (v: string) => boolean, crops: object) => (k: string) => string }
+// What only game.js knows: where its golden mark leads, and how good a box is when it comes to blueprints. These lines are taken out of it as they stand.
+const page = (name: string) => readFileSync(resolve(__dirname, '../../sever/' + name), 'utf8')
+function own(name: string, lines: string[], give: string, by: Record<string, unknown> = {}) {
+  const all = page(name).split('\n'), code = lines.map((q) => { const l = all.find((v) => v.startsWith(q)); if (!l) throw new Error(name + ' has no line any more that begins with ' + q); return l })
+  return new Function(...Object.keys(by), code.join('\n') + '\nreturn ' + give)(...Object.values(by))
+}
+const { SOURCE, CHESTS, secret } = own('game.js', ['const HOME = ', 'SOURCE.wheel = ', 'SOURCE.bikeframe = ', 'for (const k of SMALL)', 'const CHESTS = ', 'const secret = '], '{ SOURCE, CHESTS, secret }', { ZONES, FROM: data.FROM, SMALL }) as { SOURCE: Record<string, string[]>, CHESTS: Record<string, number>, secret: (f: any) => number }
+// The mark itself, for somebody who is nowhere near and gets to these places.
+const mark = (k: string, inReach: (v: string) => boolean, built: (s: object, t: string) => boolean) => own('game.js', ['const sourceOf = '], 'sourceOf', { SOURCE, CROPS, s: {}, isHere: () => false, inReach, built, firstLock: () => null, placeOf: (v: string) => +v.split(':')[1] || 0 })(k) as string
 const FROM_START = 'с самого начала'
 type Way = { by: string, needs: string[] }
 type Chart = Map<string, Way[]>
@@ -195,6 +201,13 @@ type Had = (id: string) => boolean
 // How many of a thing every one of the outings brings, with what he can do by then.
 function each(zone: number, k: string, had: Had) { const per = Array(TRIPS).fill(0) as number[]; for (const o of outings[zone].get(k) || []) if (o.keys.some((q) => q.every(had))) per[o.trip] += o.n; return per }
 const mean = (per: number[]) => per.reduce((a, n) => a + n, 0) / per.length
+// What most of it comes out of there, and the second as well if it gives half as much: that is what a hint should name.
+function mostly(zone: number, k: string, had: Had) {
+  const from: Record<string, number> = {}
+  for (const o of outings[zone].get(k) || []) if (o.keys.some((q) => q.every(had))) from[o.by] = (from[o.by] || 0) + o.n
+  const all = Object.entries(from).sort((a, b) => b[1] - a[1])
+  return all.filter(([, n], i) => i < 2 && n * 2 >= all[0][1]).map(([by]) => low(by)).join(', ')
+}
 // So many outings until he has n of it, whenever he begins.
 const wait = (per: number[], n: number) => { if (!per.some(Boolean)) return Infinity; let all = 0; for (let i = 0; i < per.length; i++) for (let left = n, j = i; left > 0; j++, all++) left -= per[j % per.length]; return all / per.length }
 // What he can count on in a place: at least one in ten outings, all the ways there together, and the keys that takes. Everything rarer is luck.
@@ -411,14 +424,17 @@ function nameOf(id: string): string {
   if (a === 'part') return nameOf('ride:' + k) + ', ' + low(rig.nameOf(k, n))
   if (a === 'kit') return nameOf('ride:' + k) + ', ' + low(k === 'bike' ? data.TRUNK.name : n === 'paint' ? 'Покраска' : (k === 'moto' ? outfit : grom).KIT[n].name)
   if (a === 'room') return ROOMS[k].levels[+n - 1].name
-  if (a === 'at') return BUILDS[k]?.name + (+n > 1 ? ', уровень ' + n : '')
+  if (a === 'at') return (BUILDS[k]?.name || data.LOOSE[k]) + (+n > 1 ? ', уровень ' + n : '')
   if (a === 'who') return FOLK[k] ? FOLK[k].name + ', ' + FOLK[k].job : 'Первый житель'
   if (a === 'print') return 'Чертёж: ' + low(ITEMS[k].name)
   if (a === 'foe') return FOES[k].name
   if (a === 'step') { const s = STEPS[+k]; return '«' + CHAPTERS[s.chapter].title + '»: ' + low(s.tasks.map((t: any) => t.text).join(', ')) }
-  if (a === 'did') return ZONES[+k].name + ', ' + n
-  return { gun: 'Чем стрелять', town: 'Посёлок', tool: 'Инструмент: ' + k, door: 'Замок: ' + k, skill: 'Взломщик, ступень ' + n, stand: 'Место для сборки: ' + k, node: NODES[k]?.name }[a] || id
+  if (a === 'did') return ZONES[+k].name + ', ' + (DEEDS[id] || n)
+  return { gun: 'Чем стрелять', town: 'Посёлок', tool: ITEMS[k]?.name || 'Лом', door: LOCKED[k] || 'Замок: ' + k, skill: 'Взломщик, ступень ' + n, stand: 'Место для ' + RIDES[k]?.[0], node: NODES[k]?.name }[a] || id
 }
+const LOCKED: Record<string, string> = { bar: 'Забитая дверь', saw: 'Решётка', safe: 'Сейф', latch: 'Щеколда', yard: 'Двор', blue: 'Синяя дверь', red: 'Красная дверь', vault: 'Хранилище', shutter: 'Ставни', tower12: 'Вышка', den12: 'Ангар', shop12: 'Мастерская' }
+// What has to be done in the far places, in the words of his list.
+const DEEDS: Record<string, string> = {}
 // Why he never gets something, in one sentence. He follows what it waits for, and what that waits for, until he comes to something that lies nowhere or
 // back to where he has been: then it is a circle.
 const needed = (k: string) => { const [w] = ITEMS[k].name.split(' '); return /[ыи]$/.test(w) ? ['нужны', 'лежат', 'их'] : /[ая]$/.test(w) || ['Ткань', 'Сталь'].includes(w) ? ['нужна', 'лежит', 'её'] : /[ое]$/.test(w) ? ['нужно', 'лежит', 'его'] : ['нужен', 'лежит', 'его'] }
@@ -493,12 +509,20 @@ function whole(cost: Record<string, number>, had: Had, r = dice(77)) {
   }
   return all / GAMES
 }
-// The bicycle has dice of its own. He looks at two out of three old bicycles and boxes, in the wood and in the quarry by turns.
-function bicycle(r = dice(4711)) {
+// Everything he has to build, to make and to put together before he has this, in the way he gets there first: rooms, tools, vehicles. Whatever is a
+// part of another price is counted there.
+function behind(got: Got, list: Rung[], id: string, seen: Set<string>): Rung[] {
+  if (seen.has(id)) return []
+  seen.add(id)
+  const { way } = got.get(id)!, all = list.find((v) => v.id === id), made = id.startsWith('tool:') || id === 'gun' || id.startsWith('who:') ? way.needs.filter((q) => q.startsWith('thing:') && RECIPES[q.slice(6)]).map((q) => list.find((v) => v.id === 'make:' + q.slice(6))!) : []
+  return [...way.needs.flatMap((q) => behind(got, list, q, seen)), ...(all && !['ride:moto', 'ride:grom'].includes(id) ? [all] : []), ...made.filter((v) => !seen.has(v.id) && seen.add(v.id))]
+}
+// The bicycle has dice of its own. He looks at two out of three old bicycles and boxes, in the wood and in the quarry by turns, until he has these parts.
+function bicycle(parts: string[] = RARE, r = dice(4711)) {
   return Array.from({ length: 200 }, (_, g) => {
     const s = Object.assign(inv.fresh(), { built: [{ t: 'bench', x: 0, z: 0, rot: 0 }], chest: [], bag: Array(60).fill(null), trips: 3 + g, time: g * 977, xp: g * 31 }) as any, take = (k: string | null) => { if (k) { inv.put(s.bag, 60, k, 1); news(s) } }
     let n = 0
-    for (; lack(s).length && n < 60; n++) {
+    for (; lack(s).some((p: string) => parts.includes(p)) && n < 60; n++) {
       const zone = n % 2 ? 2 : 1
       depart(s, zone); s.trips++; s.time += OUTING; s.zone = zone; s.rests = {}
       for (const w of s.cycle.wrecks) if (w.frame || r() < 2 / 3) { const k = loot(s, w); w.got = k || 'no'; take(k) }
@@ -552,7 +576,7 @@ function wishes(who: string) {
 // The three tales of the far places, step by step as he reads them in his list.
 function tale(zone: number, next: (s: any) => any, DID: Record<string, string>) {
   const s = Object.assign(inv.fresh(), { count: { [DID.call]: 1 } }) as any, out: string[] = []
-  for (let e = next(s); e && out.length < 20; e = next(s)) { out.push('did:' + zone + ':' + e.id); if (e.id === 'go') s.count['zone:' + zone] = 1; else if (e.id === 'arms') s.bag[0] = inv.make('smg'); else s.count[DID[e.id]] = 1 }
+  for (let e = next(s); e && out.length < 20; e = next(s)) { out.push('did:' + zone + ':' + e.id); DEEDS[out.at(-1)!] = low(e.text); if (e.id === 'go') s.count['zone:' + zone] = 1; else if (e.id === 'arms') s.bag[0] = inv.make('smg'); else s.count[DID[e.id]] = 1 }
   return out
 }
 // What a thing is good for besides the prices he reads: he eats, wears, holds or plants it, it mends something, or somebody on the roof takes it.
@@ -612,6 +636,10 @@ describe('Sever ladder', () => {
       // In one line of his phone the last ones are cut off.
       if (n.some((m, i) => i && m < n[i - 1])) wrong.push(ITEMS[k].name + ': «' + text + '», ближнее место названо не первым')
     }
+    // What is written on the thing itself, unless it tells what it is good for.
+    for (const [k, { note = '' }] of Object.entries(ITEMS as Record<string, any>)) for (const said of (note.match(/[^.]+/g) || []).filter((q: string) => !/без него|Открывает|берут|меняют/.test(q))) for (const z of spoken(said)) if (!(any.get('thing:' + k) || []).some((w) => zoneOf(w) === z)) wrong.push(ITEMS[k].name + ': «' + said.trim() + '», но там этого нет: ' + ZONES[z].name)
+    // Two of the places that have a blueprint, in the order in which he gets there.
+    for (const k of Object.keys(PLANS)) { const n = spoken(seek(k)).map((z) => at(got, ['place:' + z])); expect(n.length, seek(k)).toBe(2); expect(Math.min(...n), seek(k)).toBe(Math.min(...PLANS[k].from.map((z: number) => at(got, ['place:' + z])))) }
     expect(wrong).toEqual([])
   })
 
@@ -634,13 +662,14 @@ describe('Sever ladder', () => {
   })
 
   it('leads the golden mark to a place that is open by then, and never to one that has nothing of it', () => {
-    const of = moments(list, got), wrong: string[] = []
-    for (const [k, marks] of Object.entries(SOURCE)) {
-      const real = (any.get('thing:' + k) || []).map(zoneOf), place = (m: string) => +(m.split(':')[1] || 0), first = Math.min(...(sure.get('thing:' + k) || []).filter((w) => zoneOf(w) > 0).map((w) => at(got, w.needs)))
-      for (const m of marks) if (place(m) && !real.includes(place(m))) wrong.push(ITEMS[k].name + ': метка ведёт туда, где этого нет: ' + ZONES[place(m)].name)
-      // Where it leads him in the moment in which only this is missing, from elsewhere.
-      const by = Math.max(of(k), first), reach = (m: string) => at(got, ['place:' + place(m)]) <= by, to = leads(() => false, reach, CROPS)(k)
-      if (by < Infinity && !reach(to)) wrong.push(ITEMS[k].name + ': метка ведёт туда, где ещё закрыто: ' + ZONES[place(to)].name)
+    const of = moments(list, got), wrong: string[] = [], place = (m: string) => +(m.split(':')[1] || 0), home = ['bikeframe', ...RARE]
+    for (const [k, marks] of Object.entries(SOURCE)) for (const m of marks) if (place(m) && !(any.get('thing:' + k) || []).some((w) => zoneOf(w) === place(m))) wrong.push(ITEMS[k].name + ': метка ведёт туда, где этого нет: ' + ZONES[place(m)].name)
+    // Everything raw his tasks can ask for: the story, what his people wish for, and the tools and the gun he needs on the way.
+    const asked = [...STEPS.flatMap((s: any) => s.tasks.map(price)), ...[...Object.keys(FOLK).flatMap(wishes), ...['axe', 'pick', 'crowbar', 'cutter', 'zipgun'].map((k) => 'make:' + k)].map((id) => list.find((v) => v.id === id)?.cost || {})]
+    for (const k of new Set<string>([...home, ...asked.flatMap((cost) => Object.keys(raw(cost, () => false)))])) {
+      // Where it leads him from elsewhere in the moment in which nothing but this is missing.
+      const first = Math.min(...(sure.get('thing:' + k) || []).filter((w) => zoneOf(w) > 0).map((w) => at(got, w.needs))), by = Math.max(of(k), first), reach = (m: string) => at(got, ['place:' + place(m)]) <= by, to = mark(k, reach, (_, t) => at(got, ['at:' + t + ':1']) <= by)
+      if (!to) wrong.push(ITEMS[k].name + ': нет метки'); else if (!reach(to)) wrong.push(ITEMS[k].name + ': метка ведёт туда, где ещё закрыто: ' + ZONES[place(to)].name)
     }
     expect(wrong).toEqual([])
   })
@@ -665,7 +694,7 @@ describe('Sever ladder', () => {
     const guide = page('panel.js'), [, birch, oak, maple] = guide.match(/Берёзы ищите в ([^,]*), дубы в ([^,]*), клёны в ([^"]*)"/)!
     for (const [text, k] of [['в ' + birch, 'birchlog'], [oak, 'oaklog'], [maple, 'maplelog'], [guide.match(/Пакетики семян лежат ([^,]*),/)![1], 'seeds'], [page('plots.js').match(/PACKET = "([^"]*)"/)![1], 'seeds']]) expect([k, spoken(text)[0]]).toEqual([k, near(k)])
     // What they would like to eat: a place he gets to, or what he needs to get there.
-    for (const [n, built] of [[], ['bike'], ['bike', 'moto']].entries()) for (const k of ['meat', 'stew', 'jam', 'choco', 'apple']) { const text = lies({ built: built.map((t) => ({ t })) }, k), [z] = spoken(text); if (z) expect(text.includes('нужен ' + ['велосипед', 'мотоцикл'][farOf(z) - 1]), text).toBe(farOf(z) > n) }
+    for (const [n, built] of [[], ['bike'], ['bike', 'moto']].entries()) for (const k of ['meat', 'stew', 'jam', 'choco', 'apple']) { const text = lies({ built: built.map((t) => ({ t })) }, k), [z] = spoken(text); if (z) expect(text.includes('нужен ' + ['велосипед', 'мотоцикл'][farOf(z) - 1]), text).toBe(farOf(z) > n); expect(('Для Михалыча. ' + text).length, text).toBeLessThan(49) }
     // What his locks take, how long the wood grows, and the three drawings in the same words as in his list.
     expect(guide).toContain('Для решёток нужен «Взломщик» ' + data.HEAVY + ' ступени, для сейфов ' + data.SAFES)
     expect(guide).toContain('Всё отрастает примерно за ' + data.REGROW / 60 + ' минут')
@@ -707,51 +736,69 @@ describe('Sever ladder', () => {
 
   // LADDER=/some/file npx vitest run ...: the whole ladder as a table, for whoever wants to read it.
   it.runIf(process.env.LADDER)('writes itself down', () => {
-    const all = seated.map(({ cast, n }) => ({ cast, n, got: walk(people(sure, cast)) })), some = all.reduce((a, v) => a + v.n, 0), out: string[] = [], pad = (v: unknown, n: number) => String(v).slice(0, n).padEnd(n), num = (n: number) => (n === Infinity ? 'никогда' : n.toFixed(1).replace('.', ','))
+    const all = seated.map(({ cast, n }) => ({ cast, n, got: walk(people(sure, cast)) })), games = all.reduce((a, v) => a + v.n, 0), out: string[] = [], pad = (v: unknown, n: number) => String(v).slice(0, n - 1).padEnd(n), num = (n: number) => (n === Infinity ? 'никогда' : n.toFixed(1).replace('.', ','))
     people(sure, seated[0].cast)
-    const before = (n: number) => (q: string) => at(got, [q]) < n, bike = bicycle(), of = moments(list, got)
-    const row = (n: number, gate: number, name: string, cost: Record<string, number>) => {
-      const had = before(n), [w] = waits(cost, had), rare = RARE.some((k: string) => cost[k]), trips = rare ? mean(bike) : whole(cost, had)
-      return pad(n, 5) + pad(gate < n ? gate : '', 6) + pad(name, 46) + pad(Object.keys(cost).length ? num(trips) : '', 9) + (rare ? 'колёса, цепь, руль и седло: ' + num(mean(bike)) + ' (от ' + bike.sort((a, b) => a - b)[20] + ' до ' + bike[180] + '), старые велосипеды, бор и карьер' : w ? ITEMS[w.k].name + ' × ' + w.n + ': ' + num(w.trips) + ', ' + ZONES[w.zone].name : '')
+    const before = (n: number) => (q: string) => at(got, [q]) < n, bike = bicycle().sort((a, b) => a - b), of = moments(list, got), every = (q: string) => got.has(q), sorted = open(every).sort((a, b) => at(got, ['place:' + a]) - at(got, ['place:' + b]))
+    // From the first to the last round, whoever sits behind which door.
+    const range = (id: string) => { const n = all.map((v) => at(v.got, [id])), [a, b] = [Math.min(...n), Math.max(...n)]; return a === b ? '' : a + ' до ' + b }
+    const old = (cost: Record<string, number>) => RARE.filter((k: string) => cost[k]), frame = mean(bicycle([FRAME]))
+    const long = (cost: Record<string, number>, had: Had) => (old(cost).join() === FRAME ? low(ITEMS[FRAME].name) + ': ' + num(frame) + ', Сосновый бор' : old(cost).length ? 'колёса, цепь, руль и седло: ' + num(mean(bike)) + ' (в 8 играх из 10 от ' + bike[20] + ' до ' + bike[180] + '), старые велосипеды, бор и карьер' : waits(cost, had).slice(0, 1).map((w) => ITEMS[w.k].name + ' × ' + w.n + ': ' + num(w.trips) + ', ' + ZONES[w.zone].name).join())
+    const row = (n: number, gate: number | string, name: string, cost: Record<string, number>, span = '') => {
+      // The first rounds know what he has, but not how much of it.
+      const had = whole(cost, before(n)) < Infinity ? before(n) : before(4)
+      return pad(n, 5) + pad(span, 9) + pad(gate < n || span === '-' ? gate : '', 7) + pad(name, 66) + pad(Object.keys(cost).length ? num(Math.max(whole(cost, had), old(cost).join() === FRAME ? frame : old(cost).length ? mean(bike) : 0)) : '', 9) + long(cost, had)
     }
-    const head = pad('круг', 5) + pad('видно', 6) + pad('ступень', 46) + pad('вылазок', 9) + 'чего ждёт дольше всего: вещь × сколько: вылазок, где её больше всего'
-    out.push('ЛЕСТНИЦА «СЕВЕРНОГО РУБЕЖА»', '', 'Кто это считал: severLadder.test.ts, по таблицам и костям самой игры, по ' + TRIPS + ' вылазок в каждое место.', 'Круг: в каком по счёту обходе это впервые можно получить. Видно: с какого круга он видит цену. Вылазок: сколько в среднем нужно с пустым складом, если каждый раз ехать туда,', 'где больше всего недостающего, открывать всё, к чему есть ключ, и обыскивать дюжину мертвецов. Вылазка ' + OUTING / 60 + ' минут игры. Удача реже одного раза за десять вылазок не в счёт.', '')
-    out.push('1. ВСЁ, ЧТО СТРОЯТ, ДЕЛАЮТ И СОБИРАЮТ', head)
-    for (const v of list.map((q) => ({ ...q, n: at(got, [q.id]), g: at(got, q.gate) })).sort((a, b) => a.n - b.n || a.g - b.g)) out.push(row(v.n, v.g, nameOf(v.id), v.cost))
+    const head = pad('круг', 5) + pad('иначе', 9) + pad('видно', 7) + pad('ступень', 66) + pad('вылазок', 9) + 'чего ждёт дольше всего: вещь × сколько: вылазок, где её больше всего'
+    out.push('ЛЕСТНИЦА «СЕВЕРНОГО РУБЕЖА»', '', 'Кто это считал: frontend/src/racer/severLadder.test.ts, по таблицам и костям самой игры, по ' + TRIPS + ' вылазок в каждое место.', 'Круг: в каком по счёту обходе это впервые можно получить. Иначе: если жители сидят в других местах. Видно: с какого круга он видит цену.',
+      'Вылазок: сколько в среднем нужно с пустым складом, если каждый раз ехать туда, где больше всего недостающего, открывать всё, к чему есть ключ, и обыскивать дюжину', 'мертвецов. Вылазка ' + OUTING / 60 + ' минут игры. Удача реже одного раза за десять вылазок не в счёт.', 'Жители в этой таблице: ' + Object.entries(seated[0].cast).map(([p, k]) => FOLK[k].name + ', ' + FOLK[k].job + ': ' + ZONES[SPOT[p].zone].name).join('; ') + '.', '')
+    const tales = [[7, vault.errand, vault.DID], [8, mall.errand, mall.DID8], [12, flight.errand, flight.DID12]].map(([zone, next, DID]: any) => [zone, tale(zone, next, DID)] as [number, string[]])
+    out.push('ВЕХИ: всё, что нужно построить, сделать и собрать от прошлой вехи до этой, вместе', pad('круг', 5) + pad('веха', 34) + pad('вылазок', 9) + 'чего ждёт дольше всего; что для этого строят и делают')
+    const had = new Set<string>(), goals: [string, string[]][] = [...['ride:bike', 'ride:moto', 'ride:grom'].map((id) => [nameOf(id), [id]] as [string, string[]]), ['Все комнаты до последнего уровня', Object.entries(ROOMS as Record<string, any>).map(([id, p]) => 'room:' + id + ':' + p.levels.length)]]
+    goals.forEach(([name, ids], i) => {
+      const seen = new Set<string>(), more = ids.flatMap((id) => behind(got, list, id, seen)).filter((v) => !had.has(v.id)), cost = sum(more.map((v) => v.cost)), n = at(got, ids), by = before(i ? n : 8), trips = whole(cost, by)
+      more.forEach((v) => had.add(v.id))
+      out.push(pad(n, 5) + pad(name, 34) + pad(num(i ? trips : Math.max(trips, mean(bike))), 9) + long(cost, by) + '; ' + more.map((v) => low(nameOf(v.id))).join(', '))
+    })
+    out.push('', '1. ВСЁ, ЧТО СТРОЯТ, ДЕЛАЮТ И СОБИРАЮТ', head)
+    for (const v of list.map((q) => ({ ...q, n: at(got, [q.id]), g: at(got, q.gate) })).sort((a, b) => a.n - b.n || a.g - b.g)) out.push(row(v.n, v.g, nameOf(v.id), v.cost, range(v.id)))
     out.push('', '2. СЮЖЕТ, ШАГ ЗА ШАГОМ', head.replace('видно', 'шаг  '))
-    STEPS.forEach((step: any, i: number) => { const n = at(got, step.tasks.flatMap(task)) + 1, line = row(n, n, nameOf('step:' + i), sum(step.tasks.map(price))); out.push(line.slice(0, 5) + pad(i + 1, 6) + line.slice(11)) })
-    out.push('', '3. ЧТО ПРОСЯТ ЖИТЕЛИ, И ТРИ ДАЛЬНИЕ ИСТОРИИ')
+    STEPS.forEach((step: any, i: number) => { const ids = step.tasks.flatMap(task), line = row(at(got, ids) + 1, 0, nameOf('step:' + i), sum(step.tasks.map(price))); out.push(line.slice(0, 14) + pad(i + 1, 7) + line.slice(21)) })
+    out.push('', '3. ЧТО ПРОСЯТ ЖИТЕЛИ, И ТРИ ДАЛЬНИЕ ИСТОРИИ (в скобках круг)')
     for (const who of Object.keys(FOLK)) out.push(FOLK[who].name + ', ' + FOLK[who].job + ': ' + wishes(who).map((id) => nameOf(id) + ' (' + at(got, [id]) + ')').join(', '))
-    for (const [zone, next, DID] of [[7, vault.errand, vault.DID], [8, mall.errand, mall.DID8], [12, flight.errand, flight.DID12]] as [number, (s: any) => any, Record<string, string>][]) out.push(ZONES[zone].name + ': ' + tale(zone, next, DID).map((id) => id.split(':')[2] + ' (' + at(got, [id]) + ')').join(', '))
-    out.push('', '4. МЕСТА И ДОРОГИ', pad('круг', 5) + pad('место', 20) + pad('чем', 16) + pad('после чего', 34) + 'мертвецов на дороге (на колёсах каждый сбитый за двоих)')
-    for (const r of [...RUNS].sort((a: any, b: any) => at(got, ['place:' + a.to]) - at(got, ['place:' + b.to])) as any[]) out.push(pad(at(got, ['place:' + r.to]), 5) + pad(ZONES[r.to].name, 20) + pad(['пешком', 'велосипед', 'мотоцикл', '«Гром»'][farOf(r.to)], 16) + pad(r.after ? 'свободна ' + low(nameOf('free:' + r.after)).replace('свободная ', '') : r.from ? 'оттуда: ' + ZONES[r.from].name : '', 34) + r.groups.reduce((a: number, g: any) => a + g.n, 0))
-    out.push('', '5. КТО ГДЕ СИДИТ (по ' + seated.reduce((a, v) => a + v.n, 0) + ' жеребьёвкам) И В КАКОМ КРУГЕ ОН ДОМА')
+    for (const [zone, l] of tales) out.push(ZONES[zone].name + ': ' + l.map((id) => DEEDS[id] + ' (' + at(got, [id]) + ')').join(', '))
+    out.push('', '4. МЕСТА И ДОРОГИ', pad('круг', 5) + pad('место', 20) + pad('чем', 16) + pad('после чего', 40) + 'мертвецов на дороге (на колёсах каждый сбитый за двоих)')
+    for (const r of [...RUNS].sort((a: any, b: any) => at(got, ['place:' + a.to]) - at(got, ['place:' + b.to])) as any[]) out.push(pad(at(got, ['place:' + r.to]), 5) + pad(ZONES[r.to].name, 20) + pad(['пешком', 'велосипед', 'мотоцикл', '«Гром»'][farOf(r.to)], 16) + pad(r.after ? 'свободна ' + low(nameOf('free:' + r.after)).replace('свободная ', '') : r.from ? 'оттуда: ' + ZONES[r.from].name : '', 40) + r.groups.reduce((a: number, g: any) => a + g.n, 0))
+    out.push('', '5. КТО ГДЕ СИДИТ (по ' + games + ' жеребьёвкам, ' + all.length + ' разных) И В КАКОМ КРУГЕ ОН ДОМА')
     for (const k of Object.keys(FOLK)) {
-      const where: Record<number, number> = {}, sum1 = seated.reduce((a, v) => a + v.n, 0)
-      for (const { cast, n } of seated) { const z = SPOT[Object.keys(cast).find((p) => cast[p] === k)!].zone; where[z] = (where[z] || 0) + n }
-      const n = all.map((v) => at(v.got, ['who:' + k])).sort((a, b) => a - b)
-      out.push(pad(FOLK[k].name + ', ' + FOLK[k].job, 22) + pad('круг ' + n[0] + ' до ' + n.at(-1) + ', чаще ' + n[Math.floor(n.length / 2)], 28) + Object.entries(where).sort((a, b) => b[1] - a[1]).map(([z, m]) => ZONES[+z].name + ' ' + Math.round((m / sum1) * 100) + '%').join(', '))
+      const where: Record<number, number> = {}
+      for (const { cast, n } of all) { const z = SPOT[Object.keys(cast).find((p) => cast[p] === k)!].zone; where[z] = (where[z] || 0) + n }
+      out.push(pad(FOLK[k].name + ', ' + FOLK[k].job, 22) + pad('круг ' + range('who:' + k), 16) + Object.entries(where).sort((a, b) => b[1] - a[1]).map(([z, m]) => ZONES[+z].name + ' ' + Math.round((m / games) * 100) + '%').join(', '))
     }
-    const late = (ids: string[]) => Math.round((all.filter((v) => ids.some((id) => at(v.got, [id]) > at(v.got, ['ride:grom']))).reduce((a, v) => a + v.n, 0) / some) * 100) + '%'
-    out.push('Оружейник только после «Грома»: ' + late(['who:gunsmith']) + ' игр. Тогда так же поздно: арбалет, автомат, миниган своими руками, лазер и большой магазин.', 'Фермер только после «Грома»: ' + late(['who:farmer']) + ' игр.')
+    const late = (k: string) => all.filter((v) => at(v.got, ['who:' + k]) > at(v.got, ['ride:grom'])).reduce((a, v) => a + v.n, 0) / games, held = (k: string) => list.filter((v) => { const n = (q: boolean) => all.filter((w) => at(w.got, ['who:' + k]) > at(w.got, ['ride:grom']) === q).map((w) => at(w.got, [v.id]) > at(w.got, ['ride:grom'])); return n(true).every(Boolean) && !n(false).every(Boolean) }).map((v) => low(nameOf(v.id)))
+    for (const k of ['gunsmith', 'farmer']) out.push(FOLK[k].name + ', ' + FOLK[k].job + ', только после «Грома»: ' + Math.round(late(k) * 100) + '% игр. Тогда так же поздно: ' + (held(k).join(', ') || 'больше ничего'))
     out.push('', '6. ЧЕРТЕЖИ: сколько вылазок, если ездить только туда, с ломом и без взлома сейфов')
     for (const [k, p] of Object.entries(PLANS as Record<string, any>)) out.push(pad(ITEMS[k].name, 14) + p.from.map((z: number) => ZONES[z].name + ' ' + num(printed(z, k, (q) => ['door:bar', 'door:latch'].includes(q)))).join(', '))
-    out.push('', '7. ГДЕ НАЙТИ: что он читает, когда не хватает только этого', pad('вещь', 24) + pad('нужно', 7) + pad('есть', 6) + pad('открыто', 9) + pad('подсказка', 62) + 'где это на деле, штук за вылазку, ближние места первыми')
-    for (const k of Object.keys(ITEMS)) {
-      if (RECIPES[k] || !list.some((v) => v.cost[k])) continue
-      const m = of(k), text = data.FROM[k] || '', ways = meant(sure, k, text), had = (q: string) => got.has(q), best = open(had).map((z) => [z, mean(each(z, k, had))]).filter(([, n]) => n >= STEADY).sort((a, b) => at(got, ['place:' + a[0]]) - at(got, ['place:' + b[0]]))
-      out.push(pad(ITEMS[k].name, 24) + pad(m, 7) + pad(at(got, ['thing:' + k]), 6) + pad(ways.some((w) => at(got, w.needs) <= m) ? 'да' : 'ещё нет', 9) + pad(text, 62) + (best.slice(0, 6).map(([z, n]) => ZONES[z].name + ' ' + num(n)).join(', ') || got.get('thing:' + k)!.way.by))
+    out.push('', '7. ГДЕ НАЙТИ: что он читает, когда не хватает только этого', pad('вещь', 24) + pad('нужно', 7) + pad('есть', 6) + pad('открыто', 9) + pad('подсказка', 76) + 'где это на деле, штук за вылазку, ближние места первыми')
+    const raws = Object.keys(ITEMS).filter((k) => !RECIPES[k] && list.some((v) => v.cost[k])), lies = (k: string) => sorted.map((z) => [z, mean(each(z, k, every))]).filter(([, n]) => n >= STEADY).slice(0, 5).map(([z, n]) => ZONES[z].name + ' ' + num(n) + ' (' + mostly(z, k, every) + ')').join(', ') || got.get('thing:' + k)?.way.by || 'большая удача'
+    for (const k of raws) {
+      const m = of(k), text = data.FROM[k] || ''
+      out.push(pad(ITEMS[k].name, 24) + pad(m, 7) + pad(at(got, ['thing:' + k]), 6) + pad(meant(sure, k, text).some((w) => at(got, w.needs) <= m) ? 'да' : 'ещё нет', 9) + pad(text, 76) + lies(k))
     }
-    const raws = Object.keys(ITEMS).filter((k) => !RECIPES[k] && list.some((v) => v.cost[k])), late1 = raws.filter((k) => of(k) < at(got, ['thing:' + k]) && at(got, ['thing:' + k]) > 3)
+    out.push('То, чего ни одна цена не просит:')
+    for (const k of Object.keys(data.FROM)) if (!raws.includes(k) && !GONE.includes(k)) out.push(pad(ITEMS[k].name, 31) + pad(at(got, ['thing:' + k]) < Infinity ? at(got, ['thing:' + k]) : '', 15) + pad(data.FROM[k], 76) + lies(k))
+    const only = (why: string) => Object.keys(ITEMS).filter((k) => uses(k, list).join() === why).map((k) => low(ITEMS[k].name)).join(', ') || 'таких вещей нет'
     out.push('', 'Замкнутые круги: ' + (troubles(people(any, seated[0].cast), walk(any)).concat(troubles(sure, got)).join('; ') || 'нет ни одного, ни при какой жеребьёвке, и без удачи тоже'))
-    out.push('Просят раньше, чем это можно найти (просят в круге, есть в круге): ' + late1.map((k) => low(ITEMS[k].name) + ' ' + of(k) + ', ' + at(got, ['thing:' + k])).join('; '))
-    out.push('Никому ни для чего не нужно: ' + (Object.keys(ITEMS).filter((k) => !GONE.includes(k) && !uses(k, list).length).map((k) => low(ITEMS[k].name)).join(', ') || 'таких вещей нет'))
-    out.push('Без метки на карте: ' + Object.keys(ITEMS).filter((k) => !RECIPES[k] && !SOURCE[k] && list.some((v) => v.cost[k])).map((k) => low(ITEMS[k].name)).join(', '))
+    out.push('Просят раньше, чем это можно найти (просят в круге, есть в круге): ' + raws.filter((k) => of(k) < at(got, ['thing:' + k]) && at(got, ['thing:' + k]) > 3).map((k) => low(ITEMS[k].name) + ' ' + of(k) + ', ' + at(got, ['thing:' + k])).join('; '))
+    out.push('Никому ни для чего не нужно: ' + only(''), 'Годится только на обмен на крыше торгового города: ' + only('рынок на крыше'))
+    out.push('Без метки на карте: ' + raws.filter((k) => !SOURCE[k]).map((k) => low(ITEMS[k].name)).join(', '))
     out.push('Нигде не найти, осталось только в старых играх: ' + GONE.map((k) => low(ITEMS[k].name)).join(', '))
     out.push('Только удача, ' + Object.keys(LIE).length + ' больших частей, каждая примерно раз в 16 вылазок: ' + Object.keys(LIE).map((k) => low(ITEMS[k].name)).join(', '))
-    out.push('', '8. СКОЛЬКО ЧЕГО ПРИНОСИТ ОДНА ВЫЛАЗКА, если есть все ключи (скобки: ещё столько же даёт разводной ключ, разобрать машины)', pad('', 24) + open(() => true).sort((a, b) => at(got, ['place:' + a]) - at(got, ['place:' + b])).map((z) => pad(ZONES[z].name.replace(/^(Дуб|Чёрн)(\S+) лес$/, '$1. лес').split(/ (?!лес)/).at(-1), 13)).join(''))
-    for (const k of Object.keys(ITEMS)) if (outings.some((m) => m?.has(k))) out.push(pad(ITEMS[k].name, 24) + open(() => true).sort((a, b) => at(got, ['place:' + a]) - at(got, ['place:' + b])).map((z) => { const n = mean(each(z, k, (q) => q !== 'thing:wrench')), w = mean(each(z, k, () => true)) - n; return pad((n ? n.toFixed(2) : w ? '0' : '') + (w > 0.05 ? '(' + w.toFixed(1) + ')' : ''), 13) }).join(''))
-    writeFileSync(process.env.LADDER!, out.map((l) => l.trimEnd()).join('\n') + '\n')
-    expect(out.length).toBeGreaterThan(200)
+    out.push('', '8. СКОЛЬКО ЧЕГО ПРИНОСИТ ОДНА ВЫЛАЗКА, если есть все ключи (в скобках: ещё столько даёт разводной ключ, разобрать машины)', pad('', 24) + sorted.map((z) => pad(ZONES[z].name.replace(/^(Дуб|Чёрн)\S+ лес$/, '$1. лес').split(/ (?!лес)/).at(-1), 13)).join(''))
+    for (const k of Object.keys(ITEMS)) if (outings.some((m) => m?.has(k))) out.push(pad(ITEMS[k].name, 24) + sorted.map((z) => { const n = mean(each(z, k, (q) => q !== 'thing:wrench')), w = mean(each(z, k, () => true)) - n; return pad((n ? n.toFixed(2) : w ? '0' : '') + (w > 0.05 ? '(' + w.toFixed(1) + ')' : ''), 13) }).join(''))
+    out.push('', '9. ВСЁ, ЧТО ЕСТЬ: в каком круге и каким путём впервые', pad('круг', 5) + pad('иначе', 9) + pad('что', 66) + 'как')
+    const asks = (q: string) => !/^(thing|place:0|stand|node|foe)/.test(q) && nameOf(q)
+    for (const [id, { n, way }] of got) if (!/^(tool|door|skill|stand|node|make|at)/.test(id)) { const z = zoneOf(way); out.push(pad(n, 5) + pad(range(id), 9) + pad(nameOf(id), 66) + way.by + (z > 0 ? ', ' + ZONES[z].name : '') + (way.needs.length > 1 || z < 0 ? ' (' + way.needs.filter((q) => q !== 'place:' + z).map((q) => asks(q) || (q.startsWith('thing:') ? low(nameOf(q)) : '')).filter(Boolean).join(', ') + ')' : '')) }
+    writeFileSync(process.env.LADDER!, out.map((l) => l.replace(' ()', '').trimEnd()).join('\n') + '\n')
+    expect(out.length).toBeGreaterThan(500)
   })
 })

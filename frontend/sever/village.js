@@ -289,7 +289,7 @@ export function wish(s, k) {
   return moodOf(s, k) >= GLAD ? form(k, "Всем доволен", "Всем довольна") : "Хочет чего-нибудь нового";
 }
 // Where that is to be had, [the nearest place, in words], and what gets him there as long as nothing of his does.
-const SOURCE = { meat: [1, "Дичь в Сосновом бору"], stew: [10, "Пайки на руднике, погреб на ферме"], jam: [4, "Погреб на ферме, магазины"], choco: [4, "Магазины и шкафчики"], apple: [4, "Сад на Тихой ферме"] };
+const SOURCE = { meat: [1, "Дичь в Сосновом бору"], stew: [10, "Пайки на руднике, погреб на ферме"], jam: [4, "Погреб на ферме, магазины"], choco: [4, "Магазины, шкафчики"], apple: [4, "Сад на Тихой ферме"] };
 export const lies = (s, k) => { const [zone, text] = SOURCE[k], need = needOf(s, zone); return need ? text.split(", ")[0] + ", " + need : text; };
 // Three things that would make them happier now, the most important one first: [id, what, how, where a tap leads].
 export function advice(s) {

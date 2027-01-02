@@ -273,6 +273,10 @@ describe('Sever beds in the game', () => {
     home([bed(4.5, 12.5)], { potato: 1 }, HER, [-2, 16])
     s.track = 'land'
     expect([g.errand().id, g.goal().at]).toEqual(['sow', things('field')[0]])
+    // For the hens nothing but the corn is missing, and nothing of his gets him to the farm: then he sows it himself, and is not sent off to build a motorcycle.
+    home([bed(4.5, 12.5, { was: 'potato' })], { plank: 18, stone: 8, nails: 8, cloth: 2 }, HER, [-2, 16])
+    s.track = 'land'
+    expect([g.errand().id, g.goal().at]).toEqual(['coop', things('field')[0]])
     s.track = 'main'
   })
 
