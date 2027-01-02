@@ -7,12 +7,22 @@ import { HOLD } from "./gunmoves.js";
 
 const { max, min, sin, exp } = Math, clamp = (v) => max(0, min(1, v));
 // From here on his hand is on its way to a thing that still hangs, and so much of the time it takes: in a hurry he reaches for it first of all.
-const REACH = -0.3, CALM = 0.23, FAST = 0.4, ALONG = new T.Vector3(0, 1, 0), MIDDLE = new T.Vector3();
+const REACH = -0.3, CALM = 0.23, FAST = 0.4, ALONG = new T.Vector3(0, 1, 0);
 // So long a thing takes from his other hand to its place on him and back.
 const ASIDE = 0.2;
-// Where his fist is on it, in the numbers of its drawing, and what goes through it. Everything but a gun he holds in its middle.
-const grip = new T.Vector3(), line = new T.Vector3();
-function held(k) { const h = HOLD[k]; if (h) { grip.set(0, h.grip[0], h.grip[1]); line.set(0, sin(h.rake), -Math.cos(h.rake)); } else { grip.copy(MIDDLE); line.copy(ALONG); } return !!h; }
+// Where his fist is on it, in the numbers of its drawing, and what goes through it. A shaft he takes where he can reach it: below the head of an axe at his belt, over his shoulder for what is
+// on his back. From there his fist goes to where he holds it in the end, see AT.slide in strokes.js. v: how far it is on its way.
+const grip = new T.Vector3(), line = new T.Vector3(), HEIGHT = { belt: 0.98, back: 1.52 }, p2 = new T.Vector3(), q2 = new T.Quaternion();
+// How far up along a shaft his fist is, in the same numbers.
+const upTo = (m) => p2.copy(m.position).applyQuaternion(q2.copy(m.quaternion).invert()).y / -m.scale.x;
+function held(r, { k, node, place, away, mesh, slid = null }, v) {
+  const h = HOLD[k];
+  if (h) { grip.set(0, h.grip[0], h.grip[1]); line.set(0, sin(h.rake), -Math.cos(h.rake)); return true; }
+  const u = placed(r, node, p2, q2), up = grip.copy(ALONG).applyQuaternion(q2).y * u, { low = 0, top = 0 } = away.userData, from = Math.abs(up) > 0.01 ? max(low + 0.04, min(top - 0.2, ((HEIGHT[place] || 1) - p2.y) / up)) : 0;
+  const w = clamp(v * 1.2);
+  grip.set(0, from + ((slid ?? upTo(mesh)) - from) * w * w * (3 - 2 * w), 0); line.copy(ALONG);
+  return false;
+}
 
 export function createSling() {
   // old: what goes back, fresh: what comes. Each of them: what it is, its mesh, the thing that hangs for it on him, and how far. from: where the old one was in his hand.
@@ -35,7 +45,7 @@ export function createSling() {
       const ghost = came && was?.mesh && was.away?.userData.thing && r.g;
       if (ghost) {
         inHand(r, was.mesh, from, lay);
-        old = { ...place(was), k: was.k, mesh: was.mesh, v: 1, size: was.mesh.scale.x, hands, sec: hands ? sec * 0.42 : 0.2, done };
+        old = { ...place(was), k: was.k, mesh: was.mesh, v: 1, slid: upTo(was.mesh), size: was.mesh.scale.x, hands, sec: hands ? sec * 0.42 : 0.2, done };
         r.g.add(was.mesh);
         was.mesh.position.copy(from); was.mesh.quaternion.copy(lay);
       } else done?.();
@@ -58,14 +68,14 @@ export function createSling() {
     // After everything else has moved his arms. mine: wield() has already placed the new one.
     show(r, mine = false) {
       if (old && old.node) {
-        const v = clamp(old.v), gun = held(old.k);
+        const v = clamp(old.v), gun = held(r, old, v);
         p.copy(from); q.copy(lay);
         const s = carried(r, { ...old, v }, p, q, old.size, grip, gun);
         old.mesh.position.copy(p); old.mesh.quaternion.copy(q); old.mesh.scale.setScalar(s);
         if (old.hands) follows(r, p, q, s, grip, line, old.v < 0 ? 1 - old.v / REACH : (1 - old.v) * 6, old.v < 0.6 ? old.place : null);
       }
       if (fresh && !mine && fresh.node && !old?.hands) {
-        const v = clamp(fresh.v), gun = held(fresh.k), full = fresh.size ??= fresh.mesh.scale.x;
+        const full = (fresh.size ??= fresh.mesh.scale.x), v = clamp(fresh.v), gun = held(r, fresh, v);
         inHand(r, fresh.mesh, p, q);
         const s = carried(r, { ...fresh, v }, p, q, full, grip, gun);
         follows(r, p, q, s, grip, line, fresh.v < 0 ? 1 - fresh.v / REACH : 1 - (fresh.v - 0.5) * 2, fresh.v < 0 ? fresh.place : null);

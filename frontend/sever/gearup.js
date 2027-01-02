@@ -64,7 +64,7 @@ function shell(c, { w, mouth, knee, end, fore, aft, guard }, light) {
 // Whatever hangs on the belt would stand in the way of a holster below it: then it goes to the other side.
 const inWay = ([where, side], taken) => taken.includes((where === "belt" ? "thigh," : where === "thigh" ? "belt," : "-") + side);
 // On which side: see above, 0 is the middle. look: a gun with what is on it. Returns the thing that is shown or hidden. Its userData: on: what stays on him without it, the leather
-// and the strap, place and side: where, for the hand that gets it from there, see gunhold.js.
+// and the strap, place and side: where, for the hand that gets it from there, see gunhold.js, low, top: how long it is below and above the place where he holds it.
 function hang(rig, k, [where, s1], { body, back }, look = k) {
   const it = ITEMS[k], holder = new T.Group(), m = item(look).mesh(holder), whole = size(THIGH.includes(k) ? k : look, look === k || !THIGH.includes(k) ? m : null), place = where === "back" && it.slot === "gun" ? "rear" : where, u = SMALL[place] * sizeOf(k), top = whole.top * u, low = whole.low * u, front = FRONT[body] || 0.145, rear = BEHIND[body] || 0.135;
   let g;
@@ -120,7 +120,7 @@ function hang(rig, k, [where, s1], { body, back }, look = k) {
   g.add(holder);
   // Nobody misses the shadow of what hangs on him, and it would be drawn twice.
   g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  Object.assign(holder.userData, { on: g, thing: m, place: place === "rear" ? (back && s1 ? "side" : "back") : place, side: s1 });
+  Object.assign(holder.userData, { on: g, thing: m, place: place === "rear" ? (back && s1 ? "side" : "back") : place, side: s1, low: whole.low, top: whole.top });
   return holder;
 }
 // His knife in its sheath, in front on the belt.

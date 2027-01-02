@@ -1631,7 +1631,7 @@ function gunTick(dt) {
 // The red light of a laser goes with the gun in his hand, see gunbeam.js. Nothing of it is there without one.
 let stop = null, stopAt = 0;
 function glare(dt) {
-  const on = gunAt > 0 && swing <= 0 && !!gun()?.beam && held?.look === looks(gunOf(s)) && !!held.m;
+  const on = gunAt > 0 && swing <= 0 && !!gun()?.beam && held?.look === looks(gunOf(s)) && !!held.m && !guns.draws;
   if (!on) return void beam?.off(dt);
   beam ??= createBeam(scene, { thick: 1.7 });
   if ((stopAt -= dt) < 0) { stopAt = 0.1; stop = inWay(LONG + 1); }
