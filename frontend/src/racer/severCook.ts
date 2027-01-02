@@ -201,7 +201,7 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
       const fill = () => { while (stock.room(s) - stock.used(s) > 0) s.chest.push(inv.make('stone', ITEMS.stone.max)); for (let i = 0; i < inv.slotCount(s); i++) s.bag[i] = inv.make('stone', ITEMS.stone.max) }
       home(for2(5, 9)); expect(labor.start(s, 'stove', k, 2)).toBe(true); fill(); const had = has(); expect([labor.fits(s, k), g.crafts.open('stove'), g.crafts.on, has()]).toEqual([false, false, false, had])
       // Somebody has been at the shelves meanwhile.
-      const [first, each] = Object.entries(cost)[0]; home(for2(7), 2); starts(7); play(good, 3); s.chest = s.chest.filter((q: any) => q?.k !== first); lay({ [first]: each * 3 }); play(good); expect([g.crafts.on, has().at(-1), s.stove.mine, shouts]).toEqual([false, 4, undefined, []])
+      const [first, each] = Object.entries(cost)[0]!; home(for2(7), 2); starts(7); play(good, 3); s.chest = s.chest.filter((q: any) => q?.k !== first); lay({ [first]: each * 3 }); play(good); expect([g.crafts.on, has().at(-1), s.stove.mine, shouts]).toEqual([false, 4, undefined, []])
     })
     it('cooks by itself as before where the picture cannot be shown, and nobody stands at his stove while they come over the fence', () => {
       home(for2(4)); expect(labor.start(s, 'stove', k, 2)).toBe(true); const spy = vi.spyOn(document, 'createElement').mockImplementationOnce(() => { throw new Error('no picture') })
@@ -219,7 +219,7 @@ export function inTheGame(k: string, o: { sec: [number, number]; lines?: number;
         put('pointerdown', [400, 250], 21 + i, true); run(0.05); put('pointerdown', [300, 250], 41 + i, true); run(0.05); put('pointerup', [300, 250], 41 + i, true); run(0.05)
         size([393, 852]); run(0.1); if (!g.crafts.on) break; expect(now().cam.aspect).toBeCloseTo(393 / 852, 3); size([852, 393]); run(0.05); dispatchEvent(new Event('blur')); g.crafts.frame(60)
       }
-      play(good); expect([g.crafts.on, has().at(-1) >= 6, shouts]).toEqual([false, true, []])
+      play(good); expect([g.crafts.on, (has().at(-1) ?? 0) >= 6, shouts]).toEqual([false, true, []])
     })
     it('leaves nothing behind: no drawing, no class, no finger', () => {
       home(for2(9), 2); starts(7)

@@ -119,16 +119,26 @@ export function kitchen(k, o) {
   // ---------- his table ----------
   // The real one, without what is laid on it otherwise. In the end the dish stands there, at the corner from which he comes. places: where the others of his order find room, the nearest first.
   const old = k.site.items.filter((q) => q.name === "table").sort((a, b) => hypot(a.home.x - x0, a.home.z - z0) - hypot(b.home.x - x0, b.home.z - z0))[0], dine = (() => {
-    const [x, z] = old ? [old.home.x, old.home.z] : [x0 - 2, z0 + 2.4], turn = old?.turn || 0, top = F.base + (old?.q.cloth ? 0.7845 : 0.7705), c = cos(turn), s2 = sin(turn), cols = max(2, Math.round(((old?.q.w || 1.5) - 0.02) / 0.42)), step = ((old?.q.w || 1.5) - 0.02) / cols, deep = (old?.q.d || 0.9) / 4, world = (a, b) => V(x + a * c + b * s2, top, z - a * s2 + b * c);
+    const [x, z] = old ? [old.home.x, old.home.z] : [x0 - 2, z0 + 2.4], turn = old?.turn || 0, top = F.base + (old?.q.cloth ? 0.7845 : 0.7705), c = cos(turn), s2 = sin(turn), wide = old?.q.w || 1.5, far = old?.q.d || 0.9, cols = max(2, Math.floor((wide - 0.02) / 0.42 + 0.05)), step = (wide - 0.02) / cols, deep = far / 4, world = (a, b) => V(x + a * c + b * s2, top, z - a * s2 + b * c);
     if (old) { old.used = true; const b = new Batch(); b.on({ name: "thing" }, () => { b.at(0, 0); k.site.draw("table", b, { ...old.q, set: 0 }); }); const m = b.mesh(); m.position.copy(old.home); m.rotation.y = old.turn; put(m); }
     // Two rows of places, and between four of them there is always room for bread and for a mug.
     const grid = Array.from({ length: cols * 2 }, (_, i) => world(((i >> 1) - (cols - 1) / 2) * step, (i % 2 ? 1 : -1) * deep)), gaps = Array.from({ length: cols - 1 }, (_, i) => world((i + 1 - cols / 2) * step, 0)), home = V(x0, top, z0), near = (p, list) => list.sort((a, b) => a.distanceTo(p) - b.distanceTo(p)), main = near(home, grid).shift(), n = V().copy(home).sub(main).normalize(), side = V(n.z, 0, -n.x);
-    return { main, n, side, top, turn: atan2(n.x, n.z), places: near(main, grid), gaps: near(main, gaps), at: (a, c2, h = 0) => V().copy(main).addScaledVector(side, a).addScaledVector(n, c2).addScaledVector(UP, h) };
+    // Does it lie on the table, so far from its edge?
+    const on = (p, edge) => Math.abs((p.x - x) * c - (p.z - z) * s2) < wide / 2 - edge && Math.abs((p.x - x) * s2 + (p.z - z) * c) < far / 2 - edge;
+    return { on, main, n, side, top, turn: atan2(n.x, n.z), places: near(main, grid), gaps: near(main, gaps), at: (a, c2, h = 0) => V().copy(main).addScaledVector(side, a).addScaledVector(n, c2).addScaledVector(UP, h) };
   })();
   // What lies beside it: a fork or a spoon, black bread on a little board, a mug.
   const lies = (m, p, turn) => { m.position.copy(p); m.rotation.y = turn; return put(m); }, steel = 0xb4bec4;
-  const fork = lies(mesh((b) => b.frame(-0.226, 0, 0.02, 0, 0.06, 0, () => { b.soft("*plain", steel, 0, 0.0015, 0.05, 0.009, 0.0028, 0.13, 0.0012).soft("*plain", steel, 0, 0.0015, -0.03, 0.021, 0.0028, 0.034, 0.0012); for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) b.soft("*plain", steel, x, 0.0018, -0.064, 0.003, 0.0024, 0.042, 0.001); })), dine.main, dine.turn);
-  const spoon2 = lies(mesh((b) => b.frame(0.2, 0, 0.02, 0, -0.05, 0, () => b.soft("*plain", steel, 0, 0.0015, 0.045, 0.009, 0.0028, 0.14, 0.0012).ball("*plain", steel, 0, 0.0045, -0.05, 0.0185, 0.0042, 0.028, 18, 8))), dine.main, dine.turn);
+  const fork = (b) => { b.soft("*plain", steel, 0, 0.0015, 0.05, 0.009, 0.0028, 0.13, 0.0012).soft("*plain", steel, 0, 0.0015, -0.03, 0.021, 0.0028, 0.034, 0.0012); for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) b.soft("*plain", steel, x, 0.0018, -0.064, 0.003, 0.0024, 0.042, 0.001); }, spoon = (b) => b.soft("*plain", steel, 0, 0.0015, 0.045, 0.009, 0.0028, 0.14, 0.0012).ball("*plain", steel, 0, 0.0045, -0.05, 0.0185, 0.0042, 0.028, 18, 8);
+  // Fork or spoon beside the plate, on the side where it is usual. Where the table ends or the next plate stands it moves a little around it.
+  function lays({ spoon: soup, r = 0.185 }) {
+    const m = put(mesh(soup ? spoon : fork)), first = soup ? 1 : -1, out = r + 0.036;
+    m.visible = [first, -first].some((s3) => [0.04, -0.12, 0.2, -0.3, 0.4, -0.5, 0.62].some((b) => {
+      const turn = dine.turn + s3 * b, c = cos(turn), q = sin(turn), p = V(dine.main.x + out * s3 * c + 0.02 * q, dine.top, dine.main.z - out * s3 * q + 0.02 * c), free = (v, list, far) => list.every((w) => hypot(w.x - v.x, w.z - v.z) > far);
+      if (![0.118, -0.09].map((l) => V(p.x + l * q, 0, p.z + l * c)).every((v) => dine.on(v, 0.014) && free(v, dine.places, r + 0.012) && free(v, dine.gaps.slice(0, 1), 0.12) && free(v, dine.gaps.slice(1, 2), 0.06))) return false;
+      m.position.copy(p); m.rotation.y = turn; return true;
+    }));
+  }
   const slice = (() => { const h = new T.Shape(), r = 0.014; h.moveTo(-0.036, 0); h.lineTo(0.036, 0); h.quadraticCurveTo(0.041, 0, 0.041, 0.006); h.lineTo(0.0405, 0.04); h.bezierCurveTo(0.055, 0.062, 0.03, 0.074, 0, 0.074); h.bezierCurveTo(-0.03, 0.074, -0.055, 0.062, -0.0405, 0.04); h.lineTo(-0.041, 0.006); h.quadraticCurveTo(-0.041, 0, -0.036, 0); return new T.ExtrudeGeometry(h, { depth: r, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 7 }).rotateX(-E); })();
   lies(mesh((b) => { b.soft("grain", 0xb98a54, 0, 0, 0, 0.21, 0.013, 0.125, 0.005); for (const [x, z, r, t] of [[-0.045, 0.036, 0.12, 0], [0.036, 0.032, -0.1, 0.11]]) b.frame(x, 0.0145 + t * 0.03, z, 0.0, r, t, () => b.geo("plain", 0x6b3c1c, slice, 0, 0, 0).geo("concrete", 0xd8a46c, slice, 0, 0.0022, -0.0045, [0.87, 1, 0.87])); }), dine.gaps[0], dine.turn + 0.3);
   lies(mug(), dine.gaps[1] || dine.at(0.3, -0.3), dine.turn + 0.7);
@@ -185,7 +195,7 @@ export function kitchen(k, o) {
   function* serve(dish, r, skill) {
     const { g, r: wide = 0.185 } = dish, from = g.position.clone(), q0 = g.quaternion.clone(), goal = V().copy(dine.main), q1 = new T.Quaternion().setFromAxisAngle(UP, dine.turn), p = V(), hand = V(), many = min(6, max(0, r.good + r.more - 1)), bad = min(2, r.bad), none = many + bad;
     const rest = Array.from({ length: min(none, dine.places.length) }, (_, i) => ({ at: dine.places[i], turn: dine.turn + 0.7 * sin(i * 2.3 + 1), bad: i >= many, gold: i < many && i >= many - r.more, u: 0 }));
-    fork.visible = !dish.spoon; spoon2.visible = !!dish.spoon; dish.copies?.(rest);
+    dish.copies?.(rest);
     k.play("hand-lift", 0.7); S.fog = 1; burns.forEach((v) => (v.to *= 0.5)); k.line(null);
     const e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), eye = V(), look2 = V(), size = clamp((wide / 0.185) ** 0.8, 0.66, 1), far = dine.at(0.015, 0.4 * size, 0.44 * size), aim = dine.at(0, 0.005, 0.005), near = dine.at(0.01, 0.325 * size, 0.345 * size), u2 = V(), h2 = V(); let moved = false;
     // His head goes ahead, and his hands bring it after.
@@ -249,7 +259,7 @@ export function kitchen(k, o) {
   // The drawing of a thing of the house, or its paint.
   const solid = (g, paint) => { let m = null; g.traverse((q) => { if (!m && q.isMesh) m = q; }); return paint ? m.material : m.geometry; };
 
-  return { k, o, s, F, S, view, look, put, stands, spit, steam, soft, burns, lids, room, level, at: F.at, grab, lay, holds, skillet, wield, say, serve, dine, greens, crowd, solid, oven,
+  return { k, o, s, F, S, view, look, put, stands, spit, steam, soft, burns, lids, room, level, at: F.at, grab, lay, holds, skillet, wield, say, lays, serve, dine, greens, crowd, solid, oven,
     // How high a fire burns, and what stands on it: around a pan the flames lie flatter than around a pot.
     fire(i, u, around2) { burns[i].to = u; if (around2) burns[i].crown = CROWN[around2]; },
     crown(i, around2) { burns[i].crown = CROWN[around2]; },

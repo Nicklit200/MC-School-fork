@@ -27,6 +27,7 @@ import * as soup from "./dishes/souplook.js";
 const LOOKS = { skewer, broth, ragout, porridge, pie, omelet, soup };
 export function cooking(k, o) {
   const K = kitchen(k, o), dish = LOOKS[o.k].cook(K, o), t0 = k.clock();
+  K.lays(dish);
   // Everything that will be seen is made ready now: nothing has to be compiled while he cooks.
   k.g.R?.compile?.(k.scene, k.cam);
   k.cook = { K, dish, phase: "own", ...dish.now };
