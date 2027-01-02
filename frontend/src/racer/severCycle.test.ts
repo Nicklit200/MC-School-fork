@@ -105,7 +105,7 @@ describe('Sever far places', () => {
     const s = game(), hint = (cost: object) => Object.keys(cost).map((k) => cycle.afar(s, k)).filter(Boolean)
     expect(hint(BUILDS.gate.cost)).toEqual([', дуб растёт в Дубовом лесу, нужен велосипед'])
     expect(hint(LEVELS.gunbench[0].cost)).toEqual([', дуб растёт в Дубовом лесу, нужен велосипед'])
-    expect(hint(BUILDS.radio.cost)).toEqual([', нужен велосипед'])
+    expect(hint({ chip: 1 })).toEqual([', нужен велосипед'])
     expect(hint(BUILDS.wardrobe.cost)).toEqual([', клён растёт в Чёрном лесу, нужен велосипед'])
     // The strong house, the better saw table and the bicycle itself can be made without it.
     for (const cost of [LEVELS.house[0].cost, LEVELS.saw[0].cost, BUILDS.bike.cost, RECIPES.pistol.cost, RECIPES.vest.cost]) expect(hint(cost)).toEqual([])
@@ -678,11 +678,11 @@ describe('Sever bicycle in the game', () => {
     expect([g.saddle.on, g.panel.mode]).toEqual(['bike', null])
     // While somebody is after him nobody is asked where he wants to go.
     g.saddle.off(); run(2)
-    const f = g.spawn('walker', g.world.objects.find((v: any) => v.t === 'bike').x + 4, g.world.objects.find((v: any) => v.t === 'bike').z, { alert: true, stun: 99 })
+    const near = vi.spyOn(g.siege, 'near').mockReturnValue(true)
     Object.assign(s, { x: g.world.objects.find((v: any) => v.t === 'bike').x + 0.9, z: g.world.objects.find((v: any) => v.t === 'bike').z })
     run(0.1); g.use(); run(1)
     expect([g.saddle.on, g.panel.mode]).toEqual(['bike', null])
-    g.foes.splice(g.foes.indexOf(f), 1); f.g.removeFromParent()
+    near.mockRestore()
     g.saddle.off(); run(2)
   })
 
