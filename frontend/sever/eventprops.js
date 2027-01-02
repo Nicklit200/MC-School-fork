@@ -10,6 +10,7 @@ import { BARK, WOOD, bare, snag } from "./woodprops.js";
 import { rock } from "./roadside/quarry.js";
 import { bags, nest } from "./roadside/hospital.js";
 import { lorry } from "./roadside/bunker.js";
+import { outpost } from "./outpost.js";
 
 const P = Math.PI, E2 = P / 2, { pick, wob } = kit, { sin, cos, hypot, abs, max, min, round } = Math;
 const times = (n, draw) => { for (let i = 0; i < n; i++) draw(i, i / max(1, n - 1)); }, both = (draw) => { draw(-1); draw(1); };
@@ -249,6 +250,8 @@ export const STAGES = {
     L.glow(...((p) => [p[0], 1, p[1]])(at(-10.6, 0.2 * side)), 0xffe8b8, 10, 7, 0.8);
     watch(L, w, ...at(2, 0.4), 4.4);
   },
+  // Somebody has held this post until he died, and still does: see outpost.js.
+  post: (L, w) => outpost(L, w, { place, prize: chest, dead, brass: cartridges, men: KINDS.post.guard[ring(w)].length }),
   // Somebody had it nice here: a chair, a grill, a view. The door is shut.
   trailer(L, w) {
     const { b, W } = L, [x, z] = ground(L, 4.4), k = ring(w), long = L.r() < 0.5 ? "x" : "z", door = seen(L, long), s = door[0] === "+" ? 1 : -1, l = 2.35, h = 1.15, X = long === "x" ? l : h, Z = long === "x" ? h : l;

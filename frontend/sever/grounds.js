@@ -9,6 +9,7 @@ import { LANDS, moodOf } from "./wild.js";
 import { MINES } from "./pits.js";
 import { STAGES, rucksack } from "./eventprops.js";
 import { lay } from "./layout.js";
+import { case2 } from "./outpost.js";
 import { farm } from "./farm.js";
 import { town } from "./town.js";
 import { hospital } from "./hospital.js";
@@ -64,12 +65,12 @@ const WOODS = {
       // Posts with a red eye along the edge, a sign, a wreck, and the place where the bus once stopped.
       for (let z = E - 6; z > -E; z -= 6.5) for (const s of [-1, 1]) if (rand() < 0.8) { const p = at(z); L.at(p[0] + s * 2.75, p[1], p[2], 0).box("plain", 0xe8e4da, 0, 0, 0, 0.13, 0.85, 0.07, 0, 0, wob(0.2)).box("!plain", 0x9a2418, 0, 0.62, s * -0.02, 0.05, 0.12, 0.08); }
       const side = r() < 0.5 ? -1 : 1, q = at(E - 10), c = at(r(-2, 5));
-      if (w.event !== "convoy") {
+      if (w.event !== "convoy" && w.event !== "post") {
         L.put("car", c[0] + side * 1.1, c[1], c[2] + side * 0.35, { hex: pick([0x7f9aa6, 0xb0483a, 0x55735c, 0xc89a48]), kind: pick(["sedan", "hatch", "van"]), old: true, leaves: 2 });
         const far = at(-14); L.put("car", far[0] - side * 1.7, far[1], far[2] + 1.2, { burnt: true });
         L.put("stop", q[0] - side * 5, q[1] - 1.5, -side * P / 2); L.put("busstop", q[0] - side * 3.2, q[1] - 3.9, 0); L.put("bin", q[0] - side * 3.6, q[1] + 1.2, 0);
         L.nook(q[0] - side * 5.2, q[1] - 4.6);
-      } else L.site = { x: at(1)[0], z: 1, turn: at(1)[2], side };
+      } else L.site = { x: at(1)[0], z: 1, turn: at(1)[2], side, along: (u) => stretch(mid, mid.indexOf(at(POST)), u) };
       L.windfall(at(-19)[0] + side * 4.4, -19, side * 1.9, 6.4, 0.25);
       L.put("post", at(E - 5)[0] + side * 3.3, E - 6, 0.1, { art: pick(["stopsign", "noentry"]) });
       L.nook(c[0] - side * 4.6, c[1] - 1.5);
@@ -307,6 +308,16 @@ const WOODS = {
   },
 };
 const sqrtOf = (v) => Math.sqrt(v);
+// So far up the sheet lies a post across the road: twenty metres before whoever comes, see outpost.js.
+const POST = 3.4;
+
+// The point of a line so many metres behind one of its own points, or before it: [x, z, where it goes].
+function stretch(list, i, u) {
+  const s = u < 0 ? -1 : 1;
+  let left = abs(u);
+  for (; list[i + s]; i += s) { const [p, q] = [list[i], list[i + s]], l = hypot(q[0] - p[0], q[1] - p[1]); if (left <= l) return [p[0] + ((q[0] - p[0]) * left) / l, p[1] + ((q[1] - p[1]) * left) / l, p[2] + Math.atan2(sin(q[2] - p[2]), cos(q[2] - p[2])) * (left / l)]; left -= l; }
+  return list[i];
+}
 
 // ---------- pieces of them ----------
 function boat(L, x, z, turn) {
@@ -400,7 +411,7 @@ function grave(L, x, z, i) {
 
 // ---------- the plan for places.js ----------
 const SNOW = ["plain", 0xccd8e4];
-const THINGS = { ...hospital.things, ...bunker.things, ...town.things, ...farm.things, bag: [0.5, 0.4, 0.6, (b, o) => rucksack(b, o.hex)] };
+const THINGS = { ...hospital.things, ...bunker.things, ...town.things, ...farm.things, bag: [0.5, 0.4, 0.6, (b, o) => rucksack(b, o.hex)], armybox: [1.3, 0.62, 0.56, (b) => case2(b, 1.26, 0.56, 0.58, true)] };
 export function plan(zone, s, mood = moodOf(s)) {
   const w = s.wild, land = LANDS[zone], E = land.edge, sheet = lay(w, E), ground = { ...WOODS, ...MINES }[w.ground], mine = !!MINES[w.ground];
   const dark = zone === 11, paint = [...(ground.floor?.[zone] || ground.paint)];

@@ -43,6 +43,13 @@ export const KINDS = {
     // The last ones of them lie there and stand up when he comes near.
     guard: { 1: ["walker", "walker"], 2: ["walker", "citizen", "runner"], 3: ["citizen", "leaper", "heavy"] }, dead: { 1: 1, 2: 2, 3: 4 },
   },
+  post: {
+    name: "Застава", icon: "post", hint: "Кто-то до сих пор держит пост", often: { 1: 1, 9: 3, 11: 3 }, worth: 2, ground: () => "road",
+    line: ["Застава % от вас не отвечает. Но стреляет.", "Не ходите по дороге % от вас. Там пост. Мёртвый."],
+    spy: ["Застава. И часовой на посту.", "Он мёртв. А пост так и не сдал."],
+    // They stand where outpost.js has put them.
+    guard: { 1: ["sentry", "sentry"], 2: ["sentry", "sentry"], 3: ["sentry", "sentry", "sentry"] },
+  },
   trailer: {
     name: "Трейлер в лесу", icon: "trailer", hint: "Прицеп с закрытой дверью", often: { 1: 2, 2: 2, 9: 3, 10: 2, 11: 1 }, worth: 0,
     line: ["Прицеп стоит % от вас. Дверь закрыта изнутри.", "Кто-то стучал в прицепе % от вас. Мы не открыли."],
