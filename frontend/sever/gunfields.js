@@ -73,16 +73,19 @@ export function arrange({ map, nx, ny }, { w, h, spots, taken }) {
 
 // ---------- the lines ----------
 // From the field straight, and then aslant to its place: [where it leaves the field, its knee, its end]. half: of the field, low: so much deeper it is with
-// its word. All on the glass.
-export function bend([cx, cy], [px, py], half, low = 0) {
-  const dx = px - cx, dy = py - cy, knee = abs(dx) > abs(dy) ? [px - sign(dx) * abs(dy), cy] : [cx, py - sign(dy) * abs(dx)], down = dy > 0 ? half + low : half;
+// its word. All on the glass. Written into what it is given, because that happens in every picture.
+export function bend([cx, cy], [px, py], half, low = 0, out = [[0, 0], [0, 0], [0, 0]]) {
+  const dx = px - cx, dy = py - cy, flat = abs(dx) > abs(dy), kx = flat ? px - sign(dx) * abs(dy) : cx, ky = flat ? cy : py - sign(dy) * abs(dx), down = dy > 0 ? half + low : half, set = (i, x, y) => { out[i][0] = x; out[i][1] = y; };
   // Out of the square: along the first leg if it is long enough, else somewhere on the second one.
-  const leg = [knee[0] - cx, knee[1] - cy];
-  if (abs(leg[0]) >= half) return [[cx + sign(leg[0]) * half, cy], knee, [px, py]];
-  if (abs(leg[1]) >= down) return [[cx, cy + sign(leg[1]) * down], knee, [px, py]];
-  const ux = px - knee[0], uy = py - knee[1], tx = ux ? (cx + sign(ux) * half - knee[0]) / ux : 1e9, ty = uy ? (cy + sign(uy) * down - knee[1]) / uy : 1e9, t = min(1, max(0, min(tx, ty)));
-  const a = [knee[0] + ux * t, knee[1] + uy * t];
-  return [a, a, [px, py]];
+  const lx = kx - cx, ly = ky - cy;
+  set(1, kx, ky); set(2, px, py);
+  if (abs(lx) >= half) set(0, cx + sign(lx) * half, cy);
+  else if (abs(ly) >= down) set(0, cx, cy + sign(ly) * down);
+  else {
+    const ux = px - kx, uy = py - ky, tx = ux ? (cx + sign(ux) * half - kx) / ux : 1e9, ty = uy ? (cy + sign(uy) * down - ky) / uy : 1e9, t = min(1, max(0, min(tx, ty)));
+    set(0, kx + ux * t, ky + uy * t); set(1, kx + ux * t, ky + uy * t);
+  }
+  return out;
 }
 // All of them in one drawing, right on the glass: two strips for a line and a bright point where it ends.
 export function createLines(scene, most = 3) {
@@ -101,6 +104,7 @@ export function createLines(scene, most = 3) {
   m.renderOrder = 30;
   scene.add(m);
   let n = 0;
+  const way = [[0, 0], [0, 0], [0, 0]];
   const corner = (i, x, y, a, b, kind, c, k) => { pos[i * 3] = x; pos[i * 3 + 1] = y; uv[i * 3] = a; uv[i * 3 + 1] = b; uv[i * 3 + 2] = kind; hue[i * 4] = c[0]; hue[i * 4 + 1] = c[1]; hue[i * 4 + 2] = c[2]; hue[i * 4 + 3] = k; };
   return {
     m,
@@ -108,10 +112,11 @@ export function createLines(scene, most = 3) {
     draw(list, W, H, f) {
       const X = (x) => (x / W) * 2 - 1, Y = (y) => 1 - (y / H) * 2, wide = 1.15 * f;
       n = 0;
-      for (const { from, to, half, low, a, hue: c, big = 1 } of list) {
-        const [p, q, z] = bend(from, to, half, low);
-        for (const [s, e, k0, k1] of [[p, q, 0.5, 0.66], [q, z, 0.66, 0.95]]) {
-          const l = hypot(e[0] - s[0], e[1] - s[1]) || 1, nx = (-(e[1] - s[1]) / l) * wide, ny = ((e[0] - s[0]) / l) * wide, i = n++ * 4, k = l < 0.5 ? 0 : a;
+      for (const { from, to, half, low, a, hue: c, big } of list) {
+        if (a < 0.02) continue;
+        const z = bend(from, to, half, low, way)[2];
+        for (let j = 0; j < 2; j++) {
+          const s = way[j], e = way[j + 1], k0 = j ? 0.66 : 0.5, k1 = j ? 0.95 : 0.66, l = hypot(e[0] - s[0], e[1] - s[1]) || 1, nx = (-(e[1] - s[1]) / l) * wide, ny = ((e[0] - s[0]) / l) * wide, i = n++ * 4, k = l < 0.5 ? 0 : a;
           corner(i, X(s[0] + nx), Y(s[1] + ny), 1, 0, 0, c, k * k0); corner(i + 1, X(s[0] - nx), Y(s[1] - ny), -1, 0, 0, c, k * k0); corner(i + 2, X(e[0] + nx), Y(e[1] + ny), 1, 1, 0, c, k * k1); corner(i + 3, X(e[0] - nx), Y(e[1] - ny), -1, 1, 0, c, k * k1);
         }
         const r = 13.5 * f * big, i = n++ * 4;

@@ -92,6 +92,8 @@ const fumes = () => picture(canvas(128, 128, (x, w) => { for (let i = 0; i < 46;
 const shaft = () => picture(canvas(64, 64, (x, w, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = (i / (w - 1)) * 2 - 1, v = j / (h - 1), wide = 0.3 + v * 0.64, k = soft(clamp((1 - abs(u) / wide) * 1.5)) * (1 - v) ** 1.5 * soft(min(1, v * 9)); x.fillStyle = "rgba(255,255,255," + (0.85 * k).toFixed(3) + ")"; x.fillRect(i, j, 1, 1); } }));
 const pool = () => picture(canvas(64, 64, (x) => ball(x, 32, 32, 32, [[0, "rgba(255,255,255,1)"], [0.35, "rgba(255,255,255,.42)"], [0.7, "rgba(255,255,255,.08)"], [1, "rgba(255,255,255,0)"]])));
 
+// What of his eye glides together, and how the gun swings back from a throw: [how far, how fast, how stiff, how soon it is quiet].
+const TURN = ["yaw", "roll", "zoom"], AIM = ["ax", "ay", "az"], MID = ["mx", "my", "mz"], SWING = [["back", "vb", 300, 21], ["rise", "vr", 210, 17], ["tip", "vt", 260, 20]];
 // It starts softly and comes to rest softly, and may be sent somewhere else on its way: o[k] goes to where it shall be, w: how fast.
 export function glide(o, k, to, w, dt) {
   const s = (o.speed ??= {}), d = o[k] - to, v = s[k] || 0, a = v + w * d, e = exp(-w * dt);
@@ -158,7 +160,7 @@ export function createStage(g, air = null) {
   function look({ yaw = rest.yaw, roll = rest.roll, zoom = 1, at = null, lift = 0 } = {}, pace = 13) {
     to = { yaw: turnTo(yaw), roll, zoom, at, lift, pace };
     eye.w = eye.p = 0;
-    if (at && eye.f < 0.06) { [eye.ax, eye.ay, eye.az] = at; for (const k of ["ax", "ay", "az"]) if (eye.speed) eye.speed[k] = 0; }
+    if (at && eye.f < 0.06) { [eye.ax, eye.ay, eye.az] = at; for (const k of AIM) if (eye.speed) eye.speed[k] = 0; }
   }
   // at: the middle around which it turns, in its own measure, [across, along, down]. points: for one of its units. now: without gliding there.
   function frame(at, points, now = false) {
@@ -207,7 +209,7 @@ export function createStage(g, air = null) {
     R, scene, cam, sit, hold, gun, lamps, sparkle, cloud, eye, light, right, up, back,
     get f() { return f; }, get box() { return box; }, get W() { return W; }, get H() { return H; }, get scale() { return scale; }, get middle() { return [cx, cy]; }, get size() { return W + "x" + H; },
     // A point of the safe glass, in points, as one of the glass.
-    spot: (x, y) => [box.l + x * f, box.t + y * f],
+    spot(x, y, out = [0, 0]) { out[0] = box.l + x * f; out[1] = box.t + y * f; return out; },
     fit, look, frame, hang, get rest() { return rest; },
     // His finger has it: dx, dy on the glass, in so many seconds.
     turn(dx, dy, sec) {
@@ -234,7 +236,7 @@ export function createStage(g, air = null) {
     shake(k) { if (!g.s?.steady) quake = max(quake, k); },
     punch(k) { (eye.speed ??= {}).zoom = (eye.speed.zoom || 0) + k; },
     // A point of the world on the glass, and a point of the glass in the plane that goes through p and looks at him.
-    glass(p) { v2.copy(p).project(cam); return [((v2.x + 1) * W) / 2, ((1 - v2.y) * H) / 2]; },
+    glass(p, out = [0, 0]) { v2.copy(p).project(cam); out[0] = ((v2.x + 1) * W) / 2; out[1] = ((1 - v2.y) * H) / 2; return out; },
     ray(x, y) { ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, cam); return ray; },
     under(x, y, p, out = V()) { plane.setFromNormalAndCoplanarPoint(back, p); this.ray(x, y); return ray.ray.intersectPlane(plane, out) || out.copy(p); },
     sparks(p, n, { far = 0.7, hue = [1, 0.5, 0.12], size: big = 0.05, fall = 2.6, way = null } = {}) { for (let i = 0; i < n; i++) { const a = rnd(0, 2 * P), r = rnd(0.25, 1) * far; sparkle.add({ x: p.x, y: p.y, z: p.z + 0.03, vx: cos(a) * r + (way?.x || 0), vy: sin(a) * r + 0.2 * far + (way?.y || 0), vz: rnd(0, 0.5) * far + (way?.z || 0), life: rnd(0.16, 0.5), s: rnd(0.4, 1) * big, r: hue[0], g: hue[1], b: hue[2], a: 1, fall, drag: 1.6 }); } },
@@ -243,18 +245,17 @@ export function createStage(g, air = null) {
     step(dt, calm = 1) {
       clock += dt;
       if (!to.loose) {
-        for (const k of ["yaw", "roll", "zoom"]) glide(eye, k, to[k], to.pace, dt);
+        for (const k of TURN) glide(eye, k, to[k], to.pace, dt);
         glide(eye, "near", 1, to.pace, dt); glide(eye, "px", 0, to.pace, dt); glide(eye, "py", 0, to.pace, dt);
       } else {
         if (!held) { eye.yaw += eye.w * dt; eye.roll = clamp(eye.roll + eye.p * dt, -LEAN, LEAN); eye.w *= exp(-dt * 2.1); eye.p *= exp(-dt * 3.2); }
         glide(eye, "zoom", to.zoom, 13, dt);
       }
       glide(eye, "f", to.at ? 1 : 0, to.pace, dt);
-      if (to.at) ["ax", "ay", "az"].forEach((k, i) => glide(eye, k, to.at[i], to.pace, dt));
-      ["mx", "my", "mz"].forEach((k, i) => glide(eye, k, mid[i], 6, dt));
+      for (let i = 0; i < 3; i++) { if (to.at) glide(eye, AIM[i], to.at[i], to.pace, dt); glide(eye, MID[i], mid[i], 6, dt); }
       glide(eye, "size", size / scale, 6, dt);
       const little = min(dt, 0.033);
-      for (const [a, b, k, d] of [["back", "vb", 300, 21], ["rise", "vr", 210, 17], ["tip", "vt", 260, 20]]) { jolt[b] += (-k * jolt[a] - d * jolt[b]) * little; jolt[a] += jolt[b] * little; }
+      for (const [a, b, k, d] of SWING) { jolt[b] += (-k * jolt[a] - d * jolt[b]) * little; jolt[a] += jolt[b] * little; }
       // It is alive, but hardly: it breathes.
       const { yaw, roll } = eye;
       eye.yaw += 0.022 * calm * sin(clock * 0.55); eye.roll += 0.012 * calm * sin(clock * 0.8 + 1);
