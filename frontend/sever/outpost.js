@@ -219,10 +219,10 @@ export function outpost(L, w, { place, prize, dead, brass, men = 2 }) {
 
 // ---------- three ways it can look ----------
 export const FORMS = {
-  // Bags across the road with a gap in the middle. He has a block to begin with, then a block and boxes on the one side, close together, or the bags on the other one.
+  // Bags across the road with a gap in the middle. He has a block to begin with, from where his pistol reaches the first of them also when that one has been thrown back a step, then a block and boxes on the one side, close together, or the bags on the other one.
   road({ hide, wall, man, men, back, plate, felled, graves, fire, seat, booth, barrier, truck, box, first }) {
     plate(-12.6, -3.6, "halt");
-    hide.slab(-6.6, 0.2, 0.06); hide.slab(-4.3, -3.5, -0.33, 1.8); hide.boxes(-1.9, -4.6, -0.5); hide.bags(-4.55, 2.2, -3.85, 4.2);
+    hide.slab(-6.1, 0.2, 0.06); hide.slab(-4.3, -3.5, -0.33, 1.8); hide.boxes(-1.9, -4.6, -0.5); hide.bags(-4.55, 2.2, -3.85, 4.2);
     felled(-9.9, 1.3, 0.5, [-5, 1.3], { coat: 0x7a4a44, legs: 0x3a3c48, up: true }); felled(-3.2, 0.3, 2.3, [-1.1, 1.5], { coat: 0x54606a, legs: 0x4a4038 }); felled(-2, -1.9, 4, null, { coat: 0x6a5a3a, legs: 0x34363a, up: true });
     wall(-0.05, -2.8, 0, -0.6, -0.15); wall(0, 0.6, 0.05, 2.8, 0.2); barrier(0.02, 3.06, -1);
     // The second one guards the other end of it, until he hears that he is the last.
@@ -232,7 +232,7 @@ export const FORMS = {
   // A camp beside the road. Its tents hide whoever goes round behind them, and stop no bullet: that is the long way. On the other side there are things enough.
   camp({ hide, put, wall, man, men, back, tent, plate, felled, graves, fire, seat, booth, barrier, box }) {
     plate(-12.6, -3.6, "halt");
-    hide.boxes(-6.7, -0.6, 0.08); hide.bags(-4.4, 1.9, -3.9, 3.9); hide.drums(-1.3, 4.7, 0.2);
+    hide.boxes(-6.2, -0.6, 0.08); hide.bags(-4.3, 2, -3.8, 4); hide.drums(-1.3, 4.7, 0.2);
     felled(-9.4, 0.9, 0.4, [-5.2, 0.9], { coat: 0x54606a, legs: 0x3a3c48, up: true }); felled(-3, -1.9, 1.9, [-1.2, -1.5], { coat: 0x7a5a3a, legs: 0x34363a });
     for (const u of [-0.7, 3.9]) tent(u, -6.7);
     put(0, -1.25, 0, stack, [0.85, 0.47, 0.92, { stuff: "wood" }]); wall(1.05, 1.3, 1.1, 3.4, 0.1); barrier(0.02, -2.36, 1);
