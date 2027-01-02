@@ -105,6 +105,7 @@ import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
 import { both as twoHanded, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
 import { createGleam, createJolt, slam } from "./gleam.js";
+import { createGrain } from "./grain.js";
 import { blowOf, fight, landed, landsAt, leave, lookOf, stopOf } from "./melee.js";
 import { falls, passes, reel, thrown } from "./reel.js";
 import { armsSoft, keep, lookSoft, takeover, trunkSoft } from "./takeover.js";
@@ -178,11 +179,11 @@ sun.shadow.normalBias = 0.035;
 sun.shadow.bias = -0.0006;
 scene.add(sun, sun.target, sky);
 scene.fog = new T.Fog(0, 20, 40);
-let ratio = Math.min(1.75, devicePixelRatio || 1);
+const grain = createGrain(devicePixelRatio, () => resize());
 function resize() {
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
-  R.setPixelRatio(ratio);
+  R.setPixelRatio(grain.ratio);
   R.setSize(innerWidth, innerHeight);
 }
 window.addEventListener("resize", resize);
@@ -799,7 +800,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
   $("tip").textContent = "";
   document.body.classList.add("running");
   runner = createRunner({
-    R, s: trial ? {} : s, road, by, back, tour, figure: () => { const h = survivor(s); kitOut(h, s); return h; }, grade: by === "bike" && s.built.find((b) => b.t === "bike")?.grade || 0, mild: ratio < 1.3, steady: !!s.steady, hung: by !== "moto" ? null : trial ? trial.kit || {} : gear.kitOf(s),
+    R, s: trial ? {} : s, road, by, back, tour, figure: () => { const h = survivor(s); kitOut(h, s); return h; }, grade: by === "bike" && s.built.find((b) => b.t === "bike")?.grade || 0, mild: grain.coarse, steady: !!s.steady, hung: by !== "moto" ? null : trial ? trial.kit || {} : gear.kitOf(s),
     car: by !== "grom" ? null : trial ? { hp: 100, kit: trial.kit || {}, look: { ...shape(s), rust: 0, flat: false, gone: false, crack: false, drop: false, dent: false, door: 0, worn: 0, bay: { v8: true }, kit: { ram: !!trial.kit?.ram, plates: !!trial.kit?.plates, spikes: !!trial.kit?.spikes, rack: !!trial.kit?.rack, lamps: !!trial.kit?.rack, pipes: !!trial.kit?.turbo } } } : { hp: s.grom.hp, kit: s.grom.kit, look: shape(s) },
     // What the car has lost is lost at once.
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
@@ -2767,24 +2768,24 @@ const town = createSettle({ works: orders, s, views, changed, puff: (...a) => pu
 const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, event, gainXp, get world() { return world; }, get foes() { return foes; }, restyle: (o) => world.restyle(o), open: (id, o) => panel.open(id, o), close: () => panel.close() });
 
 // He puts his weapons together himself, part by part, see tabletop.js.
-const table = createTable({ R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild: () => ratio < 1.3, panel: () => panel, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, tell: (...a) => life.tell(...a), waits: () => life.waits });
+const table = createTable({ R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild: () => grain.coarse, panel: () => panel, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, tell: (...a) => life.tell(...a), waits: () => life.waits });
 // One of his guns, large on the bench: what he puts on it and how he mends it, see gunshop.js. workshop: the page of whatever he has not got for it.
-const gunshop = createGunshop({ R, scene, s, play, say, gainXp, save, changed, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, panel: () => panel, art: (k) => panel.art(k), workshop: (k) => (works.standOf(s, k) ? orders.go(works.standOf(s, k), { recipe: k }) : panel.open("craft", { tab: "items", recipe: k })) });
+const gunshop = createGunshop({ R, scene, s, play, say, gainXp, save, changed, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => grain.coarse, panel: () => panel, art: (k) => panel.art(k), workshop: (k) => (works.standOf(s, k) ? orders.go(works.standOf(s, k), { recipe: k }) : panel.open("craft", { tab: "items", recipe: k })) });
 // He builds a room with his own hands, through his own eyes, see handiwork.js.
 // Bicycle, motorcycle and car: the stands in the yard, and the picture in which he puts them together part by part, see rig.js.
 const racks = createStands({ s, get world() { return world; }, free: () => unstick(s) });
 const rigs = createRig({
-  R, scene, s, play, say, save, changed, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, panel: () => panel, art: (k) => panel.art(k), world: () => world,
+  R, scene, s, play, say, save, changed, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => grain.coarse, panel: () => panel, art: (k) => panel.art(k), world: () => world,
   // What he learns from it: a lot from every part of the car, for the last one see roars().
   finish: assembled, born, learned: (k) => k === "grom" && !runs(s) && gainXp(35), left: (k) => k === "grom" && redress(), pin(id) { if (pins.toggle(s, id)) say(pins.said(pins.pinned(s).name)); play("click"); save(); },
   // The window in which this can be made: the bench, or the furnace for a bar of iron.
   workshop(p) { const t = madeAt(p), o = standing(t); if (o) panel.open("craft", { tab: o.t, recipe: p }); else fail("Сначала постройте: " + BUILDS[t].name.toLowerCase()); },
 });
-const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world });
+const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => grain.coarse, world: () => world });
 // He smelts, saws, cooks and roasts himself, see crafts.js. An old fire and the masters go on afterwards for as long as he was busy.
 let spilt = false, sore = 0, lame = false;
 const crafts = createCrafts({
-  R, scene, s, play, resize, resume() { paused = away || !!grave; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, fail, say, nowhere, keep: () => save(),
+  R, scene, s, play, resize, resume() { paused = away || !!grave; hudAt = 0; last = performance.now(); }, mild: () => grain.coarse, world: () => world, fail, say, nowhere, keep: () => save(),
   // In a camp he sits among the trees, and everything around him goes on: he only stands where he stood. Hurt, dead, or called away, or his companion goes down: then he is there again at once.
   rest() { sore = hurt; lame = !!mate?.down; if (s.zone) helpers.still(); else rest(); }, peril, lay(k, n) { dropped.lay([[k, n]]); spilt = true; },
   live(dt) {
@@ -4451,14 +4452,14 @@ function animate(dt) {
   $("shade").style.setProperty("--hurt", Math.max(0, hurt) * 2.2 + (s.hp < maxHp(s) * 0.25 ? 0.3 + Math.sin(clock * 4) * 0.12 : 0));
 }
 
-let last = performance.now(), slow = 0, seen = 0;
+let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   // The clock of the first picture after a slow start may lie before the one it is compared with.
   const real = Math.max(0, now - last) / 1000, dt = Math.min(0.05, real);
   last = now;
   if (document.hidden || innerWidth <= innerHeight) return;
-  if (runner) return runner.frame(Math.min(0.1, real));
+  if (runner) { runner.frame(Math.min(0.1, real)); return grain.frame(real); }
   if (table.on) return table.frame(real);
   if (gunshop.on) return gunshop.frame(real);
   if (handiwork.on) return handiwork.frame(real);
@@ -4481,9 +4482,8 @@ function loop(now) {
   animate(dt * moment.pace);
   R.setClearColor(scene.fog.color, 1);
   R.render(scene, cam);
-  // Weak devices trade sharpness for a steady frame rate.
-  if (real < 0.5) { slow += real; seen++; }
-  if (seen === 90) { if (slow / 90 > 0.027 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); resize(); } slow = seen = 0; }
+  // Weak devices trade sharpness for a steady frame rate, as long as they have to, see grain.js.
+  grain.frame(real);
 }
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
