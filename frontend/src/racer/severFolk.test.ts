@@ -508,6 +508,12 @@ describe('Sever people who fetch what they need', () => {
       expect(() => pass(o, 400)).not.toThrow()
       expect([of(o, 'log') <= 60, works.dutyOf(o, 'carpenter').walk >= 1]).toEqual([true, true])
     }
+    // Boards that were waiting for a place while he was out are not forgotten over what he brings.
+    const both = house({}, ['carpenter']), { time } = both
+    both.orders.carpenter = { at: time, jobs: [], next: 1e12, ready: [{ k: 'plank', n: 3 }], out: { at: time, till: time + 10, load: [['log', 5]] } }
+    const o = again(both)
+    pass(o, 20)
+    expect([of(o, 'plank'), of(o, 'log'), works.dutyOf(o, 'carpenter').ready]).toEqual([3, 5, undefined])
   })
 
   it('is told on the card when he comes home, once and in one line for each of them', () => {
