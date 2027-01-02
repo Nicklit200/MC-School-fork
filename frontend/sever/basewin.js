@@ -37,7 +37,7 @@ export function createBase(g) {
 
   // ---------- pictures ----------
   // The part as it is, or as it will be when it stands for the first time.
-  const key = (i) => i + ":" + Math.max(1, levelOf(s, i)) + (i === "mast" ? ":" + levelOf(s, "house") : "");
+  const key = (i) => i + ":" + Math.max(1, levelOf(s, i));
   function shot(i) {
     // What is only half built in the yard is whole in its picture.
     const cut = U.lift.value;
@@ -47,7 +47,7 @@ export function createBase(g) {
     const glow = U.lure.value;
     U.lure.value = 0;
     g.shoot(m, c, 168, 116, (q) => {
-      const d = (Math.max(size.x * 0.82 + size.z * 0.58, (size.y * 0.75 + (size.x * 0.58 + size.z * 0.82) * 0.62) * 1.45) * (i === "fence" || i === "farm" ? 0.42 : i === "mine" || i === "mast" ? 0.5 : 0.52)) / Math.tan(0.21) / 1.45;
+      const d = (Math.max(size.x * 0.82 + size.z * 0.58, (size.y * 0.75 + (size.x * 0.58 + size.z * 0.82) * 0.62) * 1.45) * (i === "fence" || i === "farm" ? 0.42 : i === "mine" ? 0.5 : 0.52)) / Math.tan(0.21) / 1.45;
       q.position.set(centre.x + Math.sin(YAW) * d * 0.72, centre.y + d * 0.66, centre.z + Math.cos(YAW) * d * 0.72);
       q.lookAt(centre);
       q.far = 400;
@@ -73,7 +73,7 @@ export function createBase(g) {
   // Nobody knows who it is that calls for help: it may be the one he needs. Whoever has said his name is known.
   function caller(k) {
     const known = met(s, k), unknown = Object.keys(s.folk).some((q) => guest(s, q) && !met(s, q));
-    return !(known && s.folk[k]) && !unknown && !s.follow && !s.wave ? lines(s).find((e) => e.id === "find" && (!known || s.cast[e.spot] === k)) : null;
+    return !(known && s.folk[k]) && !unknown && !s.follow ? lines(s).find((e) => e.id === "find" && (!known || s.cast[e.spot] === k)) : null;
   }
   const hint = (k, call) => (call ? "Кто-то зовёт на помощь" : s.follow ? "С вами идёт человек" : Object.keys(s.folk).some((q) => guest(s, q)) ? "Поговорите с гостем во дворе" : "Ищите живых людей");
   function text() {
@@ -82,14 +82,14 @@ export function createBase(g) {
     const face = (q) => '<i class="face" style="background-image:url(' + g.face(q.folk) + ')"></i>';
     // What is missing for it is said in words. Whoever is there already looks on from the row of the levels.
     const who = list.filter((q) => !q.ok).map((q) => '<p class="who">' + (q.folk ? face(q) : glyph(q.icon || "craft")) + "<span>" + q.text + (q.folk ? "<small>" + hint(q.folk, call) + "</small>" : "") + "</span></p>").join(""), crew = list.filter((q) => q.ok && q.folk).map((q) => '<i class="crew" aria-label="' + q.text + '">' + face(q) + glyph("check") + "</i>").join("");
-    // The fence remembers what the horde has done to it.
+    // The fence remembers what the dead have done to it.
     const harm = hurt?.n ? hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n : "", head = "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>", named = (cost) => (pick && cost?.[pick] ? '<p class="say thing"><b>' + ITEMS[pick].name + "</b> " + (g.from(pick) || "") + "</p>" : "");
     // As long as there is something to mend with, that comes before anything better.
-    if (harm && mendable(s) && !s.wave) return head + '<div class="body"><div class="hurt"><p>' + harm + "</p>" + named(hurt.cost) + chips(hurt.cost) + '</div></div><footer><button data-op="fix" class="gold">Починить</button></footer>';
+    if (harm && mendable(s)) return head + '<div class="body"><div class="hurt"><p>' + harm + "</p>" + named(hurt.cost) + chips(hurt.cost) + '</div></div><footer><button data-op="fix" class="gold">Починить</button></footer>';
     // It is begun: so much of it is done, and he goes on with it himself.
     if (s.site?.id === id) return head +
       '<div class="body"><div class="going"><p>' + glyph("craft") + "<span>" + (works.part(s) ? "Уже начато" : "Материал на месте") + '</span></p><i class="line"><i style="width:' + Math.round(works.part(s) * 100) + '%"></i></i></div><ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + shows(cur.shows) + "</div>" +
-      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">' + (works.part(s) ? "Достроить" : "Построить") + "<small>своими руками</small></button></footer>" : works.due(s) ? '<p class="done">' + glyph("check") + "Готово, закройте окно и смотрите</p>" : '<p class="stop">Сначала отбейте атаку</p>');
+      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">' + (works.part(s) ? "Достроить" : "Построить") + "<small>своими руками</small></button></footer>" : '<p class="done">' + glyph("check") + "Готово, закройте окно и смотрите</p>");
     return head + '<div class="body">' + (stop ? '<p class="stop">' + stop + "</p>" : named(n?.cost) || who || '<p class="say">' + (harm || cur.say) + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + shows(cur.shows) + (n ? chips(n.cost) : "") + "</div>" +
       // Something else is begun: from here it is one tap as well.
       (n && works.mayHelp(s) ? '<footer><button data-op="help" class="gold">' + (works.part(s) ? "Достроить" : "Построить") + "<small>" + works.titleOf(s.site).toLowerCase() + "</small></button></footer>" : call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? "<footer>" + pins.button(s, "part:" + id, { glyph }) + '<button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>своими руками</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
@@ -117,7 +117,7 @@ export function createBase(g) {
     for (const b of root.querySelectorAll("[data-flag]")) {
       const i = b.dataset.flag, q = site(i, levelOf(s, i) + 1), show = ready.includes(i) && i !== id && k > 0.9;
       if (!show) { b.hidden = true; continue; }
-      v.set((q.r[0] + q.r[2]) / 2, i === "fence" ? 2.4 : i === "mast" ? q.high - 3 : Math.min(4.4, q.high * 0.6), i === "fence" ? q.r[3] - 0.6 : (q.r[1] + q.r[3]) / 2).project(cam);
+      v.set((q.r[0] + q.r[2]) / 2, i === "fence" ? 2.4 : Math.min(4.4, q.high * 0.6), i === "fence" ? q.r[3] - 0.6 : (q.r[1] + q.r[3]) / 2).project(cam);
       const x = ((v.x + 1) * w) / 2, y = ((1 - v.y) * h) / 2;
       b.hidden = x > aside - 20 || y > foot - 14 || x < 14 || y < 40;
       b.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-50%)";
@@ -128,13 +128,13 @@ export function createBase(g) {
     if (i !== id && !quiet) g.play("click");
     id = i;
     pick = "";
-    const q = site(id, Math.min(topOf(id), levelOf(s, id) + 1)), ring = q.ring || id === "mast";
+    const q = site(id, Math.min(topOf(id), levelOf(s, id) + 1)), { ring } = q;
     // A little nearer to it, but the whole house stays in the picture.
     goal.set(((q.r[0] + q.r[2]) / 2) * (ring ? 0 : 0.42) + 0.6, 0, ((q.r[1] + q.r[3]) / 2) * (ring ? 0.2 : 0.42) - 1);
-    want = q.ring ? 60 : 47;
+    want = ring ? 60 : 47;
     U.mark.value.set(q.r[0] - 0.3, q.r[1] - 0.3, q.r[2] + 0.3, q.r[3] + 0.3);
     // The fence goes all around: it alone glows, and not everything inside it.
-    U.hollow.value = q.ring ? 1.4 : 0;
+    U.hollow.value = ring ? 1.4 : 0;
     if (ghost) { ghost.removeFromParent(); wipe(ghost); ghost = null; }
     due = 2;
     draw();
@@ -146,7 +146,7 @@ export function createBase(g) {
     const { origin: o, direction: d } = ray.ray;
     for (const h of [4.6, 3, 1.6, 0.2]) {
       const u = (h - o.y) / d.y, X = o.x + d.x * u, Z = o.z + d.z * u;
-      const hit = IDS.filter((i) => !["fence", "mast"].includes(i)).map((i) => [i, site(i, Math.max(1, levelOf(s, i)))]).filter(([i, q]) => q.high >= h + 0.4 && !(h > 0.5 && !levelOf(s, i)) && !(i === "store" && q.light) && X > q.r[0] && X < q.r[2] && Z > q.r[1] && Z < q.r[3]).sort((a, b) => (a[1].r[2] - a[1].r[0]) * (a[1].r[3] - a[1].r[1]) - (b[1].r[2] - b[1].r[0]) * (b[1].r[3] - b[1].r[1]))[0];
+      const hit = IDS.filter((i) => i !== "fence").map((i) => [i, site(i, Math.max(1, levelOf(s, i)))]).filter(([i, q]) => q.high >= h + 0.4 && !(h > 0.5 && !levelOf(s, i)) && !(i === "store" && q.light) && X > q.r[0] && X < q.r[2] && Z > q.r[1] && Z < q.r[3]).sort((a, b) => (a[1].r[2] - a[1].r[0]) * (a[1].r[3] - a[1].r[1]) - (b[1].r[2] - b[1].r[0]) * (b[1].r[3] - b[1].r[1]))[0];
       if (hit) return hit[0];
       if (h < 1 && (Math.abs(Math.abs(X) - 19) < 1.3 && Math.abs(Z) < 20 || (Math.abs(Z + 19) < 1.3 || Math.abs(Z - 18) < 1.3) && Math.abs(X) < 20)) return "fence";
     }

@@ -437,7 +437,7 @@ export function createLife(g) {
     // From a thing he goes only if there is a place further away, out of his way in any case.
     if (best && (bd < 5 || !thing)) p.aside = { ...best, until: now + 1.4 };
   }
-  const FIXED = ["fire", "well", "bench", "loom", "saw", "furnace", "gunbench", "stove", "sofa", "board", "radio", "siren", "bike", "garage", "carbay", "smeltery", "smithy", "sawmill"];
+  const FIXED = ["fire", "well", "bench", "loom", "saw", "furnace", "gunbench", "stove", "sofa", "board", "bike", "garage", "carbay", "smeltery", "smithy", "sawmill"];
   // The thing he stands at, if the hero could use it.
   const blocking = (p) => g.world.objects.find((o) => o !== p.o && (FIXED.includes(o.t) || o.store) && edge(o.desk || o, p.o) < 1.25 && (g.usable?.(o) ?? true));
 

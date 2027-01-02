@@ -109,7 +109,7 @@ export function place(s, world) {
   root.position.set(z0, -low, -x0);
   const inYard = (x, y, z) => V(x0 + z, y + low, z0 - x), skinAt = WALL - (w.face - { house: 5.12, kitchen: 11.12, shed: 11.185, garage: 11.12 }[w.id]);
   // What of the house one sees from here: inside the garage only that, outside everything that stands.
-  const all = Object.keys(START).filter((k) => st[k] > 0 && !["farm", "fence", "mast", "mine"].includes(k)), only = level > 1 ? ["garage"] : ["house", ...all.filter((k) => k !== "house")], brush = new Proxy({}, { get: () => () => brush }), stand = [];
+  const all = Object.keys(START).filter((k) => st[k] > 0 && !["farm", "fence", "mine"].includes(k)), only = level > 1 ? ["garage"] : ["house", ...all.filter((k) => k !== "house")], brush = new Proxy({}, { get: () => () => brush }), stand = [];
   let bench = null;
   const house = apart(4000, () => sketch(0, { ...s, estate: e }, (W) => {
     const { put } = W;

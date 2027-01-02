@@ -724,7 +724,7 @@ export function item(k, picture = false) {
   if (k === "armypack") g.add("camo", box, 0xffffff, [0, 0.46, 0], [0.82, 1.06, 0.44]).add("camo", ball, 0xffffff, [0, 0.98, 0], [0.84, 0.36, 0.5]).add("camo", box, 0xffffff, [0, 0.3, 0.29], [0.56, 0.46, 0.18]).add("camo", box, 0xffffff, [0, 0.76, 0.27], [0.5, 0.24, 0.12]).add("plain", cyl, 0x5a6b5c, [0, -0.06, 0.06], [0.26, 0.9, 0.26], [0, 0, P / 2]).add("camo", box, 0xffffff, [0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("camo", box, 0xffffff, [-0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("shiny", box, 0x20241f, [0, 0.5, 0.39], [0.12, 0.07, 0.03]).add("plain", box, 0x23281f, [-0.2, 0.62, 0.34], [0.05, 0.62, 0.03]).add("plain", box, 0x23281f, [0.2, 0.62, 0.34], [0.05, 0.62, 0.03]);
   if (k === "bigpack") g.add("plain", ball, 0xc6b98c, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("plain", ball, 0x74774a, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0xa03c2e, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x64402a, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("plain", box, 0x64402a, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
-  if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  if (["furnace", "saw", "gunbench", "loop", "gate", "bike", "moto", "sofa", "table", "chair", "stove", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   if (DESKS[k]) return { mesh: (at) => { const m = exhibit(k); m.rotation.set(0.34, -0.62, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
@@ -895,13 +895,6 @@ export function scenery(t, grade = 0, seed) {
     g.add("shiny", box, 0x33535f, [0.6, 1.05, 0.1], [0.24, 0.24, 0.36]).add("shiny", box, 0x9aa5a8, [-0.35, 0.97, 0.1], [0.5, 0.03, 0.1], [0, 0.5, 0]).add("plain", box, 0xc56a2c, [-0.7, 1.05, -0.2], [0.36, 0.2, 0.22]).add("wood", box, 0xc8b48c, [0, 1.35, -0.45], [1.9, 0.75, 0.05]);
     for (let i = 0; i < 4; i++) g.add("shiny", box, 0x889398, [-0.6 + i * 0.36, 1.38, -0.4], [0.05, 0.38 - (i % 2) * 0.12, 0.03], [0, 0, i * 0.2 - 0.3]);
   }
-  if (t === "radio") {
-    g.add("wood", box, 0xa08d6c, [0, 0.35, 0], [1.3, 0.7, 0.8]).add("canvas", box, 0xf0f0d8, [0, 0.95, 0], [1.05, 0.52, 0.5]).add("glow", box, 0x67e0c8, [-0.2, 1.02, 0.26], [0.46, 0.18, 0.02]);
-    for (const x of [0.2, 0.38]) g.add("shiny", cyl, 0x2c3130, [x, 1, 0.27], [0.13, 0.05, 0.13], [P / 2, 0, 0]);
-    g.add("shiny", cyl, 0xaeb6b8, [0.45, 2.3, -0.15], [0.05, 2.6, 0.05]);
-    for (let i = 0; i < 4; i++) g.add("shiny", cyl, 0xaeb6b8, [0.45, 3.35 - i * 0.3, -0.15], [0.035, 0.6 + i * 0.2, 0.035], [0, 0, P / 2]);
-    g.add("glow", ball, 0xff5a3c, [0.45, 3.64, -0.15], [0.1, 0.1, 0.1]);
-  }
   if (t === "copper" || t === "coal") {
     const dark = t === "coal";
     rock(dark ? 0x4a4a52 : 0x77757e, [0, 0.4, 0], [1.35, 1.15, 1.2]);
@@ -940,10 +933,6 @@ export function scenery(t, grade = 0, seed) {
   }
   if (t === "print") {
     g.add("wood", box, 0x9b8767, [0, 0.3, 0], [0.8, 0.6, 0.6]).add("shiny", cyl, 0x2f6fae, [0, 0.72, 0], [0.2, 0.9, 0.2], [0, 0.4, P / 2]).add("plain", box, 0x7fc4ff, [0, 0.62, 0.2], [0.55, 0.02, 0.3], [0.1, 0.3, 0]).add("glow", ball, 0x7fd0ff, [0, 1.15, 0], [0.12, 0.12, 0.12]);
-  }
-  if (t === "siren") {
-    g.add("wood", box, 0xa08d6c, [0, 1.3, 0], [0.16, 2.6, 0.16]).add("metal", box, 0x6d7d86, [0, 0.75, 0.13], [0.34, 0.46, 0.14]).add("glow", ball, 0xff5a3c, [0, 0.85, 0.21], [0.12, 0.12, 0.06]).add("shiny", box, 0xc23a28, [0, 2.6, 0], [0.24, 0.24, 0.24]);
-    for (const i of [-1, 1]) g.add("shiny", cone, 0xd8543c, [i * 0.32, 2.6, 0], [0.42, 0.5, 0.42], [0, 0, i * P / 2]).add("plain", cyl, 0x2a1512, [i * 0.575, 2.6, 0], [0.34, 0.01, 0.34], [0, 0, P / 2]);
   }
   if (t === "bike") bicycle({ frame: g, bar: g, fore: g, rear: g, crank: g, stand: g }, +grade || 0);
   if (t === "wreck") wreck(g, grade || {}, { cyl, box, ball, blade }, seed);

@@ -99,15 +99,8 @@ export const FIT = {
   }],
   dummy: [0.5, 0.5, 1.7, (b) => { b.cyl("grain", OAK, 0, 0, 0, 0.26, 0.05, 12).rod("grain", OAK, 0, 0, 0, 0, 1, 0, 0.04, 6).lathe("*plain", 0x5b7488, [[0.17, 0], [0.24, 0.24], [0.27, 0.44], [0.1, 0.56], [0, 0.57]], 0, 0.86, 0, 12, 0, 0, 0, 1, 0.66).box("*plain", 0x8fb0c8, 0, 1.12, 0.15, 0.34, 0.22, 0.05).lathe("*plain", 0x6d8799, [[0.13, 0], [0.15, 0.12], [0.1, 0.25], [0, 0.28]], 0, 1.46, 0, 12).box("plain", 0x14181a, 0, 1.56, 0.14, 0.2, 0.04, 0.03); for (const s of [-1, 1]) b.ball("*plain", 0x8fb0c8, s * 0.27, 1.32, 0, 0.11, 0.09, 0.12, 8, 5); }],
   target: [0, 0, 0, (b) => { for (const [r, c] of [[0.42, 0xf0e8d4], [0.32, RED], [0.22, 0xf0e8d4], [0.12, RED]]) b.cyl("plain", c, 0, 1.4 - r * 0, 0.05 + (0.42 - r) * 0.05, r, 0.02, 20, r, E); }, "wall"],
-  // The table with the radio, and the box of the siren at the door.
-  radiodesk: [1.4, 0.62, 1.1, (b) => {
-    for (const x of [-0.6, 0.6]) b.box("grain", OAK, x, 0, 0, 0.09, 0.72, 0.54); b.box("grain", HONEY, 0, 0.72, 0, 1.4, 0.06, 0.62);
-    b.box("*plain", 0x4a5a4a, -0.15, 0.78, -0.08, 0.72, 0.36, 0.34).box("*plain", 0x2a332c, -0.15, 0.82, 0.095, 0.64, 0.28, 0.01).cyl("!plain", 0xffd88a, -0.32, 0.97, 0.1, 0.075, 0.02, 14, 0.075, E); for (let i = 0; i < 4; i++) b.cyl("*metal", STEEL, -0.12 + i * 0.09, 0.86, 0.11, 0.024, 0.03, 8, 0.024, E); b.box("!plain", 0x7aff8a, 0.1, 1.02, 0.102, 0.05, 0.03, 0.01).box("!plain", 0xff6a4a, 0.02, 1.02, 0.102, 0.05, 0.03, 0.01);
-    b.rod("*metal", STEEL, -0.46, 1.14, -0.14, -0.6, 2.05, -0.2, 0.01, 4).ring("*plain", DARK, 0.44, 0.84, 0.04, 0.1, 0.022, 0.5, 0, 0, 14, 5).box("plain", 0xf2ead6, 0.4, 0.785, 0.2, 0.24, 0.008, 0.18, 0, 0.2).lathe("*metal", DARK, [[0.05, 0], [0.02, 0.03], [0.02, 0.18], [0.04, 0.24], [0, 0.26]], 0.42, 0.78, -0.16, 9);
-  }],
   // The plans of the house on a stand.
   easel: [0, 0, 0, (b) => { for (const [x, z, X] of [[-0.36, 0.1, -0.1], [0.36, 0.1, 0.1], [0, -0.36, 0]]) b.bar("grain", 0x9a6a42, x, 0, z, X, 1.72, -0.06, 0.05); b.box("grain", 0x8a5a38, 0, 0.72, 0.07, 0.86, 0.05, 0.1).frame(0, 0.76, 0.05, -0.12, 0, 0, () => b.box("plain", 0x2f5f98, 0, 0, 0, 0.8, 0.86, 0.02).box("grain", OAK, 0, 0.86, 0, 0.86, 0.04, 0.04).sign("plan", 0, 0.03, 0.013, 0.74)); }],
-  sirenbox: [0, 0, 0, (b) => { b.box("*plain", RED, 0, 1, 0.09, 0.3, 0.42, 0.16).box("*metal", STEEL, 0, 1.05, 0.175, 0.2, 0.3, 0.012).rod("*metal", GOLD, 0.02, 1.16, 0.18, 0.02, 1.36, 0.3, 0.02, 6).ball("*plain", RED, 0.02, 1.37, 0.31, 0.045, 0.045, 0.045, 8, 5).rod("*plain", DARK, 0, 1.42, 0.06, 0, 2.5, 0.06, 0.016, 5); }],
   // At the foot of a bed, right up to the wall: a chest with bands of iron, a blanket folded on it. d: how deep.
   trunk: [1, 0.24, 0.45, (b, o) => { const d = o.d || 0.24, w = o.w || 1, c = o.hex ?? 0x8a5f3c; b.box("grain", c, 0, 0.03, 0, w - 0.04, 0.29, d - 0.02).box("grain", c, 0, 0.32, 0, w, 0.07, d); for (const x of [-0.32 * w, 0.32 * w]) b.box("*metal", IRON, x, 0.03, 0, 0.06, 0.365, d + 0.012); b.box("*metal", GOLD, 0, 0.25, 0, 0.1, 0.1, d + 0.016).soft("fabric", o.cloth ?? 0xc8b48c, -0.05, 0.385, 0, w * 0.5, 0.09, d * 0.86, 0.03); }],
   // ---------- the garage ----------
