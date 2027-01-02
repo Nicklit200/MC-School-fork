@@ -54,8 +54,9 @@ function leaf(k) {
   return g;
 }
 
-// at: where all of it is, the yard or the eye itself. floor(x, z): how high the ground is there, without it nothing ever lies. size: how large casings are drawn. puff(x, y, z, hex, wide, long): smoke. order: over what it is drawn, shade: whether the light of it falls on the ground.
-export function createGunfx(at, { floor = null, size = 1, puff = null, order = 5, glow = true } = {}) {
+// at: where all of it is, the yard or the eye itself. floor(x, z): how high the ground is there, without it nothing ever lies. size: how large casings are drawn. puff(x, y, z, hex, wide, long): smoke. order: over what it is drawn, glow: whether the light of it falls on the ground.
+// Before his own eyes casings are as thin as they really are, and fly past him to the side: from above they have to be larger to be seen at all.
+export function createGunfx(at, { floor = null, size = 1, puff = null, order = 5, glow = true, close = false } = {}) {
   const fire = new T.MeshBasicMaterial({ map: flames(), transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: T.AdditiveBlending, side: T.DoubleSide }), lit = Array.from({ length: 3 }, () => { const m = new T.Mesh(leaf("pistol"), fire); m.visible = false; m.frustumCulled = false; m.renderOrder = order; m.userData.life = 0; at.add(m); return m; });
   // The light of it on the ground.
   const shine = glow ? new T.Mesh(new T.CircleGeometry(1, 20).rotateX(-P / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: "varying vec2 v; void main() { v = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "uniform float k; varying vec2 v; void main() { float d = max(0., 1. - length(v)); gl_FragColor = vec4(vec3(1., .62, .26) * d * d * k, 1.); }" })) : null;
@@ -73,6 +74,7 @@ export function createGunfx(at, { floor = null, size = 1, puff = null, order = 5
   function jump(mesh, [a, d], { long = 0.05, thick = 0.014, hex = 0xe0a83e, out = 1.5, up = 2.1, behind = 0.5, side = 0 } = {}) {
     const o = bits[next], i = next;
     next = (next + 1) % MANY;
+    if (close) { thick *= 0.62; behind *= 0.3; out += 0.5; }
     place(mesh, a, d, -0.05 + side, o.p); place(mesh, a - behind * 0.5, d - up * 0.3, -0.05 - out * 0.4, o.v).sub(o.p).normalize().multiplyScalar(1.7 + random() * 0.9);
     o.v.y += up * 0.55 * size; o.v.multiplyScalar(size > 1 ? 1 : size * 1.4);
     mesh.getWorldQuaternion(o.q); o.w.set(wob(30), wob(30), wob(30)); o.t = 2.6 + random(); o.lies = false; o.r = thick * size; o.l = long * size;

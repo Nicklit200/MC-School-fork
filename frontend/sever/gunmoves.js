@@ -219,13 +219,14 @@ const spring = () => ({ x: 0, v: 0 }), soft = (v, to, k, dt) => v + (to - v) * (
 // is to be heard or seen now, whoever shows him empties it: "gun-in", "brass", "out".
 export function createMoves() {
   const m = {
-    k: "", size: 1, q: new Float64Array(N), up: 0, near: 0, run: 0, calm: 0, body: 0, t: 0, since: 99, shots: 0, climb: 0, heat: 0, dead: 0, hot: 0,
+    // work: what his hands do right now adds to it, kicks: what the last shots add. His own eyes need both of them alone.
+    k: "", size: 1, q: new Float64Array(N), work: new Float64Array(N), kicks: new Float64Array(N), up: 0, near: 0, run: 0, calm: 0, body: 0, t: 0, since: 99, shots: 0, climb: 0, heat: 0, dead: 0, hot: 0,
     parts: { slide: 0, bolt: 0, lift: 0, hinge: 0, lever: 0, draw: 1, mag: 1, round: 1, spin: 0 }, one: { from: "grip", to: "grip", u: 0 }, two: { from: "fore", to: "fore", u: 0 }, flat: 0, carries: 0, heard: [],
     back: spring(), rise: spring(), side: spring(), turn: spring(), twist: spring(), lean: spring(), nod: spring(), dip: spring(),
     // What he is at: nothing, "cycle", "load" or "jam". u: how far.
     does: "", u: 0, long: 1, wait: 0, empty: false,
   };
-  const SPRINGS = [m.back, m.rise, m.side, m.turn, m.twist, m.lean, m.nod, m.dip], { q, parts, heard } = m;
+  const SPRINGS = [m.back, m.rise, m.side, m.turn, m.twist, m.lean, m.nod, m.dip], { q, parts, heard, work, kicks } = m;
   let was = 0;
   const begin = (does, long, wait = 0) => { Object.assign(m, { does, u: 0, long, wait }); was = -1; };
   const track = () => (m.does === "load" ? LOAD[m.k] : m.does === "jam" ? JAM : m.does === "cycle" ? CYCLE[m.k] : null);
@@ -302,11 +303,12 @@ export function createMoves() {
       else if (m.does && m.does !== "load" && (m.u += dt / m.long) >= 1) { m.does = ""; whole(); }
       const c = m.wait > 0 ? null : track(), { u } = m;
       m.flat = m.carries = 0;
+      work.fill(0); kicks.fill(0);
       if (c?.other) along(c.other, u, m.two); else { m.two.from = m.two.to = "fore"; m.two.u = 0; }
       if (c?.first) along(c.first, u, m.one); else { m.one.from = m.one.to = "grip"; m.one.u = 0; }
       if (c) {
         // What he loads in front of his body stays there when he walks.
-        for (const [k, i] of MOVED) if (c[k]) q[i] += at(c[k], u);
+        for (const [k, i] of MOVED) if (c[k]) q[i] += work[i] = at(c[k], u);
         if (c.slide) parts.slide = at(c.slide, u);
         if (c.bolt) parts.bolt = at(c.bolt, u);
         if (c.lift) parts.lift = at(c.lift, u);
@@ -327,9 +329,10 @@ export function createMoves() {
       if (c) { q[C.free] *= 1 - ease(u * 7) * (1 - ease((u - 0.9) * 10)); q[C.loose] = 0; q[C.mid] = 0; }
       // ---------- the kick ----------
       const shiver = still ? 0 : m.hot * (o.shiver || 0) + (m.since < 0.16 && o.climb ? 0.6 : 0), a = m.t * 61, b = m.t * 47;
-      q[C.z] -= m.back.x; q[C.pitch] += m.rise.x + m.climb; q[C.yaw] += m.side.x + (m.climb ? sin(m.shots * 1.9) * 0.16 * m.climb : 0); q[C.roll] += m.turn.x;
-      q[C.twist] += m.twist.x; q[C.lean] += m.lean.x; q[C.nod] += m.nod.x; q[C.sink] += m.dip.x;
-      if (shiver) { q[C.x] += sin(a) * 0.006 * shiver; q[C.y] += sin(b + 1) * 0.007 * shiver; q[C.pitch] += sin(b) * 0.016 * shiver; q[C.yaw] += sin(a * 0.8 + 2) * 0.014 * shiver; q[C.twist] += sin(a * 0.7) * 0.02 * shiver; q[C.lean] += sin(b * 0.9) * 0.016 * shiver; q[C.nod] += sin(a + 2) * 0.014 * shiver; }
+      kicks[C.z] = -m.back.x; kicks[C.pitch] = m.rise.x + m.climb; kicks[C.yaw] = m.side.x + (m.climb ? sin(m.shots * 1.9) * 0.16 * m.climb : 0); kicks[C.roll] = m.turn.x;
+      kicks[C.twist] = m.twist.x; kicks[C.lean] = m.lean.x; kicks[C.nod] = m.nod.x; kicks[C.sink] = m.dip.x;
+      if (shiver) { kicks[C.x] += sin(a) * 0.006 * shiver; kicks[C.y] += sin(b + 1) * 0.007 * shiver; kicks[C.pitch] += sin(b) * 0.016 * shiver; kicks[C.yaw] += sin(a * 0.8 + 2) * 0.014 * shiver; kicks[C.twist] += sin(a * 0.7) * 0.02 * shiver; kicks[C.lean] += sin(b * 0.9) * 0.016 * shiver; kicks[C.nod] += sin(a + 2) * 0.014 * shiver; }
+      for (let i = 0; i < N; i++) q[i] += kicks[i];
       // ---------- it has jammed ----------
       if (m.dead > 0.002) { const d = m.dead * (1 - up); q[C.x] += (0.25 - q[C.x]) * d; q[C.y] += (-0.52 - q[C.y]) * d; q[C.z] += (0.04 - q[C.z]) * d; q[C.yaw] += (0.05 - q[C.yaw]) * d; q[C.pitch] += (-1.15 - q[C.pitch]) * d; q[C.roll] += (0 - q[C.roll]) * d; q[C.free] = max(q[C.free], d); }
       return m;

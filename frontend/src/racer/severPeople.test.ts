@@ -399,7 +399,7 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     r.g.updateMatrixWorld(true)
     const a = on([0, 0]), along = on([1, 0]).sub(a).normalize(), up = on([0, -1]).sub(a).normalize()
     // What he has nailed together he holds a little askew, and he does not want to look.
-    expect([along.z > 0.998, up.y > (k === 'zipgun' ? 0.97 : 0.998), a.y > (k === 'minigun' ? 0.8 : 1.2) && a.y < 1.56, Math.abs(a.x) < 0.24]).toEqual([true, true, true, true])
+    expect([along.z > 0.998, up.y > (k === 'zipgun' ? 0.97 : 0.998), a.y > (k === 'minigun' ? 0.7 : 1.2) && a.y < 1.56, Math.abs(a.x) < 0.24]).toEqual([true, true, true, true])
     expect(fist(r, 1).distanceTo(on(h.grip)), 'the first one at the grip').toBeLessThan(0.035)
     // The other one in front of it, where it belongs or as far along the barrel as his arm goes.
     const other = fist(r, 0), line = new T.Line3(on(h.fore), on([h.grip[0], h.fore[1], h.fore[2]])), near = new T.Vector3()

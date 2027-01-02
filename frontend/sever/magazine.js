@@ -48,6 +48,8 @@ export function createLoader() {
       filled(l.o);
       return "done";
     },
+    // So many seconds until it can go off again, as far as it depends on this.
+    get rest() { return l.able ? 0 : l.t === null ? Math.max(0, l.wait) + l.long : l.long - l.t; },
     // How far he is, from 0 to 1, or nothing.
     get share() { return l.t === null ? null : Math.min(1, l.t / l.long); },
   };
