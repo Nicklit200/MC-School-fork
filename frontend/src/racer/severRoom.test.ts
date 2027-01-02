@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: three comes without types
-import { Group } from 'three'
+import { Group, Scene } from 'three'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
@@ -8,7 +8,11 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as E from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
-import { FOLK, ZONES } from '../../sever/data.js'
+import { BUILDS, FOLK, ZONES } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { GARDEN } from '../../sever/plot.js'
+// @ts-ignore: plain JS game module
+import { createScaffold } from '../../sever/scaffold.js'
 // @ts-ignore: plain JS game module
 import { PLACES as KITS } from '../../sever/boxes.js'
 // @ts-ignore: plain JS game module
@@ -17,7 +21,7 @@ import { KINDS } from '../../sever/events.js'
 import { spotsOf } from '../../sever/atlas.js'
 // @ts-ignore: plain JS game module
 import { LANDS } from '../../sever/wild.js'
-import { BODY, blockedTables, gaps, pockets, tell, things, walk } from './severGaps'
+import { BODY, type Gap, blockedTables, gaps, pockets, tell, things, walk } from './severGaps'
 
 // Room to walk. Between two things one either sees no gap at all, or one goes through it with ease: nothing in between, for that is where
 // he gets caught. He comes to every piece of the floor, and around every table that stands free. Measured by severGaps.ts, which knows
@@ -35,10 +39,12 @@ vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 })
 type Estate = Record<string, number>
 const ALL = Object.keys(FOLK), TOP: Estate = Object.fromEntries(E.IDS.map((id: string) => [id, E.topOf(id)]))
 // His yard as far as e says, with everybody who lives there or with nobody. more: what else is to be in the game.
-function yard(e: Estate, folk = true, more = {}) {
+function yard(e: Estate, folk = true, more: any = {}) {
   const s = Object.assign(inv.fresh(), { zone: 0, folk: folk ? Object.fromEntries(ALL.map((k) => [k, { x: 0, z: 9, t: 0 }])) : {}, ...(folk ? { town: { at: 1 } } : {}), estate: { ...E.START, ...e }, ...more }) as any
   E.sync(s)
   const w = createWorld(new Group(), s, true) as any
+  // What is being built brings its trestle and its heaps along.
+  if (more.site) (createScaffold({ s, scene: new Scene(), play() {}, burst() {}, puff() {}, near: () => 0, cost: (i: string, l: number) => E.PARTS[i].levels[l - 1].cost, get world() { return w } }) as any).enter()
   // Whoever lives here is no hindrance, see life.js.
   for (const o of w.objects) if (o.rig) o.r = 0
   return w
@@ -85,6 +91,19 @@ describe('Sever room: his house', () => {
       const w = yard({ ...TOP, garage }, true, { built: [{ t: 'bike', x: 0, z: 0, rot: 0, grade: 0 }, { t: 'moto', x: 0, z: 0, rot: 0, grade: 0 }] })
       expect([garage, wrong(w)]).toEqual([garage, []])
     }
+  })
+})
+
+describe('Sever room: his yard', () => {
+  const ONE = Object.fromEntries(E.IDS.map((id: string) => [id, 1]))
+  it.each(Object.keys(BUILDS).filter((k) => BUILDS[k].decor))('with a %s on every spot of his garden', (t) => {
+    for (const e of [TOP, ONE]) expect(wrong(yard(e, true, { built: GARDEN.map(([x, z, rot]: number[], i: number) => ({ t, x, z, rot, mod: 'garden', i })) }))).toEqual([])
+  })
+  // Where everything else is finished there is the least room for what is being built: the trestle and the heaps beside it need a way around them.
+  it.each(E.IDS as string[])('while the last level of the %s is being built', (id) => {
+    const w = yard({ ...TOP, [id]: TOP[id] - 1 }, true, { site: { id, to: TOP[id], all: 100, t: 50, hand: 0, at: 1 } }), its = (g: Gap) => [g.a.name, g.b.name].some((n) => n === 'heap' || n === 'site')
+    expect(w.objects.filter((o: any) => o.t === 'site' || o.t === 'heap').length).toBeGreaterThan(1)
+    expect(gaps(w).filter(its).map(tell)).toEqual([])
   })
 })
 

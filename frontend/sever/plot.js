@@ -93,7 +93,7 @@ export const SHELTER = [-2.6, -9.2];
 export const RECOVER = [-2.6, -8.6];
 
 // What he brings home for the garden stands here, one after the other.
-export const GARDEN = [[-2.2, 11.6, 0.3], [3.1, 15.6, -0.4], [-2.1, 16.2, 0.4], [3.2, 9.4, -0.5], [6.4, 1.2, -0.3], [-5.4, -2.6, 0.3], [-9.2, 9.6, 0.6], [11.6, 6, -0.6]];
+export const GARDEN = [[-1.63, 11.6, 0.3], [3.54, 15, -0.4], [-1.63, 16.2, 0.4], [2.62, 9.4, -0.5], [6.4, 0.78, -0.3], [-5.4, -2.45, 0.3], [-9.2, 9.6, 0.6], [11.6, 6, -0.6]];
 
 // ---------- the fence ----------
 // Sections from corner to corner, with the two gates in the south: { x, z, along, half, gate }. All of them together close the yard.
