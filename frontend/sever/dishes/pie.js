@@ -1,7 +1,7 @@
 // The rules of the apple pie, without a picture. First the dough: a net of points lies on it and goes along with it. Where the pin rolls it gets thinner, and what lies before and behind the pin is
 // pushed apart by as much; whenever he comes back over its near edge it is turned, and so it gets round. Then slices of apple, in one go along the rim. Then the oven: at the back it is hotter, so he
 // turns it until it is golden all around. Lengths in millimetres, from the middle of the iron sheet it lies on, x to the right, z to him.
-export const ready = false;
+export const ready = true;
 const { max, min, abs, hypot, sqrt, exp, sin, cos, floor, atan2, PI } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), TAU = PI * 2, mix = (a, b, u) => a + (b - a) * u, wrap = (a) => a - TAU * Math.round(a / TAU);
 
 // ---------- the dough ----------

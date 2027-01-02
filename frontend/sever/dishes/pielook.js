@@ -3,6 +3,7 @@ import * as T from "three";
 import { tune, voice } from "../craftsound.js";
 import { ease, hard, span } from "../deeds.js";
 import { apart, rand } from "../dice.js";
+import { PLATE, plate } from "../cookware.js";
 import { back, dye, lin, ramp } from "../gloss.js";
 import { DEEP, RACK, TOP, blaze } from "../hob.js";
 import { MAIN, SIDE, TABLE, over } from "../kitchen.js";
@@ -21,16 +22,18 @@ const MOON = { l: 36, w: 32, high: 4.6 };
 
 // ---------- paints ----------
 // Dough, from raw to burnt. rest: where a point of it has been in the lump: what is in it goes along with it. data: how thick it is there, and how brown.
+// piece: a piece of the pie, as two angles: 1: it is left out, -1: only that is there. So one drawing is the pie and the piece that is taken out of it.
+const PIECE = `uniform vec3 piece; void cuts(vec2 p) { if (piece.z == 0.) return; float a = atan(p.x, p.y), d = mod(a - piece.x, 6.2831853), in2 = step(d, piece.y); if (piece.z > 0. ? in2 > .5 : in2 < .5) discard; } `;
 const pastry = () => dye("pastry", {
-  uni: { glaze: 0, hot: 0 }, vertex: "attribute vec2 rest; attribute vec4 data; varying vec2 vR; varying vec4 vD; varying float vH;", place: "vR = rest; vD = data; vH = position.y;",
-  head: "uniform float glaze, hot; varying vec2 vR; varying vec4 vD; varying float vH; float done = 0., wet = 0.; " + ramp("toast", [[0, 0xf4dfb0], [0.3, 0xf6d692], [0.62, 0xeeb85a], [0.95, 0xd98f34], [1.3, 0xb8641f], [1.7, 0x7a3a15], [2.2, 0x33190d], [2.8, 0x120a07]]),
+  uni: { glaze: 0, sugar: 0, piece: new T.Vector3() }, vertex: "attribute vec2 rest; attribute vec4 data; varying vec2 vR; varying vec4 vD; varying vec3 vH; varying float vU;", place: "vR = rest; vD = data; vH = position; vU = normal.y;",
+  head: "uniform float glaze, sugar; varying vec2 vR; varying vec4 vD; varying vec3 vH; varying float vU; float done = 0., wet = 0.; " + PIECE + ramp("toast", [[0, 0xf4dfb0], [0.3, 0xf6d692], [0.62, 0xeeb85a], [0.95, 0xd98f34], [1.3, 0xb8641f], [1.7, 0x7a3a15], [2.2, 0x33190d], [2.8, 0x120a07]]),
   paint: `
-    vec2 p = vR / .17; vec4 G = texture2D(hills, p * 1.7), H = texture2D(hills, p * 4.3 + .3), K = texture2D(hills, p * 9.1 + .7); float h = vD.x, b = vD.y;
+    cuts(vH.xz); vec2 p = vR / .17; vec4 G = texture2D(hills, p * 1.7), H = texture2D(hills, p * 4.3 + .3), K = texture2D(hills, p * 9.1 + .7); float h = vD.x, b = vD.y;
     // Thin as paper the iron shines through, and then it tears.
     if (h < 2.2 + (K.r - .5) * .9 && h > 0. && h < 1.95 + (H.r - .5) * .5) discard;
-    vec3 raw = mix(${lin(0xd2b075)}, ${lin(0xecd7a4)}, clamp(.15 + .55 * G.r + .4 * H.r, 0., 1.)); raw = mix(raw, ${lin(0xf0cf6a)}, smoothstep(.62, .8, H.g) * .55); raw = mix(raw, ${lin(0xfffaf0)}, smoothstep(.54, .76, G.g * .55 + H.b * .3 + K.g * .2) * .72 * vD.z); raw *= mix(.58, 1., smoothstep(.0, .008, vH)); raw = mix(raw, raw * vec3(.66, .55, .43), smoothstep(3., 1.9, h));
-    float v = b * (.74 + .34 * G.r + .3 * (H.g - .35)) + .16 * smoothstep(.3, 1., b) * smoothstep(.62, .8, K.g); done = smoothstep(.04, .5, b); vec3 c = mix(raw, toast(v), done); c *= mix(1., .93 + .14 * H.r, done);
-    vec2 s = (texture2D(slopes, p * 1.7).rg - .5) * mix(.2, .26, done) + (texture2D(slopes, p * 4.3 + .3).rg - .5) * mix(.2, .42, done) + (texture2D(slopes, p * 9.1 + .7).rg - .5) * mix(.08, .3, done); lie = vec3(s.x, 0., s.y); wet = glaze * (1. - .6 * smoothstep(1.5, 2.3, v)); gloss = mix(mix(.72, .5, done), .2, wet * .8); diffuseColor = vec4(c, 1.);`,
+    vec3 raw = mix(${lin(0xd2b075)}, ${lin(0xecd7a4)}, clamp(.15 + .55 * G.r + .4 * H.r, 0., 1.)); raw = mix(raw, ${lin(0xf0cf6a)}, smoothstep(.62, .8, H.g) * .55); raw = mix(raw, ${lin(0xfffaf0)}, smoothstep(.54, .76, G.g * .55 + H.b * .3 + K.g * .2) * .72 * vD.z); raw *= mix(.58, 1., smoothstep(.0, .008, vH.y)); raw = mix(raw, raw * vec3(.66, .55, .43), smoothstep(3., 1.9, h));
+    float v = b * (.74 + .34 * G.r + .3 * (H.g - .35)) + .16 * smoothstep(.3, 1., b) * smoothstep(.62, .8, K.g); done = smoothstep(.04, .5, b); vec3 c = mix(raw, toast(v), done); c *= mix(1., .93 + .14 * H.r, done); float snow = sugar * smoothstep(.45, .85, vU) * smoothstep(.52, .74, texture2D(hills, vH.xz / .17 * 6.3).g * .8 + .35 * texture2D(hills, vH.xz / .17 * 1.1).r); c = mix(c, ${lin(0xfffdf8)}, snow * .78);
+    vec2 s = (texture2D(slopes, p * 1.7).rg - .5) * mix(.2, .26, done) + (texture2D(slopes, p * 4.3 + .3).rg - .5) * mix(.2, .42, done) + (texture2D(slopes, p * 9.1 + .7).rg - .5) * mix(.08, .3, done); lie = vec3(s.x, 0., s.y); wet = glaze * (1. - .6 * smoothstep(1.5, 2.3, v)) * (1. - snow); gloss = mix(mix(.72, .5, done), .2, wet * .8); diffuseColor = vec4(c, 1.);`,
   light: "totalEmissiveRadiance += mirror(normal, eye, mix(.5, .16, wet)) * sheen(normal, eye, .05) * mix(.5, 1.1, wet) + diffuseColor.rgb * mix(vec3(.1, .085, .06), vec3(.16, .09, .03), done);",
 });
 // Flour: on the table, and on the iron under the dough.
@@ -39,10 +42,10 @@ const iron = () => dye("bakeiron", { vertex: "varying vec3 vL;", place: "vL = po
 
 // A slice of apple: white and juicy, a red skin around its back; in the oven it gets soft and golden, and brown where it sticks out. seed: every one is another, toast: how brown it is.
 const fruit = () => dye("slice", {
-  uni: { glaze: 0, soft: 0, boil: 0 }, vertex: "attribute float seed; attribute float toast; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT;", place: "vL = position; vO = normal; vS = seed; vT = toast;",
-  head: "uniform float glaze, soft, boil; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT; float wet = 0.; " + LAMP,
+  uni: { glaze: 0, soft: 0, boil: 0, baked: 0, piece: new T.Vector3() }, vertex: "attribute float seed; attribute float toast; uniform float baked; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT; varying vec2 vP;", place: "vL = position; vO = normal; vS = seed; vT = toast + baked; vP = (instanceMatrix * vec4(position, 1.)).xz;",
+  head: "varying vec2 vP; " + PIECE + "uniform float glaze, soft, boil; varying vec3 vL; varying vec3 vO; varying float vS; varying float vT; float wet = 0.; " + LAMP,
   paint: `
-    vec2 q = vec2(vL.x / ${(MOON.l * M).toFixed(4)}, (vL.z + .001) / ${(MOON.w * M).toFixed(4)}), p = vL.xz / .17; float r = length(q), skin = max(smoothstep(.95, .985, r), step(abs(vO.y), .6) * step(.84, r)) * step(.004, q.y); vec4 G = texture2D(hills, p * 1.3 + vS * 7.3), H = texture2D(hills, p * 3.7 + vS * 3.1), F = texture2D(hills, vec2(atan(q.x, q.y + .3) * .5 + vS, r * .3));
+    cuts(vP); vec2 q = vec2(vL.x / ${(MOON.l * M).toFixed(4)}, (vL.z + .001) / ${(MOON.w * M).toFixed(4)}), p = vL.xz / .17; float r = length(q), skin = max(smoothstep(.95, .985, r), step(abs(vO.y), .6) * step(.84, r)) * step(.004, q.y); vec4 G = texture2D(hills, p * 1.3 + vS * 7.3), H = texture2D(hills, p * 3.7 + vS * 3.1), F = texture2D(hills, vec2(atan(q.x, q.y + .3) * .5 + vS, r * .3));
     vec3 c = mix(${lin(0xfff3cb)}, ${lin(0xf0d890)}, clamp(.1 + .35 * G.r + .5 * (F.b - .35), 0., 1.)); c = mix(c, ${lin(0xe2dd90)}, smoothstep(.8, .94, r) * .5); c = mix(c, ${lin(0xdcc07c)}, smoothstep(.3, .1, length(q - vec2(0., .06))) * .55);
     // Cooked: clear as honey.
     c = mix(c, mix(${lin(0xf7c95e)}, ${lin(0xe29a32)}, clamp(.2 + .6 * G.r + .4 * (F.b - .4), 0., 1.)), soft * .9);
@@ -50,6 +53,15 @@ const fruit = () => dye("slice", {
     float v = vT * (.42 + .34 * H.r + .62 * smoothstep(.5, 1., r) * smoothstep(.0, .4, q.y + .2)); c = mix(c, ${lin(0xb0591a)}, smoothstep(.62, 1.15, v) * .85); c = mix(c, ${lin(0x3a1a0c)}, smoothstep(1.3, 2., v)); c *= mix(.74, 1., smoothstep(-.3, .5, vO.y));
     vec2 s = (texture2D(slopes, p * 3.7 + vS * 3.1).rg - .5) * mix(.12, .3, soft); vec4 o = beads(vL.xz + vS, .0085, boil * .7, 1.6); s += o.xy * o.w * .5; c = mix(c, c * 1.15 + .03, o.w * .5); lie = vec3(s.x, 0., s.y) * step(.5, abs(vO.y)); wet = max(glaze, .35 * (1. - soft)) * (1. - smoothstep(1.2, 2., v)); gloss = mix(.34, .13, wet); diffuseColor = vec4(c, 1.);`,
   light: "totalEmissiveRadiance += mirror(normal, eye, mix(.3, .06, wet)) * sheen(normal, eye, .055) * mix(.7, 1.3, wet) + lamp(normal, eye) * glaze * .55 + diffuseColor.rgb * mix(vec3(.08), vec3(.15, .09, .03), soft);",
+});
+
+// What one sees where it is cut: slices upon slices, clear and moist, and around them the crumb of the crust. cut2: how far from the middle, how high, and 1 where it is crust.
+const pulp = () => dye("pulp", {
+  side: T.DoubleSide, vertex: "attribute vec3 cut2; varying vec3 vC;", place: "vC = cut2;", head: "varying vec3 vC;",
+  paint: `vec2 p = vC.xy / .17; vec4 G = texture2D(hills, p * 2.3), H = texture2D(hills, p * 6.1 + .3); float y = vC.y + .0016 * (G.r - .5) + .1 * sin(vC.x * 90.) * .012, l = abs(fract(y / .0047) - .5) * 2., gap = smoothstep(.72, .95, l);
+    vec3 fill = mix(${lin(0xffd777)}, ${lin(0xeba63a)}, clamp(.15 + .7 * G.r + .3 * (H.g - .5), 0., 1.)); fill = mix(fill, ${lin(0xa85a18)}, gap * .55); fill *= mix(.72, 1., smoothstep(.004, .014, vC.y)); vec3 crumb = mix(${lin(0xf2d194)}, ${lin(0xd99a4a)}, smoothstep(.35, .7, H.r * .6 + G.g * .4)); crumb = mix(crumb, ${lin(0x9a5420)}, smoothstep(.0016, .0, vC.y) * .7);
+    vec3 c = mix(fill, crumb, vC.z); vec2 s = (texture2D(slopes, p * 6.1 + .3).rg - .5) * .5; lie = vec3(s.x, s.y, 0.) * (.4 + .6 * vC.z); gloss = mix(.14, .6, vC.z); diffuseColor = vec4(c, 1.);`,
+  light: "totalEmissiveRadiance += mirror(normal, eye, .1) * sheen(normal, eye, .05) * (1. - vC.z) + diffuseColor.rgb * mix(vec3(.5, .31, .08), vec3(.2, .14, .06), vC.z);",
 });
 
 // ---------- the dough as a drawing ----------
@@ -105,6 +117,9 @@ more(({ tone, hiss, rnd: r, sfx, echo }) => ({
   // It is golden: the crust begins to sing.
   "pie-golden"(t, v) { for (let i = 0; i < 9; i++) hiss(t + r(0, 0.5), 0.011, r(2600, 6200), 0.2 * v); for (const [f, d] of [[659, 0], [784, 0.1], [988, 0.2]]) { tone(f, t + d, 0.8, 0.06 * v, "sine", sfx(), 0.006).connect(echo()); tone(f * 2, t + d, 0.3, 0.014 * v, "triangle", sfx(), 0.004); } },
   "pie-smokes"(t, v) { hiss(t, 0.7, 2900, 0.34 * v, { attack: 0.03, bend: 0.55, q: 0.5 }); tone(196, t, 0.1, 0.12 * v, "triangle", sfx(), 0.004, 0.8); },
+  // Sugar that snows, and a knife that goes through the crust.
+  "pie-sugar"(t, v) { hiss(t, 0.5, 6400, 0.07 * v, { attack: 0.12, bend: 0.8 }); for (let i = 0; i < 7; i++) hiss(t + r(0, 0.4), 0.012, r(5200, 7600), 0.07 * v); },
+  "pie-cuts"(t, v) { for (let i = 0; i < 8; i++) hiss(t + i * 0.019 + r(0, 0.01), 0.018, r(1700, 4300), 0.36 * v * (1 - i * 0.08)); tone(168, t + 0.03, 0.08, 0.3 * v, "triangle", sfx(), 0.001, 0.6); hiss(t + 0.15, 0.24, 760, 0.22 * v, { attack: 0.05, bend: 0.6, q: 1.1 }); },
   "pie-crackles"(t, v) { for (let i = 0; i < 12; i++) hiss(t + r(0, 0.7) ** 1.2, 0.01, r(2200, 6400), 0.2 * v * (1 - i * 0.05)); },
 }));
 tune({
@@ -115,7 +130,7 @@ tune({
 
 // ---------- his hands at it ----------
 export function cook(K, o) {
-  const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), paints = [pastry(), flour("tableflour", { defines: { REACH: 0.34 } }), flour("ironflour", { defines: { REACH: 0.166 } }), iron(), fruit()], [dough, dust, dusted, metal, apple] = paints;
+  const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), paints = [pastry(), flour("tableflour", { defines: { REACH: 0.34 } }), flour("ironflour", { defines: { REACH: 0.166 } }), iron(), fruit(), pastry(), fruit(), fruit(), pulp()], [dough, dust, dusted, metal, apple, dough2, apple2, apple3, inner] = paints;
   // ---------- what stands there ----------
   K.cover(MAIN); K.cover(SIDE);
   // All of it lies on the iron sheet, and goes where that goes. pie: what is turned in the oven.
@@ -125,8 +140,15 @@ export function cook(K, o) {
   const MANY = FAN.outer + FAN.inner + FAN.rose, slots = [], cut = moon(), seed = Float32Array.from({ length: MANY }, (_, i) => (i * 0.618 + 0.13) % 1), toast = new Float32Array(MANY), slices = new T.InstancedMesh(cut, apple, MANY), X = new T.Matrix4(), Q = new T.Quaternion(), pos = V(), size = V();
   cut.setAttribute("seed", new T.InstancedBufferAttribute(seed, 1)); cut.setAttribute("toast", new T.InstancedBufferAttribute(toast, 1).setUsage(T.DynamicDrawUsage)); slices.castShadow = slices.receiveShadow = true; slices.frustumCulled = false; slices.position.y = IRONED; pie.add(slices);
   const NONE = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MANY; i++) slices.setMatrixAt(i, NONE);
+  // ---------- the pieces ----------
+  // One of them is taken out of the pie in the end, the others lie on plates around it: one drawing of a piece for all of them. Made now, filled when it is baked.
+  const STEP = TAU / 6, COLS = 19, slab = new T.BufferGeometry(), faces = new T.BufferGeometry(), wedge = new T.Group(), HIGH = 46, part = { from: 0 }, SMALL = 0.86, holder = new T.Object3D(), few = Array.from({ length: 8 }, () => new T.Object3D()), bits = new T.InstancedMesh(cut, apple3, few.length), dish = plate({ n: 30 });
+  { const nv = ROW.length * COLS, idx = []; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) slab.setAttribute(name, new T.BufferAttribute(new Float32Array(nv * k2), k2)); for (let r = 0; r < ROW.length - 1; r++) for (let j = 0; j < COLS - 1; j++) { const a = r * COLS + j, b = a + COLS; idx.push(a, b, a + 1, a + 1, b, b + 1); } slab.setIndex(idx); for (const [name, k2] of [["position", 3], ["normal", 3], ["cut2", 3]]) faces.setAttribute(name, new T.BufferAttribute(new Float32Array(HIGH * 12 * k2), k2)); faces.setDrawRange(0, 0); }
+  const gap = new T.Mesh(faces, inner), side2 = new T.Mesh(faces, inner), slice1 = new T.Mesh(skin.m.geometry, dough2), slice2 = new T.InstancedMesh(cut, apple2, MANY); slice2.instanceMatrix = slices.instanceMatrix;
+  for (const m of [gap, side2, slice1, slice2]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.position.y = IRONED; } gap.visible = false; wedge.visible = false; wedge.add(side2, slice1, slice2); pie.add(gap, wedge);
+  const little = new T.Object3D(), low2 = PLATE.deep * 0.64; little.scale.setScalar(0.64); const rest = K.crowd([{ geo: K.solid(dish), mat: K.solid(dish, true), each: [little] }, { geo: slab, mat: dough2, y: low2, each: [holder] }, { geo: faces, mat: inner, y: low2, each: [holder] }, { geo: cut, mat: apple3, y: low2, each: bits }]);
   const back2 = blaze(1); back2.at[0].copy(K.at(0, 0.312, -0.2)); K.put(back2.m); back2.m.visible = false;
-  k.drops.push(() => { for (const m of paints) back(m); back2.m.dispose(); slices.dispose(); });
+  k.drops.push(() => { for (const m of paints) back(m); back2.m.dispose(); slices.dispose(); slice2.dispose(); bits.dispose(); slab.dispose(); });
   k.glows.push({ p: K.at(0.07, 0.6, DEEP - 0.03), far: 1.2, hex: 0xffe8c8, get u() { return L.face > 0.01 ? 1 : 0; }, get power() { return L.face; } });
   // The light of the oven comes from its back, where the fire is, and a little from the room.
   const glow = k.glows.find((v) => v.hex === 0xff7a30); glow?.p.copy(K.at(0, 0.47, -0.2));
@@ -144,11 +166,15 @@ export function cook(K, o) {
   // Around the slices its rim is turned over, in pleats as his fingers make them. curl: how far that is, all around. In the oven it rises.
   const curl = new Float32Array(ROUND), angle = new Float32Array(N), far = new Float32Array(N), round = (f, w) => { const i = ((w / TAU) * ROUND + ROUND * 2) % ROUND, a = floor(i), b = i - a; return f[a] * (1 - b) + f[(a + 1) % ROUND] * b; }, pleat = (w) => { const s = (((w / TAU) * 11) % 1 + 1) % 1; return s < 0.84 ? ease(s / 0.84) : ease((1 - s) / 0.16); };
   const brownAt = (w) => { const { b } = q.oven, i = ((((P - w) / TAU) * PARTS) % PARTS + PARTS) % PARTS, a = floor(i), c = i - a; return b[a] * (1 - c) + b[(a + 1) % PARTS] * c; };
-  function folded(n, [, s, e], out, a, data, d) {
-    const w = angle[n], r = far[n], up = q.oven ? q.oven.rise : 0, lump = pleat(w), F = FOLD - 2 + 4.5 * lump, c = round(curl, w), h = q.h[n] * (1 + 0.55 * up * clamp((r - 96) / 24)), bend = (8.2 + 2.6 * lump) * (1 + 0.16 * up), l = r - F; let x = r, y = 0, t = 0;
+  // Where the skin of it is: w: which way, r: how far from the middle as long as it lay flat, h: how thick it is there, above or below, so far beyond its edge.
+  let px = 0, py = 0;
+  function bends(w, r, h0, s, e) {
+    const up = q.oven ? q.oven.rise : 0, lump = pleat(w), F = FOLD - 2 + 4.5 * lump, c = round(curl, w), h = h0 * (1 + 0.55 * up * clamp((r - 96) / 24)), bend = (8.2 + 2.6 * lump) * (1 + 0.16 * up), l = r - F; let x = r, y = 0, t = 0;
     if (l > 0 && c > 0.002) { const arc = min(l, P * 1.04 * bend), R2 = bend / c; t = arc / R2; x = F + R2 * sin(t); y = R2 * (1 - cos(t)); if (l > arc) { x += cos(t) * (l - arc); y += sin(t) * (l - arc); } }
-    const k2 = (s * h) / 2, px = x - sin(t) * k2 + cos(t) * e * h, py = y + h / 2 + cos(t) * k2 + sin(t) * e * h; out[a] = sin(w) * px * M; out[a + 1] = py * M; out[a + 2] = cos(w) * px * M; data[d] = h + 1; data[d + 1] = q.oven ? brownAt(w) * (0.5 + 0.4 * clamp((r - 88) / 22) + 0.3 * clamp(py / 22)) : 0;
+    const k2 = (s * h) / 2; px = x - sin(t) * k2 + cos(t) * e * h; py = y + h / 2 + cos(t) * k2 + sin(t) * e * h;
   }
+  const crusty = (w, r) => brownAt(w) * (0.5 + 0.4 * clamp((r - 88) / 22) + 0.3 * clamp(py / 22));
+  function folded(n, [, s, e], out, a, data, d) { const w = angle[n]; bends(w, far[n], q.h[n], s, e); out[a] = sin(w) * px * M; out[a + 1] = py * M; out[a + 2] = cos(w) * px * M; data[d] = q.h[n]; data[d + 1] = q.oven ? crusty(w, far[n]) : 0; }
   const lay = () => skin.draw(L.flat ? flat : folded);
 
   // ---------- the slices ----------
@@ -249,7 +275,7 @@ export function cook(K, o) {
   const HOLDS = { bend: [[0.42, 0.5, 0.3], [0.38, 0.48, 0.3], [0.42, 0.52, 0.32], [0.54, 0.64, 0.4]], fan: 0.12, thumb: [[-0.42, -0.78, -0.46], [-0.08, -0.72, -0.69], [0.06, -0.3, -0.95]] };
 
   // ---------- into the oven ----------
-  const HELD = 0.2, HOT = { c: 0.095, y: RACK + 0.002 }, BEFORE = DEEP + 0.28, SHOVE = { p: K.at(0, 0.93, DEEP + 0.56), at: K.at(0, 0.4, 0.3) }, look = { p: K.at(0.0, 0.705, DEEP + 0.215), at: K.at(0, 0.38, 0.075) }, both = (stiff = 50, side = K.F.u, front = K.F.h) => { for (const h of k.hands) K.holds(h, serving.position, HELD, h.side, stiff, side, front, 0.02); };
+  const HELD = 0.2, HOT = { c: 0.095, y: RACK + 0.002 }, BEFORE = DEEP + 0.28, SHOVE = { p: K.at(0, 0.93, DEEP + 0.56), at: K.at(0, 0.4, 0.3) }, look = { p: K.at(0.0, 0.69, DEEP + 0.165), at: K.at(0, 0.39, 0.085) }, both = (stiff = 50, side = K.F.u, front = K.F.h) => { for (const h of k.hands) K.holds(h, serving.position, HELD, h.side, stiff, side, front, 0.02); };
   function* carries() {
     const from = V().copy(serving.position), mid = K.at(-0.52, TOP + 0.08, 0.8), end = K.at(0, HOT.y + 0.05, BEFORE), a = V(), b = V(), e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), e1 = SHOVE.p, a1 = SHOVE.at; let open = false;
     back2.m.visible = true; cloth.visible = true;
@@ -291,6 +317,28 @@ export function cook(K, o) {
   }
   function pokes(tip, hand, way) { const a = (tip.x - serving.position.x) * K.F.u.x + (tip.z - serving.position.z) * K.F.u.z; hand.copy(K.at(0.13 + a * 0.55, 0.64, DEEP + 0.33)); way.subVectors(hand, tip).normalize(); hook.position.copy(tip); hook.quaternion.setFromUnitVectors(UP, way); K.grab(k.right, to.copy(tip).addScaledVector(way, ROD - 0.05), way, 44); }
 
+  // ---------- cut ----------
+  // It is baked: now one can say what a piece of it looks like. to: which way the piece that is taken out points.
+  function cutsIt(to3) {
+    const w0 = to3 - STEP / 2, mean = (f) => Array.from({ length: RINGS + 1 }, (_, i) => { let v = 0; for (let j = 0; j < ROUND; j++) v += f[i * ROUND + j]; return v / ROUND; }), R1 = mean(far), H1 = mean(q.h), src = skin.m.geometry.attributes, from = (((w0 - angle[RINGS * ROUND]) / TAU) * ROUND % ROUND + ROUND) % ROUND;
+    part.from = w0; for (const [m, v] of [[dough, 1], [apple, 1], [dough2, -1], [apple2, -1]]) m.userData.uni.piece.value.set(w0, STEP, v);
+    // Its crust: so many columns of the whole one, a little more than it needs: the paint cuts them off.
+    const j0 = floor(from) - 2; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) { const a = slab.attributes[name].array, b = src[name].array; for (let r = 0; r < ROW.length; r++) for (let j = 0; j < COLS; j++) { const u = (r * COLS + j) * k2, v = (r * ROUND + ((j0 + j + ROUND) % ROUND)) * k2; for (let c = 0; c < k2; c++) a[u + c] = b[v + c]; } slab.attributes[name].needsUpdate = true; }
+    // Both of its sides: a band of crust, and what it holds.
+    let n = 0; const A = faces.attributes, add = (w, [x, y, c], sg) => { const i = n++ * 3; A.position.array.set([sin(w) * x * M, y * M, cos(w) * x * M], i); A.normal.array.set([cos(w) * sg, 0, -sin(w) * sg], i); A.cut2.array.set([x * M, y * M, c], i); };
+    for (const [w, sg] of [[w0, -1], [w0 + STEP, 1]]) {
+      const top2 = [], low = []; R1.forEach((r, i) => { bends(w, r, H1[i], 1, 0); top2.push([px, py, 0]); bends(w, r, H1[i], -1, 0); low.push([px, py, 1]); });
+      for (let i = 0; i < RINGS; i++) for (const v of [low[i], low[i + 1], [...top2[i].slice(0, 2), 1], [...top2[i].slice(0, 2), 1], low[i + 1], [...top2[i + 1].slice(0, 2), 1]]) add(w, v, sg);
+      const end = top2[RINGS], line = [...top2.filter((_, i) => i % 2 === 0 || i > RINGS - 12), ...Array.from({ length: 9 }, (_, i) => { const x = (end[0] - 2) * (1 - i / 8); return [x, 14.5 + 1.1 * sin(x * 0.21) + 6 * exp(-((x / 17) ** 2)), 0]; })];
+      for (const t of T.ShapeUtils.triangulateShape(line.map(([x, y]) => new T.Vector2(x, y)), [])) for (const i of t) if (n < HIGH * 12) add(w, line[i], sg);
+    }
+    faces.setDrawRange(0, n); for (const a of Object.values(A)) a.needsUpdate = true;
+    // On a plate it lies with its point to him.
+    const c = V(sin(to3) * 0.078, 0, cos(to3) * 0.078).multiplyScalar(SMALL); holder.rotation.y = P - to3; holder.scale.setScalar(SMALL); holder.position.copy(c).applyAxisAngle(UP, P - to3).multiplyScalar(-1); holder.updateMatrix();
+    const near2 = slots.map((v, i) => [abs(Math.atan2(sin(v.w - to3), cos(v.w - to3))) + (i >= FAN.outer + FAN.inner ? 0.24 : 0), i]).sort((a, b) => a[0] - b[0]).slice(0, few.length); near2.forEach(([d, i], j) => { slices.getMatrixAt(i, X); if (d > STEP * 0.52) X.makeScale(0, 0, 0); bits.setMatrixAt(j, X.premultiply(holder.matrix)); });
+    const b = q.oven.b.reduce((a, v) => a + v, 0) / PARTS, u = apple.userData.uni; for (const m of [apple2, apple3]) for (const name of ["glaze", "soft"]) m.userData.uni[name].value = u[name].value; apple3.userData.uni.baked.value = b * 0.95; dough2.userData.uni.glaze.value = dough.userData.uni.glaze.value;
+  }
+
   return {
     view: K.look(TABLE.a, 0.005, [0.012, 0.385, 0.262], [0.002, 0, 0.02]),
     log: () => ({ holes: +q.holes.toFixed(3), golden: +(q.oven?.golden ?? 0).toFixed(2), dark: +(q.oven?.dark ?? 0).toFixed(2) }), now: { q, L },
@@ -301,7 +349,17 @@ export function cook(K, o) {
       yield* over(0.5, (u) => { const w = ease(u); serving.position.lerpVectors(from, goal, w); serving.quaternion.slerpQuaternions(q0, q1, w); both(40); K.oven.heat = 1 - 0.6 * w; L.face = 0.1 * (1 - w); });
       L.face = 0;
     },
-    g: serving, r: HELD, edge: 0.02, high: 0.05,
+    // Sugar falls on it like snow, it is cut, and the first piece comes out with its steam.
+    *last() {
+      const to3 = 0.42 + q.oven.a, dir = V(sin(to3), 0, cos(to3)); cutsIt(to3); let cut3 = false, out2 = false, puff2 = 0;
+      yield* over(1.25, (_, t) => {
+        const snow = clamp((t - 0.05) / 0.5), u = ease(clamp((t - 0.5) / 0.42)); for (const m of [dough, dough2]) m.userData.uni.sugar.value = 0.8 * snow; for (const m of [apple, apple2, apple3]) m.userData.uni.glaze.value = max(m.userData.uni.glaze.value, 0.95 * clamp(t / 0.6));
+        if (!cut3 && t > 0.1) { cut3 = true; k.play("pie-sugar", 0.8); } if (!out2 && t > 0.46) { out2 = true; gap.visible = wedge.visible = true; k.play("pie-cuts", 0.9); k.buzz(8); for (let i = 0; i < 4; i++) K.steam.add(serving.localToWorld(at.copy(dir).multiplyScalar(rnd(0.03, 0.11)).applyAxisAngle(UP, pie.rotation.y).add(to.set(0, 0.02, 0))), rnd(0.06, 0.1), rnd(0.4, 0.6), 0, rnd(0.8, 1.2)); }
+        wedge.position.copy(dir).multiplyScalar(0.034 * u); wedge.position.y = 0.0045 * sin(u * P * 0.5); void puff2;
+      });
+    },
+    copies: (list) => { rest.set(list); }, comes: (list) => rest.move(list),
+    g: serving, r: 0.176, edge: 0.02, high: 0.05,
   };
 }
 void [GOLDEN, palest, span, apart, wob, EU];
