@@ -1,6 +1,6 @@
 // A saved game is a text, and since it travels with a code it may come from anybody, see cloud.js. So nothing of it is believed: before the
 // game reads it, every value becomes what it has to be. What the windows show as a number is one afterwards, what stands for a choice is one
-// of those there are, and no text holds anything that a page could take for more than a text. Whatever is no good is left out, and then the
+// of those there are, and no text begins anything that a page could take for more than a text. Whatever is no good is left out, and then the
 // game does as if it had never been there. A game that was really played comes out exactly as it went in.
 //
 // A new field of the game needs no line here: it keeps whatever is harmless, see plain(). Only what would do harm with a wrong kind of
@@ -68,13 +68,14 @@ function plain(v, depth = 0) {
 const count = each(num()), spot = num(-500, 500), state = num(0, 99);
 // A thing, and how much of it is left. What it is and how many there can be is looked at where things are put right, see rearm.js. All of
 // them together have to find room somewhere, and putting away a million of them would take a phone an hour: room, so many cells.
-const ROOM = 6000, kind = shaped({ k: id, n: num(0, 1e6), w: num(0, 1e6), m: num(0, 1e6) });
+const ROOM = 6000, SHARE = 2000, kind = shaped({ k: id, n: num(0, 1e6), w: num(0, 1e6), m: num(0, 1e6) });
 let room = 0;
 function thing(v) {
-  const o = kind(v), most = (own(ITEMS, o?.k ?? "") && ITEMS[o.k].max) || 1, n = o?.n ?? 1;
+  const o = kind(v), most = (own(ITEMS, o?.k ?? "") && ITEMS[o.k].max) || 1, cells = Math.ceil((o?.n ?? 1) / most), free = Math.min(room, SHARE);
   if (!o) return undefined;
-  if (Math.ceil(n / most) > room) o.n = room * most;
-  room = Math.max(0, room - Math.ceil(n / most));
+  // One of them alone never takes the room of all others.
+  if (cells > free) o.n = free * most;
+  room -= Math.max(0, Math.min(cells, free));
   return o;
 }
 const things = list(or(nothing, thing), { hole: null });

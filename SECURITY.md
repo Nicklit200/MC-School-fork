@@ -130,7 +130,8 @@ but JSON, for which a browser asks first, and that question is refused.
 
 **What comes out of a save.** Anybody can hand over a game with its code, so the game believes nothing of it:
 `frontend/sever/honest.js` turns every value into what it has to be before the game reads it. No text in it can hold a
-sign that begins a tag or ends an attribute, and the cards with a name from the server write it as text only.
+sign that begins a tag, and none but the name of the hero one that ends an attribute: a name keeps its apostrophe and its
+quotes, and every place that shows it writes it as text. The tests open every window of the game with such a name.
 
 **What remains.** Whoever gets to see a code can read and overwrite this one game. A script can use up the new saves and the
 writes of an hour or the wrong codes of a day for everybody: then copies come later and typed codes have to wait. No game is
