@@ -12,10 +12,11 @@ export const N = 46, CELL = 6.44, EDGE = (N * CELL) / 2;
 const at = (i) => (i + 0.5) * CELL - EDGE;
 
 // ---------- the numbers ----------
-// sec: so long a side needs until it is 1, and for the second, third and fourth one it takes this part of it: everything is hot by then. slow: past gold it goes on so much slower.
-export const SEAR = { sec: 2, next: [1, 0.84, 0.72, 0.64], slow: 0.6 };
+// sec: so long a side needs until it is 1, and for the second, third and fourth one it takes this part of it: everything is hot by then. slow: past gold it goes on so much slower, and no
+// quicker with any of them: he has as long as at first to see it.
+export const SEAR = { sec: 2, next: [1, 0.84, 0.72, 0.64], slow: 0.42 };
 // From here on a side is golden, here a good hand throws them, from here on it is burnt, and here it is coal. PATIENCE: if he lets them lie like that for so long he takes them off himself.
-export const GOLD = 0.7, RIPE = 0.96, DARK = 1.5, COAL = 2.2, PATIENCE = 9;
+export const GOLD = 0.7, RIPE = 0.96, DARK = 1.5, COAL = 2.2, PATIENCE = 7.5;
 // SOFT, GOOD: a flick of so many points a second: below it they only hop, from there on all of them turn. high: how high they fly then, in metres, last: how long.
 export const FLICK = 30, WITHIN = 0.13, SOFT = 300, GOOD = 620, FAST = 2000, FLY = { high: [0.085, 0.19], last: [0.42, 0.62] };
 // many: so many berries, juice: so much is in one of them. press: so far around the middle of the spoon nothing stays whole. bursts: after so long the heat does it.
@@ -49,7 +50,7 @@ export function begin({ soft = false, brief = 1, dice = Math.random } = {}) {
     soft, dice, pace: 1 / brief ** 0.62, t: 0, phase: "meat", throws: 0, good: early, flying: 0, over: 0, black: 0, pale: 1, on: true, tx: 0, tz: 0,
     // sides: how brown each of four is: lower, upper, back and front, as they were at first. down: on which it lies, yaw: how it is turned.
     meat: spots.map(([x, z], i) => ({ i, x, z, vx: 0, vz: 0, sides: [0, early * (0.9 + 0.2 * dice()), 0, 0], down: 0, yaw: dice() * TAU, hot: 0.93 + 0.14 * dice(), coat: 0, air: null })),
-    berries: [], s: new Float32Array(N * N), wall: new Uint8Array(N * N), solid: new Uint8Array(N * N), juice: 0, thick: 0, bitter: 0, spoon: null, rest: 0,
+    berries: [], s: new Float32Array(N * N), wall: Uint8Array.from({ length: N * N }, (_, n) => (hypot(at(n % N), at(floor(n / N))) > FLOOR + 3 ? 1 : 0)), solid: new Uint8Array(N * N), juice: 0, thick: 0, bitter: 0, spoon: null, rest: 0,
   };
 }
 export const heatAt = (x, z) => 1.1 - 0.24 * (hypot(x, z) / FLOOR) ** 2;
@@ -69,19 +70,17 @@ export function toss(q, fast) {
   for (const p of q.meat) {
     const spot = real ? free.splice(free.map((v, k) => [hypot(v[0] - p.x, v[1] - p.z) + 90 * q.dice(), k]).sort((a, b) => a[0] - b[0])[0][1], 1)[0] : [p.x + (q.dice() - 0.5) * 14, p.z + (q.dice() - 0.5) * 14];
     const k = real ? 0.86 + 0.28 * q.dice() : 0.14 + 0.2 * u, pale = real ? palest(p, q.dice) : p.down;
-    p.air = { t: real ? -0.05 * q.dice() : 0, high: (h0 + (h1 - h0) * more) * k, last: real ? (l0 + (l1 - l0) * more) * sqrt(k) : 0.2, x0: p.x, z0: p.z, x: spot[0], z: spot[1], next: pale, ...turnOf(p, pale, q.dice, more), spin: real ? (q.dice() - 0.5) * 1.7 : 0 };
+    p.air = { t: real ? -0.05 * q.dice() : 0, high: (h0 + (h1 - h0) * more) * k, last: real ? (l0 + (l1 - l0) * more) * sqrt(k) : 0.2, x0: p.x, z0: p.z, x: spot[0], z: spot[1], next: pale, roll: turnOf(p, pale, q.dice, more), spin: real ? (q.dice() - 0.5) * 1.7 : 0 };
     q.flying++;
   }
   return true;
 }
 // The side it has to come down on: the palest one, and of two that are alike the one on top.
 const palest = (p, dice) => [0, 1, 2, 3].filter((k) => k !== p.down).map((k) => [p.sides[k] * (1 + 0.1 * dice()) + (k === (p.down ^ 1) ? -0.02 : 0), k]).sort((a, b) => a[0] - b[0])[0][1];
-// Where a side looks when it lies on that one: [right, up, to him], before it is turned round its own axis.
-const AXES = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]], LAID = [[0, 0], [0, Math.PI], [0, -Math.PI / 2], [0, Math.PI / 2]];
-// As it lies: how far it is turned about its long axis.
-export const laid = (down) => LAID[down][1];
+// As it lies on one of its four sides: how far it is turned about its long axis.
+export const laid = (down) => [0, Math.PI, -Math.PI / 2, Math.PI / 2][down];
 // From one side on to another it rolls about its long axis: so far, once more around if it flies high, and rather towards him than away.
-function turnOf(p, next, dice, more) { let a = laid(next) - laid(p.down); const full = Math.PI * 2; a = ((a % full) + full) % full; if (next === p.down) a = 0; else { if (a < 2.4) a += full * (dice() < 0.35 + 0.5 * more ? 1 : 0); if (dice() < 0.3) a -= full; } return { roll: a }; }
+function turnOf(p, next, dice, more) { if (next === p.down) return 0; let a = (laid(next) - laid(p.down) + 2 * TAU) % TAU; if (a < 2.4 && dice() < 0.35 + 0.5 * more) a += TAU; return dice() < 0.3 ? a - TAU : a; }
 
 // ---------- what goes on in the pan ----------
 // tx, tz: how far he leans it. Returns what has happened: ["lands", piece], "brown", "thick", "gone".
@@ -94,7 +93,7 @@ export function fry(q, dt, [tx, tz] = [0, 0]) {
       a.t += dt; if (a.t < a.last) continue;
       p.air = null; q.flying--; Object.assign(p, { x: a.x, z: a.z, down: a.next, yaw: p.yaw + a.spin, vx: (a.x - a.x0) * 0.25, vz: (a.z - a.z0) * 0.25 }); if (wet) p.coat = 1; on.push(["lands", p, a.in]); continue;
     }
-    if (q.on && !wet) { const v = p.sides[p.down], sec = SEAR.sec * SEAR.next[min(3, q.good)]; p.sides[p.down] = min(COAL, v + ((dt * heatAt(p.x, p.z) * p.hot) / sec) * (v < GOLD ? q.pace : v < RIPE ? 1 : SEAR.slow * (q.soft ? 0.65 : 1))); }
+    if (q.on && !wet) { const v = p.sides[p.down], sec = SEAR.sec * (v < RIPE ? SEAR.next[min(3, q.good)] : 1); p.sides[p.down] = min(COAL, v + ((dt * heatAt(p.x, p.z) * p.hot) / sec) * (v < GOLD ? q.pace : v < RIPE ? 1 : SEAR.slow * (q.soft ? 0.65 : 1))); }
     // They glide a little when he shakes the pan.
     const e = 1 - exp(-dt * 9); p.vx += (tx * 95 - p.vx) * e; p.vz += (tz * 95 - p.vz) * e; p.x += p.vx * dt; p.z += p.vz * dt;
   }
@@ -149,7 +148,6 @@ function wets(q, x, z, much) {
 // It runs wherever it can, around the meat, and the longer it boils the thicker and the less it gets.
 function boil(q, dt, on) {
   const { s, wall, solid, meat } = q;
-  if (!q.lined) { q.lined = true; for (let n = 0; n < N * N; n++) wall[n] = hypot(at(n % N), at(floor(n / N))) > FLOOR + 3 ? 1 : 0; }
   solid.set(wall); for (const p of meat) { if (p.air) continue; for (let j = max(0, floor((p.z - 15 + EDGE) / CELL)); j <= min(N - 1, floor((p.z + 15 + EDGE) / CELL)); j++) for (let i = max(0, floor((p.x - 15 + EDGE) / CELL)); i <= min(N - 1, floor((p.x + 15 + EDGE) / CELL)); i++) if (hypot(at(i) - p.x, at(j) - p.z) < 15) solid[j * N + i] = 1; }
   const k = 0.25 * (1 - 0.66 * q.thick), sx = 0.3 * q.tx * CELL, sz = 0.3 * q.tz * CELL, still = 0.008 + 0.05 * q.thick;
   for (q.rest += min(dt, 0.1); q.rest >= 1 / 90; q.rest -= 1 / 90) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -163,7 +161,6 @@ function boil(q, dt, on) {
   const live = whole(q).length, much = clamp(q.juice * 1.25 - 0.1); if (q.phase === "berries" && !live && q.berries.every((b) => b.t > 0)) { q.phase = "sauce"; on.push(["sauce"]); }
   if (!q.on) return;
   const was = q.thick; q.thick = min(1, q.thick + (dt / SAUCE.thick) * q.pace ** 0.7 * much ** 2 * (live ? 0.45 : 1)); if (q.thick > was) { const f = 1 - ((q.thick - was) * (1 - SAUCE.left)) / (1 - was * (1 - SAUCE.left)); for (let n = 0; n < N * N; n++) s[n] *= f; }
-  for (const p of meat) if (!p.air) p.coat = max(p.coat, 0.0);
   if (q.thick >= 1) { if (was < 1) { q.good2 = 0; on.push(["thick"]); } q.good2 += dt; if (q.good2 > SAUCE.waits * (q.soft ? 1.6 : 1)) q.bitter = min(1, q.bitter + dt / SAUCE.black); if (q.bitter >= 1 && q.phase !== "gone") { q.phase = "gone"; on.push(["gone"]); } }
 }
 // Now it is a sauce, and one toss in it is enough. A little before that it counts as well: nobody has to hit a moment.
@@ -191,4 +188,3 @@ export function hold(h, dt, thumb) {
   if (up > FLICK && up > abs(thumb.x - x0) * 1.1) { h.fast = up / max(0.016, h.t - t0); h.spent = true; h.way = [[h.t, thumb.x, thumb.y]]; }
   return h;
 }
-void AXES;

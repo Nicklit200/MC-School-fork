@@ -33,7 +33,7 @@ const sauce = () => dye("berrysauce", {
     vec2 q = clamp(vec2(A.r - X.r, A.r - Z.r) / (e * 1000.) * fade, -1., 1.), s = ripple(vG) * mix(.05, .016, thick) + (texture2D(slopes, vG / .17 * 1.3 + vec2(.006, .004) * t).rg - .5) * .34 + (texture2D(slopes, vG / .17 * .55 - vec2(.005, .003) * t).rg - .5) * .2;
     lie = vec3(-q.x + s.x, 0., -q.y + s.y) - vec3(b.x, 0., b.y) * b.w * .55 - vec3(b2.x, 0., b2.y) * b2.w * mix(.6, .8, thick) - vec3(b3.x, 0., b3.y) * b3.w * .4;
     float coal = smoothstep(.25, 1., bitter * (1.1 + .7 * brim) + (G.r - .5) * .4 * bitter); c = mix(c, ${lin(0x150a08)}, coal); gloss = mix(.07, .6, coal); film = (1. - .85 * coal) * edge; diffuseColor = vec4(c, edge * mix(mix(.55, .93, deep), .98, max(thick, coal)));`,
-  light: "vec3 m = mirror(normal, eye, .1) * sheen(normal, eye, .034) * film; totalEmissiveRadiance += m + diffuseColor.rgb * mix(.3, .1, thick) * (1. - bitter); diffuseColor.a = max(diffuseColor.a, min(1., (m.r + m.g) * .7) * step(.3, diffuseColor.a));",
+  light: "vec3 m = mirror(normal, eye, .13) * sheen(normal, eye, .022) * vec3(1., .7, .62) * film; totalEmissiveRadiance += m + diffuseColor.rgb * mix(.34, .2, thick) * (1. - bitter); diffuseColor.a = max(diffuseColor.a, min(1., (m.r + m.g) * .7) * step(.3, diffuseColor.a));",
 });
 // A crushed berry: its skin swims in its juice. And the green on top.
 const rosemary = () => mesh((b) => apart(671, () => {
@@ -44,9 +44,11 @@ const rosemary = () => mesh((b) => apart(671, () => {
 
 // ---------- shapes ----------
 const round = (r, n) => { const g = new T.PlaneGeometry(r * 2, r * 2, n, n).rotateX(-P / 2), p = g.attributes.position, i = g.index.array, keep = []; for (let k = 0; k < i.length; k += 3) if ([0, 1, 2].some((c) => hypot(p.getX(i[k + c]), p.getZ(i[k + c])) < r)) keep.push(i[k], i[k + 1], i[k + 2]); g.setIndex(keep); return g; };
-// How they lie on his plate: six around, three on top of them. [x, y, z, how turned, how it leans].
-const HEAP = [...Array.from({ length: 6 }, (_, i) => { const a = i * 1.047 + 0.3; return [cos(a) * 46, 0, sin(a) * 42, -a + 0.5 * sin(i * 2.7), 0.06 * sin(i * 3.1)]; }), [4, 30, -19, 0.6, 0.14], [-19, 29, 13, 2.2, -0.12], [21, 29.5, 14, -0.8, 0.1]];
-const FRESH = [[0, 51, 2, 0], [-34, 27, -29, 1], [38, 27, -25, 2], [-52, 8.5, 34, 3], [56, 8.5, 27, 4], [8, 8.5, 66, 5], [-9, 8.5, -70, 6]];
+// How they lie on his plate: six around, three on top of them. [x, y, z, how turned, how it leans]. They are a little larger there, and so is the whole portion.
+const MORE = 1.14, HEAP = [...Array.from({ length: 6 }, (_, i) => { const a = i * 1.047 + 0.3; return [cos(a) * 57, 0, sin(a) * 52, -a + 0.5 * sin(i * 2.7), 0.06 * sin(i * 3.1)]; }), [6, 33, -23, 0.6, 0.14], [-23, 32, 15, 2.2, -0.12], [26, 32.5, 17, -0.8, 0.1]];
+// And what has splashed beside the puddle under them: [x, z, how wide].
+const SPLASH = [[104, 46, 15], [121, 58, 9], [-98, -40, 13], [-44, 104, 11]];
+const FRESH = [[2, 60, 4, 0], [-42, 30, -33, 1], [46, 30, -28, 2], [-66, 9.5, 46, 3], [74, 9.5, 33, 4], [10, 9.5, 82, 5], [-12, 9.5, -84, 6], [-84, 9.5, -8, 7], [58, 9.5, 66, 8]];
 
 // ---------- what can be heard ----------
 more(({ tone, hiss, rnd: r, sfx, echo }) => ({
@@ -78,15 +80,17 @@ export function cook(K, o) {
   const top = flock(berry(6), skin, FRESH.length, [["kind", 2]]); serving.add(top.m); FRESH.forEach((_, i) => top.tell("kind", i, [(i * 0.618 + 0.4) % 1, 0]));
   const shape = q.meat.map((_, i) => ({ s: V(HALF[0], HALF[1], HALF[2]).multiplyScalar(M * (0.94 + 0.13 * ((i * 0.618) % 1))), coat: 0, hop: 9, seed: (i * 0.381 + 0.07) % 1 })), pips = Array.from({ length: BERRY.many }, (_, i) => ({ seed: (i * 0.618) % 1, yaw: i * 2.4, roll: 0, x: 0, z: 0 }));
   // The others of his order are like his own one: what they know of themselves is told when he is through.
-  const place = (list) => list.map(([p, r, s]) => { const g = new T.Object3D(); g.position.copy(p); g.quaternion.copy(r); g.scale.copy(s); return g; }), heap = HEAP.map(([x, y, z, yaw, lean], i) => [V(x * M, PLATE.deep + (HALF[1] * (i < 6 ? 1 : 1.04) + y) * M, z * M), EU(lean, yaw, lean * 0.7), shape[i].s]), few = FRESH.map(([x, y, z, i]) => [V(x * M, PLATE.deep + y * M, z * M), EU(0.5 * sin(i * 2), i * 1.3, 0.6 * cos(i)), V(1, 1, 1).multiplyScalar(0.0092)]);
-  const geoM = morsel(0, 4), geoB = berry(4); for (const [name, n] of SIDES) geoM.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(MANY * n), n)); geoB.setAttribute("kind", new T.InstancedBufferAttribute(new Float32Array(FRESH.flatMap((_, i) => [(i * 0.618 + 0.4) % 1, 0])), 2));
-  const many = K.crowd([{ geo: K.solid(plate({ n: 30 })), mat: K.solid(dish, true) }, { geo: round(EDGE * M * 0.985, 22), mat: pool, y: PLATE.deep + 0.0006, order: 2 }, { geo: geoM, mat: flesh, each: place(heap) }, { geo: geoB, mat: skin, each: place(few) }, { geo: K.solid(green), mat: K.solid(green, true), y: PLATE.deep + 0.052 }]);
+  const place = (list) => list.map(([p, r, s]) => { const g = new T.Object3D(); g.position.copy(p); g.quaternion.copy(r); g.scale.copy(s); return g; }), heap = HEAP.map(([x, y, z, yaw, lean], i) => [V(x * M, PLATE.deep + (HALF[1] * MORE * (i < 6 ? 1 : 1.04) + y) * M, z * M), EU(lean, yaw, lean * 0.7), V().copy(shape[i].s).multiplyScalar(MORE)]), few = FRESH.map(([x, y, z, i]) => [V(x * M, PLATE.deep + y * M, z * M), EU(0.5 * sin(i * 2), i * 1.3, 0.6 * cos(i)), V(1, 1, 1).multiplyScalar(0.0104)]);
+  const mine = place(heap), geoM = morsel(0, 4), geoB = berry(4); for (const [name, n] of SIDES) geoM.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(MANY * n), n)); geoB.setAttribute("kind", new T.InstancedBufferAttribute(new Float32Array(FRESH.flatMap((_, i) => [(i * 0.618 + 0.4) % 1, 0])), 2));
+  const many = K.crowd([{ geo: K.solid(plate({ n: 30 })), mat: K.solid(dish, true) }, { geo: round(EDGE * M * 0.985, 22), mat: pool, y: PLATE.deep + 0.0006, order: 2 }, { geo: geoM, mat: flesh, each: mine }, { geo: geoB, mat: skin, each: place(few) }, { geo: K.solid(green), mat: K.solid(green, true), y: PLATE.deep + 0.052 }]);
   k.drops.push(() => { for (const m of paints) back(m); map.tex.dispose(); puddle.tex.dispose(); });
 
   // ---------- where everything is ----------
   const at = V(), at2 = V(), q0 = new T.Quaternion(), q1 = new T.Quaternion(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
   // A point of the world over the floor of the pan as it stands on the fire, and a place in it as it is just now.
   const rests = (x, z, y = 0, to = V()) => to.set(x * M, PAN.bed + y * M, z * M).applyQuaternion(F.q).add(home), within = (x, z, y = 14) => pan.localToWorld(at.set(x * M, PAN.bed + y * M, z * M));
+  // Nobody lays it on its two ends: the hot fat browns them, and they stay a little behind the rest.
+  const ends = (p, far = 0) => (0.74 + 0.12 * ((p.i * 0.618 + far * 0.5) % 1)) * (p.sides[0] + p.sides[1] + p.sides[2] + p.sides[3]) / 4;
   const tall = (side) => (side < 2 ? HALF[1] : HALF[2]), lies = (to, yaw, roll, flip = 0) => to.setFromAxisAngle(Y, yaw).multiply(q1.setFromAxisAngle(Z, flip)).multiply(q1.setFromAxisAngle(X, roll));
   let jerk = null, loose = null, taken = false;
   function pose() {
@@ -100,14 +104,14 @@ export function cook(K, o) {
         else { a.from ??= within(p.x, p.z, tall(p.down)).clone(); at.lerpVectors(a.from, at2, u).addScaledVector(UP, 4 * a.high * u * (1 - u)); lies(q0, p.yaw + a.spin * u, laid(p.down) + a.roll * u, (a.flip || 0) * 2 * P * u); }
         pan.worldToLocal(at); at.y -= PAN.bed; q0.premultiply(q1.copy(pan.quaternion).invert().multiply(F.q)); v.hop = 0;
       } else { at.set(p.x * M, tall(p.down) * M * (1 - 0.06 * hump(v.hop, 0, 0.03, 0.12)) + 0.0045 * abs(sin(v.hop * 26)) * exp(-v.hop * 16), p.z * M); lies(q0, p.yaw, laid(p.down)); }
-      meat.put(i, at, q0, v.s); meat.tell("side0", i, [p.sides[0], p.sides[1], 0, 0]); meat.tell("side1", i, [p.sides[2], p.sides[3], v.coat, v.seed]);
+      meat.put(i, at, q0, v.s); meat.tell("side0", i, [p.sides[0], p.sides[1], ends(p), ends(p, 1)]); meat.tell("side1", i, [p.sides[2], p.sides[3], v.coat, v.seed]);
     });
     q.berries.forEach((b, i) => {
       const v = pips[i];
       const dx = b.x - v.x, dz = b.z - v.z, d = hypot(dx, dz); v.x = b.x; v.z = b.z; if (d < 40) v.roll += d / b.r;
       // What is left of a crushed one is a skin.
       const f = b.whole ? 0 : b.flat, s = b.r * M; at.set(b.x * M, (b.r * (1 - 0.86 * f) + (b.whole ? 0 : 1.2)) * M, b.z * M); if (b.t < 0) { at.y += PAN.bed; pan.localToWorld(at2.copy(at)); slides({ t: b.t + LIP.slide + LIP.fall, far: b.far, z0: b.z0 }, b.r, at2.clone(), at, 1); v.roll = -clamp(1 + b.t / 0.4) * b.far / b.r; pan.worldToLocal(at); at.y -= PAN.bed; }
-      q0.setFromAxisAngle(at2.set(dz, 0, -dx).normalize().lengthSq() > 0.5 && d > 0.02 ? at2 : X, v.roll * (1 - f)).multiply(q1.setFromAxisAngle(Y, v.yaw)); if (f) q0.setFromAxisAngle(Y, v.yaw); berries.put(i, at, q0, at2.set(s * (1 + 0.42 * f), s * (1 - 0.8 * f), s * (1 + 0.3 * f))); berries.tell("kind", i, [v.seed, f]);
+      q0.setFromAxisAngle(at2.set(dz, 0, -dx).normalize().lengthSq() > 0.5 && d > 0.02 ? at2 : X, v.roll * (1 - f)).multiply(q1.setFromAxisAngle(Y, v.yaw)); if (f) q0.setFromAxisAngle(Y, v.yaw); berries.put(i, at, q0, at2.set(s * (1 + 0.42 * f), s * (1 - 0.8 * f), s * (1 + 0.3 * f))); berries.tell("kind", i, [v.seed, f * (1 + q.bitter)]);
     });
   }
   // The sauce as it lies: under a piece it is as high as around it, or one would see the iron beside the meat.
@@ -140,7 +144,7 @@ export function cook(K, o) {
     const air = q.flying / MANY, sear = q.juice > 0 ? 0 : 1, b = clamp(below(q) / 1.1), burns = sear * clamp((below(q) - 1.15) / 0.6) + q.bitter; hush += ((L.hot ? 1 : 0.12) - hush) * (1 - exp(-dt * 5));
     L.fizz = hush * (0.75 + 0.3 * S.flash) * (1 - 0.6 * air); fat.userData.uni.fizz.value = L.fizz; flesh.userData.uni.fry.value = L.fizz * sear; Object.assign(flesh.userData.uni.level, { value: q.juice > 0 ? 0.0024 * clamp(q.juice * 2) : 0 }); flesh.userData.uni.thick.value = 0.35 + 0.65 * q.thick; flesh.userData.uni.hue.value.setRGB(0.24 - 0.11 * q.thick - 0.08 * q.bitter, 0.012, 0.022 * (1 - q.bitter));
     juice.userData.uni.thick.value = ease(q.thick); juice.userData.uni.bitter.value = pool.userData.uni.bitter.value = q.bitter; juice.userData.uni.boil.value = hush * clamp(q.juice * 2) * (1 - 0.35 * q.thick);
-    if ((jet.puff -= dt) < 0 && hush > 0.2) { jet.puff = q.juice > 0 ? 0.09 : 0.12; const a = rnd(0, 7), r = sqrt(Math.random()) * 105; K.steam.add(at2.copy(within(cos(a) * r, sin(a) * r, 20)), rnd(0.08, 0.14), (0.16 + 0.34 * sear * (1 - b) + 0.3 * clamp(q.juice * 2) * (1 - 0.6 * q.thick) + 0.5 * burns) * S.fog * hush, clamp(burns) * 0.85, rnd(0.8, 1.3)); }
+    if ((jet.puff -= dt) < 0 && hush > 0.2) { jet.puff = (q.juice > 0 ? 0.09 : 0.12) * (1 - 0.45 * clamp(burns)); const a = rnd(0, 7), r = sqrt(Math.random()) * 105; K.steam.add(at2.copy(within(cos(a) * r, sin(a) * r, 20)), rnd(0.08, 0.14), (0.16 + 0.34 * sear * (1 - b) + 0.3 * clamp(q.juice * 2) * (1 - 0.6 * q.thick) + 0.75 * burns) * S.fog * hush, clamp(burns * 1.3) * 0.92, rnd(0.8, 1.3) + 0.5 * burns); }
     if (!taken && Math.random() < dt * (14 * sear + 9) * hush * (1 - air)) { const a = rnd(0, 7), r = rnd(20, 125); K.spit(within(cos(a) * r, sin(a) * r, 4), 1, 0.45 + 0.3 * S.flash, q.juice > 0 ? [0.8, 0.08, 0.1] : undefined); }
     if (q.juice > 0.2 && (jet.blub -= dt) < 0) { jet.blub = rnd(0.1, 0.24) * (1 + q.thick); k.play("cook-blub", 0.28 * hush, rnd(0.2, 0.9)); }
     voice("fry", hush * (sear * (0.5 + 0.3 * b) * (1 - 0.75 * air) + 0.45 * S.flash + 0.14 * (1 - sear)), clamp(0.12 + 0.5 * b * sear + 0.4 * burns), 0); if (q.juice > 0) voice("syrup", hush * clamp(q.juice * 1.4) * 0.5, clamp(0.7 - 0.5 * q.thick), 1);
@@ -229,14 +233,16 @@ export function cook(K, o) {
       yield* over(0.34, (u) => { const w = ease(u); L.tx = t0[0] * (1 - w); L.tz = t0[1] + (1 - t0[1]) * w; L.out = 0.92 * w; pose(); dish.position.lerpVectors(from, to, w).addScaledVector(UP, 0.05 * sin(w * P)); holds(40); carry(); });
       // From now on plate and food are one thing.
       serving.position.copy(to); serving.quaternion.copy(F.q); serving.updateMatrixWorld(true); serving.attach(dish); taken = true; k.play("skewer-off");
-      const start = q.meat.map((p, i) => { const m = new T.Matrix4(), r = [V(), new T.Quaternion(), V()]; meat.m.getMatrixAt(i, m); m.premultiply(meat.m.matrixWorld).premultiply(serving.matrixWorld.clone().invert()).decompose(...r); return { p: r[0], q: r[1], low: p.z }; }), order = start.map((_, i) => i).sort((a, b) => start[b].low - start[a].low), skins = q.berries.filter((b) => !b.whole);
-      serving.add(meat.m); meat.m.position.set(0, 0, 0); flesh.userData.uni.level.value = 0; berries.m.visible = false; pond.visible = true; pond.position.y = PLATE.deep + 0.0006; void skins;
+      const start = q.meat.map((p, i) => { const m = new T.Matrix4(), r = [V(), new T.Quaternion(), V()]; meat.m.getMatrixAt(i, m); m.premultiply(meat.m.matrixWorld).premultiply(serving.matrixWorld.clone().invert()).decompose(...r); return { p: r[0], q: r[1], low: p.z }; }), order = start.map((_, i) => i).sort((a, b) => start[b].low - start[a].low);
+      // Whatever has become black looks at him.
+      q.meat.forEach((p, i) => { const top = p.sides.indexOf(max(...p.sides)), on = top ^ 1; heap[i][0].y += (tall(on) - HALF[1]) * MORE * M; heap[i][1].multiply(q1.setFromAxisAngle(X, laid(on))); });
+      serving.add(meat.m); meat.m.position.set(0, 0, 0); flesh.userData.uni.level.value = 0; berries.m.visible = false; pond.visible = true; pond.position.y = PLATE.deep + 0.0006;
       // The pool on his plate: wide between the pieces, and a tongue of it where it has run.
-      for (let j = 0, n = 0; j < N; j++) for (let i = 0; i < N; i++, n++) { const x = (i + 0.5) * CELL - EDGE, z = (j + 0.5) * CELL - EDGE; let h = 0; for (const [u, , v] of HEAP.slice(0, 6)) h += 1.5 * exp(-((x - u) ** 2 + (z - v) ** 2) / 900); h += 1.6 * exp(-((x - 62) ** 2 + (z - 46) ** 2) / 420) + 1.2 * exp(-((x + 74) ** 2 + (z + 12) ** 2) / 300) + 2 * exp(-(x * x + z * z) / 2600); puddle.put(n, q.juice > 0.3 ? 2.9 * (1 - exp(-h * 1.25)) * clamp((h - 0.16) * 3) : 0, 0, 0, 0); } puddle.done();
-      const p = V(), r = new T.Quaternion(), heard2 = new Set();
+      for (let j = 0, n = 0; j < N; j++) for (let i = 0; i < N; i++, n++) { const x = (i + 0.5) * CELL - EDGE, z = (j + 0.5) * CELL - EDGE; const a = Math.atan2(z, x), r = hypot(x, z * 1.08) / (84 + 13 * sin(a * 2 + 0.7) + 9 * sin(a * 3 - 1.1) + 6 * sin(a * 5 + 2)); let h = 3.1 * (1 - r ** 3); for (const [u, v, w] of SPLASH) h = max(h, 2.6 * (1 - ((x - u) ** 2 + (z - v) ** 2) / (w * w))); puddle.put(n, q.juice > 0.3 ? 2.9 * (1 - exp(-max(0, h) * 1.1)) : 0, 0, 0, 0); } puddle.done();
+      const p = V(), size = V(), r = new T.Quaternion(), heard2 = new Set();
       yield* over(0.62, (u, t) => {
         juice.userData.uni.fade.value = 1 - ease(clamp(u * 1.5)); pool.userData.uni.fade.value = ease(clamp(u * 1.35 - 0.25)); L.out = 0.92 + 0.2 * sin(u * P); pose(); holds(40); carry();
-        order.forEach((i, j) => { const w = clamp((t - j * 0.032) / 0.3), a = start[i], [b, c, s] = heap[j]; p.lerpVectors(a.p, b, w); p.y = a.p.y + (b.y - a.p.y) * w * w + 0.1 * w * (1 - w); r.slerpQuaternions(a.q, c, ease(w)); meat.put(i, p, r, s === shape[i].s ? s : shape[i].s); if (w >= 1 && !heard2.has(i)) { heard2.add(i); if (heard2.size % 3 === 0) k.play("cook-plop", 0.35, 0.8); } });
+        order.forEach((i, j) => { const w = clamp((t - j * 0.032) / 0.3), a = start[i], [b, c] = heap[i]; p.lerpVectors(a.p, b, w); p.y = a.p.y + (b.y - a.p.y) * w * w + 0.1 * w * (1 - w); r.slerpQuaternions(a.q, c, ease(w)); meat.put(i, p, r, size.copy(shape[i].s).multiplyScalar(1 + (MORE - 1) * ease(w))); if (w >= 1 && !heard2.has(i)) { heard2.add(i); if (heard2.size % 3 === 0) k.play("cook-plop", 0.35, 0.8); } });
       });
       juice.userData.uni.fade.value = 0; pool.userData.uni.fade.value = 1; k.jolt(0.15, UP); k.play("cook-clay", 0.5); S.flash = 0.4;
       yield* over(0.16, (u) => { L.out = 0.92 * (1 - u); L.tz = 1 - u; pose(); holds(30); });
@@ -248,7 +254,7 @@ export function cook(K, o) {
     },
     g: serving, high: 0.06,
     // They are as brown as his own one, and lie the same way.
-    copies(list) { many.set(list); const order = q.meat.map((p, i) => ({ p, i })); for (let n = 0; n < 8; n++) order.forEach(({ p, i }) => { geoM.attributes.side0.array.set([p.sides[0], p.sides[1], 0, 0], (n * MANY + i) * 4); geoM.attributes.side1.array.set([p.sides[2], p.sides[3], p.coat, (shape[i].seed + n * 0.13) % 1], (n * MANY + i) * 4); }); geoM.attributes.side0.needsUpdate = geoM.attributes.side1.needsUpdate = true; },
+    copies(list) { many.set(list); mine.forEach((g, i) => { g.position.copy(heap[i][0]); g.quaternion.copy(heap[i][1]); }); const order = q.meat.map((p, i) => ({ p, i })); for (let n = 0; n < 8; n++) order.forEach(({ p, i }) => { geoM.attributes.side0.array.set([p.sides[0], p.sides[1], ends(p), ends(p, 1)], (n * MANY + i) * 4); geoM.attributes.side1.array.set([p.sides[2], p.sides[3], p.coat, (shape[i].seed + n * 0.13) % 1], (n * MANY + i) * 4); }); geoM.attributes.side0.needsUpdate = geoM.attributes.side1.needsUpdate = true; },
     comes: (list) => many.move(list),
   };
 }

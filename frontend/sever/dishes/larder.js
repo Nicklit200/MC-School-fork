@@ -3,7 +3,7 @@ import * as T from "three";
 import { dye, lin, ramp } from "../gloss.js";
 import { grains } from "../steak.js";
 
-const { sin, cos, max, min, abs, hypot, sign, PI: P } = Math;
+const { sin, cos, max, abs, hypot, PI: P } = Math;
 
 // ---------- shapes ----------
 // A solid that swells around its middle: f(x, y, z) is 1 on its skin, less inside of it and more outside. It is a cube that is blown up to that: n squares along every edge, finer where it bends.
@@ -48,10 +48,18 @@ export const TURNED = {
   open: "wide3 = pow(abs(normalize(vO)), vec3(5.)); wide3 /= wide3.x + wide3.y + wide3.z;",
   flat: "normal = normalize(vI * normalize(normalize(vO) - lie));",
 };
+// What lies in a pan or a pot gets no light from the fire under it: a lamp that stands lower than the place it shines on counts for little there.
+const LAMPS = T.ShaderChunk.lights_fragment_begin.replace("getPointLightInfo( pointLight, geometryPosition, directLight );", "getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color *= mix(.1, 1., smoothstep(-.05, .4, dot(directLight.direction, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)));");
+export function shaded(m) {
+  if (m.userData.shaded) return m;
+  const own = m.onBeforeCompile; m.userData.shaded = true;
+  m.onBeforeCompile = (sh, R) => { own(sh, R); sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_begin>", LAMPS); };
+  return m;
+}
 // A paint for things of that kind, with what each of them has of its own: [name, size] tell the attributes, they arrive under the same name with a v before it.
 const turned = (name, { own = [], vertex = "", place = "", head = "", paint, ...more }) => {
   const tell = own.map(([n, k]) => "varying " + (k > 1 ? "vec" + k : "float") + " v" + n + "; ").join("");
-  return dye(name, { vertex: TURNED.vertex + own.map(([n, k]) => "attribute " + (k > 1 ? "vec" + k : "float") + " " + n + "; ").join("") + tell + vertex, place: TURNED.place + own.map(([n]) => "v" + n + " = " + n + "; ").join("") + place, head: TURNED.head + tell + head, flat: TURNED.flat, paint: TURNED.open + paint, ...more });
+  return shaded(dye(name, { vertex: TURNED.vertex + own.map(([n, k]) => "attribute " + (k > 1 ? "vec" + k : "float") + " " + n + "; ").join("") + tell + vertex, place: TURNED.place + own.map(([n]) => "v" + n + " = " + n + "; ").join("") + place, head: TURNED.head + tell + head, flat: TURNED.flat, paint: TURNED.open + paint, ...more }));
 };
 // They themselves: each is { p, q, s }, and what its paint wants of it. own: as above. put(i): it has moved, tell(name, i, values): something about it has changed.
 export function flock(geo, mat, n, own = []) {
@@ -62,20 +70,20 @@ export function flock(geo, mat, n, own = []) {
 
 // ---------- meat ----------
 // How brown each of its six sides is: side0: -y, +y, -x, +x, side1: -z, +z, then how much sauce has run over it, and which one it is. From a side that lies on the iron the brown climbs up its
-// flanks. level: so high stands the sauce it lies in, hue: of that sauce, thick: how much of it sticks. fry: how much fat boils on it.
+// flanks, but no farther than half of it: whoever lets it lie too long sees black come up from below. level: so high stands the sauce it lies in, hue: of that sauce, thick: how much of it sticks. fry: how much fat boils on it.
 export const SIDES = [["side0", 4], ["side1", 4]];
 export const seared = (name = "seared") => { const m = turned(name, {
   own: SIDES, uni: { veins: null, level: 0, hue: new T.Color(0x5c0a12), thick: 0, fry: 1 },
   head: "uniform sampler2D veins; uniform float level, thick, fry; uniform vec3 hue; float coated = 0., oily = 0., charred = 0.; " + ramp("crust", [[0.1, 0xb07464], [0.3, 0xae7046], [0.55, 0xa35c26], [0.82, 0x863f16], [1.08, 0x652c0f], [1.36, 0x3c1a0c], [1.64, 0x1e0f0a], [1.95, 0x0d0a0a]]),
   paint: `
     float sd = vside1.w; vec4 A = grain3(1.6, sd * 3.7), B = grain3(5.2, sd * 5.1); vec3 up = 1. - vL, low = 1. + vL; float rag = (A.r - .5) * .34 + (B.r - .5) * .16, v = 0.;
-    #define CLIMB(b, d) v = max(v, (b) * smoothstep(.13 + .47 * (b), -.05, (d) + rag * smoothstep(.0, .3, (d))))
+    #define CLIMB(b, d) v = max(v, (b) * smoothstep(.2 + 1.06 * min(1.05, b), .1 + .52 * max(0., (b) - 1.05), (d) + rag * smoothstep(.0, .3, (d))))
     CLIMB(vside0.x, low.y); CLIMB(vside0.y, up.y); CLIMB(vside0.z, low.x); CLIMB(vside0.w, up.x); CLIMB(vside1.x, low.z); CLIMB(vside1.y, up.z);
     float all = (vside0.x + vside0.y + vside0.z + vside0.w + vside1.x + vside1.y) / 4., was = v;
     // No side of it is brown all over: blotches, and darker where it stood out.
     v += ((A.r - .5) * .46 + (A.g - .5) * .22 + (B.g - .5) * .2) * smoothstep(.16, .62, v) - .2 * smoothstep(.5, .9, v) * smoothstep(.62, .3, A.r);
-    float strand = mix(A.b, B.b, .45), fat = smoothstep(.52, .78, texture2D(veins, vM.xz * 5.6 + sd * 7.).r) * wide3.y + smoothstep(.52, .78, texture2D(veins, vM.zy * 5.6 + sd * 5.).r) * wide3.x + smoothstep(.52, .78, texture2D(veins, vM.xy * 5.6 + sd * 3.).r) * wide3.z, cooked = smoothstep(.05, .24, v);
-    vec3 raw = mix(${lin(0x72131b)}, ${lin(0xbd3a3c)}, strand * .85 + (A.r - .5) * .5); raw = mix(raw, ${lin(0xeecdbb)}, fat * .8);
+    float strand = mix(A.b, B.b, .45), fat = smoothstep(.34, .78, texture2D(veins, vM.xz * 4.1 + sd * 7.).r) * wide3.y + smoothstep(.34, .78, texture2D(veins, vM.zy * 4.1 + sd * 5.).r) * wide3.x + smoothstep(.34, .78, texture2D(veins, vM.xy * 4.1 + sd * 3.).r) * wide3.z, cooked = smoothstep(.05, .24, v);
+    vec3 raw = mix(${lin(0x6a1a1c)}, ${lin(0xb24c45)}, strand * .85 + (A.r - .5) * .5); raw = mix(raw, ${lin(0xe9c9b4)}, fat * .72);
     // The heat goes through it: what is still raw gets paler.
     raw = mix(raw, mix(${lin(0xa8665a)}, ${lin(0xd0a08a)}, strand), smoothstep(.25, 1.5, all) * .9);
     vec3 meat = crust(v) * (.74 + .5 * strand) * (.9 + .22 * B.g); meat = mix(meat, crust(v * .8) * vec3(1.25, 1.18, 1.05), fat * .5); c3 = mix(raw, meat, cooked); charred = smoothstep(1.45, 1.9, v);
@@ -84,21 +92,21 @@ export const seared = (name = "seared") => { const m = turned(name, {
     // Fat boils where it lies on the iron, and a little on top of it.
     vec4 o = beads(vM.xz + vM.y * .6 + sd, .0058, fry * smoothstep(.3, .8, was) * (.3 + .7 * smoothstep(.012, .002, vY)) * (1. - charred), 1.9); c3 = mix(c3, c3 * 1.5 + ${lin(0xe8a850)} * .14, o.w * .7); lie -= vec3(o.x, 0., o.y) * o.w * .5; gloss = mix(gloss, .12, o.w);
     // ---------- what it has lain in ----------
-    // Sauce runs down it: thick in the hollows, thin on its edges.
-    coated = max(vside1.z, smoothstep(level + .0035 + .003 * (A.r - .5), level - .001, vY) * step(.0004, level)); coated *= .72 + .28 * smoothstep(.3, .6, A.g); vec3 film = hue * (.6 + .9 * smoothstep(.3, .8, A.r)); c3 = mix(c3, mix(c3 * mix(vec3(1.), hue * 5.5 + .1, .75), film, thick * (.38 + .3 * smoothstep(.35, .7, 1. - B.g))), coated);
-    gloss = mix(gloss, .09, coated); lie *= 1. - .58 * coated; oily = max(oily, coated); diffuseColor = vec4(c3, 1.);`.replace("float sd", "vec3 c3; float sd"),
-  light: "totalEmissiveRadiance += mirror(normal, eye, mix(.34, .05, coated)) * sheen(normal, eye, mix(.04, .075, coated)) * mix(.5, 1.25, oily) * (1. - .8 * charred) + diffuseColor.rgb * .06;",
+    // Sauce stays in the hollows and around its foot, and the crust looks out of it: dark, red where it is thin, and wet.
+    coated = max(vside1.z * mix(.3, 1., smoothstep(.66, .34, A.g * .55 + B.r * .45)), smoothstep(level + .0035 + .003 * (A.r - .5), level - .001, vY) * step(.0004, level));
+    vec3 through = c3 * vec3(.84, .3, .25) + hue * .55, film = hue * (.75 + .9 * A.r); c3 = mix(c3, mix(through, film, thick * (.2 + .5 * smoothstep(.55, .3, A.g))), coated);
+    gloss = mix(gloss, .1, coated); lie *= 1. - .4 * coated; oily = max(oily, coated); diffuseColor = vec4(c3, 1.);`.replace("float sd", "vec3 c3; float sd"),
+  light: "totalEmissiveRadiance += mirror(normal, eye, mix(.34, .07, coated)) * sheen(normal, eye, mix(.04, .05, coated)) * mix(.5, 1., oily) * (1. - .8 * charred) + diffuseColor.rgb * .08;",
 }); m.userData.uni.veins.value = grains()[2]; return m; };
 
 // ---------- berries ----------
-// Red and tight, with a little crown where the blossom was. burst: 1 when nothing is left of it but its skin.
+// Red and tight, with a little crown where the blossom was. kind: which one it is, and 1 when nothing is left of it but its skin, 2 when that is burnt.
 export const berry = (n = 6) => hull((x, y, z) => { const r = hypot(x, z), a = Math.atan2(z, x); return hypot(x, y * 1.04, z) * (1 + 0.16 * max(0, y) ** 6 * max(0, 1 - (r / 0.42) ** 2) - 0.05 * max(0, y) ** 5 * (0.5 + 0.5 * cos(a * 5)) * (r > 0.16 && r < 0.42 ? 1 : 0)); }, n);
 export const red = () => turned("berryred", {
   own: [["kind", 2]], uni: { sheet: null },
   paint: `
     float sd = vkind.x, r = length(vL.xz), crown = smoothstep(.44, .3, r) * smoothstep(.6, .8, vL.y); vec4 A = grain3(4., sd * 3.7); float side = 1. - clamp(dot(normalize(vI * normalize(vO)), normalize(vViewPosition)), 0., 1.);
     vec3 c = mix(${lin(0xa80a18)}, ${lin(0xd81e28)}, smoothstep(.35, .7, A.r) * .6 + fract(sd * 7.7) * .3); c = mix(c, ${lin(0x5c0512)}, smoothstep(.35, 1., side) * .75); c = mix(c, ${lin(0xff6a4a)}, .22 * smoothstep(.2, -.6, vL.y)); c = mix(c, ${lin(0x3a0a10)}, crown * (.55 + .45 * step(.5, fract(atan(vL.x, vL.z) * .796))));
-    c = mix(c, ${lin(0x4c0610)}, vkind.y * .7); gloss = mix(.13, .3, smoothstep(.5, .7, A.g)); lie = slope3(4., sd) * .07; diffuseColor = vec4(c, 1.);`,
+    c = mix(c, ${lin(0x4c0610)}, min(1., vkind.y) * .7); c = mix(c, ${lin(0x140808)}, clamp(vkind.y - 1., 0., 1.)); gloss = mix(.13, .3, smoothstep(.5, .7, A.g)); lie = slope3(4., sd) * .07; diffuseColor = vec4(c, 1.);`,
   light: "totalEmissiveRadiance += mirror(normal, eye, .06) * sheen(normal, eye, .05) * 1.3 + diffuseColor.rgb * vec3(.16, .07, .07);",
 });
-void sign; void min;
