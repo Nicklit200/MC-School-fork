@@ -36,7 +36,11 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 // @ts-ignore: three comes without types
-import { Group } from 'three'
+import { Group, Matrix4, Vector3 } from 'three'
+// @ts-ignore: plain JS game module
+import { Batch } from '../../sever/batch.js'
+// @ts-ignore: plain JS game module
+import { dice, reseed } from '../../sever/dice.js'
 // @ts-ignore: plain JS game module
 import * as pit from '../../sever/campfire.js'
 // @ts-ignore: plain JS game module
@@ -118,6 +122,29 @@ describe('Sever: the fire in a camp, on the map', () => {
       expect(w.objects.filter((v: any) => v !== o && far(v, o) < 2.4).map((v: any) => v.t), id).toEqual([])
     }
   })
+  it('nothing grows in it and nothing lies about there, and no blade of grass is right before his eyes', async () => {
+    const a = new Vector3(), b = new Vector3(), v = new Vector3(), m4 = new Matrix4()
+    for (const zone of ZONES) for (const [i, ground] of Object.keys(LANDS[zone].grounds).entries()) {
+      await breath()
+      const seed = i * 7919 + zone * 31, { w } = build(camp(zone, seed, ground)), id = [zone, ground, seed].join(' '), o = w.objects.find((q: any) => q.t === 'fire'), c = Math.cos(o.sits), n = Math.sin(o.sits), bed = o.g.position.y + 0.06, bad = new Set<string>()
+      // Where he sits he looks along z, and the fire is the middle: its large ring of stones is 0.8 m wide. Behind him nobody sees anything.
+      const look = (p: any, what: string) => { const X = p.x - o.x, Z = p.z - o.z, x = X * c - Z * n, z = X * n + Z * c; if (p.y > bed && Math.hypot(x, z) < 0.8) bad.add(what + ' in the fire'); if (p.y > 0.3 && Math.abs(x) < 0.4 && z > 0.3 && z < 1.5) bad.add(what + ' before his eyes') }
+      w.root.updateWorldMatrix(true, true)
+      w.root.traverse((m: any) => {
+        if (!m.isMesh || m.userData.falls || (!m.material.isMeshStandardMaterial && m.material.transparent)) return
+        for (let q = m; q; q = q.parent) if (q === o.g) return
+        const p = m.geometry.attributes.position, k = m.geometry.index
+        if (m.isInstancedMesh) { for (let j = 0; j < m.count; j++) { m.getMatrixAt(j, m4); if (m4.elements[5]) look(v.setFromMatrixPosition(m4).setY(1), 'a blade') } return }
+        for (let j = 0, all = k ? k.count : p.count; j < all; j += 3) for (const [q, r] of [[0, 1], [1, 2], [2, 0]]) { a.fromBufferAttribute(p, k ? k.getX(j + q) : j + q).applyMatrix4(m.matrixWorld); if (Math.hypot(a.x - o.x, a.z - o.z) > 4) break; b.fromBufferAttribute(p, k ? k.getX(j + r) : j + r).applyMatrix4(m.matrixWorld); for (let u = 0; u <= 1; u += 0.125) look(v.copy(a).lerp(b, u), 'something') }
+      })
+      expect([id, ...bad]).toEqual([id])
+    }
+  })
+  it('what is left out there is drawn all the same, only nobody sees it: so every saved wood stays as it was', () => {
+    const b = new Batch() as any, tuft = () => b.at(3, 4).on({ vary: 0.2 }, () => b.plant('grass', 0xffffff, 0, 0, 0.6, 0.5, 1, 2, 0.4))
+    reseed(11); tuft(); const fell = dice(), all = JSON.stringify([...b.squares.values()].map((q: any) => Object.values(q).map((u: any) => u.v)))
+    reseed(11); b.unseen(tuft); expect([dice(), JSON.stringify([...b.squares.values()].map((q: any) => Object.values(q).map((u: any) => u.v)))]).toEqual([fell, all]); expect(fell).not.toBe(11)
+  })
   it('has two logs to sit on that look at it, and he gets to all of it on his own feet', () => {
     for (const zone of ZONES) {
       const { w } = build(camp(zone, 4711 + zone)), o = w.objects.find((v: any) => v.t === 'fire'), logs = w.place.W.seats.filter((q: any) => q.kind === 'log' && far(q, o) < 2.4)
@@ -138,8 +165,8 @@ describe('Sever: the fire in a camp, in the game', () => {
   const op = (k: string) => document.querySelector('#overlay [data-op="' + k + '"]') as HTMLButtonElement
   const has = (...k: string[]) => (k.length ? k : ['meat', 'log', 'roast']).map((i) => inv.sumOf(s.bag, i))
   const empty = () => g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
-  // Whatever lies over the picture goes away by the clock on the wall, and that stands still here.
-  const quiet = () => { for (const q of ['#toast', '#banner']) { $(q).className = ''; $(q).textContent = '' } document.querySelectorAll('.brought').forEach((e) => e.remove()) }
+  // Whatever lies over the picture goes away by the clock on the wall, and that stands still here. By the same clock he has begun to speak in the test before.
+  const quiet = () => { g.bubble.hush(); for (const q of ['#toast', '#banner']) { $(q).className = ''; $(q).textContent = '' } document.querySelectorAll('.brought').forEach((e) => e.remove()) }
   // The loop of the game: either the picture through his own eyes, or the world.
   const step = (dt: number) => { if (g.crafts.on) g.crafts.frame(dt); else if (!g.panel.mode) { g.update(dt); g.animate(dt) } }
   const read = new Set<string>()
@@ -245,6 +272,30 @@ describe('Sever: the fire in a camp, in the game', () => {
     go({ meat: 6, log: 2 }, { times: 2 }); sit(6); play(40, good, () => roast()?.q?.turns >= 1); const slow = g.spawn('walker', s.x + 13.5, s.z, { alert: true }); play(40, good, () => now()?.k.log); expect([g.crafts.on, read.has('Сюда кто-то идёт'), has()]).toEqual([true, true, [0, 0, labor.yieldOf(6, 1)]]); expect(far(slow, s)).toBeGreaterThan(5)
     play(20, null, () => !g.crafts.on); expect(far(slow, s)).toBeGreaterThan(4)
   })
+  it('who strikes from afar has not struck yet when he stands again, and nobody sits down before such a one', () => {
+    go({ meat: 6, log: 2 }, { times: 2 }); const had = has(); sit(6); play(2); const f = g.spawn('spitter', s.x + 12, s.z, { alert: true }), hp = s.hp
+    play(20, null, () => !g.crafts.on); expect([g.crafts.on, s.hp >= hp, has()]).toEqual([false, true, had]); expect(far(f, s)).toBeGreaterThan(7.5)
+    // He spits from there, and it takes a moment until it comes down: so long he has to step out of the ring.
+    let t = 0; for (; t < 9 && s.hp > hp - 2; t += 1 / 30) step(1 / 30); expect(t).toBeGreaterThan(1.2); expect(t).toBeLessThan(9)
+    go({ meat: 6, log: 2 }, { times: 2 }); g.spawn('spitter', s.x + 7.8, s.z, { alert: true }); sit(6); expect([g.crafts.on, $('#toast').textContent]).toEqual([false, 'Здесь пока опасно. Сначала отбейтесь'])
+    // One who only walks is no danger at that distance.
+    go({ meat: 6, log: 2 }, { times: 2 }); g.spawn('walker', s.x + 7.8, s.z, { alert: true }); sit(6); expect(g.crafts.on).toBe(true)
+  })
+  it('what he came on may stand where he has got off it: it is not before his eyes', () => {
+    const wood = camp(1, 4711, 'glade'); s.built.push({ t: 'bike', x: 0, z: 0, rot: 0, store: Array(15).fill(null) }); s.cycle = { ...s.cycle, out: 'bike' }; s.zone = -1
+    for (const [u, v, seen] of [[0, 1, false], [0.3, 1.5, false], [-0.5, 0.6, false], [-1.9, -2.4, true], [2.6, -3, true]] as const) {
+      const o = go({ meat: 6, log: 2 }, { times: 2, wild: wood }), b = g.world.objects.find((q: any) => q.t === 'bike' && q.built), c = Math.cos(o.sits), n = Math.sin(o.sits), own = new Set<any>(); b.g.traverse((m: any) => m.isMesh && own.add(m.geometry)); expect(own.size).toBeGreaterThan(0)
+      Object.assign(b, { x: o.x + u * c + v * n, z: o.z - u * n + v * c }); b.g.position.set(b.x, b.g.position.y, b.z); b.g.rotation.y = o.sits + Math.PI / 2
+      sit(6); let there = false; now().scene.traverse((m: any) => { there ||= own.has(m.geometry) }); expect([u, v, there]).toEqual([u, v, seen]); now().drop()
+    }
+    s.built.pop(); s.cycle.out = ''; s.zone = -1; go({})
+  })
+  it('what flies over his head out there is gone when he gets up, and what he has earned is not', () => {
+    go({ meat: 6, log: 2 }, { times: 2 }); document.querySelectorAll('#floats > *').forEach((e) => e.remove()); Object.assign(s, { food: 0, hp: 80 }); sit(6); play(60)
+    const said = [...document.querySelectorAll('#floats > span')].map((e) => e.textContent); expect(s.hp).toBeLessThan(75); expect(said.filter((t) => t === '−2').length).toBeLessThan(2); expect(said).toContain('+' + labor.yieldOf(6, 1) + ' Жареное мясо')
+    // The blow that has brought him to his feet he still reads.
+    go({ meat: 6, log: 2 }, { times: 2 }); sit(6); play(3); g.hurtHero(8); const now2 = [...document.querySelectorAll('#floats > span')].map((e) => e.textContent); play(0.1, null); expect(g.crafts.on).toBe(false); expect([...document.querySelectorAll('#floats > span')].map((e) => e.textContent)).toContain(now2.at(-1))
+  })
   it('a blow brings him to his feet in the same moment, hunger does not, and who dies there dies as anywhere', async () => {
     go({ meat: 6, log: 2 }, { times: 2 }); const had = has(); sit(6); play(3); g.hurtHero(8); play(0.05, null); expect([g.crafts.on, has(), document.querySelector('#hands')]).toEqual([false, had, null])
     // He is starving, and that is why he sits there.
@@ -303,6 +354,9 @@ describe('Sever: the fire in a camp, in the game', () => {
     go({ meat: 6, log: 2 }, { times: 2 }); s.follow = { k: 'carpenter', hp: 100, left: 0, wave: 3 }; g.load(false); empty(); const o = fire(); Object.assign(s, { x: o.x + Math.sin(o.sits) * 1.5, z: o.z + Math.cos(o.sits) * 1.5 }); Object.assign(g.mate, { x: s.x + 1.2, z: s.z + 1.2 }); step(1 / 30)
     sit(6); play(60); expect([g.crafts.on, has(), g.mate?.k, s.follow.hp, far(g.mate, s) < 4]).toEqual([false, [0, 0, labor.yieldOf(6, 1)], 'carpenter', 100, true])
     bag(s, { meat: 6, log: 2 }); sit(6); play(2); expect(g.crafts.on).toBe(true); g.spawn('walker', g.mate.x + 2, g.mate.z + 1, { alert: true }); play(1, null, () => !g.crafts.on); expect([g.crafts.on, has()]).toEqual([false, [6, 2, 0]])
+    // Or when he goes down somewhere else: nobody roasts his meat while that one calls for him. Whoever lies there already has waited so long.
+    empty(); bag(s, { meat: 6, log: 2 }); sit(6); play(2); Object.assign(g.mate, { x: s.x + 9, z: s.z + 3 }); s.follow.hp = 0; play(0.2, null); expect([g.crafts.on, g.mate.down, has()]).toEqual([false, true, [6, 2, 0]])
+    sit(6); play(1); expect(g.crafts.on).toBe(true); now().drop()
     s.follow = null; g.load(false); empty(); expect(g.mate).toBe(null)
   })
   it('leaves nothing behind: no drawing, no drop of rain, and what the wood has lent is whole', () => {
