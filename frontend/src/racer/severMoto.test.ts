@@ -379,9 +379,10 @@ describe('Sever ride on the motorcycle', () => {
 
   it('makes the road emptier with everybody it takes along, and only once', () => {
     const s: any = {}, { run } = go(town, { seed: 3, by: 'moto', hp: 1e4, max: 1e4, kind: 'normal', shots: 12 }), n = left(s, town).reduce((a: number, b: number) => a + b, 0)
-    expect(run.killed.length).toBeGreaterThan(5)
-    const end = finishRun(s, run)
-    expect([end.killed, left(s, town).reduce((a: number, b: number) => a + b, 0)]).toEqual([run.killed.length, n - run.killed.length])
+    expect(run.killed.length).toBeGreaterThan(2)
+    // There are few of them on two wheels, so each of them counts for three.
+    const end = finishRun(s, run), gone = run.killed.length * 3
+    expect([end.killed, left(s, town).reduce((a: number, b: number) => a + b, 0)]).toEqual([gone, n - gone])
     expect(finishRun(s, run)).toBe(end)
   })
 

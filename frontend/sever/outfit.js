@@ -9,7 +9,7 @@ import { arrange } from "./stock.js";
 // cost: the metal first, then what he finds by the handful. Nothing of it is rare, all of it is work: together it is as much as the
 // motorcycle itself. gives: what it is good for, on one line.
 export const KIT = {
-  ram: { name: "Таран", cost: { steel: 8, bolts: 12, rubber: 8, bearing: 4, gasket: 6 }, gives: "Громилы отлетают сами", note: "Плуг из труб перед колесом. Громила больше не сбросит вас с седла." },
+  ram: { name: "Таран", cost: { steel: 8, bolts: 12, rubber: 8, bearing: 4, gasket: 6 }, gives: "Ящики и громилы отлетают", note: "Плуг из труб. Ящики и бочки разлетаются, громила не сбросит вас." },
   plates: { name: "Щитки", cost: { plate: 8, bolts: 14, rubber: 8, gasket: 8 }, gives: "Вдвое меньше урона", note: "Сталь по бокам и щиты на руле. Удары и падения бьют вдвое слабее." },
   lamp: { name: "Прожектор", cost: { ingot: 4, copperbar: 2, wire: 12, bulb: 6, fuse: 4 }, gives: "В тумане видно дальше", note: "Большая фара и две малых. Громилу видно почти на секунду раньше." },
   spikes: { name: "Шипы", cost: { steel: 4, nails: 20, rubber: 10, spoke: 16 }, gives: "Быстрее уворот, меньше заминок", note: "Стальные зубья на шинах. Мотоцикл держит землю и резко уходит вбок." },

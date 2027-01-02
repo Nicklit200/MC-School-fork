@@ -14,7 +14,7 @@ import { SIDES } from "./roadside/index.js";
 import { poolAt, tarmac } from "./highway.js";
 import { edges, turf } from "./roadside/wide.js";
 import { rock, things } from "./roadside/things.js";
-import { LIGHT, SOFT } from "./ramming.js";
+import { BREAKS, LIGHT, SOFT } from "./ramming.js";
 import { createRide } from "./chaseview.js";
 import { createGrasp } from "./grasp.js";
 import { createBehind } from "./behind.js";
@@ -258,7 +258,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     const field = new T.Group();
     scene.add(field);
     // What a car can throw aside is drawn piece by piece, so that it can fly: seen from its own middle.
-    const loose = feel.car ? run.things.filter((o) => LIGHT.includes(o.k)) : [];
+    const fly = feel.car ? LIGHT : hung?.ram || hung?.turbo ? BREAKS : [], loose = run.things.filter((o) => fly.includes(o.k));
     things(tools, run.things.filter((o) => !loose.includes(o)));
     faces += tools.build(field);
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });

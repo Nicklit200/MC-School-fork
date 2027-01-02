@@ -371,7 +371,7 @@ export function drop(run, f) {
   f.fell = f.z;
   run.killed.push(f.id);
   // That was the last one of this road: from the next time on it is free. This run he plays to its end all the same, and nobody makes way for him.
-  if (run.living && run.killed.length >= run.living) run.free = true;
+  if (run.living && run.killed.length * worth(run) >= run.living) run.free = true;
 }
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
 // holds the hero, heal with what a bandage gives. Returns what happened.
@@ -584,13 +584,15 @@ export const canShoot = (run, f) => { const away = f.z - run.m; return run.feel?
 
 // The end of an attempt. Only a run to the far end counts, and it counts once. Everybody he has got is one less, around
 // the landmark where he fell or, if nobody is left there, around the next one.
+// On two wheels only a few of them come near him, so each one he gets rid of there counts for three: the road gets free in as many rides as ever.
+export const worth = (run) => (run.chase ? 3 : 1);
 export function finishRun(s, run) {
   const road = ROADS[run.road], p = progressOf(s, road);
   if (p.last?.id === run.id) return p.last;
   if (run.state !== "done") return null;
   const before = isClear(s, road), was = cleared(s, road);
   let n = 0;
-  for (const id of run.killed) {
+  for (const id of run.killed.flatMap((id) => Array(worth(run)).fill(id))) {
     const f = run.foes.find((o) => o.id === id), m = f ? (run.back ? road.length - f.z : f.z) : 0, rest = left(s, road);
     const at = road.groups.map((g, i) => [i, Math.abs(g.at - m)]).filter(([i]) => rest[i]).sort((a, b) => a[1] - b[1])[0];
     if (!at) break;
