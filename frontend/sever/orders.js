@@ -10,7 +10,7 @@ import { glyph } from "./icons.js";
 import { isMod } from "./gunmods.js";
 import { isGun } from "./guns.js";
 import { form, lives } from "./people.js";
-import { most } from "./stock.js";
+import { most, wider } from "./stock.js";
 import * as labor from "./labor.js";
 import { AFTER, gone, news, told as said } from "./forage.js";
 import * as village from "./village.js";
@@ -54,13 +54,15 @@ export function createOrders(g) {
     const { why, k: what } = works.waits(s, k);
     if (why === "dead") return [glyph("boot"), "Ждёт, у дома мертвецы", "Потом пойдёт " + AFTER[k], true];
     if (why === "walk") return [glyph("boot"), "Собирается " + AFTER[k], "Скоро выйдет", true];
-    if (why === "lack") return [art(what), small ? 'Ждёт: <i class="miss">' + art(what) + "</i>" : "Ждёт материал", ITEMS[what].name];
-    if (why === "full") return [glyph("turn"), "Склад почти полон", "Освободите место на полках"];
+    if (why === "lack") return [art(what), small ? 'Ждёт: <i class="miss">' + art(what) + "</i>" : "Ждёт материал", sumOf(s.chest, what) ? "Последнее оставляет вам" : ITEMS[what].name];
+    if (why === "full") return [glyph("shelf"), "На складе мало места", wider(s)];
     if (why === "done") return [glyph("turn"), "Запас готов", "Можно заказать ещё", true];
     return [glyph("plus"), small ? form(k, "Свободен", "Свободна") : "Заказов нет", form(k, "Свободен, ждёт дела", "Свободна, ждёт дела")];
   }
+  // He is out, and there is an order for which everything lies there: that calls him home.
+  const called = (q) => !!q.out && q.lacks.some((v) => !v);
   // In words beside his face. What is missing is shown in pictures: words would push his name out of the row.
-  const state = (q, art) => (q.off ? form(q.who, "Голодный", "Голодная") + ", не работает" : q.full ? "Склад полон" : q.out ? gone(q.who) : q.stuck ? "Нет: " + missing(q.stuck, art) : q.jobs.length ? "Ещё " + works.span(q.sum) : q.extra ? "Делает запас" : idle(q.who, art, true)[1]);
+  const state = (q, art) => (q.off ? form(q.who, "Голодный", "Голодная") + ", не работает" : q.full ? "Склад полон" : called(q) ? "Идёт домой" : q.out ? (q.out.here ? "Уже во дворе" : gone(q.who)) : q.stuck ? "Нет: " + missing(q.stuck, art) : q.jobs.length ? "Ещё " + works.span(q.sum) : q.extra ? "Делает запас" : idle(q.who, art, true)[1]);
   const face = (k) => '<i class="pic" style="background-image:url(' + g.views.face(k) + ')"></i>';
   // His own work at this station: over the fire it goes on while he looks, with his hands it waits until he is back at it.
   function mine(t, art) {
@@ -76,9 +78,9 @@ export function createOrders(g) {
   }
   const rows = (t, art) => mine(t, art) + row(t, art);
   // What the window shows, in one line: as long as it stays the same only the numbers in it change.
-  const sum = (t) => { const q = works.stateOf(s, t), m = labor.mineOf(s, t); return JSON.stringify([q.jobs.map((v, i) => [v.k, v.n, v.done, v === q.at, !!q.lacks[i]]), q.extra?.k, q.stuck, q.full, q.off, !!q.out, q.free && !q.extra && works.waits(s, t), m && [m.k, m.n, m.done, m.full !== undefined]]); };
-  // Does anything go on here now?
-  const alive = (t) => (!!labor.mineOf(s, t) && !labor.waits(s, t)) || !!works.busyAt(s, works.masterOf(t));
+  const sum = (t) => { const q = works.stateOf(s, t), m = labor.mineOf(s, t); return JSON.stringify([q.jobs.map((v, i) => [v.k, v.n, v.done, v === q.at, !!q.lacks[i]]), q.extra?.k, q.stuck, q.full, q.off, !!q.out, !!q.out?.here, q.free && !q.extra && works.waits(s, t), m && [m.k, m.n, m.done, m.full !== undefined]]); };
+  // Does anything go on here now? Whoever is on his way home for an order is waited for as well.
+  const alive = (t) => (!!labor.mineOf(s, t) && !labor.waits(s, t)) || !!works.busyAt(s, works.masterOf(t)) || (!!works.outOf(s, works.masterOf(t)) && called(works.stateOf(s, t)));
   // The numbers run on where they stand: no button is exchanged under his finger.
   function live(t, root) {
     const q = works.stateOf(s, t), m = labor.mineOf(s, t), put = (e, text) => { if (e && e.textContent !== text) e.textContent = text; };
@@ -130,7 +132,7 @@ export function createOrders(g) {
     // His own hands. A weapon has no time: he puts it together himself. What waits half done here goes on with this button. As long as
     // nobody does it for him yet, this is the golden one.
     const made = !!GUNPARTS[k] && !mastered(s, k), laid = made ? onTable(s, k).n : 0, goes = begun && !labor.burns(t, begun) && begun.k === k, self = labor.played(t, k) && !mastered(s, k), sure = (!!GUNPARTS[k] || labor.played(t, k)) && mastered(s, k), lesson = works.lesson(s, k), mine = home && !lesson ? "teal" : "gold wide", own1 = locked || r.order ? "" : goes ? btn("order:go", "<span>Продолжить" + small(labor.count(begun) + (self || sure ? "" : ", " + secs(labor.rest(begun, s)))) + "</span>", mine) : btn("make", "<span>" + (laid ? "Продолжить, " + laid + " из " + GUNPARTS[k].length : gun || it.power ? "Собрать" : forged(k) ? "Выковать" : DO[t] || "Сделать") + many(mineN) + small(!can ? "" : sure ? "сразу" : gun ? "" : begun && begun.k !== k && !made ? "вместо: " + low(ITEMS[begun.k].name) : self || made ? "своими руками" : secs(labor.takes(s, k, mineN))) + "</span>", mine, !can);
-    const put = home ? btn("order:put", "<span>Заказать" + many(m) + small(lesson ? "сначала сами: " + lesson[0] + " из " + lesson[1] : works.span(p.sec) + (less ? ", дешевле" : "")) + "</span>", (lesson ? "teal" : "gold wide") + (no || s.count["once:order"] ? "" : " first"), !!no || !!s.wave) : "";
+    const put = home ? btn("order:put", "<span>Заказать" + many(m) + small(lesson ? "сначала сами: " + lesson[0] + " из " + lesson[1] : works.span(p.sec) + (less ? ", дешевле" : "")) + "</span>", (lesson ? "teal" : "gold wide") + (no || s.count["once:order"] ? "" : " first"), !!no) : "";
     // Beside the order: so many of it always lie ready, if he says so once.
     const kept = works.kept(s, k), keep = home && works.piles(k) && works.able(s, k) && !lesson ? btn("order:keep", "<span>" + (kept || ready(k, n)) + small(kept ? "держит" : "держать") + "</span>", "keep" + (kept ? " on" : "")) : "";
     return '<section class="plan make' + (home || hall ? " hall" : "") + (word ? " told" : "") + '"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [gradeTag(k), r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + pin(k) + "</div>" + tale(k) + ((tabled(k) || labor.played(t, k)) && !locked && !r.order && hands !== false ? skillLine(s, k) : "") + (own?.(k) || "") + mats + word + dial + (own1 + put ? "<footer" + (keep ? ' class="trio">' : ">") + own1 + put + keep + "</footer>" : "") + "</section>";
@@ -210,8 +212,9 @@ export function createOrders(g) {
   function done(list) {
     if (s.zone) return void (pile = {});
     for (const { t, k, n, out } of list) if (!out) (pile[t] ??= {})[k] = (pile[t][k] || 0) + n;
-    // What somebody has brought is read where he puts it down.
-    list.filter((q) => q.out).forEach(({ who, k, n }, i) => { const o = g.where?.(who); if (o) g.float({ x: o.x, z: o.z + i * 0.6 }, "+" + n + " " + ITEMS[k].name, k); });
+    // What somebody has brought is read where he puts it down, and when there is no room for any of it, that.
+    const come = list.filter((q) => q.out), put = come.filter((q) => q.n);
+    (put.length ? put : come.slice(0, 1)).forEach(({ who, k, n }, i) => { const o = g.where?.(who); if (o) g.float({ x: o.x, z: o.z + i * 0.6 }, n ? "+" + n + " " + ITEMS[k].name : "Склад полон", n ? k : ""); });
     for (const [t, made] of Object.entries(pile)) {
       if (s.time - (shown[t] ?? -PAUSE) < PAUSE && !list.some((q) => q.t === t && q.all)) continue;
       const o = g.station(t);
@@ -233,7 +236,7 @@ export function createOrders(g) {
     if (k) { said(s, k); spoke = s.time; g.play("task"); return void (wish = k); }
     if (!wish || !works.stateOf(s, wish).free || works.hands(s, wish)) return;
     const { why, k: what } = works.waits(s, wish);
-    if (why !== "lack" || g.tell(wish, works.says("lack", wish, 0, { [what]: 1 }))) wish = "";
+    if (why !== "lack" || g.tell(wish, sumOf(s.chest, what) ? works.spares(what) : works.says("lack", wish, 0, { [what]: 1 }))) wish = "";
   }
   // For the card at home: { who, things: [thing, how many], more: in words, lack: [thing, how many] }.
   const told = () => works.harvest(s).map(([k, made, stuck, full]) => ({ who: FOLK[k].name, things: made, more: full ? "склад полон" : stuck.length ? "не хватает" : "", lack: full ? [] : stuck }));

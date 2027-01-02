@@ -110,7 +110,7 @@ export function createSaddle(g) {
       const f = FEEL[o.t], [u, v] = seen(o, s), q = spot(o, 0, clamp(v, -f.long, f.long)), d = hypot(q.x - s.x, q.z - s.z);
       if (d >= bd || (world().place ? world().place.parted(s, q, 0) : apart(s, q))) continue;
       // Behind it stands its box, at home as well. Before its front wheel his hand means what can be hung on the motorcycle, see outfit.js.
-      const box = o.built.store, n = box ? box.filter(Boolean).length : 0, back = !!box && v < -f.long * 0.62, no = still(s, o.t), tune = o.t === "moto" && v > f.long && abs(u) < 0.6 && !o.down && !s.zone && !s.wave && !!garageOf(s) && many(s) < KITS.length;
+      const box = o.built.store, n = box ? box.filter(Boolean).length : 0, back = !!box && v < -f.long * 0.62, no = still(s, o.t), tune = o.t === "moto" && v > f.long && abs(u) < 0.6 && !o.down && !s.zone && !!garageOf(s) && many(s) < KITS.length;
       bd = d;
       best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back || tune ? spot(o, 0, back ? -0.75 : 0.75) : { x: o.x, z: o.z }, { what: back ? "box" : tune ? "tune" : "sit", gap: d, no });
       best.label = back ? BOX[o.t] + ": " + n + " из " + box.length : tune ? "Улучшить мотоцикл" : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
@@ -215,7 +215,7 @@ export function createSaddle(g) {
     g.play("prop", 0.6);
     show(true);
     // Whoever gets on at home wants to go somewhere: the map lies before him. When he closes it he sits there and may ride about.
-    if (!s.zone && !s.wave && !g.hunted(7)) g.whither();
+    if (!s.zone && !g.hunted(7)) g.whither();
   }
   function rides(dt, dir) {
     // The first time that he sits on something and has it in his hands.

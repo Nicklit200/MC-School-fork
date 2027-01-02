@@ -6,7 +6,8 @@ import { form, lives } from "./people.js";
 import { PARTS, homeOf } from "./estate.js";
 import { arrange, stow, wider } from "./stock.js";
 import { beds, hers, kept, made as growing, ripe, starving, tend } from "./field.js";
-import { self } from "./forage.js";
+import { besieged, least, self } from "./forage.js";
+import { victories, level as fenced } from "./siege.js";
 
 // ---------- the numbers ----------
 // A day of the settlement in seconds of play, the meals in it, and how much food one person needs for all of them. One unit
@@ -21,7 +22,7 @@ export const SPARE = 2;
 export const GLAD = 70, SAD = 35, SWIFT = 1.25, OFTEN = 2;
 // What a meal is worth to it: so much for a poor one, and so much more for every step it is better.
 const POOR = 15, STEP = 20, FIRST = 60, LONG = 300, RECENT = 6;
-// What comes on top: a house of his own, the strong house, a beaten horde for a day, his favourite food in the last meals.
+// What comes on top: a house of his own, the strong house, a crowd driven off from the fence for a day, his favourite food in the last meals.
 const OWN = 8, STRONG = 6, WON = 10, LIKED = 6;
 
 // ---------- what there is to eat ----------
@@ -83,9 +84,9 @@ const LACK = { [SWEET]: "сладкого", [MEATY]: "мяса, тушёнки �
 // What would go into it for everybody who lives here now: list of [what, how many], or lack: what is missing, in words and in
 // the same numbers as on the plate. What was in the pot the last time comes last, so that every day tastes different as long
 // as there is a choice.
-// meals: for so many of them, a whole day if nothing else is said.
-export function recipe(s, id, meals = TIMES) {
-  const { need, parts } = DISHES[id], heads = Math.max(1, souls(s).length), all = larder(s).filter((o) => o.free), old = s.village?.late || [], list = [];
+// meals: for so many of them, a whole day if nothing else is said. modest: some of everything stays on the shelves.
+export function recipe(s, id, meals = TIMES, modest = false) {
+  const { need, parts } = DISHES[id], heads = Math.max(1, souls(s).length), all = larder(s).filter((o) => o.free).map((o) => (modest ? { ...o, units: Math.max(0, o.n - o.kept - least(o.k)) * unitOf(o.k) } : o)), old = s.village?.late || [], list = [];
   for (const [fits, share] of parts) {
     const units = (heads * need * share * meals) / TIMES, much = (k) => Math.max(1, Math.round(units / unitOf(k))), left = all.filter((v) => fits.includes(v.k) && v.units && !list.some(([k]) => k === v.k));
     const o = left.filter((v) => v.units >= much(v.k) * unitOf(v.k)).sort((a, b) => old.includes(a.k) - old.includes(b.k))[0];
@@ -108,10 +109,10 @@ function blend(all, units) {
 export const HOLDS = TIMES * 2;
 export const roomy = (s) => (s.village?.pot.length || 0) + TIMES <= HOLDS;
 // Cooks for a day, or for so many meals. Returns how much food went in, or nothing.
-export function cook(s, id, meals = TIMES) {
+export function cook(s, id, meals = TIMES, modest = false) {
   const v = s.village;
   if (!v || s.zone || !DISHES[id] || !built(s, "pot") || !roomy(s)) return 0;
-  const { list } = recipe(s, id, meals);
+  const { list } = recipe(s, id, meals, modest);
   if (!list.length) return 0;
   for (const [k, n] of list) cut(s, k, n);
   arrange(s);
@@ -121,17 +122,17 @@ export function cook(s, id, meals = TIMES) {
   return list.reduce((a, [k, n]) => a + n * unitOf(k), 0);
 }
 // Every day by itself: what he has chosen, and when there is not enough for that, something simpler. Without a word from him Галина cooks a good
-// dinner in her big kitchen, see forage.js. NONE: he has said that nobody is to cook by himself.
-export const NONE = "none";
+// dinner in her big kitchen, see forage.js, and leaves him some of everything it takes. NONE: he has said that nobody is to cook by himself.
+export const NONE = "none", unasked = (s) => !s.village.auto;
 export const daily = (s) => (s.village.auto === NONE ? "" : s.village.auto || (self(s, "farmer") ? "dinner" : ""));
 export function choose(s, id) { s.village.auto = daily(s) === id ? (self(s, "farmer") ? NONE : "") : id; }
-const next = (s) => (daily(s) && built(s, "pot") ? Object.keys(DISHES).slice(0, Object.keys(DISHES).indexOf(daily(s)) + 1).reverse().find((id) => !recipe(s, id).lack) || "" : "");
+const next = (s) => (daily(s) && built(s, "pot") ? Object.keys(DISHES).slice(0, Object.keys(DISHES).indexOf(daily(s)) + 1).reverse().find((id) => !recipe(s, id, TIMES, unasked(s)).lack) || "" : "");
 function kettle(s, v) {
   if (!daily(s) || !built(s, "pot") || v.pot.length) return 0;
   const id = next(s);
-  if (id) return cook(s, id);
+  if (id) return cook(s, id, TIMES, unasked(s));
   // Not enough for the whole day: then for two meals, or for one.
-  for (let i = TIMES - 1; i; i--) { const n = cook(s, Object.keys(DISHES)[0], i); if (n) return n; }
+  for (let i = TIMES - 1; i; i--) { const n = cook(s, Object.keys(DISHES)[0], i, unasked(s)); if (n) return n; }
   return 0;
 }
 
@@ -140,7 +141,7 @@ export const souls = (s) => Object.keys(s.folk || {}).filter((k) => FOLK[k] && l
 // The first one has just moved in, or the game is older than the settlement: everybody has a full first day before him, and
 // nothing is asked for the time before. t: the last meal that has been counted, had: what lay there when he was last seen at home.
 function begin(s) {
-  return (s.village = { t: s.time + DAY - MEAL, at: s.time, go: s.trips, had: stock(s), over: 0, log: [], same: ["", 0], mood: {}, lock: { ...LOCK }, pot: [], late: [], auto: "", hungry: 0, grown: {}, won: [s.hordes || 0, -DAY] });
+  return (s.village = { t: s.time + DAY - MEAL, at: s.time, go: s.trips, had: stock(s), over: 0, log: [], same: ["", 0], mood: {}, lock: { ...LOCK }, pot: [], late: [], auto: "", hungry: 0, grown: {}, won: [victories(s), -DAY] });
 }
 export const idle = (s) => (s.village?.hungry || 0) >= TIMES;
 // One meal for all of them, out of the pot or from the shelves. out: the sum of it, for whoever asked.
@@ -194,7 +195,7 @@ function table(v) {
   for (let i = 0; i < RECENT; i++) { const w = RECENT - Math.floor(i / 2), q = v.log[v.log.length - 1 - i]?.[0] ?? 2; sum += w * (q < 0 ? 0 : POOR + STEP * q); all += w; }
   return sum / all;
 }
-// A victory over the horde is remembered for a day.
+// A victory at the fence is remembered for a day.
 const won = (s) => s.time - s.village.won[1] < DAY;
 export function deserves(s, k) {
   const v = s.village, fond = TASTE[k]?.kinds || [];
@@ -203,7 +204,7 @@ export function deserves(s, k) {
 function feel(s, v) {
   const near = 1 - Math.exp(-Math.max(0, s.time - v.at) / LONG);
   v.at = s.time;
-  if (s.hordes > v.won[0]) v.won = [s.hordes, s.time];
+  if (victories(s) > v.won[0]) v.won = [victories(s), s.time];
   v.mood = Object.fromEntries(souls(s).map((k) => { const m = v.mood[k] ?? FIRST; return [k, +(m + (deserves(s, k) - m) * near).toFixed(2)]; }));
 }
 export const moodOf = (s, k) => Math.round(s.village?.mood[k] ?? FIRST);
@@ -308,7 +309,7 @@ export function advice(s) {
   if (pot && !free.some((o) => SWEET.includes(o.k))) add("sweet", "Привезти сладкое", "Шоколад или варенье: без них не бывает пира", "");
   else if (pot && daily(s) !== "feast" && !recipe(s, "feast").lack) add("feast", "Устроить пир", "Для него всё есть", "pot");
   if (!s.home?.grade && s.folk.carpenter) add("strong", "Построить крепкий дом", missing({ ...s, zone: 0 }, nextLevel(s.home)?.cost || LEVELS.house[0].cost).length ? "Откройте «Базу»: там видно, чего не хватает" : "Всё для него уже есть", "base:house");
-  if (!won(s) && built(s, "bench")) add("horde", built(s, "siren") ? "Отбить Орду" : "Построить сирену", "Победу над Ордой помнят целый день", built(s, "siren") ? "" : "base:mast");
+  if (!won(s) && (!fenced(s) || besieged(s))) add("siege", fenced(s) ? "Отогнать мертвецов от забора" : "Поставить забор", "Победу у забора помнят целый день", fenced(s) ? "" : "base:fence");
   if (!st.tone && free.length > 1) add("more", "Привезти ещё другой еды", "Сейчас на полках видов еды: " + free.length, "");
   if (!st.tone) add("keep", "Держать запас хотя бы на два дня", "Сейчас его хватит " + lasting(st), "");
   add("talk", "Почаще бывать дома", "За общим столом веселее", "");
@@ -336,7 +337,7 @@ export function sound(s) {
     log: arr(v.log).filter((q) => Array.isArray(q) && fine(q[0]) && known(q.slice(1))).slice(-RECENT), same: arr(v.same).length === 2 && fine(v.same[1]) ? [String(v.same[0]), v.same[1]] : ["", 0],
     mood: Object.fromEntries(Object.entries(obj(v.mood)).filter(([k, m]) => FOLK[k] && fine(m)).map(([k, m]) => [k, Math.max(0, Math.min(100, m))])), lock: Object.fromEntries(Object.keys(obj(v.lock)).filter((k) => ITEMS[k]?.food && v.lock[k]).map((k) => [k, 1])),
     pot: arr(v.pot).filter((q) => Array.isArray(q) && DISHES[q[0]] && known(q.slice(1))).slice(0, HOLDS), late: arr(v.late).filter((k) => ITEMS[k]?.food), auto: DISHES[v.auto] || v.auto === NONE ? v.auto : "", hungry: Math.max(0, Math.floor(+v.hungry) || 0), grown: Object.fromEntries(Object.entries(obj(v.grown)).filter(([, n]) => fine(n) && n >= 0)),
-    won: arr(v.won).length === 2 && v.won.every(fine) ? v.won : [s.hordes || 0, -DAY],
+    won: arr(v.won).length === 2 && v.won.every(fine) ? v.won : [victories(s), -DAY],
   };
   return s;
 }

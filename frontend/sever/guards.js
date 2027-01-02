@@ -25,8 +25,8 @@ export function createGuards(g) {
     // Whatever he was doing he puts down.
     if (p.pal) p.pal = p.pal.pal = null;
     for (const t in p.tools) p.tools[t].visible = false;
-    // out: nobody in life.js wants anything of him now.
-    Object.assign(p, { guard: m, out: m, inside: false, seat: null, at: null, way: null, aside: null, carry: null, load: false, lit: 0, v: 0, w: 0, sit: 0, ...(p.low !== undefined ? { low: 0 } : {}) });
+    // out: nobody in life.js wants anything of him now. And whoever was on the grass outside, off or come, sets out anew afterwards.
+    Object.assign(p, { guard: m, out: m, off: null, come: null, inside: false, seat: null, at: null, way: null, aside: null, carry: null, load: false, lit: 0, v: 0, w: 0, sit: 0, ...(p.low !== undefined ? { low: 0 } : {}) });
     Object.assign(o, { x: m.x, z: m.z, empty: true });
     o.g.visible = true;
     rig.head.rotation.y = 0;

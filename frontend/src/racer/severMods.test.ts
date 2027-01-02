@@ -18,6 +18,8 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { giveBack, goods, grab, stash, worth } from '../../sever/pack.js'
 // @ts-ignore: plain JS game module
+import { handOver } from '../../sever/power.js'
+// @ts-ignore: plain JS game module
 import { fill, remember } from '../../sever/finds.js'
 // @ts-ignore: plain JS game module
 import { lineOf } from '../../sever/wear.js'
@@ -116,6 +118,8 @@ describe('Sever: a gun carries what is put on it', () => {
 
   it('goes with it through every list: backpack, hand, shelves, trunk, and back again', () => {
     const s = home(), mine = gun('smg', 700, 'silencer', 'laser', 'bigmag')
+    // The third place as well.
+    s.skills = { ...s.skills, hands: 1 }
     s.bag[0] = { ...mine }
     expect(inv.equip(s, s.bag, 0)).toBe(true)
     expect(s.gear.gun).toEqual(mine)
@@ -254,6 +258,7 @@ describe('Sever: a gun that is used up', () => {
 
   it('makes room for a good one with one tap before he sets out, and stays at home itself', () => {
     const s = home()
+    s.gear.weapon = { k: 'axe', n: 1, w: 50 }
     s.gear.gun = gun('smg', 0, 'laser', 'bigmag')
     s.chest[0] = gun('pistol', 30)
     s.chest[1] = gun('rifle', 0)
@@ -265,6 +270,60 @@ describe('Sever: a gun that is used up', () => {
     s.chest[20] = gun('rifle', 200)
     grab(s, 'chest', 20)
     expect([s.gear.gun.k, s.bag.filter(Boolean)]).toEqual(['rifle', [gun('pistol', 30)]])
+  })
+
+  it('is the first thing that leaves his hands, whatever he takes into them, and never pushes out one that fires', () => {
+    const axe = { k: 'axe', n: 1, w: 50 }, bat = { k: 'bat', n: 1, w: 40 }, s = home(), lies = () => s.chest.filter((o: any) => ITEMS[o?.k]?.slot === 'gun')
+    // With one hand free a good gun takes its place all the same, before he sets out: it would only be carried about.
+    s.gear.gun = gun('smg', 0, 'laser')
+    s.chest[0] = gun('pistol', 30, 'silencer')
+    grab(s, 'chest', 0)
+    expect([s.gear.weapon, s.gear.gun, lies()]).toEqual([null, gun('pistol', 30, 'silencer'), [gun('smg', 0, 'laser')]])
+    // With both hands full a blade takes the place of the one that has jammed, and not that of the good gun.
+    for (const [weapon, second] of [[gun('pistol', 30), gun('smg', 0, 'laser')], [gun('smg', 0, 'laser'), gun('pistol', 30)]]) {
+      const t = home()
+      Object.assign(t.gear, { weapon, gun: second })
+      t.chest[0] = { ...axe }
+      grab(t, 'chest', 0)
+      expect([t.gear.weapon, t.gear.gun].map((o: any) => o.k).sort(), weapon.k).toEqual(['axe', 'pistol'])
+      expect(t.chest.filter((o: any) => o?.k === 'smg')).toEqual([gun('smg', 0, 'laser')])
+      // Out there the two change places.
+      const u = home()
+      u.zone = 1
+      Object.assign(u.gear, { weapon, gun: second })
+      u.bag[0] = { ...bat }
+      expect(inv.equip(u, u.bag, 0)).toBe(true)
+      expect([[u.gear.weapon.k, u.gear.gun.k].sort(), u.bag[0]]).toEqual([['bat', 'pistol'], gun('smg', 0, 'laser')])
+    }
+    // One that has jammed itself has no claim to the place of another one.
+    const v = home()
+    Object.assign(v.gear, { weapon: { ...axe }, gun: gun('pistol', 30) })
+    v.chest[0] = gun('smg', 0)
+    grab(v, 'chest', 0)
+    expect([v.gear.weapon.k, v.gear.gun.k, v.bag[0]]).toEqual(['axe', 'pistol', gun('smg', 0)])
+  })
+
+  it('keeps what is on it when somebody gives him something, and when an older game has to find another place for it', () => {
+    // A present takes the place of a gun that has jammed, and that goes into his backpack as it is.
+    const s = home()
+    s.zone = 1
+    Object.assign(s.gear, { weapon: { k: 'axe', n: 1, w: 50 }, gun: gun('pistol', 0, 'silencer', 'laser') })
+    expect(handOver(s, 'sledge', 60)).toBe('Кувалда в руках. Пистолет в рюкзаке')
+    expect([s.gear.gun.k, s.bag.filter(Boolean)]).toEqual(['sledge', [gun('pistol', 0, 'silencer', 'laser')]])
+    // The same with one that fires, in exchange for a better one.
+    Object.assign(s.gear, { weapon: { k: 'axe', n: 1, w: 50 }, gun: gun('pistol', 90, 'laser') })
+    s.bag.fill(null)
+    handOver(s, 'smg')
+    expect([s.gear.gun.k, s.bag.filter(Boolean)]).toEqual(['smg', [gun('pistol', 90, 'laser')]])
+    // In older games a second gun lay where the third place is now, which he has not learnt: into the backpack with it, and with that full onto the shelves.
+    for (const full of [false, true]) {
+      const t = home()
+      Object.assign(t.gear, { weapon: { k: 'axe', n: 1, w: 50 }, gun: gun('pistol', 77, 'bigmag'), quick: gun('smg', 0, 'silencer', 'laser') })
+      if (full) for (let i = 0; i < inv.slotCount(t); i++) t.bag[i] = { k: 'log', n: 10 }
+      const u = inv.restore(JSON.stringify(t), null), all = [...Object.values(u.gear), ...u.bag, ...u.chest].filter((o: any) => ITEMS[o?.k]?.slot === 'gun')
+      expect([u.gear.quick, all]).toEqual([null, [gun('pistol', 77, 'bigmag'), gun('smg', 0, 'silencer', 'laser')]])
+      expect(u.bag.some((o: any) => o?.k === 'smg')).toBe(!full)
+    }
   })
 
   it('makes room for a new one that he has made, and lies among his things until he mends it', () => {

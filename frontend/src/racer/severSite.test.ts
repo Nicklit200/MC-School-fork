@@ -49,10 +49,10 @@ describe('Sever building site', () => {
     expect(s.site).toBeUndefined()
     site.begin(s, 'kitchen')
     for (const [share, hand] of [[0.4, 0.4], [0.2, 0.4], [0, 0.4], [NaN, 0.4], [0.7, 0.7], [0.9995, 1], [0.3, 1]]) { site.lend(s, share); expect([share, s.site.hand]).toEqual([share, hand]) }
-    // Out there and while they are attacked nobody holds a hammer.
+    // Out there nobody holds a hammer.
     const t = rich()
     site.begin(t, 'kitchen')
-    expect([{ zone: 1 }, { zone: 0, wave: 2 }, { wave: 0 }].map((o) => site.mayHelp(Object.assign(t, o)))).toEqual([false, false, true])
+    expect([1, 0].map((zone) => site.mayHelp(Object.assign(t, { zone })))).toEqual([false, true])
   })
 
   it('says what to do in words that fit, and never a word about time', () => {

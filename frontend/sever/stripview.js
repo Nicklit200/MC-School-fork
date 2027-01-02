@@ -60,7 +60,7 @@ export function createStrip(g) {
     shine(world.mood);
     car.position.set(c.x, ground, c.z);
     car.rotation.y = c.rot;
-    const dust = motes(110, false), glow = motes(150, true), air = sky(world.mood), fog = scene.fog, was = { near: fog.near, far: fog.far, lamp: g.lamp.intensity, hex: g.lamp.color.getHex(), long: g.lamp.distance, at: g.lamp.position.clone() };
+    const dust = motes(110, false), glow = motes(150, true), air = dome(world.mood), fog = scene.fog, was = { near: fog.near, far: fog.far, lamp: g.lamp.intensity, hex: g.lamp.color.getHex(), long: g.lamp.distance, at: g.lamp.position.clone() };
     scene.add(car, tool, dust.m, glow.m, air);
     car.updateMatrixWorld(true);
     // The one of the map is not there meanwhile. Nobody has touched it yet: then its corners lie together for so long, see take() in places.js.
@@ -813,8 +813,8 @@ function shineOf() {
   const t = new T.CanvasTexture(q); t.colorSpace = T.SRGBColorSpace;
   return (glowing = new T.SpriteMaterial({ map: t, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0.85 }));
 }
-// The sky behind it all: at the horizon the colour of the haze, above it deeper, and a glow where the sun is.
-function sky(mood) {
+// The sky behind it all: at the horizon the colour of the haze, above it deeper, and a glow where the sun is. k: 1 he is down there.
+export function dome(mood) {
   const c = (hex, k = 1) => { const q = new T.Color(hex).multiplyScalar(k), o = {}; q.getRGB(o, T.SRGBColorSpace); return V(o.r, o.g, o.b); }, sun = V(...mood.dir).normalize();
   const m = new T.Mesh(new T.SphereGeometry(70, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { haze: { value: c(mood.fog) }, high: { value: c(mood.sky, 0.42) }, warm: { value: c(mood.sun) }, way: { value: sun }, k: { value: 0 } }, vertexShader: "varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "uniform vec3 haze, high, warm, way; uniform float k; varying vec3 d; void main() { vec3 a = normalize(d); float up = clamp(a.y * 1.9, 0., 1.), s = max(0., dot(normalize(vec3(a.x, a.y * .6 + .06, a.z)), normalize(vec3(way.x, way.y * .35, way.z)))); vec3 q = mix(haze, high, up * up * (3. - 2. * up)) + warm * (pow(s, 6.) * .26 + pow(s, 40.) * .3) * (1. - up * .5) * k; gl_FragColor = vec4(mix(haze, q, k), 1.); }" }));
   m.renderOrder = -10;

@@ -3,15 +3,16 @@
 import { built, count, missing, note, slotCount, take } from "./inventory.js";
 import { arrange, boxes, grant } from "./stock.js";
 import { rank, solid } from "./skills.js";
+import { HANDS } from "./inhand.js";
 import { CARE, MODS, canTune, equipped, fitsOn, fullOf, has, inPlace, jammed, looks, modsOf, wantsCare } from "./gunmods.js";
 
 // Only at his own gun bench, or in the smithy that stands in its place.
 export const atBench = (s) => !s.zone && !!built(s, "gunbench");
-// Every gun of his on which something can be put: in his hands, in the backpack, in the boxes of what he rides, on the shelves. Each as
+// Every gun of his on which something can be put: in his hands, the one in front first, in the backpack, in the boxes of what he rides, on the shelves. Each as
 // { list, i }: where it lies.
 export function guns(s) {
   const out = [], look = (list, i) => { if (canTune(list[i]?.k)) out.push({ list, i }); };
-  for (const p of ["gun", "weapon", "quick"]) look(s.gear, p);
+  for (const p of HANDS) look(s.gear, p);
   s.bag.slice(0, slotCount(s)).forEach((_, i) => look(s.bag, i));
   for (const list of Object.values(boxes(s))) list?.forEach((_, i) => look(list, i));
   s.chest.forEach((_, i) => look(s.chest, i));

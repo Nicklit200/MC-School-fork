@@ -19,7 +19,7 @@ export const KINDS = {
     guard: { 1: ["walker", "walker"], 2: ["runner", "farmer", "leaper"], 3: ["leaper", "leaper", "citizen"] },
   },
   camp: {
-    name: "Лагерь выживших", icon: "camp", hint: "Здесь ставили палатки", often: { 1: 3, 2: 1.5, 9: 3, 10: 1, 11: 1 }, worth: 1,
+    name: "Лагерь выживших", icon: "camp", hint: "Палатки и тёплый костёр", often: { 1: 3, 2: 1.5, 9: 3, 10: 1, 11: 1 }, worth: 1,
     line: ["Нас шестеро, палатки % от старого дома. Приём!", "Лагерь % от вас замолчал ещё вчера."],
     spy: ["Палатки. Костёр ещё дымит. Эй, кто живой?", "Тут жили люди. Где же они?"],
     guard: { 1: ["walker", "walker", "runner", "walker"], 2: ["citizen", "citizen", "runner", "citizen"], 3: ["citizen", "citizen", "screamer", "citizen", "leaper"] },
@@ -127,7 +127,7 @@ export const leftOf = ({ left }) => (left > 1 ? "ещё " + left + " вылаз�
 
 // ---------- in the wood ----------
 // What goes on around the thing itself while he is there: he sees it, those who lie there stand up, and when everything is taken
-// it has done its time. stage: { kind, x, z, r } from the drawing.
+// it has done its time. stage: { kind, x, z, r } from the drawing. warm(): what he thinks at the fire of a camp.
 export function createHappening(g) {
   const { s } = g;
   let stage = null, told = 0, look = 0;
@@ -141,6 +141,8 @@ export function createHappening(g) {
       if (!stage || (look -= dt) > 0) return;
       look = 0.2;
       if (!told && far(stage) < stage.r + 6.5 && !g.busy()) { told = 1; find(s); g.speak(spy(stage.kind, s.wild.seed)); g.save(); }
+      // The fire of a camp is still warm: once on every trip, when he comes near it, he thinks of his meat.
+      else if (told && stage.kind === "camp" && g.warm && !s.wild.warm && !s.wild.fire && far(stage) < 5 && !g.busy()) { s.wild.warm = 1; g.speak(g.warm()); }
       // One after the other, and only those he has come near to.
       for (const f of g.foes) if (f.dormant && Math.hypot(f.x - s.x, f.z - s.z) < 4.6) { f.dormant = false; f.rise = 0.6 - Math.random() * 1.4; }
     },

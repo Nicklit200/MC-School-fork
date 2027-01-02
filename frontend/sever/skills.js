@@ -49,6 +49,20 @@ export const rollPrice = (s) => (1 - more(s) * 1.2) * (has(s, "roll", 5) ? 0.7 :
 export const RUSH = { fast: 1.3, long: 1.5 };
 export const rushes = (s) => has(s, "roll", 10);
 
+// ---------- his hands ----------
+// The first rank opens a third place beside both of them, see inhand.js, and every one makes them quicker. hasty: this part of the time he saves when he
+// changes from one thing to the other, swap: so many seconds until he can shoot with what has just come to the front. deftly: the same part of it
+// when he puts a bandage on.
+export const third = (s) => has(s, "hands", 1);
+const swift = (s) => (third(s) ? bonus(s, "hands") - 1 + SKILLS.hands.step : 0);
+export const SWAP = 0.8;
+export const hasty = (s) => swift(s) * 1.5, deftly = (s) => swift(s) * 0.7;
+export const swap = (s, sec = SWAP) => sec * (1 - hasty(s));
+// What heals him is at hand also when it lies in his backpack.
+export const reaches = (s) => has(s, "hands", 5);
+// He goes on as fast as before while he puts a bandage on.
+export const nimble = (s) => has(s, "hands", 10);
+
 // ---------- the one who shoots ----------
 // sparing: how often a shot takes nothing from the gun. eye: so much surer he hits, out of a hundred.
 export const sparing = (s) => bonus(s, "shoot");
@@ -90,10 +104,10 @@ export const mighty = (s) => has(s, "melee", 10);
 
 // ---------- his health ----------
 export const life = (s) => Math.round(100 * (1 + bonus(s, "health")));
-// care: so many times as much a bandage heals, and in the fog it is on so much sooner.
+// care: so many times as much a bandage heals, and in the fog it is on so much sooner. Quick hands save time at it as well.
 export const care = (s) => 1 + bonus(s, "health") * 1.4;
 export const heals = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick ? care(s) : 1));
-export const tend = (s, sec) => sec * (2 - care(s));
+export const tend = (s, sec) => sec * (2 - care(s)) * (1 - deftly(s));
 export const hale = (s) => (has(s, "health", 5) ? 2 : 1);
 export const rises = (s) => has(s, "health", 10);
 
@@ -110,13 +124,13 @@ export const won = (s, k) => Object.entries(SKILLS[k].marks).filter(([n]) => n <
 // What would be good for him, judged by what he does most. Whatever he knows well already moves back in the row. pays: what he has the points
 // for right now comes first. Returns [skill, why].
 const WHY = {
-  gather: "вы много рубите и собираете", smith: "вы много мастерите", legs: "вы всё время на ногах", roll: "удары часто достают вас", shoot: "вы много стреляете",
+  gather: "вы много рубите и собираете", smith: "вы много мастерите", legs: "вы всё время на ногах", roll: "удары часто достают вас", hands: "вам не хватает рук", shoot: "вы много стреляете",
   stamina: "вам часто хочется есть и пить", melee: "вы много дерётесь", health: "вас часто ранят", lock: "вы часто вскрываете замки", barred: "замки вам пока не поддаются",
 };
 export function advice(s, pays = () => true) {
   const c = s.count || {}, all = (pre) => Object.keys(c).reduce((a, k) => a + (k.startsWith(pre) ? +c[k] || 0 : 0), 0), n = (k) => +c[k] || 0;
   const does = {
-    gather: all("cut:") + (n("get:log") + n("get:stone") + n("get:fiber") + n("get:berry")) / 6, smith: all("craft:") * 0.8, legs: (s.trips || 0) * 3, roll: n("struck") * 1.6 + n("roll"), shoot: n("shot") * 1.5,
+    gather: all("cut:") + (n("get:log") + n("get:stone") + n("get:fiber") + n("get:berry")) / 6, smith: all("craft:") * 0.8, legs: (s.trips || 0) * 3, roll: n("struck") * 1.6 + n("roll"), hands: n("third") * 15 + n("swap") * 1.5 + n("heal") * 1.5, shoot: n("shot") * 1.5,
     stamina: n("dry") * 14, melee: (s.kills || 0) * 1.2, health: n("heal") * 5, lock: (n("pry") + n("saw") + n("safe")) * 8,
   };
   // He has stood before locks that are too good for him.

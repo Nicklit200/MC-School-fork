@@ -117,7 +117,7 @@ describe('the repair of the car', () => {
     expect(why()).toBe('Сначала закатите «Гром» в гараж')
     s.built[0].car = 1
     expect([why(), rig.ready(s, 'grom').length, rig.fitsNow(s).grom]).toEqual(['', 7, (Object.values(all) as number[]).reduce((a, n) => a + n, 0)])
-    expect([rig.bar({ ...s, zone: 4 }, 'grom'), rig.bar({ ...s, wave: 1 }, 'grom')]).toEqual(['Собирать можно только дома', 'Сначала отбейте атаку'])
+    expect(rig.bar({ ...s, zone: 4 }, 'grom')).toBe('Собирать можно только дома')
     expect(grom.barred(s)).toMatch(/^Нужен механик/)
     s.folk.mechanic = { x: 1, z: 1, t: 0 }
     expect(grom.barred(s)).toBe('Сначала улучшите гараж до 3 уровня')
@@ -606,7 +606,7 @@ describe('«Гром» in the game', () => {
   it('is led through the place he has come to, and by the story again at home', () => {
     if (g.panel.mode) g.panel.close(true)
     // The story still has something to do at home, and somebody has called him to the airfield.
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: g.STEPS.findIndex((v: any) => v.tasks[0].key === 'horde'), track: 'main', follow: null })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: g.STEPS.findIndex((v: any) => v.tasks[0].key === 'build:fort'), track: 'main', follow: null })
     s.count['call:air'] = 1
     g.arrive(12)
     empty()

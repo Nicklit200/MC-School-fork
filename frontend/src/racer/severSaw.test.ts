@@ -124,6 +124,10 @@ describe('Sever saw, the rules', () => {
     s.zone = 1
     s.took = { machete: 1 }
     s.gear.weapon = { ...inv.make('machete'), w: 33 }
+    // One hand is free: the saw comes to the front, and what was there lies in the other one.
+    const two = JSON.parse(JSON.stringify(s))
+    expect([rules.handOver(two), two.gear.weapon.k, two.gear.gun.k, two.sheath]).toEqual(['Бензопила в руках', 'chainsaw', 'machete', 'machete'])
+    s.gear.gun = inv.make('pistol')
     expect(rules.handOver(s)).toBe('Бензопила в руках. Мачете в рюкзаке')
     expect([s.gear.weapon, s.bag[0], s.sheath, s.took]).toEqual([{ k: 'chainsaw', n: 1, w: 40 }, { k: 'machete', n: 1, w: 33 }, 'machete', { machete: 1, chainsaw: 1 }])
     // He has one already.
@@ -131,6 +135,7 @@ describe('Sever saw, the rules', () => {
     const full = inv.fresh()
     full.zone = 1
     full.gear.weapon = { ...inv.make('bat'), w: 7 }
+    full.gear.gun = inv.make('pistol')
     full.bag.fill({ k: 'log', n: 20 })
     expect(rules.handOver(full)).toBe('Бензопила в руках. Бита ждёт дома на складе')
     expect(full.chest.find((o: any) => o?.k === 'bat')).toEqual({ k: 'bat', n: 1, w: 7 })
@@ -181,7 +186,7 @@ describe('Sever saw in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     empty()
     free('KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'KeyQ')
-    Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, sheath: null }, o)
+    Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, buff: null, skills: {}, sheath: null }, o)
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:chainsaw': 1, 'open:chest': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
     s.gear = { weapon: weapon && inv.make(weapon), gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)

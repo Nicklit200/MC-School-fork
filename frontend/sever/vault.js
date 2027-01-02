@@ -3,10 +3,11 @@
 // Everything that is done once stays done: the current, the cards, the one who gave the orders, the open vault.
 import { ITEMS } from "./data.js";
 import { built } from "./inventory.js";
+import { inHands } from "./inhand.js";
 
 // What is good enough for the way down, and what for the one who waits at the bottom: against him a shotgun loses.
 export const GOOD = ["smg", "rifle", "shotgun", "minigun", "crossbow"], STRONG = ["smg", "rifle", "minigun"];
-export const armed = (s, list = STRONG) => [s.gear?.gun, ...(s.bag || [])].some((o) => o && list.includes(o.k) && (o.w ?? ITEMS[o.k].wear) > ITEMS[o.k].wear * 0.35);
+export const armed = (s, list = STRONG) => [...inHands(s), ...(s.bag || [])].some((o) => o && list.includes(o.k) && (o.w ?? ITEMS[o.k].wear) > ITEMS[o.k].wear * 0.35);
 
 export const OBJECT = 7;
 // The names under which it is written down in the counts of the game.

@@ -407,7 +407,7 @@ describe('Sever work in the game', () => {
     g.stick(0, 0)
     delete s.town
     delete s.village
-    Object.assign(s, { zone: 0, wave: 0, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: YARD.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, orders: {}, keep: {}, stove: { t: 'stove' }, ...every, ...more })
+    Object.assign(s, { zone: 0, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: YARD.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, orders: {}, keep: {}, stove: { t: 'stove' }, ...every, ...more })
     s.bag.fill(null)
     lay(s, { can: 60, ...things })
     g.load()
@@ -605,7 +605,7 @@ describe('Sever work in the game', () => {
     op('order:keep')
     expect([s.keep, $('.card.on .keeps')]).toEqual([{ ingot: 0 }, null])
     op('order:keep')
-    expect([s.keep, text('.keep'), text('.card.on .keeps')]).toEqual([{ ingot: 20 }, '20держит', '20'])
+    expect([s.keep, text('.keep'), text('.card.on .keeps')]).toEqual([{}, '20держит', '20'])
     // A weapon nobody can build yet.
     s.plans = {}
     g.panel.open('craft', { tab: 'gunbench', recipe: 'rifle' })

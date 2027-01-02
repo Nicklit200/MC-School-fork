@@ -43,7 +43,7 @@ function yard(id: string, to: number, p: number, levels: object) {
   return { s, w, sc, scene }
 }
 const before = (w: any, o: any) => { const q = o.desk || o, hw = q.hw ?? q.r ?? 0.3, hd = q.hd ?? q.r ?? 0.3; for (let d = 0.3; d < 1.1; d += 0.15) for (let a = 0; a < 6.28; a += 0.26) { const at = { x: q.x + Math.cos(a) * (hw + d), z: q.z + Math.sin(a) * (hd + d) }; if (!w.blocked(at.x, at.z, 0.26, 'hero') && w.joined(HOME, at, 'hero')) return at } return null }
-const USED = ['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'stand', 'smallbox', 'box', 'wardrobe', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field', 'site']
+const USED = ['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'mine', 'chest', 'stand', 'smallbox', 'box', 'wardrobe', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field', 'site']
 
 describe.each([['while nearly everything else is still to come', {}], ['while everything else stands', TOP]] as [string, object][])('Sever scaffold: the ways %s', (_, levels) => {
   it.each(LEVELS)('%s, level %i', (id, to) => {
@@ -65,7 +65,7 @@ describe.each([['while nearly everything else is still to come', {}], ['while ev
 describe('Sever scaffold: how far it is', () => {
   it('has a frame for every level, whole numbers of pieces, and nothing that goes back', () => {
     for (const [id, to] of LEVELS) {
-      const list = frameOf(id, to, { ...TOP, [id]: to - 1 })
+      const list = frameOf(id, to)
       expect([id, to, list.length > 5 && list.length < 160]).toEqual([id, to, true])
       for (const o of list) expect([...o.at, ...o.size].every(Number.isFinite) && o.size.every((v: number) => v > 0 && v < 14), id + to).toBe(true)
       let last = stateAt(id, to, to - 1, 0, list.length)

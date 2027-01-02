@@ -8,7 +8,6 @@ import { kit, stone } from "./props.js";
 import { Hand, Puppet, V, against, around } from "./palms.js";
 import { carry, clamp, draw, ease, over, past, press, strike, taps, turning, wait } from "./deeds.js";
 import { assemble, wallAt } from "./worksite.js";
-import { topOfHouse } from "./wings.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, exp } = Math, UP = V(0, 1, 0), I = new T.Quaternion(), pick = (a) => a[Math.floor(rand() * a.length)], wob = (v) => (rand() - 0.5) * v;
 const FRESH = [0xf2cf98, 0xe8bf84, 0xf6daa8, 0xe2b478, 0xeec68c], CLAY = [0xc4745a, 0xb4644c, 0xd08a6c, 0xa65a46, 0xbc6c54, 0xc87e64], STONE = [0xd0c8bc, 0xbab2a6, 0xdcd4c8, 0xaea69a, 0xc6beb0], IRON = 0x3b444a, STEEL = 0xb9c3c8, OAK = 0x4e3424;
@@ -18,12 +17,10 @@ export const EU = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y,
 // ---------- a surface ----------
 // on: [x, z, turn, y]: a point of it and where it looks. tilt: 0 a wall, -90 the ground, 90 a ceiling, between them a slope over
 // his head. at(right, up, out): a point on it; on the ground up is away from him. item: on this thing instead.
-// roof: [x, z]: up there on the ridge of the house, he stands on the slope before it.
 // Several places on walls may be told, [[x, z, turn], ...]: the first one without a window or a door is taken.
 const free = (k, [x, z, turn = 0], w) => { const h = abs(cos(turn)) > 0.5; return !k.site.gaps.some((q) => (q.dir === "h") === h && abs((h ? q.z : q.x) - (h ? z : x)) < 0.4 && abs((h ? q.x : q.z) - (h ? x : z)) < (q.w + w) / 2 + 0.12); };
 export function frame(k, o) {
   if (Array.isArray(o.on?.[0])) o = { ...o, on: o.on.find((q) => free(k, q, o.span || (o.grid ? o.grid[0] * o.grid[2] : o.size?.[0] ?? 0.4))) || o.on[0] };
-  if (Array.isArray(o.roof)) { const top = topOfHouse(k.site.st.house || 0); o = { ...o, on: [...o.roof, 0, top], free: true, ground: top - 0.45, roof: null }; }
   const it = o.item ? k.site.items.filter((q) => q.name === o.item)[o.n || 0] : null, [x, z, turn = 0, y] = it ? [it.home.x, it.home.z, it.turn, it.home.y] : o.on, t = ((o.tilt || 0) * P) / 180, h = V(sin(turn), 0, cos(turn)), u = V(cos(turn), 0, -sin(turn));
   const n = V().copy(h).multiplyScalar(cos(t)).addScaledVector(UP, -sin(t)), v = V().copy(UP).multiplyScalar(cos(t)).addScaledVector(h, sin(t)), base = y ?? k.site.W.floorAt(x, z, o.l || 0), thick = o.thick ?? (t || it || o.free ? 0 : 0.004 + wallAt(k.site.W, x, z, turn)), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(u, v, n)), org = V(x, base, z).addScaledVector(n, thick), back = q.clone().invert();
   const F = { it, n, u, v, h, q, org, base, tilt: t, at: (a, b, c = 0) => V().copy(org).addScaledVector(u, a).addScaledVector(v, b).addScaledVector(n, c), local: (p) => V().copy(p).sub(org).applyQuaternion(back), turned: (r) => back.clone().multiply(r), group() { const g = new T.Group(); g.position.copy(org); g.quaternion.copy(q); k.scene.add(g); return g; } };
@@ -56,19 +53,6 @@ export const DRAW = {
   jar: (b, w, h, o, i) => { b.lathe("*plain", [0xc8482e, 0xd89a34, 0x7a9a44, 0x8a3a5a][i % 4], [[w * 0.44, 0], [w * 0.48, h * 0.1], [w * 0.48, h * 0.7], [w * 0.36, h * 0.8], [0, h * 0.8]], 0, -h / 2, 0, 12).cyl("*metal", 0xe0c070, 0, h * 0.28, 0, w * 0.4, h * 0.13, 12); },
   crate: (b, w, h) => { b.box("grain", 0xe0b880, 0, -h / 2, 0, w, h, w * 0.8); for (const y of [-h / 2 + 0.01, h / 2 - 0.06]) b.box("grain", 0xb98a54, 0, y, 0, w * 1.03, 0.05, w * 0.84); },
   // Things that come one by one.
-  // As they are in mast() in wings.js: the horns to both sides, the lattice in three lengths, the dish.
-  horn: (b) => b.lathe("*plain", 0xd8402c, [[0.07, -0.26], [0.1, -0.1], [0.3, 0.26], [0.27, 0.26], [0, -0.05]], 0, 0, 0, 18, 0, 0, -E),
-  antenna: (b, w0, h0, o, i) => {
-    const w = 0.26, H4 = 4.4, y = (u) => -0.3 + (H4 + 0.3) * u, [from, to] = [[0, 3], [3, 6], [6, 8]][i], mid = (y(from / 8) + y(to / 8)) / 2;
-    for (let e = 0; e < 3; e++) {
-      const A = (e * 2 * P) / 3, B = A + (2 * P) / 3, x = sin(A) * w, z = cos(A) * w, X = sin(B) * w, Z = cos(B) * w, k0 = 1 - (from / 8) * 0.7, k1 = 1 - (to / 8) * 0.7;
-      b.bar("*metal", 0xd8402c, x * k0, y(from / 8) - mid, z * k0, x * k1, y(to / 8) - mid, z * k1, 0.05);
-      for (let k = from; k < to; k++) { const p = 1 - (k / 8) * 0.7, q = 1 - ((k + 1) / 8) * 0.7; b.bar("*metal", k % 2 ? 0xf0ece4 : 0xd8402c, x * p, y(k / 8) - mid, z * p, X * q, y((k + 1) / 8) - mid, Z * q, 0.028); }
-    }
-    for (const [v, r] of [[H4 * 0.62, 0.9], [H4 * 0.76, 0.7], [H4 * 0.9, 0.5]]) if (v > y(from / 8) && v < y(to / 8)) b.box("*metal", 0xc2cbd0, 0, v - mid, 0, r * 2, 0.03, 0.03).box("*metal", 0xc2cbd0, 0, v - mid, 0, 0.03, 0.03, r * 1.3);
-    if (i > 1) b.ball("!plain", 0xe02818, 0, H4 + 0.1 - mid, 0, 0.09, 0.11, 0.09, 8, 6);
-  },
-  dish: (b) => b.frame(0, 0, 0, E * 0.7, 0.5, 0, () => b.lathe("*plain", 0xe8ece8, [[0, 0], [0.28, 0.06], [0.42, 0.19], [0.4, 0.2], [0.26, 0.09], [0, 0.04]], 0, 0, 0, 20).rod("*metal", IRON, 0, 0, 0, 0, 0.34, 0, 0.016, 6)),
   lantern: (b) => b.cyl("*metal", 0x4a4038, 0, -0.17, 0, 0.085, 0.045, 11).cyl("!plain", 0xffc870, 0, -0.125, 0, 0.052, 0.15, 10).cyl("*metal", 0x4a4038, 0, 0.025, 0, 0.078, 0.055, 11, 0.03).ring("*metal", 0x4a4038, 0, 0.13, 0, 0.06, 0.006, E, 0, 0, 14, 5),
   // A post with an arm and a lantern on it, for places without a wall.
   lamppost: (b, w, h) => { b.box("grain", 0xb98a5c, 0, -h / 2, 0, 0.09, h, 0.09).bar("grain", 0xa87a4e, 0, h / 2 - 0.09, 0, 0.36, h / 2 - 0.05, 0, 0.05).bar("grain", 0xa87a4e, 0, h / 2 - 0.36, 0, 0.24, h / 2 - 0.08, 0, 0.04); b.frame(0.31, h / 2 - 0.29, 0, 0, 0, 0, () => DRAW.lantern(b)); },
@@ -199,7 +183,7 @@ const HOW = {
   plank: { sound: "hand-board", tool: "hammer", back: "laths", out: 0.06, hold: "under", d: 0.028 }, brick: { sound: "hand-brick", tool: "trowel", out: 0.05, hold: "one", d: 0.1, prep: true, knock: true, stone: true }, stone: { sound: "hand-stone", tool: "trowel", out: 0.12, hold: "sides", d: 0.26, prep: true, stone: true, weight: 0.9 },
   tile: { sound: "hand-tile", tool: "trowel", back: "plaster", out: 0.03, hold: "one", d: 0.014, prep: true, knock: true, stone: true, weight: 0.25 }, slab: { sound: "hand-stone", tool: "mallet", back: "sand", out: 0.045, hold: "top", d: 0.07, stone: true, weight: 0.9 }, sheet: { sound: "hand-sheet", tool: "hammer", back: "frame", out: 0.05, hold: "sides", d: 0.02 },
   pale: { sound: "hand-heavy", tool: "sledge", out: 0, hold: "sides", d: 0.15, weight: 1 }, bar: { sound: "hand-tight", tool: "hammer", out: 0, hold: "sides", d: 0.04 }, tread: { sound: "hand-wood", tool: "hammer", out: 0, hold: "sides", d: 0.3 }, sleeper: { sound: "hand-wood", tool: "sledge", out: 0.05, hold: "top", d: 0.1 }, shelfboard: { sound: "hand-wood", tool: "hammer", out: 0, hold: "under", d: 0.28 },
-  antenna: { sound: "hand-sheet", tool: "wrench", out: 0, hold: "sides", d: 0.3, weight: 1 }, duct: { sound: "hand-sheet", tool: "wrench", out: 0, hold: "sides", d: 0.2 }, jar: { sound: "hand-glass", tool: null, out: 0, hold: "one", d: 0.12, weight: 0.15 }, crate: { sound: "hand-wood", tool: null, out: 0, hold: "sides", d: 0.3 }, pot: { sound: "hand-hook", tool: null, out: 0, hold: "sides", d: 0.2, weight: 0.3 }, herbs: { sound: "hand-hook", tool: null, out: 0, hold: "one", d: 0.1, weight: 0.15 }, beam: { sound: "hand-heavy", tool: "mallet", out: 0.05, hold: "under", d: 0.12, weight: 1 },
+  duct: { sound: "hand-sheet", tool: "wrench", out: 0, hold: "sides", d: 0.2 }, jar: { sound: "hand-glass", tool: null, out: 0, hold: "one", d: 0.12, weight: 0.15 }, crate: { sound: "hand-wood", tool: null, out: 0, hold: "sides", d: 0.3 }, pot: { sound: "hand-hook", tool: null, out: 0, hold: "sides", d: 0.2, weight: 0.3 }, herbs: { sound: "hand-hook", tool: null, out: 0, hold: "one", d: 0.1, weight: 0.15 }, beam: { sound: "hand-heavy", tool: "mallet", out: 0.05, hold: "under", d: 0.12, weight: 1 },
 };
 export const LAYERS = {
   // Many of one kind: some lie there already (done), some he lays himself (own), the rest comes while the hours fly. fix: { by, at: [[a,

@@ -18,7 +18,7 @@ the access-control / sensitive-data / security-headers skills.
 | Mass assignment | ✅ Sound | Explicit DTO records; role/status/teacher set server-side; entities never bound from requests |
 | JWT signing/verification | ✅ Sound + hardened | jjwt 0.12 blocks `alg:none`/confusion; **added guard against the committed default secret** |
 | CORS | ✅ Sound | Config-driven allowlist (no wildcard), no credentials, explicit methods/headers |
-| CSRF | ✅ Correct | Disabled: the bearer-token API uses no cookies. The one exception is the cookie of section 6, which is `SameSite=Strict` and only works with JSON |
+| CSRF | ✅ Correct | Disabled: accounts are opened by bearer token only, never by a cookie. The game has two cookies, `sever_phone` (section 6) and `sever_save` ("Saved games without an account"). Both are `SameSite=Strict`, go to their own routes only and work with JSON only |
 | Sensitive-data exposure | ✅ Mostly | No password hash / stack traces / user-enumeration; invitation-token handling documented below |
 | HTTP security headers | ⚠️ Fixed | **Added full header set** to nginx + hardened API response headers |
 | Committed secrets | ⚠️ Fixed | Only a dummy test key flagged; **added Gitleaks config + CI + JWT default-secret guard** |
@@ -101,6 +101,42 @@ it off in the settings before he hands the phone over.
   behind a rate-limiting reverse proxy or add a filter.
 - **Local-dev default DB credentials** in `application.properties` / `compose.yaml`
   are intentional and overridden by env vars in `docker-compose.prod.yml`.
+
+## Saved games without an account
+
+The survival game keeps a copy of a saved game on the server (`sever/saves`, V165), so that it is not lost with
+the browser of a phone.
+
+- `POST /api/v1/public/sever-saves/new`, `/put`, `/look` and `/get` are open, exactly these four. The secret of a
+  save is a code of twelve random digits (`SecureRandom`). It travels in the body of a POST or in the cookie, never
+  in an address. The database knows only its SHA-256. Refusals are fixed texts: no code and no part of a game gets
+  into a refusal, an error or a log.
+- Nothing is counted by address: behind the proxies an address is either shared by all visitors, and then one child with
+  wrong codes would lock everybody out, or made up. For everybody together: 600 new saves and 20,000 writes an hour, 5,000
+  wrong codes in 24 hours (for each save that is one chance in 180 million a day). For one save: 240 writes and 600 reads
+  an hour. After the last wrong code a typed code is refused as well when it is right. Whoever plays goes on all the same:
+  the cookie carries a seal behind the code (HMAC, the key is made anew at every start), so he is not guessing.
+- A save is only overwritten by somebody who names its newest version, `force` or not. Six older versions are kept, and the
+  one that had come furthest. How one of them is brought back by hand stands in the migration V165.
+- A save has at most 96 KB, a longer body is not read to its end. New ones are refused (503) from 50,000 saves or 1 GB on,
+  every write from 2 GB on: the disk belongs to the whole school. What nobody has touched for 540 days is deleted.
+- `GET` and `PUT /api/v1/sever-save` are for the account of the owner, everybody else gets 404.
+
+**What the cookie changes.** `sever_save` holds the code of a save and its seal: `HttpOnly`,
+`Secure`, `SameSite=Strict`, `Path=/api/v1/public/sever-saves`, 400 days. It signs nobody in, and a browser sends it
+to no other route. CSRF protection can stay off, because the cookie alone only reads: `put` wants the code in the
+body. Another site can not read the answer (no CORS credentials), and it can not even ask: the routes take nothing
+but JSON, for which a browser asks first, and that question is refused.
+
+**What comes out of a save.** Anybody can hand over a game with its code, so the game believes nothing of it:
+`frontend/sever/honest.js` turns every value into what it has to be before the game reads it. No text in it can hold a
+sign that begins a tag, and none but the name of the hero one that ends an attribute: a name keeps its apostrophe and its
+quotes, and every place that shows it writes it as text. The tests open every window of the game with such a name.
+
+**What remains.** Whoever gets to see a code can read and overwrite this one game. A script can use up the new saves and the
+writes of an hour or the wrong codes of a day for everybody: then copies come later and typed codes have to wait. No game is
+lost by that, it lies in the browser in which it is played. SHA-256 hides twelve digits from a glance, not from somebody who
+has the database and tries them all. The text of a game is stored as it came.
 
 ## Running the scans yourself
 

@@ -121,6 +121,8 @@ describe('Sever: dying in the game', () => {
   const bite = () => {
     const { run } = g.runner
     Object.assign(run, { hp: 1, mercy: 0, knife: 0 })
+    // On two wheels he rides into a stone that fills the whole way: there nobody is bitten to death at once.
+    if (run.chase) run.things = [{ k: 'rock', x: 0, z: run.m + 8, w: 12, d: 0.7, high: 1.4, hit: false, bumped: false, turn: 0, n: 0 }]
     for (let i = 0; i < 1500 && !g.runner.over; i++) {
       const f = run.near.find((o: any) => o.state !== 'down' && o.state !== 'past' && o.z > run.m)
       if (f && i > 20) Object.assign(f, { state: 'grab', x: run.x, z: run.m + 0.3, hit: false, do: 'drift', t: 9 })
@@ -143,7 +145,7 @@ describe('Sever: dying in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     delete s.due; delete s.dueAt
-    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, base: {}, wave: 0, raid: null, buff: null, risen: false, track: 'main', folk: {}, follow: null, riding: '', roads: {}, skills: {}, chest: Array(15).fill(null), places: {} })
+    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, base: {}, buff: null, risen: false, track: 'main', folk: {}, follow: null, riding: '', roads: {}, skills: { hands: 1 }, chest: Array(15).fill(null), places: {} })
     s.built.length = 0
     Object.assign(s.cycle, { out: false, tank: 0 })
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
@@ -249,14 +251,13 @@ describe('Sever: dying in the game', () => {
 
   it('in his own yard he loses nothing', async () => {
     goods({ log: 11, bandage: 3, axe: 1 })
-    Object.assign(s, { wave: 1, raid: 'horde' })
     g.hurtHero(500)
     const now = written(), all = [...now.bag, ...now.chest]
     expect(now.news).toBeUndefined()
-    expect([inv.sumOf(all, 'log'), inv.sumOf(all, 'bandage'), inv.sumOf(all, 'axe'), now.wave, now.raid]).toEqual([11, 3, 1, 0, null])
-    expect([text('.dialog h1'), text('.dialog p'), $('#overlay').className]).toEqual(['Вы потеряли сознание', 'Причина: зомби. Вы очнётесь в доме, все вещи целы. Орда ушла.', 'view-dialog'])
+    expect([inv.sumOf(all, 'log'), inv.sumOf(all, 'bandage'), inv.sumOf(all, 'axe')]).toEqual([11, 3, 1])
+    expect([text('.dialog h1'), text('.dialog p'), $('#overlay').className]).toEqual(['Вы потеряли сознание', 'Причина: зомби. Вы очнётесь в доме, все вещи целы.', 'view-dialog'])
     await press()
-    expect([s.zone, s.wave]).toEqual([0, 0])
+    expect(s.zone).toBe(0)
   })
 
   it('whoever turns round is not dead: he is where he set out, nothing lost and nothing won', async () => {

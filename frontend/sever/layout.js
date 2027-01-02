@@ -60,7 +60,7 @@ function open(sheet, W, paint, w, s, mood = {}) {
     strip([x0, z0, x1, z1], a) { paint.area(2, ...this.rect(x0, z0, x1, z1), a); },
     fence(x0, z0, x1, z1, type, o) { const [a, c] = to(x0, z0), [d, e] = to(x1, z1); W.fence(a, c, d, e, type, o); },
     bush(x, z, o) { if (this.free(x, z, 0.4)) W.bush(...to(x, z), o); },
-    glow(x, y, z, hex, power, far, flicker = 0) { const [X, Z] = to(x, z); W.lamp(X, y, Z, hex, power, far, flicker); },
+    glow(x, y, z, hex, power, far, flicker = 0) { const [X, Z] = to(x, z); return W.lamp(X, y, Z, hex, power, far, flicker); },
     // A lantern on its stick, only when it is dark enough for it.
     lamp(x, z, y = 1.5) {
       if (!wild.mood?.dark) return;
@@ -77,6 +77,8 @@ function open(sheet, W, paint, w, s, mood = {}) {
     clear: (x, z, q = 0) => !ways.some((v) => v.list.some((p) => hypot(p[0] - x, p[1] - z) < v.r + q)),
     keep(x, z, q) { kept.push([x, z, q]); },
     nook(x, z, sure = 0) { nooks.push([x, z, sure]); },
+    // Here they have sat and lain: so far from its middle nothing grows at all, and no stone and no branch lies about.
+    tread(x, z, q) { const [X, Z] = to(x, z); W.trod.push({ x: X, z: Z, r: q }); },
     free: (x, z, q) => { const [X, Z] = to(x, z); return abs(x) < E - 0.4 && abs(z) < E - 0.4 && !kept.some((k) => hypot(k[0] - x, k[1] - z) < k[2] + q) && !placed.some((k) => hypot(k[0] - x, k[1] - z) < k[2] + q) && !W.solids.some((o) => gapTo(o, X, Z) < q) && !W.walls.some((o) => gapTo(o, X, Z) < q); },
     // ---------- cuts in the ground ----------
     hole(pts) { paint.cut(pts.map((p) => to(...p))); },
@@ -357,7 +359,9 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
   }
 
   // And what is only to be looked at. None of it stops anybody.
-  const loose = (n, need, fn, m = 0.4) => { for (let i = 0, k = 0; k < n && i < n * 14; i++) { const [x, z] = anywhere(0.8); if (!need(x, z) || room[look(x, z)] < m || !far(x, z, 2)) continue; fn(x, z, k); k++; } };
+  // m: so much room it needs. What needs none is only a stain on the ground.
+  const trod = (x, z) => { const [X, Z] = to(x, z); return W.trod.some((q) => hypot(X - q.x, Z - q.z) < q.r); };
+  const loose = (n, need, fn, m = 0.4) => { for (let i = 0, k = 0; k < n && i < n * 14; i++) { const [x, z] = anywhere(0.8); if (!need(x, z) || room[look(x, z)] < m || !far(x, z, 2)) continue; if (m && trod(x, z)) b.unseen(() => fn(x, z, k)); else fn(x, z, k); k++; } };
   if (!mine) {
     loose(dark ? 34 : 38, (x, z) => L.clear(x, z, 0.5) && r() < L.trees(x, z) * noise(x, z) * 1.3 && apart2(x, z, 0.35), (x, z) => { L.at(x, z, rand() * 6); sapling(b, 0.42 + rand() ** 1.5 * 0.7, dark ? 0 : 1); });
     loose(13, (x, z) => L.clear(x, z, 0.2) && L.trees(x, z) > 0.3, (x, z) => { L.at(x, z, rand() * 6); mushrooms(b, pick([0xb8402c, 0xc89048, 0x9a6a44])); }, 0.3);

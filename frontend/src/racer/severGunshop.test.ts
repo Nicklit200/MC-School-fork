@@ -452,11 +452,18 @@ describe('Sever: he works on his guns', () => {
     for (let i = 0; i < 30; i++) g.update(0.05)
     g.fire()
     expect(s.gear.gun.w).toBe(0)
-    // With another one in his backpack he has that in his hand after the last shot.
-    s.bag[3] = gun('smg', 90, 'silencer')
-    yard(gun('pistol', 1), 3, 900)
-    g.fire()
-    expect([s.gear.gun, s.bag[3]]).toEqual([gun('smg', 90, 'silencer'), gun('pistol', 0)])
+    // With another one in his backpack he has that in his hand after the last shot: in the free one, and when there is none in exchange for the one that has jammed.
+    for (const axe of [null, { k: 'axe', n: 1, w: 50 }]) {
+      s.bag[3] = gun('smg', 90, 'silencer')
+      yard(gun('pistol', 1), 3, 900)
+      s.gear.weapon = axe
+      g.fire()
+      expect([s.gear.weapon, s.gear.gun, s.bag[3]]).toEqual(axe ? [axe, gun('smg', 90, 'silencer'), gun('pistol', 0)] : [gun('smg', 90, 'silencer'), gun('pistol', 0), null])
+      g.hud()
+      // The one that fires has the button, and it says nothing of the other one.
+      expect([document.getElementById('fire')!.hidden, !!document.querySelector('#fire i.jam')]).toEqual([false, false])
+    }
+    s.gear.weapon = null
   })
 
   it('is heard by nobody with the silencer on, and strikes twice as hard whoever has not seen him', () => {
@@ -487,37 +494,51 @@ describe('Sever: he works on his guns', () => {
   })
 
   const until = async (stop: () => any, most = 4000) => { for (let i = 0; i < most && !stop(); i++) await new Promise((ok) => setTimeout(ok, 5)); expect(!!stop()).toBe(true) }
-  it('jams on every road, whatever he rides: it says so, has its sign on the button, stays his, and the other one comes forward for the next road', async () => {
-    Object.assign(s, { built: [...s.built, { t: 'bike', x: 9, z: 9, rot: 0, grade: 1, store: [] }, { t: 'moto', x: 11, z: 9, rot: 0, grade: 1, kit: {}, store: [] }], grom: { ...s.grom, hp: 100, fuel: 50, runs: 1, kit: {} } })
-    for (const by of ['', 'bike', 'moto', 'grom']) {
-      s.gear.gun = gun('smg', 1, 'longbarrel', 'laser', 'bigmag')
-      s.gear.quick = null
-      Object.assign(s, { riding: by, hp: 100, skills: {} })
-      void g.runRoad(4, g.ROADS.farm, {})
-      await until(() => g.runner?.run.state === 'run')
-      const { run } = g.runner, fire = () => document.querySelector('#run .fire') as HTMLElement
-      // On he goes until somebody is in his sights. Nothing stands in his way, and nobody gets him.
-      for (let i = 0; i < 2400 && !fire().classList.contains('on'); i++) { run.hp = 100; run.things = []; if (run.car) run.car.hp = 100; g.runner.frame(0.05) }
-      expect([by, run.state, fire().classList.contains('on'), fire().classList.contains('jammed')]).toEqual([by, 'run', true, false])
-      for (let i = 0; i < 40 && s.gear.gun.w; i++) { run.hp = 100; g.runner.act('fire'); g.runner.frame(0.05) }
+  // On the road, on foot or in the car. On he goes until somebody is in his sights: nothing stands in his way, and nobody gets him.
+  const WAYS = ['', 'grom'], fireOf = () => $('#run .fire')
+  const onward = (most: number, stop: () => any) => { const { run } = g.runner; for (let i = 0; i < most && !stop(); i++) { run.hp = 100; run.things = []; if (run.car) run.car.hp = 100; g.runner.frame(0.05) } return !!stop() }
+  const meets = () => onward(2400, () => fireOf().classList.contains('on'))
+  const setOut = async (by: string, gear: object) => {
+    Object.assign(s, { grom: { ...s.grom, hp: 100, fuel: 50, runs: 1, kit: {} }, riding: by, hp: 100 })
+    Object.assign(s.gear, { weapon: null, gun: null, quick: null }, gear)
+    void g.runRoad(4, g.ROADS.farm, {})
+    await until(() => g.runner?.run.state === 'run')
+    return g.runner.run
+  }
+  const comeHome = async () => { g.runner.end(false, 'quit'); await until(() => !g.runner && !g.paused); s.riding = '' }
+  // The red line of a laser.
+  const shines = () => { let on = false; g.runner.view.scene.traverse((o: any) => { on ||= o.visible && o.material?.color?.getHex?.() === 0xff3a24 }); return on }
+
+  it('jams on the road, on foot and in the car: it says so, has its sign on the button and stays his', async () => {
+    for (const by of WAYS) {
+      const run = await setOut(by, { gun: gun('smg', 1, 'longbarrel', 'laser', 'bigmag') })
+      expect([by, meets(), run.state, fireOf().classList.contains('jammed')]).toEqual([by, true, 'run', false])
+      onward(40, () => { if (s.gear.gun.w) g.runner.act('fire'); return !s.gear.gun.w })
       expect([by, s.gear.gun]).toEqual([by, gun('smg', 0, 'longbarrel', 'laser', 'bigmag')])
-      expect([fire().classList.contains('jammed'), !!fire().querySelector('i.jam'), document.querySelector('#run')!.textContent], by).toEqual([true, true, expect.stringContaining('Автомат заклинило')])
+      expect([fireOf().classList.contains('jammed'), !!fireOf().querySelector('i.jam'), $('#run')!.textContent], by).toEqual([true, true, expect.stringContaining('Автомат заклинило')])
       // It goes on without it.
-      for (let i = 0; i < 30 && run.state === 'run'; i++) { run.hp = 100; g.runner.act('fire'); g.runner.frame(0.05) }
+      for (let i = 0; i < 30 && run.state === 'run'; i++) { g.runner.act('fire'); onward(1, () => false) }
       expect(s.gear.gun.w).toBe(0)
-      g.runner.end(false, 'quit')
-      await until(() => !g.runner && !g.paused)
-      // In his other hand he has one that shoots: with that he goes the next time.
-      s.gear.quick = gun('pistol', 50, 'silencer')
-      s.riding = by
-      void g.runRoad(4, g.ROADS.farm, {})
-      await until(() => g.runner?.run.state === 'run')
-      g.runner.frame(0.05)
-      expect([s.gear.gun, s.gear.quick, fire().hidden], by).toEqual([gun('pistol', 50, 'silencer'), gun('smg', 0, 'longbarrel', 'laser', 'bigmag'), false])
-      g.runner.end(false, 'quit')
-      await until(() => !g.runner && !g.paused)
+      await comeHome()
     }
-    s.riding = ''
+  }, 120000)
+
+  it('has two guns on the road with different things on them: each does what it can do, and the light shines only out of the one that has it', async () => {
+    for (const by of WAYS) {
+      // The one without a light is in front. The small button knows the other one by its name, whatever is on it.
+      const run = await setOut(by, { weapon: gun('pistol', 50, 'silencer'), gun: gun('smg', 1, 'longbarrel', 'laser') }), small = $('#run .swap'), name = () => small.getAttribute('aria-label')
+      onward(3, () => false)
+      expect([by, small.hidden, name(), run.punch, run.noisy]).toEqual([by, false, 'Взять: автомат', ITEMS.pistol.dmg * 0.85, 5])
+      expect([by, meets(), onward(12, () => false), shines()]).toEqual([by, true, false, false])
+      g.runner.act('swap')
+      expect([by, onward(60, shines), name(), run.punch, run.noisy]).toEqual([by, true, 'Взять: пистолет', ITEMS.smg.dmg, 16])
+      // Its last shot: the other one is in his hand at once, and the light is out.
+      onward(2400, () => { if (s.gear.weapon.w) g.runner.act('fire'); return !s.gear.weapon.w })
+      expect([by, s.gear.weapon, s.gear.gun.k, $('#run')!.textContent]).toEqual([by, gun('smg', 0, 'longbarrel', 'laser'), 'pistol', expect.stringContaining('Автомат заклинило. В руках пистолет')])
+      onward(20, () => false)
+      expect([by, shines(), run.punch, small.hidden, fireOf().classList.contains('jammed'), !!fireOf().querySelector('i.jam')]).toEqual([by, false, ITEMS.pistol.dmg * 0.85, true, false, false])
+      await comeHome()
+    }
   }, 120000)
 
   it('takes another gun while a part is still on its way back into its card, or a finger rests on one', () => {

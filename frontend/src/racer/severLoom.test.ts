@@ -260,7 +260,7 @@ describe('Sever loom in the game', () => {
     people.take(JSON.parse(file('json').toString()), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length), new (await import('three')).Texture())
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 180000)
-  beforeEach(() => { size([734, 373]); if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90, skills: {} }); robot.fresh(7); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 300)) }) })
+  beforeEach(() => { size([734, 373]); if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, time: 5000, hp: 90, food: 90, water: 90, skills: {} }); robot.fresh(7); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 300)) }) })
   afterEach(async () => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } if (g.panel.mode) g.panel.close(true); await new Promise((r) => setTimeout(r, 0)) })
 
   it.each([1, 2, 3].map((l) => [l]))('a good thumb weaves nine pieces at level %i, and thirteen come off it', (level) => {

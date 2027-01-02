@@ -75,7 +75,7 @@ describe('Sever building site in the game', () => {
   let seen: { id: string; to: number; from: number }[] = [], last: any = null, scene: any = null
   const through = (share = 1) => { const o = last; last = null; o.done(share) }
   beforeEach(() => {
-    Object.assign(s, { zone: 0, hp: 100, food: 90, water: 60, step: 99, wave: 0, raid: null, buff: null, skills: {}, follow: null, town: undefined, track: 'main', siege: false })
+    Object.assign(s, { zone: 0, hp: 100, food: 90, water: 60, step: 99, buff: null, skills: {}, follow: null, town: undefined, track: 'main', siege: false })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
     rich()
     seen = []
@@ -130,9 +130,13 @@ describe('Sever building site in the game', () => {
     run(1)
     expect([g.base.id, text('#base .going'), $('#base .going .line i').style.width, text('#base [data-op="help"]'), op('build')]).toEqual(['store', 'Уже начато', '40%', 'Достроитьсвоими руками', null])
     op('part:smeltery').click()
-    expect([op('build').disabled, text('#base .stop')]).toEqual([true, 'Сначала достройте: полки в доме'])
+    expect([op('build'), text('#base [data-op="help"]'), text('#base .stop')]).toEqual([null, 'Достроитьполки в доме', 'Сначала достройте: полки в доме'])
     for (const id of Object.keys(PARTS)) { op('part:' + id).click(); expect(text('#base aside'), id).not.toMatch(/\d+ ?(с|сек|мин|ч)(?![а-яё])|ждать|само\b/) }
-    op('shut').click()
+    // From any other part it is one tap as well.
+    op('part:kitchen').click()
+    op('help').click()
+    expect([seen.length, seen[1]]).toEqual([2, { id: 'store', to: 1, from: 0.4 }])
+    through(0.4)
     run(1)
     expect([text('#plates'), g.site.label(s)].join(' ')).not.toMatch(/\d+ ?(с|мин)(?![а-яё])/)
   })
@@ -205,10 +209,10 @@ describe('Sever building site in the game', () => {
     // What is begun waits as well.
     build('store')
     through(0.3)
-    s.wave = 1
+    const again = vi.spyOn(g.siege, 'near').mockReturnValue(true)
     g.use(g.scaffold.work)
-    expect([seen.length, g.site.mayHelp(s)]).toEqual([1, false])
-    s.wave = 0
+    again.mockRestore()
+    expect(seen.length).toBe(1)
   })
 
   it('waits with the last beam until he can look', () => {

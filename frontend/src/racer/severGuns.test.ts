@@ -272,7 +272,8 @@ describe('Sever games from before', () => {
   it('from the time when they still broke too soon: whatever he has is as good as new, once, and a home made one stays what it is', () => {
     const lies = (k: string, w: number) => ({ k, n: 1, w }), was = { ...(inv.fresh() as any), arms: 3, gear: { ...inv.fresh().gear, gun: lies('pistol', 28), quick: lies('smg', 3) }, bag: bag(lies('zipgun', 5), lies('pistol', 431)), chest: [lies('rifle', 1), lies('axe', 7), null] }
     const s = inv.restore(JSON.stringify(was), null)
-    expect([s.gear.gun.w, s.gear.quick.w, s.bag[0].w, s.bag[1].w, s.chest.filter(Boolean).map((o: any) => [o.k, o.w]).sort()]).toEqual([400, 1500, 5, 431, [['axe', 7], ['rifle', 240]]])
+    // The second gun has come into the hand that was free: the third place has to be learnt now.
+    expect([s.gear.gun.w, s.gear.weapon.w, s.bag[0].w, s.bag[1].w, s.chest.filter(Boolean).map((o: any) => [o.k, o.w]).sort()]).toEqual([400, 1500, 5, 431, [['axe', 7], ['rifle', 240]]])
     // The one in the box he has not opened yet is as worn as ever.
     expect([s.gift.find(Boolean), s.arms]).toEqual([{ k: 'pistol', n: 1, w: inv.GIFT }, 4])
     s.gear.gun.w = 17
@@ -335,8 +336,8 @@ describe('Sever games from before', () => {
 
   it('stay at their step of the story: the old ones are there in the same order', () => {
     const keys = STEPS.map((v: any) => v.tasks[0].key)
-    expect(keys.length).toBe(48)
-    expect(['once:gate', 'clear:bor', 'get:coal', 'craft:steel', 'craft:pistol', 'horde', 'signal'].map((k) => keys.indexOf(k))).toEqual([14, 19, 34, 35, 37, 44, 46])
+    expect(keys.length).toBe(43)
+    expect(['once:gate', 'clear:bor', 'get:coal', 'craft:steel', 'craft:pistol', 'build:fort', 'up'].map((k) => keys.indexOf(k))).toEqual([14, 19, 34, 35, 37, 41, 42])
     // For a pistol nobody has to dig copper or to mix powder any more: the story asks only for what it takes.
     expect([34, 37].map((i) => STEPS[i].tasks.map((t: any) => t.key))).toEqual([['get:coal'], ['craft:pistol']])
     for (const i of [34, 35, 36, 37]) expect(STEPS[i].say || '').not.toMatch(/медь|порох/i)
@@ -371,7 +372,7 @@ describe('Sever skills', () => {
   })
 })
 
-describe('Sever horde and boxes', () => {
+describe('Sever stones and boxes', () => {
   it('lets nobody stand at a stone for ever: a way leads out of every corner he is squeezed into', () => {
     const s = inv.fresh(), world = createWorld(new Group(), s, true)
     let tight = 0

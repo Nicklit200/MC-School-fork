@@ -16,7 +16,7 @@ import { SIDES } from "./roadside/index.js";
 import { poolAt, tarmac } from "./highway.js";
 import { edges, turf } from "./roadside/wide.js";
 import { rock, things } from "./roadside/things.js";
-import { LIGHT, SOFT } from "./ramming.js";
+import { BREAKS, LIGHT, SOFT } from "./ramming.js";
 import { createRide } from "./chaseview.js";
 import { createGrasp } from "./grasp.js";
 import { createBehind } from "./behind.js";
@@ -123,7 +123,8 @@ function ground(root, length, look = {}) {
 }
 
 // A gloved hand with a sleeve, looking away from the player. The left one, mirrored it is the right one.
-function hand(gun) {
+// guns: all he may take into it on this run, only the one in front is to be seen.
+function hand(guns = []) {
   const b = new Batch(), leather = 0x7a5642, seam = 0x523628, cloth = 0x6a7458;
   b.at(0, 0);
   b.rod("fabric", cloth, 0.03, -0.2, 0.5, 0, -0.015, 0.105, 0.088, 12, 0.066).ring("fabric", 0x565f48, 0, -0.012, 0.1, 0.066, 0.012, 0.35, 0, 0, 14, 6);
@@ -133,7 +134,9 @@ function hand(gun) {
   b.soft("plain", leather, 0.036, -0.052, -0.062, 0.034, 0.036, 0.086, 0.014, 0, 0.62);
   const g = b.mesh(), all = new T.Group();
   all.add(g);
-  if (gun) { const i = item(gun).mesh(), a = new T.Group(), great = bare(gun) === "minigun"; i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); a.scale.setScalar(great ? 0.3 : 0.5); a.position.set(0, great ? 0.03 : 0.052, -0.05); all.add(a); all.userData.gun = a; }
+  const kept = (all.userData.guns = {});
+  for (const gun of guns) if (!kept[gun]) { const i = item(gun).mesh(), a = new T.Group(); i.rotation.x = -P / 2; a.rotation.z = P; a.add(i); const great = bare(gun) === "minigun"; a.scale.setScalar(great ? 0.3 : 0.5); a.position.set(0, great ? 0.03 : 0.052, -0.05); all.add(a); kept[gun] = a; a.visible = gun === guns[0]; }
+  all.userData.gun = kept[guns[0]];
   all.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.renderOrder = 6; } });
   return all;
 }
@@ -147,7 +150,7 @@ const GLANCE = [1.45, 2];
 const SEEN = VIEW.grom.back + FRONT;
 // by: what he rides, see feelOf(). hung: what hangs on his motorcycle. car: how «Гром» looks and what hangs on it, { look, kit }, when it is that. play: for what can be
 // heard inside of it. steel: which knife he has. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
-export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", figure = () => survivor({ gear: {} }), grade = 0, play = () => {} }) {
+export function createFog({ road, by = "", back = false, gun = null, guns = gun ? [gun] : [], quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", figure = () => survivor({ gear: {} }), grade = 0, play = () => {} }) {
   if (ridden) road = { ...road, side: ridden.side + 1.5 };
   let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.car ? feel.appear * 1.42 - SEEN : feel.appear * (ridden ? 1.5 : 2.1) - (feel !== RUN ? 6 : 0), dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
@@ -212,7 +215,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   leaf.frustumCulled = false;
   scene.add(leaf);
 
-  const left = hand(null), right = hand(gun), flash = new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
+  const left = hand(), right = hand(guns), flash = new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
   right.scale.x = -1;
   flash.scale.setScalar(0.5);
   flash.position.set(0.2, -0.15, -0.95);
@@ -235,7 +238,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     cloud = 1;
     dust.forEach((s, i) => { s.userData = { x: B.x + (i - 1.5) * 0.13, z: B.z, up: 0.5 + i * 0.22, side: (i - 1.5) * 0.35, big: 1 }; s.material.color.setHex(i % 2 ? 0xa8977a : 0xdccfb2); });
   }
-  const blade = hand(steel);
+  const blade = hand([steel]);
   blade.scale.x = -1;
   blade.visible = false;
   cam.add(left, right, flash, blade);
@@ -246,9 +249,9 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   for (const t of [...turns, roll2, strip]) { t.visible = false; t.frustumCulled = false; t.renderOrder = 6; left.add(t); }
   let tend = 0;
   // On the bicycle and on the motorcycle he sees himself.
-  let out = two ? createBehind({ scene, soft, by: engine ? "moto" : "bike", figure, grade, kit: hung || {}, gun, steel, dirt: side.dust, wet: side.ground?.ruts ?? 1, steady, mild }) : null;
+  let out = two ? createBehind({ scene, soft, by: engine ? "moto" : "bike", figure, grade, kit: hung || {}, gun, guns, steel, dirt: side.dust, wet: side.ground?.ruts ?? 1, steady, mild }) : null;
   // In the car he sees himself as well, and the car around him.
-  if (feel.car) { const { tar = 0, edge = 3.2 } = side.ground || {}; out = dash = createOutcar({ figure, gun, look: car?.look, kit: car?.kit, play, steady, mild, tar: !!tar, edge: tar || edge, wet: (x, m) => (back ? poolAt(-x, length / 2 - m) : poolAt(x, m - length / 2)) }); scene.add(dash.all); }
+  if (feel.car) { const { tar = 0, edge = 3.2 } = side.ground || {}; out = dash = createOutcar({ figure, gun, guns, look: car?.look, kit: car?.kit, play, steady, mild, tar: !!tar, edge: tar || edge, wet: (x, m) => (back ? poolAt(-x, length / 2 - m) : poolAt(x, m - length / 2)) }); scene.add(dash.all); }
   // Whoever has got him holds him like this.
   const grasp = createGrasp(cam, steady), ride = ridden ? createRide({ scene, cam, feel, out, mild, play }) : null;
   // The grass he runs through, and everybody who comes out of the fog.
@@ -260,7 +263,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     const field = new T.Group();
     scene.add(field);
     // What a car can throw aside is drawn piece by piece, so that it can fly: seen from its own middle.
-    const loose = feel.car ? run.things.filter((o) => LIGHT.includes(o.k)) : [];
+    const fly = feel.car ? LIGHT : hung?.ram || hung?.turbo ? BREAKS : [], loose = run.things.filter((o) => fly.includes(o.k));
     things(tools, run.things.filter((o) => !loose.includes(o)));
     faces += tools.build(field);
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
@@ -369,7 +372,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       right.rotation.set(kick * 0.32, 0.02 + sway * 0.05, 0);
       // With a laser on it one sees where it points: it goes with whoever he could hit.
       if (beam) {
-        const f = sight && sight.state !== "down" ? sight : null;
+        const f = lit() && sight && sight.state !== "down" ? sight : null;
         turned += ((f ? Math.max(-0.55, Math.min(0.55, Math.atan2(right.position.x + x - f.x, Math.max(1.5, f.z - m)))) : 0) - turned) * Math.min(1, dt * 11);
         right.rotation.y += turned;
         flash.position.x = 0.2 - 0.37 * Math.sin(turned);
@@ -402,9 +405,10 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
     streak.visible = trail > 0;
     if (out?.muzzle && trail > 0) { out.muzzle(A, END); fly(); }
-    // His laser: on whoever he could hit, and without anybody far ahead on the road. What he rides holds the gun somewhere else, see barrel().
+    // His laser: on whoever he could hit, and without anybody far ahead on the road. What he rides holds the gun somewhere else, see barrel(). Of two guns
+    // in his hands only the one in front shines.
     if (beam) {
-      const own = right.userData.gun, held = out ? out.barrel?.() : gun && right.visible && own.visible ? own.children[0] : null, to = sight && sight.state !== "down" ? out?.sight?.(END2) || END2.set(sight.x, 1.15, -sight.z) : null;
+      const own = right.userData.gun, held = !lit() ? null : out ? out.barrel?.() : gun && right.visible && own.visible ? own.children[0] : null, to = sight && sight.state !== "down" ? out?.sight?.(END2) || END2.set(sight.x, 1.15, -sight.z) : null;
       if (held && (to || !out)) { const q = to || END2.set(x * 0.6, 0.05, -m - 15); beam.shine(held, bare(gun), [q.x, q.y, q.z], dt, !!to); } else beam.off(dt);
     }
     cloud = Math.max(0, cloud - dt * 1.7);
@@ -434,12 +438,14 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   const A = new T.Vector3(), B = new T.Vector3(), END = new T.Vector3(), END2 = new T.Vector3();
   // turned: so far the gun looks aside.
   let lost = null, sight = null, turned = 0;
-  const beam = specOf(gun || "")?.beam ? createBeam(scene, out ? { wide: 1.2, thick: 1.8, order: 6 } : { wide: 0.9, clear: true, order: 6 }) : null;
+  const lit = () => !!specOf(gun || "")?.beam, beam = guns.some((k) => specOf(k)?.beam) ? createBeam(scene, out ? { wide: 1.2, thick: 1.8, order: 6 } : { wide: 0.9, clear: true, order: 6 }) : null;
   return {
     scene, cam, faces, meet, move, ride,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
     shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
     disarm() { gun = null; right.userData.gun.visible = false; out?.disarm?.(); },
+    // Another gun comes to the front.
+    arm(k, hushed) { const own = right.userData; gun = k; quiet = hushed; if (own.gun) own.gun.visible = false; own.gun = own.guns[k]; if (own.gun) own.gun.visible = true; kick = 0; out?.arm?.(k); },
     // Whom he could hit right now, or nobody.
     aim(f) { sight = f; out?.aim?.(f); },
     // Somebody bursts over there: a cloud, and a wave over the ground.

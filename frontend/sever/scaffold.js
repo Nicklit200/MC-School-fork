@@ -11,7 +11,6 @@ import { box } from "./models.js";
 import { sketch } from "./places.js";
 import { part } from "./site.js";
 import { nookOf } from "./bay.js";
-import { topOfHouse } from "./wings.js";
 
 const P = Math.PI, H = 2.6, Z = new T.Vector3(0, 0, 1), WOOD = [0xd8a870, 0xcb9a60, 0xe4bc8c], BRICK = [0xb0634a, 0xa85a44, 0xbc7054], ROCK = [0x9a948c, 0x8c877f, 0xa8a29a], IRON = [0x59646b, 0x6a767e];
 const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (k) => k * k * (3 - 2 * k);
@@ -66,14 +65,6 @@ function fenceFrame(to) {
     return to < 2 ? [post(ax, az, 1.5, 0.16), post(mx, mz, 1.5, 0.13), flat(1.25, 0.1, 0.06, WOOD), flat(0.6, 0.1, 0.06, WOOD)] : [put(ax, 0.8, az, 0.5, 1.6, 0.5, mat), flat(0.2, 0.4, 0.34, mat)];
   });
 }
-// A trestle on the ridge with a ladder up to it.
-function mastFrame(house, to) {
-  const y = topOfHouse(house) - 0.5, h = to > 1 ? 4.6 : 1.9, [x, z] = to > 1 ? [1.6, -7.5] : [3.2, -7.5], r = 0.75, list = [];
-  for (const [a, b] of [[-r, r], [r, r], [r, -r], [-r, -r]]) list.push(post(x + a, z + b, h, 0.12, WOOD, y - 0.6));
-  for (let v = y + 0.3; v < y + h - 0.6; v += 1.25) { for (const e of [-r, r]) list.push(beam([x - r, v, z + e], [x + r, v, z + e], 0.09), beam([x + e, v, z - r], [x + e, v, z + r], 0.09)); list.push(beam([x - r, v, z + r], [x + r, v + 1.2, z + r], 0.07)); }
-  for (const e of [-0.45, 0, 0.45]) list.push(put(x + e, y + h - 0.6, z, 0.4, 0.06, r * 2 + 0.2));
-  return list;
-}
 // Over the shaft: a square of beams on the ground, a tripod, a windlass and its rope.
 function mineFrame() {
   const [x, z] = AT.mine, r = 1.15, list = [];
@@ -113,11 +104,11 @@ export function phases(id, to, from) {
   if (id === "house" && to < 2) return { walls: [0.02, 0.35], low: 1.3, frame: [0.3, 0.6], roof: [0.58, 1] };
   return roomy(id, from) ? { frame: [0.03, 0.42], roof: [0.4, 1] } : { walls: [0.03, 0.5], low: 0.25, frame: [0.46, 0.74], roof: [0.72, 1] };
 }
-export function frameOf(id, to, estate) {
+export function frameOf(id, to) {
   if (id === "house" && to > 2) return storeyFrame(WINGS.house);
   if (roomy(id, to)) { const [axis, ...rise] = RIDGE[id]; return gableFrame(roomOf(id, to), axis, rise[Math.min(rise.length, to) - 1]); }
   if (LEAN[id]) return leanFrame(id);
-  return { fence: () => fenceFrame(to), mast: () => mastFrame(estate.house, to), mine: mineFrame, farm: () => farmFrame(to), store: shelfFrame }[id]();
+  return { fence: () => fenceFrame(to), mine: mineFrame, farm: () => farmFrame(to), store: shelfFrame }[id]();
 }
 const within = (p, [a, b]) => clamp((p - a) / (b - a));
 // At p: how high the walls stand, how many pieces of the frame there are, how much of the roof.
@@ -205,14 +196,14 @@ export function createScaffold(g) {
     leave();
     const site = s.site, W = g.world.place?.W;
     if (!site || s.zone || !W) return;
-    const { id, to } = site, from = levelOf(s, id), room = roomy(id, to), r = room ? roomOf(id, to) : LEAN[id] ? SHEDS[id] : id === "fence" ? [GATES.path.x - 1.6, GATES.path.z - 1.4, GATES.path.x + 1.6, GATES.path.z] : id === "mast" ? [2, -4.1, 4.4, -4] : ground(id, to).r;
+    const { id, to } = site, from = levelOf(s, id), room = roomy(id, to), r = room ? roomOf(id, to) : LEAN[id] ? SHEDS[id] : id === "fence" ? [GATES.path.x - 1.6, GATES.path.z - 1.4, GATES.path.x + 1.6, GATES.path.z] : ground(id, to).r;
     const house = W.houses.find((h) => h.id === "manor"), sides = room ? openSides(s, id, r) : [["s", true, r[3], 1, r[0], r[2]], ["e", false, r[2], 1, r[1], r[3]], ["n", true, r[1], -1, r[0], r[2]], ["w", false, r[0], -1, r[1], r[3]]].map(([side, flat, line, out, a, b]) => ({ side, flat, line, out, a, b }));
     now = { id, to, from, r, room, p: -1, n: 0, wall: -1, heaps: [], places: stands(r, sides), lines: room && house ? house.lines.filter((l) => l.fresh) : [], top: room ? house?.tops.find((t) => t.name.startsWith("roof:" + id + ":")) : null };
     if (now.top) now.top.wait = true;
     // No door hangs in a wall that is not there yet.
     for (const d of W.doors) if (now.lines.some((l) => l.id === d.part)) for (const l of d.leaves) l.g.visible = false;
     // The frame: everything at once, and so many of its pieces are shown.
-    const list = (now.list = frameOf(id, to, s.estate)), mesh = (now.mesh = new T.InstancedMesh(box, wood, list.length));
+    const list = (now.list = frameOf(id, to)), mesh = (now.mesh = new T.InstancedMesh(box, wood, list.length));
     list.forEach((o, i) => { mesh.setMatrixAt(i, m4.compose(v.set(...o.at), o.q || q0.identity(), sz.set(...o.size))); mesh.setColorAt(i, tint.setHex(o.c[i % o.c.length])); });
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;

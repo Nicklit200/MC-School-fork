@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { START, settleIn } from "./estate.js";
+import { START, errand as manor, settleIn } from "./estate.js";
 import { WAKE } from "./plot.js";
 import { ROADS, cleared, left, lockOf, returned, total, widened } from "./roads.js";
 import { rearm } from "./rearm.js";
@@ -17,9 +17,12 @@ import { errand as shopping } from "./mall.js";
 import { errand as flight } from "./flight.js";
 import { errand as works } from "./works.js";
 import { handy } from "./table.js";
-import { MENDS, effort, heals, life, rank, rollPrice, roomy, solid, spares } from "./skills.js";
+import { MENDS, effort, heals, life, rank, reaches, rollPrice, roomy, solid, spares } from "./skills.js";
 import { check } from "./pins.js";
 import { lose, settleFallen } from "./fallen.js";
+import { STEP } from "./siege.js";
+import { HANDS, freeFor, gunPlace, handFor, inHands, kindOf, takes } from "./inhand.js";
+import { harmless, honest } from "./honest.js";
 import { fullOf, lasts as stays, ownOf, withOwn } from "./gunmods.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
@@ -72,7 +75,7 @@ export function fresh() {
     // No more than his ten pockets can take together with what he has to gather next. And no tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
     // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
-    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, wave: 0, raid: null, hordes: 0, won: false,
+    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null,
     // cast: who sits behind which locked door, drawn when the game begins, see people.js.
     folk: {}, follow: null, allied: 1, autos: 1, cast: {}, plans: {}, track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
@@ -193,15 +196,18 @@ export function pour(from, fromLimit, to, toLimit, keep) {
   return clean;
 }
 export const slotOf = (k) => ITEMS[k].slot || (ITEMS[k].quick ? "quick" : null);
-// He has two hands. The first one (weapon) is for what he strikes with, the second one (quick) holds whatever he puts there: bandages, food,
-// another weapon, a second gun. list may be what he has on him, then both things change their places. to: into which place, if not its own.
+// Where it goes when nobody says so: clothes and the knife have one place each, what he fights and heals himself with goes into one of his hands.
+export const placeFor = (s, k) => (!slotOf(k) ? null : kindOf(k) ? handFor(s, k) : slotOf(k)) || null;
+// Could it lie there? Both his hands take anything he can use, and so does the third place as soon as he has learnt it, see inhand.js.
+export const suits = (s, p, k) => (HANDS.includes(p) ? takes(s, p, k) : slotOf(k) === p);
+// It changes places with what lies there. list may be what he has on him. to: into which place.
 export function equip(s, list, i, to) {
-  const o = list[i], slot = o && (to || slotOf(o.k));
-  if (!slot || (slot !== "quick" && slotOf(o.k) !== slot) || (list === s.gear && i === slot)) return false;
+  const o = list[i], slot = o && (to || placeFor(s, o.k));
+  if (!slot || !suits(s, slot, o.k) || (list === s.gear && i === slot)) return false;
   const old = s.gear[slot];
   // A smaller backpack must not swallow what lies in the last rows.
   if (slot === "back" && s.bag.slice(POCKETS + packSize(s, o)).some(Boolean)) return false;
-  if (slot === "quick" && old?.k === o.k && max(o.k) > 1) {
+  if (HANDS.includes(slot) && old?.k === o.k && max(o.k) > 1) {
     const add = Math.min(o.n, max(o.k) - old.n);
     old.n += add;
     o.n -= add;
@@ -212,18 +218,16 @@ export function equip(s, list, i, to) {
   list[i] = old || null;
   return true;
 }
-// From one place on him to another one. What has lain there comes back to where the other thing was, or into the backpack if it does not fit.
+// From one hand into the other one: both things change their places, and more of the same goes on top.
 export function pass(s, from, to) {
-  const o = s.gear[from], old = s.gear[to];
-  if (!o || from === to || (to !== "quick" && slotOf(o.k) !== to) || (from === "back" && s.bag.slice(POCKETS).some(Boolean))) return false;
-  if (old && from !== "quick" && slotOf(old.k) !== from && !unequip(s, to)) return false;
-  s.gear[from] = s.gear[to];
-  s.gear[to] = o;
-  return true;
+  const o = s.gear[from];
+  return !!o && from !== to && suits(s, to, o.k) && (!s.gear[to] || suits(s, from, s.gear[to].k)) && equip(s, s.gear, from, to);
 }
 export const isCure = (o) => !!ITEMS[o?.k]?.quick;
-// What heals him on the way: in his second hand, or else the first of it in his pockets and his backpack. [the list, the place].
-export const remedy = (s) => { if (isCure(s.gear.quick)) return [s.gear, "quick"]; const i = s.bag.findIndex(isCure); return i < 0 ? null : [s.bag, i]; };
+// What heals him on the way: in one of his hands, or else the first of it in his pockets and his backpack. [the list, the place].
+export const remedy = (s) => { const p = HANDS.find((v) => isCure(s.gear[v])), i = s.bag.findIndex(isCure); return p ? [s.gear, p] : i < 0 ? null : [s.bag, i]; };
+// What he can heal himself with in the middle of everything: only what is at hand, or with quick hands also what is in his backpack.
+export const balmAt = (s) => { const at = remedy(s); return at && (at[0] === s.gear || reaches(s)) ? at : null; };
 // How good a piece of clothing is: what it holds off, and of two of a kind the one that is more whole.
 export const warmth = (o) => (ITEMS[o?.k]?.def || 0) + 0.9 * leftOf(o);
 // Puts on the best of what hangs in the storehouse or lies in the backpack. What he wore before takes its place there.
@@ -267,7 +271,7 @@ export function tire(s) {
 }
 // Out of a hundred, so much of a wound never arrives: clothes, armour and a good meal.
 export const guard = (s) => Math.round(100 - (100 - defence(s)) * (buffed(s, "hard") ? 0.8 : 1));
-export const defence = (s) => { const all = Object.entries(s.gear).map(([slot, o]) => (slot === "quick" ? {} : ITEMS[o?.k] || {})); return Math.min(Math.max(70, ...all.map((it) => it.cap || 0)), all.reduce((a, it) => a + (it.def || 0), 0)); };
+export const defence = (s) => { const all = Object.entries(s.gear).map(([slot, o]) => (HANDS.includes(slot) ? {} : ITEMS[o?.k] || {})); return Math.min(Math.max(70, ...all.map((it) => it.cap || 0)), all.reduce((a, it) => a + (it.def || 0), 0)); };
 // What a level costs. Every next one costs more: 80 on the first, 300 on the fifth, 800 on the tenth, 2550 on the twentieth.
 export const needOf = (l) => 80 + 35 * (l - 1) + 5 * (l - 1) ** 2;
 export const level = (s) => {
@@ -286,11 +290,11 @@ export const KIN = { axe: ["axe", "chainsaw"], pick: ["titanpick", "pick"],
   // What a rusty lock gives way to. A disc saw does as well, see below.
   lock: ["crowbar"] };
 export function findTool(s, k) {
-  const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s)), near = [s.gear.quick, ...bag];
-  if (kin.includes(s.gear.weapon?.k)) return s.gear.weapon;
+  const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s)), near = [...inHands(s), ...bag], own = inHands(s).find((o) => kin.includes(o.k));
+  if (own) return own;
   for (const q of kin) { const o = near.find((v) => v?.k === q); if (o) return o; }
-  // The saw is no weapon and is never in his hand. Without a disc it cuts nothing.
-  if (k === "lock" && bag.some((o) => o?.k === "disc")) return near.find((o) => o?.k === "cutter") || null;
+  // The saw is no weapon. Without a disc it cuts nothing.
+  if (k === "lock" && near.some((o) => o?.k === "disc")) return near.find((o) => o?.k === "cutter") || null;
   return null;
 }
 // In the hands of a master tools, blades and clothes last longer: so often they take no wear at all.
@@ -306,7 +310,7 @@ export function mend(s, o) {
 // Uses the tool once and removes it when it breaks. Returns true on a break. n: how much of it that takes.
 export function wearOut(s, item, n = 1) {
   if (!item || spared(s) || (item.w -= n) > 0) return false;
-  const hand = ["weapon", "quick"].find((p) => s.gear[p] === item);
+  const hand = HANDS.find((p) => s.gear[p] === item);
   if (hand) s.gear[hand] = null;
   else s.bag[s.bag.indexOf(item)] = null;
   return true;
@@ -374,8 +378,6 @@ export function afterDeath(s, out = !!s.zone, at = null) {
   s.hp = Math.round(maxHp(s) * 0.7);
   s.food = Math.max(s.food, 45);
   s.water = Math.max(s.water, 45);
-  s.wave = 0;
-  s.raid = null;
   s.follow = null;
   s.l = 0;
   s.open = {};
@@ -414,8 +416,8 @@ const HERE = { 7: "bunker", 8: "city", 12: "air" };
 const about = (s, list) => (HERE[s.zone] && list.find((e) => String(e.goal || "").startsWith(HERE[s.zone] + ":"))) || null;
 export const hereOf = (s) => about(s, errands(s));
 export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s), flight(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar", "order"].includes(e.id)))); // Far out his mind is with the place he is in: its own line comes first, then the others from the last to the first.
-  const mine = about(s, list);
-  return mine ? [mine, ...list.filter((e) => e !== mine).reverse()] : s.zone > 3 ? list.reverse() : list; };
+  const mine = about(s, list), last = !list.length && !current(s) && manor(s);
+  return last ? [last] : mine ? [mine, ...list.filter((e) => e !== mine).reverse()] : s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
 export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }
@@ -451,13 +453,13 @@ export function repair(s, b) {
   b.hp = fortHp(b, s);
   return true;
 }
-// Every shot takes one from the gun in his hand, a miss too, but for those a trained shooter saves. True when that was the last one: then
+// Every shot takes one from the gun in front, a miss too, but for those a trained shooter saves. True when that was the last one: then
 // the gun has jammed and stays his, see gunmods.js. Only what he has nailed together himself is gone.
 export function spend(s) {
-  const g = s.gear.gun;
+  const p = gunPlace(s), g = s.gear[p];
   if (!g || g.w <= 0 || spares(s) || --g.w > 0) return false;
   g.w = 0;
-  if (!stays(g.k)) s.gear.gun = null;
+  if (!stays(g.k)) s.gear[p] = null;
   return true;
 }
 // Whatever a save says about the yard, only what makes sense is used.
@@ -531,11 +533,27 @@ function reforge(s) {
   return s;
 }
 function first(s) {
-  s.raid = null;
-  s.wave = 0;
   if (s.step >= 21) { s.step = 23; s.won = false; s.base = {}; }
   else if (s.step === 20) s.step = 22;
   for (const b of s.built) if (isFort(b)) { b.grade = 0; b.hp = GRADES[0].hp; }
+}
+// Until 2027-01-02 a mast stood on the ridge: first a siren that called a horde to his house, then a radio station that called for help, and with
+// that the story ended. Whoever has built it, or had just begun to, gets back what it has cost and is told so once. The story ends with the
+// fence now, and no attack goes on. Called before rearm(): that throws away every station nobody knows any more.
+const MAST = { siren: { ingot: 2, copperbar: 1, tape: 1 }, radio: { chip: 3, ingot: 4, bolts: 4, tape: 2 } };
+function lowered(s) {
+  const level = Math.max(+s.estate?.mast || 0, s.site?.id === "mast" ? +s.site.to || 0 : 0), built = Array.isArray(s.built) ? s.built : [], back = Object.entries(MAST).filter(([t], i) => level > i || built.some((b) => b?.t === t)).flatMap(([, cost]) => Object.entries(cost));
+  for (const [k, n] of back) for (let rest = n; (rest = put(s.chest, s.chest.length, k, rest)) > 0; ) s.chest.push(null);
+  if (back.length) s.news = { ...s.news, mast: true };
+  // Five more steps came behind the fence, from the 43rd on: whoever stood in one of them is through with the story.
+  if ("wave" in s && s.step >= 43) Object.assign(s, { step: 43, base: {} });
+  // He has read how it ends already.
+  if (s.won) s.count["told:end"] = 1;
+  // The dead at his house stay as strong as they were after so many hordes.
+  if (s.hordes > 0) { s.siege = { ...s.siege, won: s.hordes * STEP }; if (s.village) delete s.village.won; }
+  for (const k of Object.keys(s.count)) if (/(^|\d)(build:siren|build:radio|horde|signal|wave)$/.test(k)) delete s.count[k];
+  for (const k of ["wave", "raid", "hordes", "won"]) delete s[k];
+  return s;
 }
 
 // The first edition kept totals in inv. Its loot moves into the storehouse.
@@ -562,6 +580,22 @@ function fit(s) {
   s.news = { ...s.news, pack: true };
   return s;
 }
+// From before both hands took anything and the third place had to be learnt: what lies there without that goes into a hand that is free, or else
+// into the backpack, or home when there is no room in it. The same for what nobody holds in his hands any more. He is told so once.
+function regrip(s) {
+  for (const p of HANDS) {
+    const o = s.gear[p];
+    if (!o || !ITEMS[o.k] || takes(s, p, o.k)) continue;
+    s.gear[p] = null;
+    const to = freeFor(s, o.k), single = max(o.k) < 2, at = single ? s.bag.findIndex((v, i) => !v && i < slotCount(s)) : -1;
+    if (to && !s.gear[to]) { s.gear[to] = o; continue; }
+    let n = at < 0 ? put(s.bag, slotCount(s), o.k, o.n, ownOf(o)) : 0;
+    if (at >= 0) s.bag[at] = o;
+    s.news = { ...s.news, hands: [o.k, n ? "home" : "bag"] };
+    while (n > 0 && (n = put(s.chest, s.chest.length, o.k, n, ownOf(o))) > 0) s.chest.push(null);
+  }
+  return s;
+}
 // From before the skills were eight, each with one promise that he feels: what he had learnt comes back as points, once, and he is told so.
 function retrain(s) {
   if (s.learns === 2) return s;
@@ -570,7 +604,8 @@ function retrain(s) {
 }
 export function restore(raw, oldRaw) {
   try {
-    const s = JSON.parse(raw);
+    // Nothing of it is believed: it may come from anybody, see honest.js.
+    const s = honest(JSON.parse(raw));
     if (s?.v === 2 && Array.isArray(s.bag)) {
       const base = fresh();
       // From before there was a carpenter: he is told once that somebody can be found.
@@ -607,11 +642,11 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return settleFallen(check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, tenth: 0, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount }))))))))))))));
+      return settleFallen(check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(regrip(rearm(repace(lowered(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, tenth: 0, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })))))), { put, slotCount })))))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
-    const old = JSON.parse(oldRaw);
+    const old = harmless(JSON.parse(oldRaw));
     if (old?.inv) return check(settleIn({ ...migrate(old), estate: undefined }));
   } catch { /* Same here. */ }
   return fresh();

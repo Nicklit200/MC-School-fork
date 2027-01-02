@@ -36,19 +36,32 @@ function tent(b, hex, { open = true, down = false, bed = 0x4a6a8a } = {}) {
   b.frame(0, 0, 0, 0, 0, down ? 0.12 : 0, () => {
     for (const s of [-1, 1]) { const top = down && s > 0 ? h * 0.5 : h; b.face("canvas", hex, s > 0 ? [[w, 0, d], [w, 0, -d], [0, top, -d], [0, h, d]] : [[-w, 0, -d], [-w, 0, d], [0, h, d], [0, top, -d]], 2, 1).face("canvas", hex, s > 0 ? [[0, h, d], [0, top, -d], [w - 0.02, 0, -d], [w - 0.02, 0, d]] : [[0, top, -d], [0, h, d], [-w + 0.02, 0, d], [-w + 0.02, 0, -d]], 2, 1, 0.5); }
     b.face("canvas", hex, [[w, 0, -d], [-w, 0, -d], [0, down ? h * 0.5 : h, -d]], 0, 1, 0.9);
+    // Whoever sits at the fire looks into it, and against its back.
+    if (open) b.face("canvas", hex, [[-w, 0, 0.02 - d], [w, 0, 0.02 - d], [0, down ? h * 0.5 : h, 0.02 - d]], 0, 1, 0.5);
     if (open) { b.face("canvas", hex, [[-w, 0, d], [-w * 0.5, 0, d + 0.18], [0, h, d]], 0, 1).face("canvas", hex, [[w * 0.5, 0, d + 0.18], [w, 0, d], [0, h, d]], 0, 1); b.box("canvas", 0x54603c, 0, 0, 0, w * 1.7, 0.03, d * 1.9).soft("fabric", bed, -0.2, 0.03, -0.05, 0.6, 0.17, 1.8, 0.07).soft("fabric", 0xe0d8c4, -0.2, 0.13, -0.74, 0.42, 0.12, 0.28, 0.05); }
     else b.face("canvas", hex, [[-w, 0, d], [w, 0, d], [0, h, d]], 0, 1).box("plain", 0x2a2c2a, 0, 0, d + 0.01, 0.02, h * 0.9, 0.01);
     b.bar("canvas", hex, 0, h, d, 0, down ? h * 0.5 : h, -d, 0.05);
   });
   for (const [x, z] of [[-w - 0.45, d], [w + 0.45, d], [-w - 0.45, -d], [w + 0.45, -d]]) b.rod("plain", 0xe8e2d0, x, 0.02, z, Math.sign(x) * 0.03, h, Math.sign(z) * d, 0.007, 3).rod("bark", 0xb89c84, x, 0, z, x * 1.02, 0.16, z, 0.02, 4);
 }
-// A ring of stones, black wood, and what still glows in it. hot: flames as well.
-function hearth(L, x, z, hot) {
-  const { b, W } = L;
-  L.at(x, z).mark("soot", 0xffffff, 0, 0, 1.7, 1.7, 0, 0.9, 0.013); times(9, (i) => { const a = i * 0.7; rock(b, sin(a) * 0.44, 0, cos(a) * 0.44, 0.26, 0.2, 0.24, { n: 6, hex: pick([0x9c968e, 0x84807a]), top: 0x8c867e }); });
-  times(5, (i) => b.rod("bark", 0x2e2622, sin(i * 1.26) * 0.32, 0.03, cos(i * 1.26) * 0.32, -sin(i * 1.26) * 0.06, 0.2, 0, 0.04, 5)); times(6, () => b.box("!plain", pick([0xff5a18, 0xd83a10, 0xff8a28]), wob(0.36), 0.03, wob(0.36), 0.1, 0.03, 0.08, 0, wob(2)));
-  if (hot) { L.at(x, z); W.fire(b, 0, 0.12, 0); } else L.glow(x, 0.5, z, 0xff7a30, 9, 6, 0.4);
+// A ring of stones, black wood, and what still glows in it: here he can roast his meat, see campfire.js. All but the soot is a small drawing of its own, for as
+// long as he sits at it a larger one stands in its place. over: to that side he looks when he sits there.
+function hearth(L, x, z, over) {
+  const { b, W } = L, [X, Z] = L.to(x, z), rot = L.turn(0);
+  // Among the planks of a bog they have heaped up some earth for it.
+  const y = W.floors.some((f) => !f.l && hypot(max(0, f.box[0] - X, X - f.box[2]), max(0, f.box[1] - Z, Z - f.box[3])) < 0.8) ? 0.17 : 0;
+  if (y) L.at(x, z).lathe("dirt", 0x86765f, [[0.84, 0], [0.76, 0.1], [0.67, y], [0, y]], 0, 0, 0, 16);
+  L.at(x, z, 0, y).mark("soot", 0xffffff, 0, 0, y ? 1.3 : 1.7, y ? 1.3 : 1.7, 0, 0.9, 0.013);
+  const g = W.own((b) => {
+    times(9, (i) => { const a = i * 0.7; rock(b, sin(a) * 0.44, 0, cos(a) * 0.44, 0.26, 0.2, 0.24, { n: 6, hex: pick([0x9c968e, 0x84807a]), top: 0x8c867e }); });
+    times(5, (i) => b.rod("bark", 0x2e2622, sin(i * 1.26) * 0.32, 0.03, cos(i * 1.26) * 0.32, -sin(i * 1.26) * 0.06, 0.2, 0, 0.04, 5)); times(6, () => b.box("!plain", pick([0xff5a18, 0xd83a10, 0xff8a28]), wob(0.36), 0.03, wob(0.36), 0.1, 0.03, 0.08, 0, wob(2)));
+  }, X, y, Z, rot);
+  // It burns only when he has sat down at it.
+  const flame = W.flame(X, y, Z); flame.position.set(0, 0.06, 0); flame.visible = false; g.add(flame);
+  W.hearth = { x: X, y, z: Z, rot, g, flame, sits: L.turn(over) + P, lamp: L.glow(x, 0.5 + y, z, 0xff7a30, 9, 6, 0.4) };
   L.round(x, z, 0.5, { h: 0.3 });
+  // As far as the logs around it: what he sees there is right before his eyes.
+  L.tread(x, z, 2.2);
 }
 const cartridges = (L, x, z, n = 14, q = 1.4) => times(n, () => L.at(x + wob(q * 2), z + wob(q * 2), rand() * 3).rod("*metal", 0xd0a848, 0, 0.02, 0, 0.07, 0.02, 0, 0.012, 5));
 
@@ -115,7 +128,7 @@ export const STAGES = {
     const { b } = L, [x, z] = ground(L, 5.6), t = L.r(0, 6), k = ring(w), at = (a, d) => [x + sin(t + a) * d, z + cos(t + a) * d], face = (a) => t + a + P;
     place(L, "camp", x, z, 5.4);
     L.paint.blob(2, ...L.to(x, z), 3, 0.7);
-    hearth(L, x, z, false); L.smoke(x, z, 0.6);
+    hearth(L, x, z, t); L.smoke(x, z, 0.6);
     // The tents look at the fire. One of them has been torn down.
     for (const [a, d, hex, o] of [[0, 3.7, 0xf0a058, {}], [1.2, 4.05, 0x7cc0d0, { bed: 0x9a4a3a }], [-1.14, 3.98, 0xc8d080, { down: true, open: false }]]) { const p = at(a, d); L.at(...p, face(a)); tent(b, hex, o); L.box(...p, 0.95, 1.2, face(a), { h: 1.1 }); }
     // Logs to sit on, a table that is still laid, the washing, a lantern, a board with a letter for whoever comes later.
@@ -124,7 +137,7 @@ export const STAGES = {
     const B = at(2.26, 4.8); L.at(...B, L.front).shade(1.3, 0.3, 0.4); both((s) => b.box("wood", WOOD, s * 0.55, 0, 0, 0.08, 1.55, 0.08)); b.box("wood", 0xd8b890, 0, 0.72, 0, 1.4, 0.86, 0.05).sign("tagAlive", 0, 1.16, 0.03, 1.2, 0.36, 0, { hex: 0xd8483a }).sign("note2", -0.4, 0.78, 0.032, 0.34, 0.34, 0, { roll: 0.06 }).sign("missing", 0.36, 0.76, 0.032, 0.3, 0.38, 0, { roll: -0.05 }); L.box(...B, 0.7, 0.08, L.front);
     const C = at(-2.3, 4.7); L.put("laundry", ...C, t + 0.7, { l: 3.4, solid: 0 });
     const M = at(0.72, 2.9); L.at(...M).rod("bark", BARK, 0, 0, 0, 0.05, 1.5, 0, 0.045, 6).bar("*metal", IRON, 0.04, 1.46, 0, 0.3, 1.46, 0, 0.02).frame(0.3, 1.18, 0, 0, 0, 0, () => L.W.draw("lantern", b)); L.glow(M[0] + 0.3, 1.4, M[1] + 0.2, 0xffb868, 11, 7.5, 0.3);
-    times(3, (i) => { const p = at(-0.55 - i * 0.22, 2.5 + i * 0.3); L.at(...p, wob(3)); if (i < 2) b.lathe("*metal", [0x8a9294, 0xb8483a][i], [[0.05, 0], [0.05, 0.12], [0, 0.12]], 0, 0, 0, 8); else b.soft("fabric", 0x9a4a3a, 0, 0, 0, 0.7, 0.1, 1.5, 0.04); });
+    times(3, (i) => { const p = at(-0.55 - i * 0.22, 2.5 + i * 0.3); L.at(...p, wob(3)); if (i < 2) b.lathe("*metal", [0x8a9294, 0xb8483a][i], [[0.05, 0], [0.05, 0.12], [0, 0.12]], 0, 0, 0, 8); else { b.soft("fabric", 0x9a4a3a, 0, 0, 0, 0.7, 0.1, 1.5, 0.04); L.tread(...p, 0.9); } });
     L.at(...at(1, 1.9), 1).mark("blood", 0xffffff, 0, 0, 1.7, 1.5, 0, 0.8, 0.014); L.at(...at(-0.9, 2.4), 2).mark("smear", 0xffffff, 0, 0, 0.8, 2.2, 0, 0.8, 0.014);
     // What they had.
     chest(L, "crates", ...at(0.62, 4.6), face(0.62), "Припасы лагеря", k > 1 ? "aid" : "box", { can: k > 1 ? 3 : 2, crackers: 4, bandage: 2, ...(k > 1 ? { med: 1 } : { bulb: 2 }) }, { print: 1 });

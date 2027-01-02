@@ -9,6 +9,7 @@ import { createHandiwork } from "./handiwork.js";
 import * as labor from "./labor.js";
 import { foundry } from "./foundry.js";
 import { roomOf } from "./kitchen.js";
+import { FAR, openair } from "./openair.js";
 import { roasting } from "./roasting.js";
 import { sawing } from "./sawing.js";
 import { more } from "./sets.js";
@@ -20,16 +21,29 @@ import { weaving } from "./weaving.js";
 // he has a kitchen: at says where. whole: what he has not finished lies on the shelves again, as if he had never begun.
 const FURNACE = { id: "smeltery", only: "furnace", deed: foundry }, SAW = { id: "carpentry", only: "sawtable", deed: sawing }, LOOM = { id: "tailor", only: "loom", deed: weaving, top: 3, sun: [-78, 21, -78, 21], whole: true }, STOVE = { id: "kitchen", only: "table", deed: cooking, at: roomOf, sun: [96, 22, 96, 22], from: 0.72, whole: true };
 const SHOP = { furnace: FURNACE, smeltery: FURNACE, saw: SAW, sawmill: SAW, loom: LOOM, stove: STOVE };
-// The fire in the yard, and the way he looks over it at home: to his house. Elsewhere he sits where he stood.
+// The fire in the yard, and the way he looks over it at home: to his house. In a camp he looks at the tents, and elsewhere he sits where he stood.
 const FIRE = "fire", MEAT = "roast", HOME = -0.47;
 // So long the coals stay hot. So often he has done it until nothing is written there any more, and until he does it in his sleep.
 const HOT = 90, READS = 2, DEFT = 4;
+// Somebody has seen him while he sits in a camp.
+const COMING = "Сюда кто-то идёт";
+// The two lamps of a place that are nearest to its fire, without the glow of the fire itself.
+const lanterns = (all, o) => all.filter((q) => q !== o.lamp).map((q) => [Math.hypot(q.x - o.x, q.z - o.z), q]).filter(([d]) => d < 8).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, q]) => q);
 
 // g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, top, spent, end, goes, sure, line, lost }), and
-// alone(t, n): this device cannot show it, so it is made as it was before there was a game for it. keep(): writes the game down.
+// alone(t, n): this device cannot show it, so it is made as it was before there was a game for it. keep(): writes the game down. lay(k, n): what he has no room for out there. At home the
+// yard waits for him. Out there everything goes on around him: live(dt), false when he has to be in it again at once, and peril(): 1 somebody is coming, 2 he is here.
 export function createCrafts(g) {
-  const { s } = g, warm = {}, eyes = createHandiwork({ ...g, flow(dt) { s.time += dt; spent += dt; } });
-  let spent = 0, broken = false, fresh = false;
+  const { s } = g, warm = {}, eyes = createHandiwork({ ...g, threat: () => g.threat?.() || (out && g.peril() > 1), flow(dt) {
+    if (!out) { s.time += dt; spent += dt; return; }
+    pit.tend(s);
+    if (!g.live(dt)) return eyes.drop();
+    const near = g.peril();
+    if (near > seen) eyes.now?.k.line(COMING);
+    seen = near;
+    return true;
+  } });
+  let spent = 0, broken = false, fresh = false, out = false, seen = 0;
   // What his hands know of it by now. goes: so often he has done it. hand: under this name they know it, see knack() in labor.js. With every time everything goes faster, as at the table.
   const trained = (t, k, goes, hand = k) => ({ t, k, nth: timesOf(s, hand), first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT, brief: (1 - brisk(s)) / paceOf(s, hand) });
   // He has done it once more. Work without a mistake, or with a small one, see table.js.
@@ -102,7 +116,7 @@ export function createCrafts(g) {
     const t = FIRE, k = MEAT, key = "go:campfire", all = Math.min(Math.floor(many), pit.most(s)), goes = s.count[key] || 0, o = g.world?.()?.objects?.find((v) => v.t === FIRE);
     if (eyes.on || !(all >= 1)) return false;
     if (!pit.fits(s, all)) { g.play("full"); g.say(g.nowhere()); return false; }
-    const makes = (got) => { const n = pit.serve(s, all, got); if (n) { fresh = true; g.made(k, n); } return n; };
+    const makes = (got) => { const n = pit.serve(s, all, got, (rest) => g.lay?.(k, rest)); if (n) { fresh = true; g.made(k, n); } return n; };
     if (mastered(s, k)) { const n = makes(all); counted(s, k); g.after({ t, k, n, top: 0, spent: 0, end: "", goes: 0 }); return true; }
     let n = 0, sure = false, line = "", lost = 0;
     spent = 0;
@@ -119,8 +133,13 @@ export function createCrafts(g) {
       },
     };
     if (!o) { g.alone(t, all); return false; }
-    return shows("campfire", 1, k, { open: { at: [o.x, o.g?.position.y || 0, o.z], turn: s.zone ? Math.atan2(s.x - o.x, s.z - o.z) : HOME, not: [FIRE] }, sun: [0, 20, 0, 12], from: 0.94, deeds: { job: (k2) => roasting(k2, job) } },
-      () => g.after({ t, k, n, top: 0, spent, end: "", sure, line, lost, goes: s.count[key] || 0 }), () => g.alone(t, all));
+    const world = g.world(), at = [o.x, o.g?.position.y || 0, o.z], not = [FIRE];
+    // In a camp it is as light as it is there, the nearest lanterns burn, and the fire burns up as soon as he sits down.
+    const place = o.camp ? { open: { at, turn: o.sits, not, far: FAR }, light: (scene) => openair(scene, world.mood, [o.x, o.z]), lamps: lanterns(world.place.W.lamps, o) } : { open: { at, turn: s.zone ? Math.atan2(s.x - o.x, s.z - o.z) : HOME, not }, sun: [0, 20, 0, 12], from: 0.94 };
+    pit.tend(s);
+    out = !!o.camp; seen = 0;
+    return shows("campfire", 1, k, { ...place, deeds: { job: (k2) => roasting(k2, job) } },
+      () => { out = false; g.after({ t, k, n, top: 0, spent, end: "", sure, line, lost, goes: s.count[key] || 0 }); }, () => { out = false; g.alone(t, all); });
   }
   return { open, get on() { return eyes.on; }, get now() { return eyes.now; },
     // What is ready is written down in the same picture: the page may go away without a word.

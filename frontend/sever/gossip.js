@@ -6,8 +6,13 @@ import { FORT } from "./data.js";
 import { built, current, fortHp, leftOf, levelOf, maxHp } from "./inventory.js";
 import { has, jammed } from "./gunmods.js";
 import { room, used } from "./stock.js";
+import { gunOf, inHands } from "./inhand.js";
 import { line } from "./people.js";
 import { beds, coopOf, ripe, starving } from "./field.js";
+import { victories } from "./siege.js";
+
+// One of his guns has jammed and lies in his hand all the same.
+const stuck = (s) => inHands(s).some(jammed);
 
 const S = "gunsmith", E = "carpenter", T = "smelter", M = "mechanic", G = "farmer";
 // What is going on, read from the state once for every talk. news: what has just happened, homes: who is still building his.
@@ -19,7 +24,7 @@ export function mood(s, news = "", homes = []) {
   return {
     news, full: !!s.count["open:chest"] && n >= all * 0.9, empty: !!s.count["open:chest"] && n <= Math.max(3, all * 0.2),
     hungry: s.food < 40, thirsty: s.water < 40, hurt: s.hp < maxHp(s) * 0.6, strong: s.home.grade > 0, chainsaw: made("chainsaw"), minigun: made("minigun"), mine: !!built(s, "mine"), titan: made("titanbar"),
-    walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: s.hordes > 0, siren: !!built(s, "siren"), bare: !s.gear.gun, few: !!s.gear.gun && !jammed(s.gear.gun) && leftOf(s.gear.gun) < 0.1, jam: jammed(s.gear.gun), put: (id) => has(s.gear.gun, id),
+    walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: victories(s) > 0, bare: !gunOf(s) && !stuck(s), few: !!gunOf(s) && leftOf(gunOf(s)) < 0.1, jam: !gunOf(s) && stuck(s), put: (id) => has(gunOf(s), id),
     garage: !!built(s, "garage"), lift: levelOf(s, "garage") > 1, bike: !!built(s, "bike"), moto: !!built(s, "moto"), trunk: !!built(s, "bike")?.grade,
     beds: beds(s).length, green: beds(s).some((b) => b.crop), ripe: beds(s).some(ripe), flat: beds(s).some((b) => b.flat), hens: !!coopOf(s), starving: starving(s), pot: !!built(s, "pot"), grows: (k) => beds(s).some((b) => b.crop === k),
     town: !!s.town, barn: !!built(s, "barn"), smeltery: !!built(s, "smeltery"), smithy: !!built(s, "smithy"), sawmill: !!built(s, "sawmill"),
@@ -79,7 +84,7 @@ export const TALKS = [
   talk((q) => q.full, [T, "Слитки класть некуда."], [E, "Сколотим полку. Дело доброе."]),
   talk((q) => q.empty, [E, "Полки пустые, аж грустно."], [T, "Зато пыль протирать легко."]),
   talk((q) => q.chainsaw, [T, "Пила громче моей печи."], [E, "Зато печь дрова ест, а пила даёт."]),
-  talk((q) => q.won, [E, "Орда ушла, одни щепки остались."], [T, "Щепки мне. Печь голодная."]),
+  talk((q) => q.won, [E, "Мертвецы ушли, одни щепки остались."], [T, "Щепки мне. Печь голодная."]),
   talk((q) => q.fought(T), [E, "Страшно было к тропе пробиваться?"], [T, "Нет. Я считал удары. Сбился на сороковом."]),
   // ---------- the gunsmith and the smelter ----------
   talk(null, [T, "Порох от печки убери."], [S, "Печку от пороха убери."]),
@@ -183,10 +188,9 @@ export const TALKS = [
   talk((q) => q.put("silencer"), [S, "Глушитель, значит. Вежливый выстрел."]),
   talk((q) => q.put("laser"), [S, "Красной точке верь. Рукам тоже."]),
   talk((q) => q.put("bigmag"), [S, "Большой магазин. Большая ответственность."]),
-  talk((q) => q.cracked, [S, "Почини стену. Орда щели любит."]),
+  talk((q) => q.cracked, [S, "Почини стену. Мертвецы щели любят."]),
   talk((q) => q.full, [S, "Склад забит. Ещё полку ставь."]),
   talk((q) => q.empty, [S, "Полки голые. Стыдно в гости звать."]),
-  talk((q) => q.siren, [S, "Сирену без нужды не трогай."]),
   talk((q) => q.step(S) === "up2", [S, "Пластик ищи в депо и карьере, в ящиках."]),
   talk((q) => q.step(S) === "arm", [S, "Чертёж есть. Дело за руками."]),
   talk((q) => q.step(S) === "print", [S, "Чертёж на дороге не валяется. Только в сейфе."]),
@@ -194,8 +198,6 @@ export const TALKS = [
   talk((q) => q.step(S) === "mini", [S, "Миниган сам себя не соберёт."]),
   talk((q) => q.task("craft:pistol"), [S, "Ствол, затвор, пружина. Остальное вежливость."]),
   talk((q) => q.task("up"), [S, "Кирпич держит удар. Дерево только скрипит."]),
-  talk((q) => q.task("build:siren"), [S, "Поставь сирену. Встретим гостей как надо."]),
-  talk((q) => q.task("horde"), [S, "Стены, бинты, ствол. И только потом сирена."]),
   talk((q) => q.builds(S), [S, "Дом как ствол. Главное, без щелей."]),
   talk((q) => q.news === "home", [S, "С возвращением. Ничего не отвалилось?"]),
   talk((q) => q.news === "won", [S, "Хорошо отбились. Дальше будет хуже."]),
@@ -260,7 +262,7 @@ export const TALKS = [
   talk((q) => q.step(T) === "up2", [T, "Печке нужны сталь и уголь. И камень. Много."]),
   talk((q) => q.step(T) === "mine", [T, "Под двором руда. Я её слышу."]),
   talk((q) => q.step(T) === "titan", [T, "Серебристые жилы на глубоком руднике. Считал."]),
-  talk((q) => q.task("build:radio"), [T, "Платы для рации в депо. В красных ящиках."]),
+  talk((q) => q.task("get:chip"), [T, "Платы лежат в депо. В красных ящиках."]),
   talk((q) => q.builds(T), [T, "Стена холодная. Зато честная."]),
   talk((q) => q.news === "home", [T, "С возвращением. Печь скучала. Я нет."]),
   talk((q) => q.news === "won", [T, "Шумные у тебя соседи."]),

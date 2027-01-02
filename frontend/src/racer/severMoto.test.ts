@@ -379,9 +379,10 @@ describe('Sever ride on the motorcycle', () => {
 
   it('makes the road emptier with everybody it takes along, and only once', () => {
     const s: any = {}, { run } = go(town, { seed: 3, by: 'moto', hp: 1e4, max: 1e4, kind: 'normal', shots: 12 }), n = left(s, town).reduce((a: number, b: number) => a + b, 0)
-    expect(run.killed.length).toBeGreaterThan(5)
-    const end = finishRun(s, run)
-    expect([end.killed, left(s, town).reduce((a: number, b: number) => a + b, 0)]).toEqual([run.killed.length, n - run.killed.length])
+    expect(run.killed.length).toBeGreaterThan(2)
+    // They come one by one on two wheels, so each of them counts for two.
+    const end = finishRun(s, run), gone = run.killed.length * 2
+    expect([end.killed, left(s, town).reduce((a: number, b: number) => a + b, 0)]).toEqual([gone, n - gone])
     expect(finishRun(s, run)).toBe(end)
   })
 
@@ -390,8 +391,9 @@ describe('Sever ride on the motorcycle', () => {
     const sleepy = await share('sleepy'), normal = await share('normal'), good = await share('good')
     // How much of him arrives, on every road: severChase.test.ts.
     expect(sleepy).toBeLessThan(0.13)
-    expect(normal).toBeGreaterThan(0.8)
-    expect(good).toBeGreaterThan(0.9)
+    // There are more of them than there were: most of the time he gets there, and who rides well nearly always.
+    expect(normal).toBeGreaterThan(0.66)
+    expect(good).toBeGreaterThan(0.8)
   }, 120000)
 })
 
@@ -449,7 +451,7 @@ describe('Sever motorcycle in the game', () => {
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     if (s.zone) await travel(0)
     empty()
-    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 24, base: {}, wave: 0, buff: null, track: 'wheels', prints: [], folk: { mechanic: { x: -9, z: 9, rot: 0, t: 0 } }, roads: freed('bor', 'quarry', 'depot', 'farm', 'hospital', 'town') })
+    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 24, base: {}, buff: null, track: 'wheels', prints: [], folk: { mechanic: { x: -9, z: 9, rot: 0, t: 0 } }, roads: freed('bor', 'quarry', 'depot', 'farm', 'hospital', 'town') })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, call: 1, 'open:chest': 1 })
     s.gear = { weapon: { k: 'machete', n: 1, w: 60 }, gun: { k: 'pistol', n: 1, w: 30 }, knife: { k: 'knife', n: 1 }, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
@@ -556,7 +558,8 @@ describe('Sever motorcycle in the game', () => {
     expect([g.nearest() === wreck, text('#tip')]).toEqual([true, 'Снять бензобак'])
     g.use()
     run(0.3)
-    expect(text('#tip')).toBe('Откручиваю бензобак')
+    g.animate(0.05)
+    expect(text('.does')).toBe('Откручиваю бензобак')
     run(2.4)
     expect([of(s.bag, 'gastank'), wreck.empty, g.nearest() === wreck]).toEqual([1, true, false])
     expect([text('.brought h3'), text('.brought p')]).toEqual(['Бензобак', 'Редкая удача: на мотоцикл встанет целиком'])

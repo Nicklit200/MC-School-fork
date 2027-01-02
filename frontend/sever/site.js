@@ -27,7 +27,7 @@ export function finish(s) {
 }
 
 // ---------- his own hands ----------
-export const mayHelp = (s) => !!s.site && !s.zone && !s.wave && !due(s);
+export const mayHelp = (s) => !!s.site && !s.zone && !due(s);
 // share: how much of the scene he has done by now, 0 to 1. Less than before is nothing new.
 export function lend(s, share) {
   if (s.site && share > s.site.hand) s.site.hand = share > 0.999 ? 1 : share;

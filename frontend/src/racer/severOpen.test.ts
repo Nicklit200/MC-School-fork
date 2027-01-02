@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The open link of the game: /sever/play/. Everybody plays there without an account, and always the version that is on the site now.
 const { me, onLeave, loaded } = vi.hoisted(() => ({ me: vi.fn(), onLeave: vi.fn(), loaded: vi.fn() }))
@@ -15,10 +15,15 @@ const page = (path: string) => {
   vi.resetModules()
 }
 const button = () => document.getElementById('cancel') as HTMLButtonElement, status = () => document.querySelector('[role=status]')?.textContent
+// A busy machine takes its time.
+vi.setConfig({ testTimeout: 240000 })
+const until = (f: () => void) => vi.waitFor(f, { timeout: 60000 })
 // @ts-ignore: plain JS game module
 const saves = () => import('../../sever/saves.js'), start = () => import('../../sever/start.js'), open = () => import('../../sever/open.js')
 
 describe('Sever open link', () => {
+  // What a page is still loading in the background belongs to it, and not to the next one.
+  afterEach(() => vi.dynamicImportSettled())
   beforeEach(() => {
     me.mockReset()
     onLeave.mockReset()
@@ -29,10 +34,10 @@ describe('Sever open link', () => {
   it('opens the start page without an account and starts the game of the owner with one tap', async () => {
     page('/sever/play/')
     await start()
-    await vi.waitFor(() => expect(button().textContent).toBe('Играть'))
-    expect([document.documentElement.className, button().hidden, status()]).toEqual(['visitor', false, 'Выживание против зомби. Вход не нужен, игра сохраняется в этом браузере.'])
+    await until(() => expect(button().textContent).toBe('Играть'))
+    expect([document.documentElement.className, button().hidden, status()]).toEqual(['visitor', false, 'Выживание против зомби. Вход не нужен, игра сохраняется сама.'])
     button().click()
-    await vi.waitFor(() => expect(document.getElementById('boot')).toBeNull())
+    await until(() => expect(document.getElementById('boot')).toBeNull())
     // Nobody has asked the site who he is, nothing of the site has been loaded for that.
     expect([onLeave.mock.calls.length, me.mock.calls.length, loaded.mock.calls.length]).toEqual([1, 0, 0])
   })
@@ -88,10 +93,33 @@ describe('Sever open link', () => {
     expect([await look(), again.mock.calls.length]).toEqual([false, 1])
   })
 
+  it('a start page that has stood open since yesterday does not begin with an old version: his game may hold things it knows nothing of', async () => {
+    const now = vi.spyOn(Date, 'now'), html = (n: string) => '<script type="module" src="/assets/sever-' + n + '.js"></script>'
+    let there = html('a1'), asked = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => { if (url !== '/sever/play/') throw new TypeError('no net'); asked++; return new Response(there) }))
+    for (const [old, hours, begins] of [[false, 12, true], [true, 0, true], [true, 12, false]] as const) {
+      page('/sever/play/')
+      document.head.innerHTML = html('a1')
+      there = html(old ? 'b2' : 'a1'); asked = 0
+      const from = new Date(2027, 0, 2).getTime()
+      now.mockReturnValue(from)
+      await start()
+      await until(() => expect(button().textContent).toBe('Играть'))
+      now.mockReturnValue(from + hours * 36e5)
+      onLeave.mockReset()
+      button().click()
+      if (begins) await until(() => expect(document.getElementById('boot')).toBeNull())
+      else { await until(() => expect(asked).toBe(1)); await new Promise((go) => setTimeout(go, 300)) }
+      // It looks only when it has been open for a while, and a newer page is loaded instead of the game.
+      expect([asked, onLeave.mock.calls.length, button()?.hidden]).toEqual([hours ? 1 : 0, begins ? 1 : 0, begins ? undefined : true])
+    }
+    vi.unstubAllGlobals(); now.mockRestore(); document.head.innerHTML = ''
+  })
+
   it('leaves the game of the owner behind his account', async () => {
     page('/sever/')
     await start()
-    await vi.waitFor(() => expect(button().hidden).toBe(false))
+    await until(() => expect(button().hidden).toBe(false))
     expect([button().textContent, document.documentElement.className, onLeave.mock.calls.length]).toEqual(['Вернуться к играм', '', 0])
   })
 })

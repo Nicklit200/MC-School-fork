@@ -37,6 +37,7 @@ export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
   if (at.tells) return at.tells;
   if (at.id === "table") return "Ест за общим столом";
   if (at.id === "meal") return "Ест у костра";
+  if (at.id === "company") return "Сидит рядом с вами";
   if (at.id === "chat") { const who = p.pal?.k || at.pal?.k; return who ? "Болтает: " + nameOf(who) : "Болтает с соседом"; }
   // He has an order, or in a big building nothing to do yet, and tidies up.
   const seat = at.id === "work" && works.busyAt(s, k), job = seat && works.hands(s, k);
@@ -145,9 +146,9 @@ export function createSettle(g) {
     const full = !village.roomy(s), what = v.pot.length ? village.DISHES[v.pot[0][0]].name : "", bowls = Array.from({ length: village.HOLDS }, (_, i) => sign("bowl", i < v.pot.length ? "on" : "")).join("");
     const card = ([id, d]) => {
       const { list, lack } = village.recipe(s, id), auto = village.daily(s) === id;
-      return '<article class="' + (lack ? "short" : "") + (auto ? " auto" : "") + '"><h3>' + d.name + "</h3><small>" + d.note + '</small><div class="in">' + (lack ? '<p class="bad">Не хватает ' + lack + "</p>" : list.map(([k, m]) => "<i>" + art(k) + "<b>" + m + "</b></i>").join("")) + '</div><p class="gain">' + face(75).repeat(d.good - 2) + { soup: "Быстро приедается", dinner: "Долго не приедается", feast: "Праздник" }[id] + "</p><footer>" + btn("town:cook:" + id, "Сварить", "gold wide", !!lack || full || !!s.wave) + "</footer>" + btn("town:auto:" + id, "<u></u>Каждый день", "switch" + (auto ? " on" : "")) + "</article>";
+      return '<article class="' + (lack ? "short" : "") + (auto ? " auto" : "") + '"><h3>' + d.name + "</h3><small>" + d.note + '</small><div class="in">' + (lack ? '<p class="bad">Не хватает ' + lack + "</p>" : list.map(([k, m]) => "<i>" + art(k) + "<b>" + m + "</b></i>").join("")) + '</div><p class="gain">' + face(75).repeat(d.good - 2) + { soup: "Быстро приедается", dinner: "Долго не приедается", feast: "Праздник" }[id] + "</p><footer>" + btn("town:cook:" + id, "Сварить", "gold wide", !!lack || full) + "</footer>" + btn("town:auto:" + id, "<u></u>Каждый день", "switch" + (auto ? " on" : "")) + "</article>";
     };
-    return '<section class="kettle"><header>' + glyph("fire") + '<h2>Общий котёл</h2><span class="fill">' + (v.pot.length ? what + ", ещё на " + v.pot.length + (v.pot.length > 1 && v.pot.length < 5 ? " раза" : " раз") : "В котле пусто") + "</span><i>" + bowls + '</i></header><div class="dishes">' + Object.entries(village.DISHES).map(card).join("") + '</div><p class="note">' + (s.wave ? "Сначала отбейте атаку." : full ? "Котёл полон: этого хватит на два дня." : "Варят на " + heads(n) + " на целый день, продукты берут со склада." + (!village.daily(s) ? "" : village.recipe(s, village.daily(s)).lack && village.daily(s) !== "soup" ? " Завтра котёл сварит что-нибудь попроще." : " Завтра котёл сварит сам.")) + "</p></section>";
+    return '<section class="kettle"><header>' + glyph("fire") + '<h2>Общий котёл</h2><span class="fill">' + (v.pot.length ? what + ", ещё на " + v.pot.length + (v.pot.length > 1 && v.pot.length < 5 ? " раза" : " раз") : "В котле пусто") + "</span><i>" + bowls + '</i></header><div class="dishes">' + Object.entries(village.DISHES).map(card).join("") + '</div><p class="note">' + (full ? "Котёл полон: этого хватит на два дня." : "Варят на " + heads(n) + " на целый день, продукты берут со склада." + (!village.daily(s) ? "" : village.recipe(s, village.daily(s), village.TIMES, village.unasked(s)).lack && village.daily(s) !== "soup" ? " Завтра котёл сварит что-нибудь попроще." : " Завтра котёл сварит сам.")) + "</p></section>";
   }
   // A tap in one of the two windows.
   function run(op, a, b) {
