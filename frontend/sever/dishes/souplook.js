@@ -14,7 +14,7 @@ import { brew, disc, ladleful, potful } from "./potful.js";
 import { BITE, CUBE, begin, crushes, falls, isSoft, left, next, shown, splits, wedge, worth } from "./soup.js";
 import { WALL } from "./swirl.js";
 
-const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, sqrt, sign } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), ZED = V(0, 0, 1), rnd = (a, b) => a + Math.random() * (b - a), ON = BOARD.high;
+const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, sqrt, sign } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), ON = BOARD.high;
 
 // ---------- the pumpkin ----------
 // BIG: half as wide as it is, FLAT: how much flatter. It has ten ribs, a hollow above and below, and is cut where x is 0. s: which half: 1 to the right.
