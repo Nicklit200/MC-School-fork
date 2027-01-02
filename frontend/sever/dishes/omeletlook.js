@@ -165,9 +165,7 @@ export function cook(K, o) {
   const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), food = breakfast(q), [, , , yolk] = food.paints, shellPaint = shell(), clear = jelly(), eggs = [0, 1, 2].map(() => egg(shellPaint, clear, yolk)), a0 = FIRES[MAIN];
   // ---------- what stands there ----------
   const YAW = -0.62, pan = new T.Group(), body = iron(), home = K.at(a0, STAND, 0); body.rotation.y = YAW; food.g.position.y = food.floor.position.y = PAN.bed; pan.add(body, food.g, food.floor); pan.position.copy(home); K.put(pan); K.fire(MAIN, 0.85, "pan");
-  const dish = plate(), board = new T.Group(); K.cover(SIDE); K.stands(dish, FIRES[SIDE] + 0.03, TOP + 0.008, 0.03);
-  // The eggs wait in a bowl on his little table.
-  void board;
+  const dish = plate(); K.cover(SIDE); K.stands(dish, FIRES[SIDE] + 0.03, STAND, 0.03);
   for (const e of eggs) K.put(e.g);
   const herb = K.greens(GREEN);
   const serving = new T.Group(); K.put(serving);
@@ -234,12 +232,12 @@ export function cook(K, o) {
     for (;;) {
       const dt = yield; t += dt;
       if (thumb.hit) { x0 = thumb.x; if (u > 0) x0 -= u * OPEN; }
-      const two = k.fingers?.() || [], d = two.length > 1 ? max(0, spread(two) - (far || (far = spread(two)))) : ((far = 0), thumb.down ? abs(thumb.x - x0) : 0);
+      const two = k.fingers?.() || [], d = o.deft ? OPEN * clamp(t / 0.2) : two.length > 1 ? max(0, spread(two) - (far || (far = spread(two)))) : ((far = 0), thumb.down ? abs(thumb.x - x0) : 0);
       want = max(want, clamp(d / OPEN)); u += clamp(want - u, 0, dt * 7); const w = ease(min(1, t / 0.24));
       e.g.position.lerpVectors(from, to, w).addScaledVector(UP, 0.02 * sin(w * P)); e.g.quaternion.slerpQuaternions(q0, q1, w);
       const hang = fell ? 1 : clamp((u - 0.18) / 0.5); e.set({ cracked: 1, open: u * (0.4 + 0.6 * w), hang }); side(k.right, e, 1, 40); side(k.left, e, -1, t < 0.3 ? 16 : 40);
       if (!heard && u > 0.12) { heard = true; k.play("egg-open"); }
-      const [x, y] = k.pixels(e.g.position), a = clamp(x - 20, 60, k.W - 60 - OPEN * 1.3); k.want = { how: "swipe", kind: "open", sec: 1.3, path: [[a, y + 20], [a + OPEN * 1.25, y + 20]], next: thumb.down ? [thumb.x + 60, thumb.y] : [a, y + 20], quiet: !o.talk };
+      const [x, y] = k.pixels(e.g.position), a = clamp(x - 20, 60, k.W - 60 - OPEN * 1.3); k.want = o.deft ? null : { how: "swipe", kind: "open", sec: 1.3, path: [[a, y + 20], [a + OPEN * 1.25, y + 20]], next: thumb.down ? [thumb.x + 60, thumb.y] : [a, y + 20], quiet: !o.talk };
       if (!fell && u > 0.66 && w > 0.9) { fell = true; yield* falls(e, i); break; }
     }
     k.want = null;
@@ -285,7 +283,6 @@ export function cook(K, o) {
     // For the tests and for whoever builds the next one.
     now: { q, L, food, pan },
     *own() {
-      k.stand(K.view.egg.p, K.view.egg.at, 5);
       yield* first();
       yield* others();
       k.stand(K.view.pan.p, K.view.pan.at, 3.5);

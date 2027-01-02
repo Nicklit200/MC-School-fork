@@ -72,7 +72,8 @@ export function kitchen(k, o) {
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -0.72, right: 0.72, top: 0.72, bottom: -0.72, near: 0.3, far: 5 });
   sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = 0.004; sun.shadow.bias = -0.0006;
-  light.beams.visible = false;
+  // Motes before his eyes would look like something in the pan.
+  light.beams.visible = light.dust.m.visible = false;
   const set0 = light.set;
   light.set = () => {
     set0(0.72);
@@ -121,12 +122,10 @@ export function kitchen(k, o) {
     const grid = Array.from({ length: cols * 2 }, (_, i) => world(((i >> 1) - (cols - 1) / 2) * step, (i % 2 ? 1 : -1) * deep)), gaps = Array.from({ length: cols - 1 }, (_, i) => world((i + 1 - cols / 2) * step, 0)), home = V(x0, top, z0), near = (p, list) => list.sort((a, b) => a.distanceTo(p) - b.distanceTo(p)), main = near(home, grid).shift(), n = V().copy(home).sub(main).normalize(), side = V(n.z, 0, -n.x);
     return { main, n, side, top, turn: atan2(n.x, n.z), places: near(main, grid), gaps: near(main, gaps), at: (a, c2, h = 0) => V().copy(main).addScaledVector(side, a).addScaledVector(n, c2).addScaledVector(UP, h) };
   })();
-  // What lies beside it: a fork, a spoon, black bread on a little board, a mug.
+  // What lies beside it: a fork or a spoon, black bread on a little board, a mug.
   const lies = (m, p, turn) => { m.position.copy(p); m.rotation.y = turn; return put(m); }, steel = 0xb4bec4;
-  lies(mesh((b) => {
-    b.frame(-0.226, 0, 0.02, 0, 0.06, 0, () => { b.soft("*plain", steel, 0, 0.0015, 0.05, 0.009, 0.0028, 0.13, 0.0012).soft("*plain", steel, 0, 0.0015, -0.03, 0.021, 0.0028, 0.034, 0.0012); for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) b.soft("*plain", steel, x, 0.0018, -0.064, 0.003, 0.0024, 0.042, 0.001); });
-    b.frame(0.23, 0, 0.02, 0, -0.05, 0, () => b.soft("*plain", steel, 0, 0.0015, 0.045, 0.009, 0.0028, 0.14, 0.0012).ball("*plain", steel, 0, 0.0045, -0.05, 0.0185, 0.0042, 0.028, 16, 8));
-  }), dine.main, dine.turn);
+  const fork = lies(mesh((b) => b.frame(-0.226, 0, 0.02, 0, 0.06, 0, () => { b.soft("*plain", steel, 0, 0.0015, 0.05, 0.009, 0.0028, 0.13, 0.0012).soft("*plain", steel, 0, 0.0015, -0.03, 0.021, 0.0028, 0.034, 0.0012); for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) b.soft("*plain", steel, x, 0.0018, -0.064, 0.003, 0.0024, 0.042, 0.001); })), dine.main, dine.turn);
+  const spoon2 = lies(mesh((b) => b.frame(0.2, 0, 0.02, 0, -0.05, 0, () => b.soft("*plain", steel, 0, 0.0015, 0.045, 0.009, 0.0028, 0.14, 0.0012).ball("*plain", steel, 0, 0.0045, -0.05, 0.0185, 0.0042, 0.028, 18, 8))), dine.main, dine.turn);
   const slice = (() => { const h = new T.Shape(), r = 0.014; h.moveTo(-0.036, 0); h.lineTo(0.036, 0); h.quadraticCurveTo(0.041, 0, 0.041, 0.006); h.lineTo(0.0405, 0.04); h.bezierCurveTo(0.055, 0.062, 0.03, 0.074, 0, 0.074); h.bezierCurveTo(-0.03, 0.074, -0.055, 0.062, -0.0405, 0.04); h.lineTo(-0.041, 0.006); h.quadraticCurveTo(-0.041, 0, -0.036, 0); return new T.ExtrudeGeometry(h, { depth: r, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 7 }).rotateX(-E); })();
   lies(mesh((b) => { b.soft("grain", 0xb98a54, 0, 0, 0, 0.21, 0.013, 0.125, 0.005); for (const [x, z, r, t] of [[-0.045, 0.036, 0.12, 0], [0.036, 0.032, -0.1, 0.11]]) b.frame(x, 0.0145 + t * 0.03, z, 0.0, r, t, () => b.geo("plain", 0x6b3c1c, slice, 0, 0, 0).geo("concrete", 0xd8a46c, slice, 0, 0.0022, -0.0045, [0.87, 1, 0.87])); }), dine.gaps[0], dine.turn + 0.3);
   lies(mug(), dine.gaps[1] || dine.at(0.3, -0.3), dine.turn + 0.7);
@@ -156,7 +155,7 @@ export function kitchen(k, o) {
   function* serve(dish, r, skill) {
     const { g, r: wide = 0.185 } = dish, from = g.position.clone(), q0 = g.quaternion.clone(), goal = V().copy(dine.main), q1 = new T.Quaternion().setFromAxisAngle(UP, dine.turn), p = V(), hand = V(), many = min(6, max(0, r.good + r.more - 1)), bad = min(2, r.bad), none = many + bad;
     const rest = Array.from({ length: min(none, dine.places.length) }, (_, i) => ({ at: dine.places[i], turn: dine.turn + 0.7 * sin(i * 2.3 + 1), bad: i >= many, gold: i < many && i >= many - r.more, u: 0 }));
-    dish.copies?.(rest);
+    fork.visible = !dish.spoon; spoon2.visible = !!dish.spoon; dish.copies?.(rest);
     k.play("hand-lift", 0.7); S.fog = 1; burns.forEach((v) => (v.to *= 0.5)); k.line(null);
     const e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), eye = V(), look2 = V(), size = clamp((wide / 0.185) ** 0.8, 0.66, 1), far = dine.at(0.015, 0.4 * size, 0.44 * size), aim = dine.at(0, 0.005, 0.005), near = dine.at(0.01, 0.325 * size, 0.345 * size), u2 = V(), h2 = V(); let moved = false;
     // His head goes ahead, and his hands bring it after.
@@ -208,7 +207,7 @@ export function kitchen(k, o) {
           X.makeRotationY(q.turn + 1.1 * (1 - ease(q.u))).setPosition(q.at.x, q.at.y + 0.3 * (1 - q.u * q.u), q.at.z);
           for (const { own, m, each, y = 0 } of sets) for (let j = 0; j < own; j++) {
             Y.makeTranslation(0, y, 0); if (y || each) Y.multiply(Z.makeScale(scale, scale, scale));
-            if (each?.isInstancedMesh) { each.getMatrixAt(j, Z); each.updateMatrix(); Y.multiply(each.matrix).multiply(Z); } else if (each) { each[j].updateMatrix(); Y.multiply(each[j].matrix); }
+            if (each?.isInstancedMesh) { each.getMatrixAt(j, Z); Y.multiply(Z); } else if (each) { each[j].updateMatrix(); Y.multiply(each[j].matrix); }
             m.setMatrixAt(i * own + j, Y.premultiply(X));
           }
         });

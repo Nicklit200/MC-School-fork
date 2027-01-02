@@ -51,6 +51,12 @@ const clot = () => dye("clot", {
   paint: `vec2 g = vL.xz + vL.y * .7; vec4 F = froth3(g), F0 = texture2D(hills, g / .17 * 1.3); vec3 f = mix(${lin(0xbcab8c)}, ${lin(0xe2d5bb)}, F0.r * .6 + .4 * clamp(vO.y, 0., 1.)); f = mix(f, ${lin(0xf7efde)}, pale) * F.z; lie = vec3(-F.x, 0., -F.y) * .5; gloss = .4; diffuseColor = vec4(f, 1.);`,
   light: "totalEmissiveRadiance += mirror(normal, eye, .4) * sheen(normal, eye, .04) * .4 + diffuseColor.rgb * .07;",
 });
+// What has run over the rim: it comes down the wall of the pot in tongues. down: how far.
+const drip = () => dye("drip", {
+  side: T.DoubleSide, uni: { sheet: null, down: 0 }, vertex: "varying vec3 vL;", place: "vL = position;", head: "uniform float down; varying vec3 vL;",
+  paint: `float a = atan(vL.x, vL.z), n = texture2D(hills, vec2(a * .62, .2)).r * .62 + texture2D(hills, vec2(a * 1.7 + .3, .6)).r * .38, low = .075 - .165 * smoothstep(0., 1., down) * smoothstep(.3, .78, n); if (vL.y < low) discard; vec2 g = vec2(a * .15, vL.y); vec4 F = froth3(g); vec3 f = mix(${lin(0xbcab8c)}, ${lin(0xf3ead7)}, smoothstep(0., .05, vL.y - low)) * F.z; lie = vec3(-F.x, F.y, 0.) * .4; gloss = .35; diffuseColor = vec4(f, 1.);`,
+  light: "totalEmissiveRadiance += mirror(normal, eye, .4) * sheen(normal, eye, .05) * .5 + diffuseColor.rgb * .06;",
+});
 // Meat that has boiled for a long time: brown threads, and a seam of fat.
 const boiled = () => dye("boiled", {
   uni: { sheet: null }, vertex: "varying vec3 vL;", place: "vL = position;", head: "varying vec3 vL;",
@@ -89,19 +95,19 @@ void [out, span, LOAD, RISE, SLOP, hard, floor];
 
 // ---------- his hands at it ----------
 export function cook(K, o) {
-  const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), a0 = FIRES[MAIN], map = net(N), paints = [broth("broth", NET), broth("ladleful", NONE), broth("bowlful", NONE), clot(), boiled(), root()], [soup, small, dish2, foam, beef, carrot] = paints, uni = soup.userData.uni; uni.sheet.value = map.tex;
+  const { k, S } = K, q = begin({ soft: o.first, brief: o.brief, dice: o.dice || Math.random }), a0 = FIRES[MAIN], map = net(N), paints = [broth("broth", NET), broth("ladleful", NONE), broth("bowlful", NONE), clot(), boiled(), root(), drip()], [soup, small, dish2, foam, beef, carrot, wet] = paints, uni = soup.userData.uni; uni.sheet.value = map.tex;
   // ---------- what stands there ----------
   const g = new T.Group(), home = K.at(a0, STAND, 0), deep = POT.deep, face = new T.Mesh(disc(SEEN, 26, 72), soup); face.renderOrder = 2; face.frustumCulled = false; face.receiveShadow = true; face.position.y = deep;
   const meat = many(lump(2), beef, apart(641, () => Array.from({ length: 6 }, (_, i) => { const a = i * 1.05 + wob(0.4), r = i ? 0.05 + rand() * 0.036 : 0.012; return [[cos(a) * r, deep - 0.026 + wob(0.008), sin(a) * r], EU(wob(0.7), rand() * 6, wob(0.7)), [0.03 + wob(0.01), 0.02 + wob(0.004), 0.025 + wob(0.008)]]; }))), coins = many(coin(), carrot, apart(643, () => Array.from({ length: 9 }, (_, i) => { const a = i * 0.72 + wob(0.3), r = 0.04 + rand() * 0.078; return [[cos(a) * r, deep - 0.012 + wob(0.006), sin(a) * r], EU(wob(0.5), rand() * 6, wob(0.5)), [0.0145 + wob(0.004), 0.0055, 0.0145 + wob(0.004)]]; })));
   g.add(pot(), meat, coins, face); g.position.copy(home); K.put(g); K.fire(MAIN, 0.85, "pot"); K.cover(SIDE);
   const bin = slop(), heap = new T.Mesh(new T.SphereGeometry(1, 20, 8, 0, 2 * P, 0, P / 2), foam), own = bowl(), spoon = ladle(), cap = new T.Mesh(heap.geometry, foam), full = new T.Mesh(disc(0.0435, 5, 30), small), filled = new T.Mesh(disc(BOWL.wide, 8, 48), dish2);
   const BIN = K.at(a0 - 0.345, TOP, 0.1); K.stands(bin, a0 - 0.345, TOP, 0.1); heap.position.copy(BIN).addScaledVector(UP, 0.012); heap.visible = false; K.put(heap);
-  const serving = new T.Group(); serving.add(own, filled); serving.position.copy(K.at(0.27, TOP + 0.008, 0.11)); serving.quaternion.copy(K.F.q); K.put(serving); filled.visible = false; filled.renderOrder = full.renderOrder = 3;
+  const serving = new T.Group(); serving.add(own, filled); serving.position.copy(K.at(0.27, STAND, 0.11)); serving.quaternion.copy(K.F.q); K.put(serving); filled.visible = false; filled.renderOrder = full.renderOrder = 3;
   const bits = many(lump(5), beef, [[[-0.03, 0, 0.012], EU(0.3, 0.4, 0.2), [0.03, 0.021, 0.024]], [[0.034, 0, -0.022], EU(-0.2, 2.1, 0.3), [0.027, 0.019, 0.023]], [[0.012, 0, 0.045], EU(0.2, 4, -0.2), [0.021, 0.016, 0.019]]]), slices = many(coin(), carrot, [[[0.05, 0, 0.03], EU(0.16, 0, 0.1), [0.0145, 0.005, 0.0145]], [[-0.012, 0, -0.05], EU(-0.1, 1, 0.14), [0.0155, 0.005, 0.0155]], [[-0.06, 0, -0.02], EU(0.1, 2, -0.16), [0.013, 0.005, 0.013]], [[0.0, 0, -0.008], EU(0.12, 3, 0.1), [0.014, 0.005, 0.014]]]);
   bits.visible = slices.visible = false; serving.add(bits, slices); cap.visible = full.visible = false; spoon.g.add(cap, full); K.put(spoon.g);
-  const herb = K.greens(24);
+  const herb = K.greens(24), rest = K.crowd([{ geo: K.solid(bowl({ n: 28 })), mat: K.solid(own, true) }, { geo: disc(BOWL.wide, 1, 26), mat: dish2, y: BOWL.deep, order: 2 }, { geo: bits.geometry, mat: beef, y: BOWL.deep - 0.006, each: bits }, { geo: slices.geometry, mat: carrot, y: BOWL.deep - 0.0005, each: slices }]);
   // What has run over: it hangs on the wall of the pot.
-  const spill = new T.Mesh(new T.CylinderGeometry(0.1535, 0.1545, 0.15, 48, 8, true), foam); spill.visible = false; g.add(spill);
+  const spill = new T.Mesh(new T.CylinderGeometry(0.1605, 0.1535, 0.15, 64, 1, true), wet); spill.visible = false; spill.position.y = 0.094; g.add(spill);
   for (const m of [small, dish2]) Object.assign(m.userData.uni, {}), (m.userData.uni.clear.value = 1), (m.userData.uni.wide.value = m === small ? 0.0438 : BOWL.wide * 1.003);
   k.drops.push(() => { for (const m of paints) back(m); map.tex.dispose(); });
 
@@ -137,6 +143,8 @@ export function cook(K, o) {
     uni.clear.value = L.clear; uni.dull.value = q.dull || 0; uni.froth.value = clamp((q.level - 0.12) * 1.25); uni.hot.value = clamp(boil * 0.9 - 0.1 + 0.3 * q.level); uni.stir.value.set(L.x * M, L.z * M, q.ladle.in ? clamp(hypot(q.ladle.vx, q.ladle.vz) / 260, 0.15, 1) : 0);
     // Bubbles, as many as it boils.
     for (const b of bub) b.t += dt; if ((blub -= dt * (0.4 + 2.2 * boil)) < 0) { blub = rnd(0.05, 0.16); const b = bub.find((v) => v.t >= v.s); if (b) { const a = rnd(0, 7), r = sqrt(Math.random()) * 0.085; Object.assign(b, { t: 0, s: rnd(0.22, 0.42), x: cos(a) * r, z: sin(a) * r, r: rnd(0.008, 0.016) * (0.7 + 0.5 * boil) }); if (Math.random() < 0.7) k.play("cook-blub", 0.3 + 0.5 * boil, Math.random() * 0.7 + 0.3 * (1 - boil)); } }
+    wet.userData.uni.down.value = L.ran += (clamp(q.over * 1.1) - L.ran) * (1 - exp(-dt * 5));
+    for (const m of [small, dish2]) m.userData.uni.dull.value = (q.dull || 0) * 0.9;
     lay(t);
     if ((puff -= dt) < 0) { puff = 0.1; const a = rnd(0, 7), r = sqrt(Math.random()) * 105; K.steam.add(point(cos(a) * r, sin(a) * r, 0.02 + q.level * 0.05), rnd(0.1, 0.17), (0.2 + 0.4 * boil) * S.fog, 0, rnd(0.8, 1.3)); }
     voice("boil", (0.2 + 0.62 * boil + 0.3 * q.level) * (L.serve ? 0.5 : 1), clamp(0.15 + 0.5 * boil * boil + 0.6 * q.level), 1);
@@ -191,7 +199,7 @@ export function cook(K, o) {
   // His left hand has it by its ear.
   const grabs = (firm) => K.lay(k.left, point(-178, 8, 0.012, V()).addScaledVector(K.F.u, -0.035).addScaledVector(K.F.h, 0.05), V().addScaledVector(K.F.u, 0.6).addScaledVector(UP, -0.34).addScaledVector(K.F.h, -0.72), V().addScaledVector(K.F.u, -0.5).addScaledVector(UP, 0.72).addScaledVector(K.F.h, 0.3), "claw", firm ? 30 : 16);
   // It has run over: it hangs on the pot, the fire hisses and is half dead for a while.
-  function runs() { spill.visible = true; spill.position.y = 0.095; foam.userData.uni.pale.value = 0.5; S.gust[MAIN] = 0; for (let i = 0; i < 16; i++) { const a = rnd(0, 7); K.steam.add(V().copy(g.position).add(V(cos(a) * 0.17, 0.02, sin(a) * 0.17)), rnd(0.1, 0.18), rnd(0.6, 0.95), 0, rnd(1, 1.7), V(cos(a) * 0.2, 0, sin(a) * 0.2)); } K.fire(MAIN, 0.35); k.later(1.6, () => K.fire(MAIN, 0.8)); }
+  function runs() { spill.visible = true; S.gust[MAIN] = 0; for (let i = 0; i < 16; i++) { const a = rnd(0, 7); K.steam.add(V().copy(g.position).add(V(cos(a) * 0.17, 0.02, sin(a) * 0.17)), rnd(0.1, 0.18), rnd(0.6, 0.95), 0, rnd(1, 1.7), V(cos(a) * 0.2, 0, sin(a) * 0.2)); } K.fire(MAIN, 0.35); k.later(1.6, () => K.fire(MAIN, 0.8)); }
   // For the small hand and for the robots: to the thickest heap and over it, or the pot aside.
   function wants() {
     const { thumb } = k; if (q.rage > 0) { const a = [k.W * 0.42, k.H * 0.6], to = a[0] + RISE.way * 1.35; k.want = { how: "swipe", kind: "off", sec: 1, quiet: !o.talk, path: [a, [to, a[1]]], next: thumb.down ? [thumb.x + 60, thumb.y] : a }; return; }
@@ -241,7 +249,7 @@ export function cook(K, o) {
     log: () => ({ dull: +(q.dull || 0).toFixed(3), over: +q.over.toFixed(2), spilt: +q.spilt.toFixed(3) }),
     now: { q, L },
     *own() {
-      k.stand(K.view.pot.p, K.view.pot.at, 5); k.swap = "both";
+      k.swap = "both";
       yield* skims();
       yield* serves();
       return worth(q);
@@ -252,6 +260,7 @@ export function cook(K, o) {
       herb.m.removeFromParent(); serving.add(herb.m); k.play("cook-fall", 0.9);
       yield* over(0.62, (_, t) => drops.forEach((d, i) => { const u = clamp((t - d.t) / 0.2); if (u > 0) herb.put(i, at.set(d.x, y + 0.14 * (1 - u * u), d.z), d.r, d.s); }));
     },
-    g: serving, r: BOWL.r, high: 0.08,
+    copies: (list) => rest.set(list), comes: (list) => rest.move(list),
+    g: serving, r: BOWL.r, high: 0.08, spoon: true,
   };
 }
